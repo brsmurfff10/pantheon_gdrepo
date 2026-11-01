@@ -1,0 +1,2179 @@
+{
+	"VexShard": {
+		"DisplayName": "Starshard",
+		"Description": "Fire a quick shard of starlight. Every third hit on the same enemy within 4s deals 10 bonus damage and roots them for 1s.",
+		"IconText": "◆",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 0.55,
+		"CastTime": 0.25,
+		"CastMoveSpeedMultiplier": 0.55,
+		"Damage": 8,
+		"Color": [
+			190,
+			150,
+			255
+		],
+		"Mark": {
+			"Stacks": 3,
+			"Window": 4,
+			"Damage": 10,
+			"Statuses": [
+				{
+					"Status": "Rooted",
+					"Duration": 1
+				}
+			]
+		},
+		"Projectile": {
+			"Speed": 90,
+			"Radius": 0.6,
+			"Range": 52,
+			"Pierce": false
+		},
+		"Id": "VexShard",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"PiercingBolt": {
+		"DisplayName": "Piercing Bolt",
+		"Description": "After a short wind-up, fire a very fast bolt that passes through every enemy in its path.",
+		"IconText": "▶",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 6,
+		"CastTime": 0.5,
+		"CastMoveSpeedMultiplier": 0.25,
+		"Telegraph": true,
+		"Damage": 18,
+		"Color": [
+			120,
+			220,
+			255
+		],
+		"Projectile": {
+			"Speed": 140,
+			"Radius": 0.45,
+			"Range": 43,
+			"Pierce": true
+		},
+		"Id": "PiercingBolt",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"ArcaneSnare": {
+		"DisplayName": "Arcane Snare",
+		"Description": "Fire a slow orb that roots the first enemy hit for 1.2 seconds.",
+		"IconText": "◎",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 10,
+		"CastTime": 0.3,
+		"CastMoveSpeedMultiplier": 0.5,
+		"Damage": 6,
+		"Color": [
+			255,
+			120,
+			220
+		],
+		"Projectile": {
+			"Speed": 55,
+			"Radius": 0.95,
+			"Range": 42,
+			"Pierce": false
+		},
+		"OnHit": {
+			"Statuses": [
+				{
+					"Status": "Rooted",
+					"Duration": 1.2
+				}
+			]
+		},
+		"Id": "ArcaneSnare",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"AstralBarrage": {
+		"DisplayName": "Astral Barrage",
+		"Description": "Mark an area. Stars rain down on it in a clockwise spiral, finishing at the centre. Lasts 5s. Enemies in the area take 2 damage every 0.5s and are slowed by 20% for 1s (refreshed while they stay in it).",
+		"IconText": "◈",
+		"Targeting": "GroundArea",
+		"Cooldown": 15,
+		"CastTime": 0.25,
+		"CastMoveSpeedMultiplier": 0.3,
+		"Telegraph": true,
+		"Range": 38,
+		"Damage": 14,
+		"Color": [
+			255,
+			215,
+			110
+		],
+		"Area": {
+			"Radius": 8,
+			"StrikeRadius": 3.5,
+			"Warning": 0.55,
+			"Strikes": [
+				{
+					"Offset": [
+						0.62,
+						0.0
+					],
+					"Delay": 0.0
+				},
+				{
+					"Offset": [
+						0.31000000000000005,
+						0.5369357503463519
+					],
+					"Delay": 0.25
+				},
+				{
+					"Offset": [
+						-0.3099999999999999,
+						0.536935750346352
+					],
+					"Delay": 0.5
+				},
+				{
+					"Offset": [
+						-0.62,
+						7.59281015471359e-17
+					],
+					"Delay": 0.75
+				},
+				{
+					"Offset": [
+						-0.3100000000000003,
+						-0.5369357503463519
+					],
+					"Delay": 1.0
+				},
+				{
+					"Offset": [
+						0.31000000000000005,
+						-0.5369357503463519
+					],
+					"Delay": 1.25
+				},
+				{
+					"Offset": [
+						0.62,
+						-1.518562030942718e-16
+					],
+					"Delay": 1.5
+				},
+				{
+					"Offset": [
+						0.30999999999999983,
+						0.5369357503463521
+					],
+					"Delay": 1.75
+				},
+				{
+					"Offset": [
+						-0.3099999999999995,
+						0.5369357503463523
+					],
+					"Delay": 2.0
+				},
+				{
+					"Offset": [
+						-0.62,
+						2.277843046414077e-16
+					],
+					"Delay": 2.25
+				},
+				{
+					"Offset": [
+						-0.3099999999999999,
+						-0.536935750346352
+					],
+					"Delay": 2.5
+				},
+				{
+					"Offset": [
+						0.30999999999999944,
+						-0.5369357503463523
+					],
+					"Delay": 2.75
+				},
+				{
+					"Offset": [
+						0.62,
+						-3.037124061885436e-16
+					],
+					"Delay": 3.0
+				},
+				{
+					"Offset": [
+						0.3100000000000009,
+						0.5369357503463514
+					],
+					"Delay": 3.25
+				},
+				{
+					"Offset": [
+						-0.31000000000000033,
+						0.5369357503463518
+					],
+					"Delay": 3.5
+				},
+				{
+					"Offset": [
+						-0.62,
+						3.796405077356795e-16
+					],
+					"Delay": 3.75
+				},
+				{
+					"Offset": [
+						-0.31000000000000094,
+						-0.5369357503463513
+					],
+					"Delay": 4.0
+				},
+				{
+					"Offset": [
+						0.3100000000000003,
+						-0.5369357503463518
+					],
+					"Delay": 4.25
+				},
+				{
+					"Offset": [
+						0.0,
+						0.0
+					],
+					"Delay": 4.45
+				}
+			],
+			"Tick": {
+				"Damage": 2,
+				"Interval": 0.5
+			}
+		},
+		"OnHit": {
+			"Statuses": [
+				{
+					"Status": "Slowed",
+					"Duration": 1
+				}
+			]
+		},
+		"Id": "AstralBarrage",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"PrismWard": {
+		"DisplayName": "Prism Ward",
+		"Description": "Counter for 2s. Melee: blink away and silence the attacker. Projectile: reflect it back at its owner.",
+		"IconText": "◊",
+		"Targeting": "Counter",
+		"Cooldown": 9,
+		"Interruptible": false,
+		"Color": [
+			200,
+			170,
+			255
+		],
+		"Counter": {
+			"Duration": 2,
+			"MoveSpeedMultiplier": 0.5,
+			"TriggerGrace": 0.2,
+			"OnMelee": {
+				"Teleport": {
+					"Mode": "Away",
+					"Distance": 10
+				},
+				"AttackerStatuses": [
+					{
+						"Status": "Silenced",
+						"Duration": 1.5
+					}
+				]
+			},
+			"OnProjectile": {
+				"Reflect": true
+			}
+		},
+		"Id": "PrismWard",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"Blink": {
+		"DisplayName": "Blink",
+		"Description": "Teleport toward the cursor, up to 11 studs. Cannot pass through walls.",
+		"IconText": "◇",
+		"Targeting": "TargetedDash",
+		"Cooldown": 9,
+		"Interruptible": false,
+		"Color": [
+			170,
+			140,
+			255
+		],
+		"Dash": {
+			"Distance": 11,
+			"Startup": 0.06,
+			"Duration": 0,
+			"Recovery": 0.12,
+			"Invulnerable": false,
+			"Teleport": true
+		},
+		"Id": "Blink",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"BrontStrike": {
+		"DisplayName": "Maul",
+		"Description": "Swing in a short arc in front of you.",
+		"IconText": "■",
+		"Targeting": "Cone",
+		"Cooldown": 0.75,
+		"CastTime": 0.25,
+		"CastMoveSpeedMultiplier": 0.5,
+		"Damage": 12,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			170,
+			90
+		],
+		"Cone": {
+			"Range": 6.5,
+			"Angle": 110
+		},
+		"Id": "BrontStrike",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"SeismicCleave": {
+		"DisplayName": "Seismic Cleave",
+		"Description": "Wind up, then cleave a wide cone in front of you.",
+		"IconText": "◥",
+		"Targeting": "Cone",
+		"Cooldown": 6,
+		"CastTime": 0.5,
+		"CastMoveSpeedMultiplier": 0.3,
+		"Telegraph": true,
+		"Damage": 22,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			120,
+			60
+		],
+		"Cone": {
+			"Range": 11,
+			"Angle": 75
+		},
+		"Id": "SeismicCleave",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"Charge": {
+		"DisplayName": "Charge",
+		"Description": "Brace for a moment, then rush forward. The first enemy in your path takes damage and is driven along with you; slamming them into a wall stuns them for 0.25s.",
+		"IconText": "►",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 9,
+		"Interruptible": false,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			200,
+			80
+		],
+		"Dash": {
+			"Distance": 20.4,
+			"Startup": 0.22,
+			"Telegraph": true,
+			"Duration": 0.34,
+			"Recovery": 0.15,
+			"Invulnerable": false,
+			"Collide": {
+				"Damage": 10,
+				"Carry": {
+					"Distance": 10.8,
+					"Duration": 0.18,
+					"WallStun": 0.25
+				}
+			}
+		},
+		"Id": "Charge",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"Affects": "Enemies"
+	},
+	"BrontCleaves": {
+		"DisplayName": "Cleaving Axe",
+		"Description": "Melee combo: a wide cleave, then a heavier backswing. Resets if you pause.",
+		"IconText": "■",
+		"Targeting": "Cone",
+		"CastMoveSpeedMultiplier": 0.5,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			170,
+			90
+		],
+		"Cooldown": 0.45,
+		"CastTime": 0.2,
+		"Damage": 11,
+		"Cone": {
+			"Range": 7,
+			"Angle": 110
+		},
+		"Combo": {
+			"Window": 1.0,
+			"Steps": [
+				{
+					"Cone": {
+						"Range": 7,
+						"Angle": 110
+					},
+					"Damage": 11,
+					"CastTime": 0.2,
+					"Cooldown": 0.45
+				},
+				{
+					"Cone": {
+						"Range": 7.5,
+						"Angle": 130
+					},
+					"Damage": 15,
+					"CastTime": 0.28,
+					"Cooldown": 0.9
+				}
+			]
+		},
+		"Id": "BrontCleaves",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"AxeThrow": {
+		"DisplayName": "Axe Throw",
+		"Description": "Hurl your axe. The first enemy hit is snared: their speed drops to nothing and recovers over 1.5s.",
+		"IconText": "◥",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 7,
+		"CastTime": 0.5,
+		"CastMoveSpeedMultiplier": 0.4,
+		"Telegraph": true,
+		"Damage": 14,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			150,
+			70
+		],
+		"Projectile": {
+			"Speed": 70,
+			"Radius": 0.7,
+			"Range": 32,
+			"Pierce": false
+		},
+		"OnHit": {
+			"FadingSnare": 1.5
+		},
+		"Id": "AxeThrow",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"IronRally": {
+		"DisplayName": "Iron Rally",
+		"Description": "Raise a rallying shield: you and allies within 12 studs gain a 15 shield for 3s.",
+		"IconText": "◉",
+		"Targeting": "SelfBuff",
+		"Cooldown": 15,
+		"Interruptible": false,
+		"Affects": "Allies",
+		"Color": [
+			255,
+			210,
+			120
+		],
+		"TeamShield": {
+			"Radius": 12,
+			"Amount": 15,
+			"Duration": 3
+		},
+		"Id": "IronRally",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic"
+	},
+	"BrontLeap": {
+		"DisplayName": "Mountain Leap",
+		"Description": "Leap toward the cursor, up to 24 studs. Everyone sees where you will land. Enemies under you are pulled in and their casts are interrupted.",
+		"IconText": "◐",
+		"Targeting": "TargetedDash",
+		"Cooldown": 8,
+		"Interruptible": false,
+		"Color": [
+			230,
+			140,
+			70
+		],
+		"Dash": {
+			"Distance": 24,
+			"Startup": 0.05,
+			"Duration": 0.45,
+			"Recovery": 0.15,
+			"Invulnerable": false,
+			"Leap": {
+				"Radius": 6.25,
+				"Pull": 3,
+				"PullDuration": 0.2
+			}
+		},
+		"Id": "BrontLeap",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"Earthshatter": {
+		"DisplayName": "Earthshatter",
+		"Description": "Slam a target area. After a clear warning it erupts, damaging and stunning enemies inside.",
+		"IconText": "◉",
+		"Targeting": "GroundArea",
+		"Cooldown": 40,
+		"CastTime": 0.55,
+		"CastMoveSpeedMultiplier": 0.2,
+		"Telegraph": true,
+		"Range": 24,
+		"Damage": 28,
+		"DamageType": "Physical",
+		"Color": [
+			230,
+			110,
+			50
+		],
+		"Area": {
+			"Radius": 7,
+			"StrikeRadius": 7,
+			"Warning": 0.9
+		},
+		"OnHit": {
+			"Statuses": [
+				{
+					"Status": "Stunned",
+					"Duration": 0.9
+				}
+			]
+		},
+		"Id": "Earthshatter",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"Bulwark": {
+		"DisplayName": "Bulwark",
+		"Description": "Hold up your shield for 3s. Projectiles hitting it from the front are reflected; melee attackers that strike it are stunned for 1s.",
+		"IconText": "▣",
+		"Targeting": "Counter",
+		"Cooldown": 10,
+		"Interruptible": false,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			190,
+			110
+		],
+		"Counter": {
+			"Duration": 3,
+			"MoveSpeedMultiplier": 0.5,
+			"TriggerGrace": 0.2,
+			"Hold": true,
+			"FrontArc": 180,
+			"OnMelee": {
+				"AttackerStatuses": [
+					{
+						"Status": "Stunned",
+						"Duration": 1
+					}
+				]
+			},
+			"OnProjectile": {
+				"Reflect": true
+			}
+		},
+		"Id": "Bulwark",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"Affects": "Enemies"
+	},
+	"CombatRoll": {
+		"DisplayName": "Combat Roll",
+		"Description": "Roll a short distance toward the cursor. Long cooldown; no invulnerability.",
+		"IconText": "◐",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 7,
+		"Interruptible": false,
+		"Color": [
+			220,
+			170,
+			120
+		],
+		"Dash": {
+			"Distance": 9,
+			"Startup": 0.05,
+			"Duration": 0.22,
+			"Recovery": 0.12,
+			"Invulnerable": false
+		},
+		"Id": "CombatRoll",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"NyxDagger": {
+		"DisplayName": "Umbral Dagger",
+		"Description": "Throw a quick, light dagger.",
+		"IconText": "▲",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 10,
+		"CastTime": 0.2,
+		"CastMoveSpeedMultiplier": 0.7,
+		"Damage": 6,
+		"DamageType": "Physical",
+		"Color": [
+			120,
+			255,
+			200
+		],
+		"Projectile": {
+			"Speed": 100,
+			"Radius": 0.5,
+			"Range": 40,
+			"Pierce": false
+		},
+		"Id": "NyxDagger",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"Shadowstep": {
+		"DisplayName": "Shadowstep",
+		"Description": "Dash toward the cursor, untargetable while moving.",
+		"IconText": "◤",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 6,
+		"Interruptible": false,
+		"Color": [
+			90,
+			220,
+			190
+		],
+		"Dash": {
+			"Distance": 14,
+			"Startup": 0.03,
+			"Duration": 0.16,
+			"Recovery": 0.06,
+			"Invulnerable": true
+		},
+		"Id": "Shadowstep",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"Fade": {
+		"DisplayName": "Fade",
+		"Description": "Counter for 2s. When hit, vanish: invisible to enemies for 3s (ends if you use an ability). Melee: reappear behind the attacker and strike. Projectile: also untargetable for 1s and Shadow Shift is refreshed.",
+		"IconText": "◌",
+		"Targeting": "Counter",
+		"Cooldown": 8,
+		"Interruptible": false,
+		"DamageType": "Physical",
+		"Color": [
+			120,
+			255,
+			200
+		],
+		"Counter": {
+			"Duration": 2,
+			"MoveSpeedMultiplier": 0.7,
+			"TriggerGrace": 0.2,
+			"OnMelee": {
+				"Teleport": {
+					"Mode": "Behind",
+					"Distance": 3.5
+				},
+				"Damage": 12,
+				"SelfInvisible": 3
+			},
+			"OnProjectile": {
+				"SelfInvulnerable": 1,
+				"ResetSlots": [
+					"Space"
+				],
+				"SelfInvisible": 3
+			}
+		},
+		"Id": "Fade",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"Affects": "Enemies"
+	},
+	"ShadeCombo": {
+		"DisplayName": "Shade Strikes",
+		"Description": "Melee combo: stab, stab, then a wide cleave that hits harder. Resets if you pause.",
+		"IconText": "▪",
+		"Targeting": "Cone",
+		"CastMoveSpeedMultiplier": 0.75,
+		"DamageType": "Physical",
+		"Color": [
+			120,
+			255,
+			200
+		],
+		"Cooldown": 0.3,
+		"CastTime": 0.12,
+		"Damage": 6,
+		"Cone": {
+			"Range": 6,
+			"Angle": 35
+		},
+		"Combo": {
+			"Window": 0.9,
+			"Steps": [
+				{
+					"Cone": {
+						"Range": 6,
+						"Angle": 35
+					},
+					"Damage": 6,
+					"CastTime": 0.12,
+					"Cooldown": 0.3
+				},
+				{
+					"Cone": {
+						"Range": 6,
+						"Angle": 35
+					},
+					"Damage": 6,
+					"CastTime": 0.12,
+					"Cooldown": 0.3
+				},
+				{
+					"Cone": {
+						"Range": 5.5,
+						"Angle": 140
+					},
+					"Damage": 12,
+					"CastTime": 0.22,
+					"Cooldown": 0.8
+				}
+			]
+		},
+		"Id": "ShadeCombo",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"UmbralHook": {
+		"DisplayName": "Umbral Hook",
+		"Description": "Throw a hooked blade. If it hits an enemy, Nyx is pulled to them; if it hits a wall, Nyx is pulled to the wall.",
+		"IconText": "►",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 8,
+		"CastTime": 0.25,
+		"CastMoveSpeedMultiplier": 0.5,
+		"Damage": 8,
+		"DamageType": "Physical",
+		"Color": [
+			120,
+			255,
+			200
+		],
+		"Projectile": {
+			"Speed": 95,
+			"Radius": 0.6,
+			"Range": 34,
+			"Pierce": false
+		},
+		"Hook": {
+			"PullSpeed": 70
+		},
+		"Id": "UmbralHook",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"ShadowBlades": {
+		"DisplayName": "Shadow Blades",
+		"Description": "Throw five blades in a fan. Point-blank, several can hit the same target.",
+		"IconText": "▲",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 7,
+		"CastTime": 0.35,
+		"CastMoveSpeedMultiplier": 0.5,
+		"Damage": 6,
+		"DamageType": "Physical",
+		"Color": [
+			160,
+			255,
+			220
+		],
+		"Projectile": {
+			"Speed": 75,
+			"Radius": 0.5,
+			"Range": 30,
+			"Pierce": false,
+			"Count": 5,
+			"Spread": 44
+		},
+		"Id": "ShadowBlades",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"Nightfall": {
+		"DisplayName": "Nightfall",
+		"Description": "Fill the area around you with shadow smoke for 5s. While inside it you are invisible (attacking reveals you briefly). Enemies inside take damage; your allies inside appear to enemies as silhouettes with hidden health.",
+		"IconText": "●",
+		"Targeting": "SelfArea",
+		"Cooldown": 15,
+		"CastTime": 0.25,
+		"CastMoveSpeedMultiplier": 0.4,
+		"Damage": 4,
+		"Color": [
+			70,
+			40,
+			120
+		],
+		"Zone": {
+			"Radius": 13,
+			"Duration": 5,
+			"TickInterval": 0.5,
+			"ShroudAllies": true,
+			"CasterInvisible": true
+		},
+		"Id": "Nightfall",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"PhaseShift": {
+		"DisplayName": "Phase Shift",
+		"Description": "Dissolve into arcane smoke for 2s: invulnerable, projectiles pass through you and you move 50% faster, but you cannot use abilities. You reform when it ends.",
+		"IconText": "◌",
+		"Targeting": "SelfBuff",
+		"Cooldown": 12,
+		"Interruptible": false,
+		"Color": [
+			170,
+			140,
+			255
+		],
+		"Phase": {
+			"Duration": 2,
+			"MoveSpeedMultiplier": 1.5
+		},
+		"Id": "PhaseShift",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"EvasiveDash": {
+		"DisplayName": "Shadow Shift",
+		"Description": "Dissolve into shadow and reappear at the cursor, up to 14 studs away. Cannot pass through walls.",
+		"IconText": "◁",
+		"Targeting": "TargetedDash",
+		"Cooldown": 5.5,
+		"Interruptible": false,
+		"Color": [
+			110,
+			230,
+			200
+		],
+		"Dash": {
+			"Distance": 14,
+			"Startup": 0.1,
+			"Duration": 0,
+			"Recovery": 0.08,
+			"Invulnerable": false,
+			"Teleport": true
+		},
+		"Id": "EvasiveDash",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"VenomDart": {
+		"DisplayName": "Venom Dart",
+		"Description": "Hurl a toxic orb that poisons the first enemy hit for 2 damage per second for 5s. You stand still while throwing.",
+		"IconText": "▲",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 1,
+		"CastTime": 0.3,
+		"CastMoveSpeedMultiplier": 0,
+		"Damage": 8,
+		"Color": [
+			150,
+			230,
+			90
+		],
+		"Projectile": {
+			"Speed": 80,
+			"Radius": 0.55,
+			"Range": 42,
+			"Pierce": false
+		},
+		"OnHit": {
+			"Poison": {
+				"Damage": 2,
+				"Ticks": 5
+			}
+		},
+		"Id": "VenomDart",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"MendingFlask": {
+		"DisplayName": "Mending Flask",
+		"Description": "Throw a healing flask at the target area. It splashes on landing and heals the one ally nearest its centre (including you) for 25. Holds 3 flasks, refilling one every 2s. You stand still while throwing.",
+		"IconText": "◉",
+		"Targeting": "GroundArea",
+		"Cooldown": 0.25,
+		"Charges": {
+			"Count": 3,
+			"Recharge": 2
+		},
+		"CastTime": 0.5,
+		"CastMoveSpeedMultiplier": 0,
+		"Interruptible": false,
+		"Range": 30,
+		"Affects": "Allies",
+		"Color": [
+			120,
+			240,
+			160
+		],
+		"Area": {
+			"Radius": 4
+		},
+		"Splash": {
+			"FlightTime": 0.1,
+			"Heal": 25
+		},
+		"Id": "MendingFlask",
+		"Damage": 0,
+		"DamageType": "Magic"
+	},
+	"PurifyingFlash": {
+		"DisplayName": "Purifying Flash",
+		"Description": "Instantly lob a flash that, 1s later, bursts in white light at the target area, removing every debuff (stun, root, snare, slow, silence, poison, petrify, marks) from allies inside, including you.",
+		"IconText": "◇",
+		"Targeting": "GroundArea",
+		"Cooldown": 12,
+		"Interruptible": false,
+		"Range": 25,
+		"Affects": "Allies",
+		"Color": [
+			245,
+			245,
+			255
+		],
+		"Area": {
+			"Radius": 5
+		},
+		"Splash": {
+			"FlightTime": 1,
+			"Cleanse": true
+		},
+		"Id": "PurifyingFlash",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic"
+	},
+	"Petrify": {
+		"DisplayName": "Petrify",
+		"Description": "After a 1s cast, loose an arrow of stone. The first enemy hit is petrified for 4s: frozen in place and unable to act, but encased in a 20 stone shield. Breaking the shield frees them. You stand still while drawing.",
+		"IconText": "▣",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 14,
+		"CastTime": 1,
+		"CastMoveSpeedMultiplier": 0,
+		"Telegraph": true,
+		"Color": [
+			175,
+			175,
+			185
+		],
+		"Projectile": {
+			"Speed": 65,
+			"Radius": 0.8,
+			"Range": 30,
+			"Pierce": false
+		},
+		"OnHit": {
+			"Petrify": {
+				"Duration": 4,
+				"Shell": 20
+			}
+		},
+		"Id": "Petrify",
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"Tumble": {
+		"DisplayName": "Tumble",
+		"Description": "Roll toward the cursor, invulnerable while rolling. Afterwards you move 20% faster for 2s.",
+		"IconText": "◑",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 15,
+		"Interruptible": false,
+		"Color": [
+			150,
+			235,
+			200
+		],
+		"Dash": {
+			"Distance": 10,
+			"Startup": 0.03,
+			"Duration": 0.3,
+			"Recovery": 0.05,
+			"Invulnerable": true,
+			"Haste": {
+				"Duration": 2,
+				"Multiplier": 1.2
+			}
+		},
+		"Id": "Tumble",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"Sanctuary": {
+		"DisplayName": "Sanctuary",
+		"Description": "Wrap yourself in a 50 shield for 4s.",
+		"IconText": "◎",
+		"Targeting": "SelfBuff",
+		"Cooldown": 14,
+		"Interruptible": false,
+		"Color": [
+			190,
+			255,
+			220
+		],
+		"SelfShield": {
+			"Amount": 50,
+			"Duration": 4
+		},
+		"Id": "Sanctuary",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"KorrinJab": {
+		"DisplayName": "Ember Jab",
+		"Description": "Melee combo: jab, jab, then a rising uppercut that Scorches the enemy for 3s. Resets if you pause.",
+		"IconText": "▪",
+		"Targeting": "Cone",
+		"CastMoveSpeedMultiplier": 0.6,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			140,
+			50
+		],
+		"Cooldown": 0.3,
+		"CastTime": 0.12,
+		"Damage": 7,
+		"Cone": {
+			"Range": 5.5,
+			"Angle": 50
+		},
+		"Combo": {
+			"Window": 0.9,
+			"Steps": [
+				{
+					"Cone": {
+						"Range": 5.5,
+						"Angle": 50
+					},
+					"Damage": 7,
+					"CastTime": 0.12,
+					"Cooldown": 0.3
+				},
+				{
+					"Cone": {
+						"Range": 5.5,
+						"Angle": 50
+					},
+					"Damage": 7,
+					"CastTime": 0.12,
+					"Cooldown": 0.3
+				},
+				{
+					"Cone": {
+						"Range": 6,
+						"Angle": 90
+					},
+					"Damage": 12,
+					"CastTime": 0.25,
+					"Cooldown": 0.8,
+					"OnHit": {
+						"Statuses": [
+							{
+								"Status": "Scorched",
+								"Duration": 3
+							}
+						]
+					}
+				}
+			]
+		},
+		"Id": "KorrinJab",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"SearingHaymaker": {
+		"DisplayName": "Searing Haymaker",
+		"Description": "Rise into the air for 0.5s, invulnerable, while you swing the impact circle in front of you with your aim, then come down and slam a burning fist into it: 14 damage and a 0.5s stun to enemies within 4 studs of its centre, 5 studs in front of you. Scorched enemies take 10 bonus damage, using up the Scorch.",
+		"IconText": "◥",
+		"Targeting": "GroundArea",
+		"Cooldown": 6,
+		"CastTime": 0.5,
+		"CastMoveSpeedMultiplier": 0,
+		"Interruptible": false,
+		"Cancellable": false,
+		"Airborne": {
+			"Height": 4
+		},
+		"Range": 5,
+		"FixedRange": true,
+		"Damage": 14,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			110,
+			40
+		],
+		"Area": {
+			"Radius": 4,
+			"StrikeRadius": 4,
+			"Warning": 0
+		},
+		"OnHit": {
+			"ConsumeScorch": {
+				"Damage": 10
+			},
+			"Statuses": [
+				{
+					"Status": "Stunned",
+					"Duration": 0.5
+				}
+			]
+		},
+		"Id": "SearingHaymaker",
+		"Affects": "Enemies"
+	},
+	"KindlingGuard": {
+		"DisplayName": "Kindling Guard",
+		"Description": "Counter for 2s, blocking melee and projectile hits. When hit, the attacker takes 6 damage, is Scorched for 3s and stunned for 0.4s; if they are within 16 studs you also lunge to them.",
+		"IconText": "◎",
+		"Targeting": "Counter",
+		"Cooldown": 10,
+		"Interruptible": false,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			150,
+			60
+		],
+		"Counter": {
+			"Duration": 2,
+			"MoveSpeedMultiplier": 0.3,
+			"TriggerGrace": 0.2,
+			"OnMelee": {
+				"Teleport": {
+					"Mode": "Front",
+					"Distance": 3.2,
+					"MaxRange": 16
+				},
+				"Damage": 6,
+				"AttackerStatuses": [
+					{
+						"Status": "Stunned",
+						"Duration": 0.4
+					},
+					{
+						"Status": "Scorched",
+						"Duration": 3
+					}
+				]
+			},
+			"OnProjectile": {
+				"Teleport": {
+					"Mode": "Front",
+					"Distance": 3.2,
+					"MaxRange": 16
+				},
+				"Damage": 6,
+				"AttackerStatuses": [
+					{
+						"Status": "Stunned",
+						"Duration": 0.4
+					},
+					{
+						"Status": "Scorched",
+						"Duration": 3
+					}
+				]
+			}
+		},
+		"Id": "KindlingGuard",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"Affects": "Enemies"
+	},
+	"CinderChain": {
+		"DisplayName": "Cinder Chain",
+		"Description": "Throw a hooked chain. The first enemy hit is dragged to your feet and Scorched for 3s.",
+		"IconText": "►",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 9,
+		"CastTime": 0.25,
+		"CastMoveSpeedMultiplier": 0.4,
+		"Telegraph": true,
+		"Damage": 8,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			130,
+			50
+		],
+		"Projectile": {
+			"Speed": 75,
+			"Radius": 0.6,
+			"Range": 24,
+			"Pierce": false
+		},
+		"OnHit": {
+			"Pull": {
+				"Speed": 45,
+				"Gap": 3.2
+			},
+			"Statuses": [
+				{
+					"Status": "Scorched",
+					"Duration": 3
+				}
+			]
+		},
+		"Id": "CinderChain",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"Eruption": {
+		"DisplayName": "Eruption",
+		"Description": "Rise for 0.5s, then slam the ground: 18 damage to enemies within 7 studs. Scorched enemies are stunned for 0.8s, using up the Scorch.",
+		"IconText": "◉",
+		"Targeting": "SelfArea",
+		"Cooldown": 30,
+		"CastTime": 0.5,
+		"CastMoveSpeedMultiplier": 0,
+		"Damage": 18,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			100,
+			30
+		],
+		"Area": {
+			"Radius": 7
+		},
+		"OnHit": {
+			"ConsumeScorch": {
+				"Statuses": [
+					{
+						"Status": "Stunned",
+						"Duration": 0.8
+					}
+				]
+			}
+		},
+		"Id": "Eruption",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"BlazeRush": {
+		"DisplayName": "Blaze Rush",
+		"Description": "Brace for 0.5s, aiming freely, then charge up to 49.5 studs toward the cursor in a streak of fire, stopping at the first enemy in your path, knocking them back 3 studs and stunning them for 0.4s. Your next Ember Jab within 1.5s of the charge skips straight to the uppercut.",
+		"IconText": "◤",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 7,
+		"CastTime": 0.5,
+		"CastMoveSpeedMultiplier": 0,
+		"Telegraph": true,
+		"Interruptible": false,
+		"Color": [
+			255,
+			150,
+			60
+		],
+		"Dash": {
+			"Distance": 49.5,
+			"Startup": 0.03,
+			"Duration": 0.6,
+			"Recovery": 0.06,
+			"Invulnerable": false,
+			"Collide": {
+				"Damage": 0,
+				"Stun": 0.4,
+				"KnockbackDistance": 3,
+				"KnockbackDuration": 0.15
+			}
+		},
+		"PrimeCombo": {
+			"Step": 3,
+			"Window": 2.19
+		},
+		"Id": "BlazeRush",
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"SparkBolt": {
+		"DisplayName": "Spark Bolt",
+		"Description": "Fire bolts of lightning, 6 damage each: one per click, or hold to fire continuously. After the third in a row, 1s before the next. Resets if you pause. You move at half speed while firing.",
+		"IconText": "▲",
+		"Targeting": "DirectionalProjectile",
+		"CastTime": 0.1,
+		"CastMoveSpeedMultiplier": 0.5,
+		"Damage": 6,
+		"Color": [
+			140,
+			210,
+			255
+		],
+		"Projectile": {
+			"Speed": 71.5,
+			"Radius": 0.45,
+			"Range": 38,
+			"Pierce": false
+		},
+		"Cooldown": 0.2,
+		"Combo": {
+			"Window": 0.8,
+			"Steps": [
+				{
+					"Cooldown": 0.2
+				},
+				{
+					"Cooldown": 0.2
+				},
+				{
+					"Cooldown": 1
+				}
+			]
+		},
+		"Id": "SparkBolt",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"ForkedLightning": {
+		"DisplayName": "Forked Lightning",
+		"Description": "After a 0.75s cast, hurl a heavy bolt. The first enemy hit takes 18 and it forks into three bolts behind them (6 each). Striking one of your rods detonates it: enemies within 6.75 studs take 10 and are stunned for 2s.",
+		"IconText": "▶",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 7,
+		"CastTime": 0.75,
+		"CastMoveSpeedMultiplier": 0.3,
+		"Telegraph": true,
+		"Damage": 18,
+		"Color": [
+			170,
+			160,
+			255
+		],
+		"Projectile": {
+			"Speed": 90,
+			"Radius": 0.7,
+			"Range": 30,
+			"Pierce": false
+		},
+		"Fork": {
+			"Count": 3,
+			"Spread": 56,
+			"Range": 9,
+			"Damage": 6,
+			"Speed": 80,
+			"Radius": 0.5
+		},
+		"DetonatesRods": {
+			"Radius": 6.75,
+			"Damage": 10,
+			"Statuses": [
+				{
+					"Status": "Stunned",
+					"Duration": 2
+				}
+			]
+		},
+		"Id": "ForkedLightning",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"StormWall": {
+		"DisplayName": "Storm Wall",
+		"Description": "After a 0.05s cast (standing still), raise a wall of lightning 9 studs wide in front of you for 2s. It stops enemy projectiles.",
+		"IconText": "▣",
+		"Targeting": "Barrier",
+		"Cooldown": 12,
+		"CastTime": 0.05,
+		"CastMoveSpeedMultiplier": 0,
+		"Interruptible": false,
+		"Color": [
+			150,
+			215,
+			255
+		],
+		"Barrier": {
+			"Distance": 3.5,
+			"Length": 9,
+			"Duration": 2
+		},
+		"Id": "StormWall",
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"PylonToss": {
+		"DisplayName": "Pylon Toss",
+		"Description": "After a 0.2s cast (standing still), throw a lightning rod up to 20 studs; you see where it will land. It stands for 7s.",
+		"IconText": "◆",
+		"Targeting": "GroundArea",
+		"Cooldown": 6,
+		"CastTime": 0.2,
+		"CastMoveSpeedMultiplier": 0,
+		"Interruptible": false,
+		"Range": 20,
+		"Color": [
+			150,
+			215,
+			255
+		],
+		"Area": {
+			"Radius": 1.5
+		},
+		"Rod": {
+			"FlightTime": 0.4
+		},
+		"Id": "PylonToss",
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"Thunderhead": {
+		"DisplayName": "Thunderhead",
+		"Description": "After a 0.5s cast (standing still), call the storm: lightning strikes every one of your rods, which explode for 20 damage to enemies within 9.4 studs. Needs at least one rod.",
+		"IconText": "◉",
+		"Targeting": "SelfBuff",
+		"Cooldown": 20,
+		"CastTime": 0.5,
+		"CastMoveSpeedMultiplier": 0,
+		"Interruptible": false,
+		"Color": [
+			190,
+			225,
+			255
+		],
+		"Storm": {
+			"Radius": 9.375,
+			"Damage": 20
+		},
+		"Id": "Thunderhead",
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"StaticStep": {
+		"DisplayName": "Static Step",
+		"Description": "Blink 12 studs in the direction you are moving (or toward the cursor when standing still), leaving a lightning rod where you stood. Use it again within 3s to swap places with that rod.",
+		"IconText": "◇",
+		"Targeting": "TargetedDash",
+		"Cooldown": 8,
+		"Interruptible": false,
+		"Color": [
+			150,
+			215,
+			255
+		],
+		"Dash": {
+			"Distance": 12,
+			"Startup": 0.05,
+			"Duration": 0,
+			"Recovery": 0.1,
+			"Invulnerable": false,
+			"Teleport": true
+		},
+		"PlantRod": true,
+		"Recast": {
+			"Window": 3
+		},
+		"AimWithMovement": true,
+		"Id": "StaticStep",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"TideOrb": {
+		"DisplayName": "Tide Orb",
+		"Description": "Fire a bubble of water, one every 0.5s. It heals the first ally it reaches for 10, or deals 6 damage to the first enemy. Either way, you heal 2. Hold to keep firing. You move 20% slower while firing, and for a moment after each shot.",
+		"IconText": "●",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 0.5,
+		"CastTime": 0.2,
+		"CastMoveSpeedMultiplier": 0.8,
+		"Encumber": {
+			"Multiplier": 0.8,
+			"Duration": 0.5
+		},
+		"Damage": 6,
+		"Affects": "All",
+		"AllyHeal": 10,
+		"SelfHeal": 2,
+		"Color": [
+			120,
+			210,
+			255
+		],
+		"Projectile": {
+			"Speed": 62,
+			"Radius": 0.6,
+			"Range": 34,
+			"Pierce": false
+		},
+		"Id": "TideOrb",
+		"DamageType": "Magic",
+		"Interruptible": true
+	},
+	"Undertow": {
+		"DisplayName": "Undertow",
+		"Description": "After a 0.5s cast, send a wave 15 studs across a cone in front of you. Enemies take 8, are pushed back 4 studs and slowed for 2s; allies it washes over are healed for 14.",
+		"IconText": "◗",
+		"Targeting": "Cone",
+		"Cooldown": 8,
+		"CastTime": 0.5,
+		"CastMoveSpeedMultiplier": 0.3,
+		"Damage": 8,
+		"Affects": "All",
+		"AllyHeal": 14,
+		"Color": [
+			90,
+			190,
+			255
+		],
+		"Cone": {
+			"Range": 15,
+			"Angle": 70
+		},
+		"OnHit": {
+			"Knockback": {
+				"Distance": 4,
+				"Duration": 0.25
+			},
+			"Statuses": [
+				{
+					"Status": "Slowed",
+					"Duration": 2
+				}
+			]
+		},
+		"Id": "Undertow",
+		"DamageType": "Magic",
+		"Interruptible": true
+	},
+	"RiptideBubble": {
+		"DisplayName": "Riptide Bubble",
+		"Description": "After a 0.1s cast (standing still), set down a bubble of water 10.4 studs across at the cursor, up to 20 studs away, for 5s. Enemy projectiles cannot pass into or out of it.",
+		"IconText": "◯",
+		"Targeting": "Barrier",
+		"Cooldown": 14,
+		"CastTime": 0.1,
+		"CastMoveSpeedMultiplier": 0,
+		"Interruptible": false,
+		"Color": [
+			150,
+			225,
+			255
+		],
+		"Range": 20,
+		"Barrier": {
+			"Radius": 5.2,
+			"Duration": 5
+		},
+		"Id": "RiptideBubble",
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"Whirlpool": {
+		"DisplayName": "Whirlpool",
+		"Description": "After a 0.2s cast (standing still), open a whirlpool up to 22 studs away. It gathers for 0.75s, then drags every enemy within 5 studs to its centre and erupts: 10 damage and a 1.2s stun.",
+		"IconText": "◉",
+		"Targeting": "GroundArea",
+		"Cooldown": 12,
+		"CastTime": 0.2,
+		"CastMoveSpeedMultiplier": 0,
+		"Interruptible": false,
+		"Range": 22,
+		"Damage": 10,
+		"Color": [
+			70,
+			160,
+			240
+		],
+		"Area": {
+			"Radius": 5
+		},
+		"Whirlpool": {
+			"Gather": 0.75,
+			"PullDuration": 0.2
+		},
+		"OnHit": {
+			"Statuses": [
+				{
+					"Status": "Stunned",
+					"Duration": 1.2
+				}
+			]
+		},
+		"Id": "Whirlpool",
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"HighTide": {
+		"DisplayName": "High Tide",
+		"Description": "After a 0.5s cast (standing still), bring the tide down around you: enemies within 9 studs take 12 and are knocked back 4 studs, and every ally inside, you included, is cleansed of all debuffs.",
+		"IconText": "◈",
+		"Targeting": "SelfArea",
+		"Cooldown": 30,
+		"CastTime": 0.5,
+		"CastMoveSpeedMultiplier": 0,
+		"Interruptible": false,
+		"Damage": 12,
+		"Color": [
+			110,
+			210,
+			255
+		],
+		"Area": {
+			"Radius": 9
+		},
+		"CleanseAllies": true,
+		"OnHit": {
+			"Knockback": {
+				"Distance": 4,
+				"Duration": 0.25
+			}
+		},
+		"Id": "HighTide",
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"Surf": {
+		"DisplayName": "Surf",
+		"Description": "Ride a wave 12 studs toward the cursor, then move 50% faster for 2.5s.",
+		"IconText": "◑",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 10,
+		"Interruptible": false,
+		"Color": [
+			120,
+			215,
+			255
+		],
+		"Dash": {
+			"Distance": 12,
+			"Startup": 0.05,
+			"Duration": 0.3,
+			"Recovery": 0.05,
+			"Invulnerable": false,
+			"Haste": {
+				"Duration": 2.5,
+				"Multiplier": 1.5
+			}
+		},
+		"Id": "Surf",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
+	},
+	"GildedRend": {
+		"DisplayName": "Gilded Rend",
+		"Description": "Cleave everything in front of you for 9 damage. One swing every 0.5s.",
+		"IconText": "▲",
+		"Targeting": "Cone",
+		"Cooldown": 0.5,
+		"Damage": 9,
+		"DamageType": "Physical",
+		"Color": [
+			255,
+			218,
+			98
+		],
+		"Cone": {
+			"Range": 6.62,
+			"Angle": 144
+		},
+		"Id": "GildedRend",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"AlchemistsGamble": {
+		"DisplayName": "Alchemist's Gamble",
+		"Description": "Press to start shuffling potions over your head (a new one every 0.5s; you move 20% slower), press again to lob the lit one at the target point. Red explodes for 16 damage and sets oil alight. Green bursts into poison gas: 4 damage, then Toxin for 3 a second over 4s. Blue splashes frost: 6 damage and slowed 20% for 3s.",
+		"IconText": "◈",
+		"Targeting": "GroundArea",
+		"Range": 26,
+		"Cooldown": 6,
+		"Color": [
+			255,
+			145,
+			100
+		],
+		"Area": {
+			"Radius": 3.64
+		},
+		"Toggle": {
+			"Interval": 0.5,
+			"Duration": 6,
+			"MoveSpeedMultiplier": 0.8,
+			"Options": 3
+		},
+		"Gamble": {
+			"FlightTime": 0.37,
+			"Explosion": {
+				"Damage": 16,
+				"Ignite": {
+					"Damage": 2,
+					"Ticks": 5
+				}
+			},
+			"Poison": {
+				"Damage": 4,
+				"Poison": {
+					"Damage": 3,
+					"Ticks": 4
+				}
+			},
+			"Slow": {
+				"Damage": 6,
+				"Slowed": 3
+			}
+		},
+		"Id": "AlchemistsGamble",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"CoinRush": {
+		"DisplayName": "Coin Rush",
+		"Description": "Dash along your movement keys (or toward the cursor if you aren't moving), shaking coins loose.",
+		"IconText": "►",
+		"Targeting": "DirectionalDash",
+		"AimWithMovement": true,
+		"Cooldown": 5,
+		"Color": [
+			255,
+			218,
+			98
+		],
+		"Dash": {
+			"Distance": 8.75,
+			"Startup": 0,
+			"Duration": 0.15,
+			"Recovery": 0.05
+		},
+		"Id": "CoinRush",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"MidasHoard": {
+		"DisplayName": "Midas Hoard",
+		"Description": "Turn to solid gold for 2s: you take no damage but can't move or act, and heal 10. Then the gold bursts, dealing 18 damage to enemies within 4 studs and knocking them back.",
+		"IconText": "◘",
+		"Targeting": "SelfBuff",
+		"Cooldown": 15,
+		"Color": [
+			255,
+			218,
+			98
+		],
+		"Statue": {
+			"Duration": 2,
+			"Heal": 10,
+			"HealTicks": 4,
+			"Radius": 4,
+			"Damage": 18,
+			"Knockback": {
+				"Distance": 3,
+				"Duration": 0.25
+			}
+		},
+		"Id": "MidasHoard",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"BlackTithe": {
+		"DisplayName": "Black Tithe",
+		"Description": "Hold to aim, release to lob a glob of oil that splashes into a puddle for 5s. Enemies who touch it are Oiled for 3s and slowed 20%. Fire sets oil alight.",
+		"IconText": "◒",
+		"Targeting": "GroundArea",
+		"Range": 24,
+		"Cooldown": 10,
+		"CastTime": 0.2,
+		"CastMoveSpeedMultiplier": 0.6,
+		"Color": [
+			150,
+			80,
+			196
+		],
+		"Area": {
+			"Radius": 4.4
+		},
+		"AimOnHold": true,
+		"OilPool": {
+			"FlightTime": 0.52,
+			"Duration": 5,
+			"OilDuration": 3,
+			"TickInterval": 0.2
+		},
+		"Id": "BlackTithe",
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"GildedPyre": {
+		"DisplayName": "Gilded Pyre",
+		"Description": "After a 0.4s wind-up, slam a ring of fire out around you, dealing 20 damage within 7.5 studs. Oiled enemies ignite, burning for 2 damage a second over 5s, and oil puddles it reaches go up in flames.",
+		"IconText": "◉",
+		"Targeting": "SelfArea",
+		"Cooldown": 16,
+		"CastTime": 0.4,
+		"CastMoveSpeedMultiplier": 0.3,
+		"Damage": 20,
+		"Color": [
+			255,
+			190,
+			70
+		],
+		"Area": {
+			"Radius": 7.5
+		},
+		"OnHit": {
+			"Ignite": {
+				"Damage": 2,
+				"Ticks": 5
+			}
+		},
+		"Id": "GildedPyre",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"ArcaneBolt": {
+		"DisplayName": "Arcane Bolt",
+		"Description": "Fire a quick bolt of arcane energy.",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 0.5,
+		"CastTime": 0.08,
+		"CastMoveSpeedMultiplier": 0.6,
+		"Damage": 8,
+		"Color": [
+			175,
+			125,
+			255
+		],
+		"Projectile": {
+			"Speed": 85,
+			"Radius": 0.6,
+			"Range": 50,
+			"Pierce": false
+		},
+		"Id": "ArcaneBolt",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"CovetousStaff": {
+		"DisplayName": "Covetous Staff",
+		"Description": "Melee combo: cleave, cleave, then a lunge that pierces the first enemy in its way for 14 damage and stops there. You move 20% slower while attacking. Resets if you pause.",
+		"IconText": "▼",
+		"Targeting": "Cone",
+		"DamageType": "Physical",
+		"Color": [
+			108,
+			196,
+			249
+		],
+		"Cooldown": 0.5,
+		"Damage": 8,
+		"Cone": {
+			"Range": 6,
+			"Angle": 120
+		},
+		"Encumber": {
+			"Multiplier": 0.8,
+			"Duration": 0.5
+		},
+		"Combo": {
+			"Window": 1,
+			"Steps": [
+				{
+					"Cone": {
+						"Range": 6,
+						"Angle": 120
+					},
+					"Damage": 8,
+					"Cooldown": 0.5
+				},
+				{
+					"Cone": {
+						"Range": 6,
+						"Angle": 120
+					},
+					"Damage": 8,
+					"Cooldown": 0.5
+				},
+				{
+					"Targeting": "DirectionalDash",
+					"Damage": 0,
+					"Cooldown": 0.7,
+					"Dash": {
+						"Distance": 7,
+						"Startup": 0,
+						"Duration": 0.13,
+						"Recovery": 0.12,
+						"Collide": {
+							"Damage": 14,
+							"KnockbackDistance": 0.9,
+							"KnockbackDuration": 0.12
+						}
+					}
+				}
+			]
+		},
+		"Id": "CovetousStaff",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"CrystalBarrage": {
+		"DisplayName": "Crystal Barrage",
+		"Description": "Gather crystal for 0.5s, then channel 5 crystal shots along your aim, one every 0.25s, for 5 damage each; you move 50% slower throughout. The third crystal stuck in the same enemy bursts for 30 more.",
+		"IconText": "◆",
+		"Targeting": "DirectionalProjectile",
+		"CastTime": 0.5,
+		"CastMoveSpeedMultiplier": 0.5,
+		"Telegraph": true,
+		"Cooldown": 7,
+		"Damage": 5,
+		"Color": [
+			89,
+			200,
+			255
+		],
+		"Projectile": {
+			"Speed": 39,
+			"Radius": 0.45,
+			"Range": 24,
+			"Pierce": false
+		},
+		"Channel": {
+			"Count": 5,
+			"Interval": 0.25,
+			"MoveSpeedMultiplier": 0.5
+		},
+		"Mark": {
+			"Stacks": 3,
+			"Window": 2.8,
+			"Damage": 30
+		},
+		"Id": "CrystalBarrage",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"Burrow": {
+		"DisplayName": "Burrow",
+		"Description": "Dive underground for up to 2.5s: untouchable, 30% faster, and you can move (even under walls). Press again to burst out early. You stop for 0.35s as you break the surface, then burst out, stunning enemies around you for 0.25s and shielding you for 10 per enemy hit, for 3s.",
+		"IconText": "▽",
+		"Targeting": "SelfBuff",
+		"Cooldown": 9,
+		"Color": [
+			149,
+			144,
+			142
+		],
+		"EndOnRecast": true,
+		"Burrow": {
+			"Duration": 2.5,
+			"MoveSpeedMultiplier": 1.3,
+			"Radius": 4.5,
+			"SurfaceTime": 0.35,
+			"ShieldPerHit": 10,
+			"ShieldDuration": 3
+		},
+		"OnHit": {
+			"Statuses": [
+				{
+					"Status": "Stunned",
+					"Duration": 0.25
+				}
+			]
+		},
+		"Id": "Burrow",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"CrystalBulwark": {
+		"DisplayName": "Crystal Bulwark",
+		"Description": "After 0.25s, raise a wide ring of crystal round yourself for 5s that nothing can walk, dash or shoot through (Burrow passes under it). Press again to drop it early.",
+		"IconText": "◎",
+		"Targeting": "Barrier",
+		"CastTime": 0.25,
+		"Cooldown": 14,
+		"Color": [
+			173,
+			124,
+			249
+		],
+		"EndOnRecast": true,
+		"Barrier": {
+			"Ring": {
+				"Radius": 7.2,
+				"Segments": 44,
+				"Height": 6,
+				"Thickness": 0.8
+			},
+			"Duration": 5
+		},
+		"Id": "CrystalBulwark",
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"AvariceAura": {
+		"DisplayName": "Avarice Aura",
+		"Description": "Surround yourself with an aura for 5s that slows enemies inside it by 20%.",
+		"IconText": "◉",
+		"Targeting": "SelfArea",
+		"Cooldown": 12,
+		"Color": [
+			196,
+			97,
+			231
+		],
+		"Zone": {
+			"Radius": 5.4,
+			"Duration": 5,
+			"TickInterval": 0.25,
+			"Follow": true
+		},
+		"OnHit": {
+			"Statuses": [
+				{
+					"Status": "Slowed",
+					"Duration": 0.4
+				}
+			]
+		},
+		"Id": "AvariceAura",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"Shatterquake": {
+		"DisplayName": "Shatterquake",
+		"Description": "Raise the staff for 1s, rooted in place, then slam it and shatter the ground into crystal spikes in a cone in front of you: 10 damage, and crystal climbs everyone hit. After 2s they are petrified for 1.5s, unless cleansed first.",
+		"IconText": "◢",
+		"Targeting": "Cone",
+		"CastTime": 1,
+		"CastMoveSpeedMultiplier": 0,
+		"Cooldown": 16,
+		"Damage": 10,
+		"Telegraph": true,
+		"Color": [
+			89,
+			200,
+			255
+		],
+		"Cone": {
+			"Range": 14.25,
+			"Angle": 64
+		},
+		"OnHit": {
+			"Crystallize": {
+				"Delay": 2,
+				"Duration": 1.5,
+				"Shell": 20
+			}
+		},
+		"Id": "Shatterquake",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	}
+}

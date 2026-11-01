@@ -1,0 +1,8332 @@
+[
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -44.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -44.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -44.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -44.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -44.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -44.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -44.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -44.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -36.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -36.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -36.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -36.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -36.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -36.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -36.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -36.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   36.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   36.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   36.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   36.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   36.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   36.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   36.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   36.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   44.0,
+   -1.0,
+   147.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   44.0,
+   -1.0,
+   155.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   44.0,
+   -1.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   44.0,
+   -1.0,
+   171.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   44.0,
+   -1.0,
+   179.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   44.0,
+   -1.0,
+   187.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   44.0,
+   -1.0,
+   195.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   44.0,
+   -1.0,
+   203.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallNorth",
+  "class": "Part",
+  "position": [
+   0.0,
+   1.0,
+   142.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   6.0,
+   78.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallNorthBarrier",
+  "class": "Part",
+  "position": [
+   0.0,
+   24.0,
+   142.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   78.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallSouth",
+  "class": "Part",
+  "position": [
+   0.0,
+   1.0,
+   208.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   6.0,
+   78.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallSouthBarrier",
+  "class": "Part",
+  "position": [
+   0.0,
+   24.0,
+   208.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   78.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallWest",
+  "class": "Part",
+  "position": [
+   -49.0,
+   1.0,
+   175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   6.0,
+   46.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallWestBarrier",
+  "class": "Part",
+  "position": [
+   -49.0,
+   24.0,
+   175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   46.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallEast",
+  "class": "Part",
+  "position": [
+   49.0,
+   1.0,
+   175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   6.0,
+   46.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallEastBarrier",
+  "class": "Part",
+  "position": [
+   49.0,
+   24.0,
+   175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   46.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   43.70710754394531,
+   1.0,
+   202.7071075439453
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   -0.7071068286895752,
+   -0.0,
+   1.0000001192092896,
+   -0.0,
+   0.7071068286895752,
+   0.0,
+   0.7071068286895752
+  ],
+  "size": [
+   2.0,
+   6.0,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   43.70710754394531,
+   24.0,
+   202.7071075439453
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   -0.7071068286895752,
+   -0.0,
+   1.0000001192092896,
+   -0.0,
+   0.7071068286895752,
+   0.0,
+   0.7071068286895752
+  ],
+  "size": [
+   2.0,
+   40.0,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   43.70710754394531,
+   1.0,
+   147.2928924560547
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   -0.7071068286895752,
+   0.0,
+   1.0000001192092896,
+   -0.0,
+   0.7071068286895752,
+   -0.0,
+   -0.7071068286895752
+  ],
+  "size": [
+   2.0,
+   6.0,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   43.70710754394531,
+   24.0,
+   147.2928924560547
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   -0.7071068286895752,
+   0.0,
+   1.0000001192092896,
+   -0.0,
+   0.7071068286895752,
+   -0.0,
+   -0.7071068286895752
+  ],
+  "size": [
+   2.0,
+   40.0,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   -43.70710754394531,
+   1.0,
+   202.7071075439453
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   0.7071068286895752,
+   0.0,
+   1.0000001192092896,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   0.7071068286895752
+  ],
+  "size": [
+   2.0,
+   6.0,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   -43.70710754394531,
+   24.0,
+   202.7071075439453
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   0.7071068286895752,
+   0.0,
+   1.0000001192092896,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   0.7071068286895752
+  ],
+  "size": [
+   2.0,
+   40.0,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   -43.70710754394531,
+   1.0,
+   147.2928924560547
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   0.7071068286895752,
+   0.0,
+   1.0000001192092896,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   -0.7071068286895752
+  ],
+  "size": [
+   2.0,
+   6.0,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   -43.70710754394531,
+   24.0,
+   147.2928924560547
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   0.7071068286895752,
+   0.0,
+   1.0000001192092896,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   -0.7071068286895752
+  ],
+  "size": [
+   2.0,
+   40.0,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/CoverWall",
+  "class": "Part",
+  "position": [
+   19.0,
+   2.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   9.0,
+   4.0,
+   2.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/CoverWall",
+  "class": "Part",
+  "position": [
+   35.0,
+   2.0,
+   163.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   9.0,
+   4.0,
+   2.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Collision/Pillar",
+  "class": "Part",
+  "position": [
+   0.0,
+   4.0,
+   163.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   5.0,
+   5.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Practice/Spawns/PracticeSpawn1",
+  "class": "Part",
+  "position": [
+   -4.0,
+   0.03999999910593033,
+   195.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Practice/Spawns/PracticeSpawn2",
+  "class": "Part",
+  "position": [
+   4.0,
+   0.03999999910593033,
+   195.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Practice/Spawns/PracticeSpawn3",
+  "class": "Part",
+  "position": [
+   -4.0,
+   0.03999999910593033,
+   200.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Practice/Spawns/PracticeSpawn4",
+  "class": "Part",
+  "position": [
+   4.0,
+   0.03999999910593033,
+   200.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Practice/Decor/WallNorthTrim",
+  "class": "Part",
+  "position": [
+   0.0,
+   4.099999904632568,
+   142.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   78.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/WallSouthTrim",
+  "class": "Part",
+  "position": [
+   0.0,
+   4.099999904632568,
+   208.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   78.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/WallWestTrim",
+  "class": "Part",
+  "position": [
+   -49.0,
+   4.099999904632568,
+   175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   46.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/WallEastTrim",
+  "class": "Part",
+  "position": [
+   49.0,
+   4.099999904632568,
+   175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   46.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   43.70710754394531,
+   4.099999904632568,
+   202.7071075439453
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   -0.7071068286895752,
+   -0.0,
+   1.0000001192092896,
+   -0.0,
+   0.7071068286895752,
+   0.0,
+   0.7071068286895752
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   43.70710754394531,
+   4.099999904632568,
+   147.2928924560547
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   -0.7071068286895752,
+   0.0,
+   1.0000001192092896,
+   -0.0,
+   0.7071068286895752,
+   -0.0,
+   -0.7071068286895752
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   -43.70710754394531,
+   4.099999904632568,
+   202.7071075439453
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   0.7071068286895752,
+   0.0,
+   1.0000001192092896,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   0.7071068286895752
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   -43.70710754394531,
+   4.099999904632568,
+   147.2928924560547
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   0.7071068286895752,
+   0.0,
+   1.0000001192092896,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   -0.7071068286895752
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   16.142135620117188
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -16.184675216674805,
+   0.029999999329447746,
+   175.3465118408203
+  ],
+  "rotation": [
+   -0.9876883625984192,
+   0.0,
+   0.15643410384655,
+   0.0,
+   1.0,
+   0.0,
+   -0.1564340889453888,
+   0.0,
+   -0.9876884818077087
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -16.73415184020996,
+   0.029999999329447746,
+   177.63525390625
+  ],
+  "rotation": [
+   -0.9510565996170044,
+   0.0,
+   0.3090169131755829,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.3090169131755829,
+   0.0,
+   -0.9510565996170044
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -17.634902954101562,
+   0.029999999329447746,
+   179.8098602294922
+  ],
+  "rotation": [
+   -0.8910064101219177,
+   0.0,
+   0.453990638256073,
+   0.0,
+   1.0,
+   0.0,
+   -0.453990638256073,
+   0.0,
+   -0.8910064101219177
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -18.86474609375,
+   0.029999999329447746,
+   181.8167724609375
+  ],
+  "rotation": [
+   -0.8090171217918396,
+   0.0,
+   0.587785005569458,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.5877849459648132,
+   0.0,
+   -0.8090172410011292
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -20.39339828491211,
+   0.029999999329447746,
+   183.60659790039062
+  ],
+  "rotation": [
+   -0.7071069478988647,
+   0.0,
+   0.7071065902709961,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071065902709961,
+   0.0,
+   -0.7071069478988647
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -22.18321990966797,
+   0.029999999329447746,
+   185.13525390625
+  ],
+  "rotation": [
+   -0.5877854228019714,
+   0.0,
+   0.8090169429779053,
+   0.0,
+   1.0,
+   0.0,
+   -0.8090169429779053,
+   0.0,
+   -0.5877854228019714
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -24.190143585205078,
+   0.029999999329447746,
+   186.36509704589844
+  ],
+  "rotation": [
+   -0.45399048924446106,
+   0.0,
+   0.8910066485404968,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.8910065293312073,
+   0.0,
+   -0.45399054884910583
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -26.36474609375,
+   0.029999999329447746,
+   187.26585388183594
+  ],
+  "rotation": [
+   -0.3090168237686157,
+   0.0,
+   0.9510566592216492,
+   0.0,
+   1.0,
+   0.0,
+   -0.9510565400123596,
+   0.0,
+   -0.3090168535709381
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -28.65348243713379,
+   0.029999999329447746,
+   187.81532287597656
+  ],
+  "rotation": [
+   -0.1564345806837082,
+   0.0,
+   0.9876883625984192,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.9876883625984192,
+   0.0,
+   -0.1564345806837082
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -31.0,
+   0.029999999329447746,
+   188.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   -1.0,
+   0.0,
+   -4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -33.34651565551758,
+   0.029999999329447746,
+   187.81532287597656
+  ],
+  "rotation": [
+   0.15643435716629028,
+   0.0,
+   0.9876883625984192,
+   0.0,
+   1.0,
+   0.0,
+   -0.9876883625984192,
+   0.0,
+   0.15643435716629028
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -35.63525390625,
+   0.029999999329447746,
+   187.26585388183594
+  ],
+  "rotation": [
+   0.30901676416397095,
+   0.0,
+   0.9510566592216492,
+   0.0,
+   1.0,
+   0.0,
+   -0.9510565400123596,
+   0.0,
+   0.30901679396629333
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -37.80985641479492,
+   0.029999999329447746,
+   186.36509704589844
+  ],
+  "rotation": [
+   0.4539904296398163,
+   0.0,
+   0.8910066485404968,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.8910065293312073,
+   0.0,
+   0.45399048924446106
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -39.81678009033203,
+   0.029999999329447746,
+   185.13525390625
+  ],
+  "rotation": [
+   0.5877853035926819,
+   0.0,
+   0.8090169429779053,
+   0.0,
+   1.0,
+   0.0,
+   -0.8090169429779053,
+   0.0,
+   0.5877853035926819
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -41.60660171508789,
+   0.029999999329447746,
+   183.60659790039062
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   0.7071067094802856,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067094802856,
+   0.0,
+   0.7071068286895752
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -43.13525390625,
+   0.029999999329447746,
+   181.8167724609375
+  ],
+  "rotation": [
+   0.8090171217918396,
+   0.0,
+   0.5877851247787476,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.5877850651741028,
+   0.0,
+   0.8090172410011292
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -44.36509704589844,
+   0.029999999329447746,
+   179.8098602294922
+  ],
+  "rotation": [
+   0.8910064101219177,
+   0.0,
+   0.4539906978607178,
+   0.0,
+   1.0,
+   0.0,
+   -0.4539906978607178,
+   0.0,
+   0.8910064101219177
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -45.265846252441406,
+   0.029999999329447746,
+   177.63525390625
+  ],
+  "rotation": [
+   0.9510565996170044,
+   0.0,
+   0.30901700258255005,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.30901700258255005,
+   0.0,
+   0.9510565996170044
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -45.81532287597656,
+   0.029999999329447746,
+   175.3465118408203
+  ],
+  "rotation": [
+   0.9876883625984192,
+   0.0,
+   0.15643420815467834,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.15643419325351715,
+   0.0,
+   0.9876884818077087
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -46.0,
+   0.029999999329447746,
+   173.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -45.81532287597656,
+   0.029999999329447746,
+   170.6534881591797
+  ],
+  "rotation": [
+   0.9876883625984192,
+   0.0,
+   -0.15643411874771118,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.15643410384655,
+   0.0,
+   0.9876884818077087
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -45.265846252441406,
+   0.029999999329447746,
+   168.36474609375
+  ],
+  "rotation": [
+   0.9510565996170044,
+   0.0,
+   -0.3090169429779053,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.3090169429779053,
+   0.0,
+   0.9510565996170044
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -44.36509704589844,
+   0.029999999329447746,
+   166.1901397705078
+  ],
+  "rotation": [
+   0.8910064101219177,
+   0.0,
+   -0.453990638256073,
+   0.0,
+   1.0,
+   0.0,
+   0.453990638256073,
+   0.0,
+   0.8910064101219177
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -43.13525390625,
+   0.029999999329447746,
+   164.1832275390625
+  ],
+  "rotation": [
+   0.8090171217918396,
+   0.0,
+   -0.587785005569458,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.5877849459648132,
+   0.0,
+   0.8090172410011292
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -41.60660171508789,
+   0.029999999329447746,
+   162.39340209960938
+  ],
+  "rotation": [
+   0.7071069478988647,
+   0.0,
+   -0.7071065902709961,
+   0.0,
+   1.0,
+   0.0,
+   0.7071065902709961,
+   0.0,
+   0.7071069478988647
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -39.81678009033203,
+   0.029999999329447746,
+   160.86474609375
+  ],
+  "rotation": [
+   0.5877854228019714,
+   0.0,
+   -0.8090169429779053,
+   0.0,
+   1.0,
+   0.0,
+   0.8090169429779053,
+   0.0,
+   0.5877854228019714
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -37.80985641479492,
+   0.029999999329447746,
+   159.63490295410156
+  ],
+  "rotation": [
+   0.45399048924446106,
+   0.0,
+   -0.8910066485404968,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.8910065293312073,
+   0.0,
+   0.45399054884910583
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -35.63525390625,
+   0.029999999329447746,
+   158.73414611816406
+  ],
+  "rotation": [
+   0.3090168237686157,
+   0.0,
+   -0.9510566592216492,
+   0.0,
+   1.0,
+   0.0,
+   0.9510565400123596,
+   0.0,
+   0.3090168535709381
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -33.34651565551758,
+   0.029999999329447746,
+   158.18467712402344
+  ],
+  "rotation": [
+   0.15643444657325745,
+   0.0,
+   -0.9876883625984192,
+   0.0,
+   1.0,
+   0.0,
+   0.9876883625984192,
+   0.0,
+   0.15643444657325745
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -31.0,
+   0.029999999329447746,
+   158.0
+  ],
+  "rotation": [
+   4.371138828673793e-08,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -28.65348243713379,
+   0.029999999329447746,
+   158.18467712402344
+  ],
+  "rotation": [
+   -0.15643449127674103,
+   0.0,
+   -0.9876883625984192,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.9876883625984192,
+   0.0,
+   -0.15643449127674103
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -26.36474609375,
+   0.029999999329447746,
+   158.73414611816406
+  ],
+  "rotation": [
+   -0.30901676416397095,
+   0.0,
+   -0.9510566592216492,
+   0.0,
+   1.0,
+   0.0,
+   0.9510565400123596,
+   0.0,
+   -0.30901679396629333
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -24.190143585205078,
+   0.029999999329447746,
+   159.63490295410156
+  ],
+  "rotation": [
+   -0.4539904296398163,
+   0.0,
+   -0.8910066485404968,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.8910065293312073,
+   0.0,
+   -0.45399048924446106
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -22.18321990966797,
+   0.029999999329447746,
+   160.86474609375
+  ],
+  "rotation": [
+   -0.5877853035926819,
+   0.0,
+   -0.8090169429779053,
+   0.0,
+   1.0,
+   0.0,
+   0.8090169429779053,
+   0.0,
+   -0.5877853035926819
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -20.39339828491211,
+   0.029999999329447746,
+   162.39340209960938
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   -0.7071067094802856,
+   0.0,
+   1.0,
+   0.0,
+   0.7071067094802856,
+   0.0,
+   -0.7071068286895752
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -18.86474609375,
+   0.029999999329447746,
+   164.1832275390625
+  ],
+  "rotation": [
+   -0.8090171217918396,
+   0.0,
+   -0.5877851247787476,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.5877850651741028,
+   0.0,
+   -0.8090172410011292
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -17.634902954101562,
+   0.029999999329447746,
+   166.1901397705078
+  ],
+  "rotation": [
+   -0.8910064101219177,
+   0.0,
+   -0.4539906978607178,
+   0.0,
+   1.0,
+   0.0,
+   0.4539906978607178,
+   0.0,
+   -0.8910064101219177
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -16.73415184020996,
+   0.029999999329447746,
+   168.36474609375
+  ],
+  "rotation": [
+   -0.9510565996170044,
+   0.0,
+   -0.30901697278022766,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.30901697278022766,
+   0.0,
+   -0.9510565996170044
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -16.184675216674805,
+   0.029999999329447746,
+   170.6534881591797
+  ],
+  "rotation": [
+   -0.9876883625984192,
+   0.0,
+   -0.15643419325351715,
+   0.0,
+   1.0,
+   0.0,
+   0.15643417835235596,
+   0.0,
+   -0.9876884818077087
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/TargetZone",
+  "class": "Part",
+  "position": [
+   -16.0,
+   0.029999999329447746,
+   173.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.4561944007873535
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/FloorText",
+  "class": "Part",
+  "position": [
+   -31.0,
+   0.05999999865889549,
+   153.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08
+  ],
+  "size": [
+   3.5999999046325684,
+   0.05000000074505806,
+   18.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   39.8025016784668,
+   0.029999999329447746,
+   153.25743103027344
+  ],
+  "rotation": [
+   -0.9848076701164246,
+   0.0,
+   0.17364847660064697,
+   0.0,
+   1.0,
+   0.0,
+   -0.17364846169948578,
+   0.0,
+   -0.9848077893257141
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   39.21600341796875,
+   0.029999999329447746,
+   155.44625854492188
+  ],
+  "rotation": [
+   -0.9396926760673523,
+   0.0,
+   0.3420199453830719,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.3420199155807495,
+   0.0,
+   -0.9396927952766418
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   38.258331298828125,
+   0.029999999329447746,
+   157.5
+  ],
+  "rotation": [
+   -0.866025447845459,
+   0.0,
+   0.4999999403953552,
+   0.0,
+   1.0,
+   0.0,
+   -0.4999999403953552,
+   0.0,
+   -0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   36.958580017089844,
+   0.029999999329447746,
+   159.35623168945312
+  ],
+  "rotation": [
+   -0.7660447955131531,
+   0.0,
+   0.6427871584892273,
+   0.0,
+   1.0,
+   0.0,
+   -0.6427871584892273,
+   0.0,
+   -0.7660447955131531
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   35.356239318847656,
+   0.029999999329447746,
+   160.9585723876953
+  ],
+  "rotation": [
+   -0.6427879333496094,
+   0.0,
+   0.7660442590713501,
+   0.0,
+   1.0,
+   0.0,
+   -0.7660442590713501,
+   0.0,
+   -0.6427879333496094
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   33.5,
+   0.029999999329447746,
+   162.25833129882812
+  ],
+  "rotation": [
+   -0.5,
+   0.0,
+   0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   -0.5
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   31.44626235961914,
+   0.029999999329447746,
+   163.21600341796875
+  ],
+  "rotation": [
+   -0.3420202136039734,
+   0.0,
+   0.9396926164627075,
+   0.0,
+   1.0,
+   0.0,
+   -0.9396926164627075,
+   0.0,
+   -0.3420202136039734
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   29.257427215576172,
+   0.029999999329447746,
+   163.80250549316406
+  ],
+  "rotation": [
+   -0.17364823818206787,
+   0.0,
+   0.9848077893257141,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.9848077893257141,
+   0.0,
+   -0.17364823818206787
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   27.0,
+   0.029999999329447746,
+   164.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   -1.0,
+   0.0,
+   -4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   24.742572784423828,
+   0.029999999329447746,
+   163.80250549316406
+  ],
+  "rotation": [
+   0.1736481487751007,
+   0.0,
+   0.9848077893257141,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.9848077893257141,
+   0.0,
+   0.1736481487751007
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   22.55373764038086,
+   0.029999999329447746,
+   163.21600341796875
+  ],
+  "rotation": [
+   0.3420201539993286,
+   0.0,
+   0.9396926164627075,
+   0.0,
+   1.0,
+   0.0,
+   -0.9396926164627075,
+   0.0,
+   0.3420201539993286
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   20.5,
+   0.029999999329447746,
+   162.25833129882812
+  ],
+  "rotation": [
+   0.4999999403953552,
+   0.0,
+   0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   0.4999999403953552
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   18.643760681152344,
+   0.029999999329447746,
+   160.9585723876953
+  ],
+  "rotation": [
+   0.6427878141403198,
+   0.0,
+   0.7660442590713501,
+   0.0,
+   1.0,
+   0.0,
+   -0.7660442590713501,
+   0.0,
+   0.6427878141403198
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   17.04142189025879,
+   0.029999999329447746,
+   159.35623168945312
+  ],
+  "rotation": [
+   0.7660447359085083,
+   0.0,
+   0.6427873373031616,
+   0.0,
+   1.0,
+   0.0,
+   -0.6427873373031616,
+   0.0,
+   0.7660447359085083
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   15.741669654846191,
+   0.029999999329447746,
+   157.5
+  ],
+  "rotation": [
+   0.866025447845459,
+   0.0,
+   0.5000000596046448,
+   0.0,
+   1.0,
+   0.0,
+   -0.5000000596046448,
+   0.0,
+   0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   14.783995628356934,
+   0.029999999329447746,
+   155.44625854492188
+  ],
+  "rotation": [
+   0.9396926760673523,
+   0.0,
+   0.3420199751853943,
+   0.0,
+   1.0,
+   0.0,
+   -0.3420199453830719,
+   0.0,
+   0.9396927952766418
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   14.19749927520752,
+   0.029999999329447746,
+   153.25743103027344
+  ],
+  "rotation": [
+   0.9848076701164246,
+   0.0,
+   0.17364859580993652,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.17364858090877533,
+   0.0,
+   0.9848077893257141
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   14.0,
+   0.029999999329447746,
+   151.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   14.19749927520752,
+   0.029999999329447746,
+   148.74256896972656
+  ],
+  "rotation": [
+   0.9848076701164246,
+   0.0,
+   -0.17364850640296936,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.17364849150180817,
+   0.0,
+   0.9848077893257141
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   14.783995628356934,
+   0.029999999329447746,
+   146.55374145507812
+  ],
+  "rotation": [
+   0.9396926760673523,
+   0.0,
+   -0.3420199155807495,
+   0.0,
+   1.0,
+   0.0,
+   0.3420198857784271,
+   0.0,
+   0.9396927952766418
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   15.741669654846191,
+   0.029999999329447746,
+   144.5
+  ],
+  "rotation": [
+   0.866025447845459,
+   0.0,
+   -0.4999999701976776,
+   0.0,
+   1.0,
+   0.0,
+   0.4999999701976776,
+   0.0,
+   0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   17.04142189025879,
+   0.029999999329447746,
+   142.64376831054688
+  ],
+  "rotation": [
+   0.7660447359085083,
+   0.0,
+   -0.6427872180938721,
+   0.0,
+   1.0,
+   0.0,
+   0.6427872180938721,
+   0.0,
+   0.7660447359085083
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   18.643760681152344,
+   0.029999999329447746,
+   141.0414276123047
+  ],
+  "rotation": [
+   0.6427879333496094,
+   0.0,
+   -0.7660442590713501,
+   0.0,
+   1.0,
+   0.0,
+   0.7660442590713501,
+   0.0,
+   0.6427879333496094
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   20.5,
+   0.029999999329447746,
+   139.74166870117188
+  ],
+  "rotation": [
+   0.5,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   0.866025447845459,
+   0.0,
+   0.5
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   22.55373764038086,
+   0.029999999329447746,
+   138.78399658203125
+  ],
+  "rotation": [
+   0.3420202136039734,
+   0.0,
+   -0.9396926164627075,
+   0.0,
+   1.0,
+   0.0,
+   0.9396926164627075,
+   0.0,
+   0.3420202136039734
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   24.742572784423828,
+   0.029999999329447746,
+   138.19749450683594
+  ],
+  "rotation": [
+   0.17364823818206787,
+   0.0,
+   -0.9848077893257141,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.9848077893257141,
+   0.0,
+   0.17364823818206787
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   27.0,
+   0.029999999329447746,
+   138.0
+  ],
+  "rotation": [
+   4.371138828673793e-08,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   29.257427215576172,
+   0.029999999329447746,
+   138.19749450683594
+  ],
+  "rotation": [
+   -0.1736481487751007,
+   0.0,
+   -0.9848077893257141,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.9848077893257141,
+   0.0,
+   -0.1736481487751007
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   31.44626235961914,
+   0.029999999329447746,
+   138.78399658203125
+  ],
+  "rotation": [
+   -0.3420201539993286,
+   0.0,
+   -0.9396926164627075,
+   0.0,
+   1.0,
+   0.0,
+   0.9396926164627075,
+   0.0,
+   -0.3420201539993286
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   33.5,
+   0.029999999329447746,
+   139.74166870117188
+  ],
+  "rotation": [
+   -0.4999999403953552,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   0.866025447845459,
+   0.0,
+   -0.4999999403953552
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   35.356239318847656,
+   0.029999999329447746,
+   141.0414276123047
+  ],
+  "rotation": [
+   -0.6427878141403198,
+   0.0,
+   -0.7660442590713501,
+   0.0,
+   1.0,
+   0.0,
+   0.7660442590713501,
+   0.0,
+   -0.6427878141403198
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   36.958580017089844,
+   0.029999999329447746,
+   142.64376831054688
+  ],
+  "rotation": [
+   -0.7660447955131531,
+   0.0,
+   -0.6427872776985168,
+   0.0,
+   1.0,
+   0.0,
+   0.6427872776985168,
+   0.0,
+   -0.7660447955131531
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   38.258331298828125,
+   0.029999999329447746,
+   144.5
+  ],
+  "rotation": [
+   -0.866025447845459,
+   0.0,
+   -0.5,
+   0.0,
+   1.0,
+   0.0,
+   0.5,
+   0.0,
+   -0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   39.21600341796875,
+   0.029999999329447746,
+   146.55374145507812
+  ],
+  "rotation": [
+   -0.9396926760673523,
+   0.0,
+   -0.3420200049877167,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.3420199751853943,
+   0.0,
+   -0.9396927952766418
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   39.8025016784668,
+   0.029999999329447746,
+   148.74256896972656
+  ],
+  "rotation": [
+   -0.9848076701164246,
+   0.0,
+   -0.17364856600761414,
+   0.0,
+   1.0,
+   0.0,
+   0.17364855110645294,
+   0.0,
+   -0.9848077893257141
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/ShooterZone",
+  "class": "Part",
+  "position": [
+   40.0,
+   0.029999999329447746,
+   151.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.3689279556274414
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/FloorText",
+  "class": "Part",
+  "position": [
+   27.0,
+   0.05999999865889549,
+   172.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08
+  ],
+  "size": [
+   4.0,
+   0.05000000074505806,
+   20.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   45.788639068603516,
+   0.029999999329447746,
+   195.14599609375
+  ],
+  "rotation": [
+   -0.9807853102684021,
+   0.0,
+   0.19509050250053406,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.19509050250053406,
+   0.0,
+   -0.9807853102684021
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   45.16267395019531,
+   0.029999999329447746,
+   197.2095184326172
+  ],
+  "rotation": [
+   -0.9238795042037964,
+   0.0,
+   0.38268348574638367,
+   0.0,
+   1.0,
+   0.0,
+   -0.38268348574638367,
+   0.0,
+   -0.9238795042037964
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   44.14616394042969,
+   0.029999999329447746,
+   199.11126708984375
+  ],
+  "rotation": [
+   -0.8314698338508606,
+   0.0,
+   0.5555699467658997,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.5555699467658997,
+   0.0,
+   -0.8314698338508606
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   42.778175354003906,
+   0.029999999329447746,
+   200.77816772460938
+  ],
+  "rotation": [
+   -0.7071071863174438,
+   0.0,
+   0.7071064114570618,
+   0.0,
+   1.0,
+   0.0,
+   -0.707106351852417,
+   0.0,
+   -0.7071072459220886
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   41.111270904541016,
+   0.029999999329447746,
+   202.1461639404297
+  ],
+  "rotation": [
+   -0.5555703043937683,
+   0.0,
+   0.8314696550369263,
+   0.0,
+   1.0,
+   0.0,
+   -0.8314696550369263,
+   0.0,
+   -0.5555703043937683
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   39.20951843261719,
+   0.029999999329447746,
+   203.1626739501953
+  ],
+  "rotation": [
+   -0.38268354535102844,
+   0.0,
+   0.9238795042037964,
+   0.0,
+   1.0,
+   0.0,
+   -0.9238795042037964,
+   0.0,
+   -0.38268354535102844
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   37.145992279052734,
+   0.029999999329447746,
+   203.78863525390625
+  ],
+  "rotation": [
+   -0.19509030878543854,
+   0.0,
+   0.9807853102684021,
+   0.0,
+   1.0,
+   0.0,
+   -0.9807853102684021,
+   0.0,
+   -0.19509030878543854
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   35.0,
+   0.029999999329447746,
+   204.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   -1.0,
+   0.0,
+   -4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   32.854007720947266,
+   0.029999999329447746,
+   203.78863525390625
+  ],
+  "rotation": [
+   0.19509021937847137,
+   0.0,
+   0.9807853102684021,
+   0.0,
+   1.0,
+   0.0,
+   -0.9807853102684021,
+   0.0,
+   0.19509021937847137
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   30.790481567382812,
+   0.029999999329447746,
+   203.1626739501953
+  ],
+  "rotation": [
+   0.38268348574638367,
+   0.0,
+   0.9238795042037964,
+   0.0,
+   1.0,
+   0.0,
+   -0.9238795042037964,
+   0.0,
+   0.38268348574638367
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   28.88872718811035,
+   0.029999999329447746,
+   202.1461639404297
+  ],
+  "rotation": [
+   0.5555702447891235,
+   0.0,
+   0.8314696550369263,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.8314695358276367,
+   0.0,
+   0.5555703043937683
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   27.221824645996094,
+   0.029999999329447746,
+   200.77816772460938
+  ],
+  "rotation": [
+   0.7071070671081543,
+   0.0,
+   0.7071065306663513,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071064710617065,
+   0.0,
+   0.7071071267127991
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   25.85383415222168,
+   0.029999999329447746,
+   199.11126708984375
+  ],
+  "rotation": [
+   0.8314698338508606,
+   0.0,
+   0.5555699467658997,
+   0.0,
+   1.0,
+   0.0,
+   -0.5555699467658997,
+   0.0,
+   0.8314698338508606
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   24.837326049804688,
+   0.029999999329447746,
+   197.2095184326172
+  ],
+  "rotation": [
+   0.9238795042037964,
+   0.0,
+   0.38268354535102844,
+   0.0,
+   1.0,
+   0.0,
+   -0.38268354535102844,
+   0.0,
+   0.9238795042037964
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   24.211360931396484,
+   0.029999999329447746,
+   195.14599609375
+  ],
+  "rotation": [
+   0.9807853102684021,
+   0.0,
+   0.19509059190750122,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.19509059190750122,
+   0.0,
+   0.9807853102684021
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   24.0,
+   0.029999999329447746,
+   193.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   24.211360931396484,
+   0.029999999329447746,
+   190.85400390625
+  ],
+  "rotation": [
+   0.9807853102684021,
+   0.0,
+   -0.19509050250053406,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.19509050250053406,
+   0.0,
+   0.9807853102684021
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   24.837326049804688,
+   0.029999999329447746,
+   188.7904815673828
+  ],
+  "rotation": [
+   0.9238795042037964,
+   0.0,
+   -0.38268348574638367,
+   0.0,
+   1.0,
+   0.0,
+   0.38268348574638367,
+   0.0,
+   0.9238795042037964
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   25.85383415222168,
+   0.029999999329447746,
+   186.88873291015625
+  ],
+  "rotation": [
+   0.8314698338508606,
+   0.0,
+   -0.5555698275566101,
+   0.0,
+   1.0,
+   0.0,
+   0.5555698275566101,
+   0.0,
+   0.8314698338508606
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   27.221824645996094,
+   0.029999999329447746,
+   185.22183227539062
+  ],
+  "rotation": [
+   0.7071071863174438,
+   0.0,
+   -0.7071064114570618,
+   0.0,
+   1.0,
+   0.0,
+   0.707106351852417,
+   0.0,
+   0.7071072459220886
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   28.88872718811035,
+   0.029999999329447746,
+   183.8538360595703
+  ],
+  "rotation": [
+   0.5555703639984131,
+   0.0,
+   -0.8314696550369263,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.8314695358276367,
+   0.0,
+   0.5555704236030579
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   30.790481567382812,
+   0.029999999329447746,
+   182.8373260498047
+  ],
+  "rotation": [
+   0.38268354535102844,
+   0.0,
+   -0.9238795042037964,
+   0.0,
+   1.0,
+   0.0,
+   0.9238795042037964,
+   0.0,
+   0.38268354535102844
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   32.854007720947266,
+   0.029999999329447746,
+   182.21136474609375
+  ],
+  "rotation": [
+   0.19509030878543854,
+   0.0,
+   -0.9807853102684021,
+   0.0,
+   1.0,
+   0.0,
+   0.9807853102684021,
+   0.0,
+   0.19509030878543854
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   35.0,
+   0.029999999329447746,
+   182.0
+  ],
+  "rotation": [
+   4.371138828673793e-08,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   37.145992279052734,
+   0.029999999329447746,
+   182.21136474609375
+  ],
+  "rotation": [
+   -0.19509021937847137,
+   0.0,
+   -0.9807853102684021,
+   0.0,
+   1.0,
+   0.0,
+   0.9807853102684021,
+   0.0,
+   -0.19509021937847137
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   39.20951843261719,
+   0.029999999329447746,
+   182.8373260498047
+  ],
+  "rotation": [
+   -0.38268348574638367,
+   0.0,
+   -0.9238795042037964,
+   0.0,
+   1.0,
+   0.0,
+   0.9238795042037964,
+   0.0,
+   -0.38268348574638367
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   41.111270904541016,
+   0.029999999329447746,
+   183.8538360595703
+  ],
+  "rotation": [
+   -0.5555701851844788,
+   0.0,
+   -0.8314696550369263,
+   0.0,
+   1.0,
+   0.0,
+   0.8314696550369263,
+   0.0,
+   -0.5555701851844788
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   42.778175354003906,
+   0.029999999329447746,
+   185.22183227539062
+  ],
+  "rotation": [
+   -0.7071070671081543,
+   0.0,
+   -0.7071065306663513,
+   0.0,
+   1.0,
+   0.0,
+   0.7071064710617065,
+   0.0,
+   -0.7071071267127991
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   44.14616394042969,
+   0.029999999329447746,
+   186.88873291015625
+  ],
+  "rotation": [
+   -0.8314698338508606,
+   0.0,
+   -0.5555700659751892,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.5555700659751892,
+   0.0,
+   -0.8314698338508606
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   45.16267395019531,
+   0.029999999329447746,
+   188.7904815673828
+  ],
+  "rotation": [
+   -0.9238795042037964,
+   0.0,
+   -0.38268354535102844,
+   0.0,
+   1.0,
+   0.0,
+   0.38268354535102844,
+   0.0,
+   -0.9238795042037964
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   45.788639068603516,
+   0.029999999329447746,
+   190.85400390625
+  ],
+  "rotation": [
+   -0.9807853102684021,
+   0.0,
+   -0.19509059190750122,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.19509059190750122,
+   0.0,
+   -0.9807853102684021
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/AllyZone",
+  "class": "Part",
+  "position": [
+   46.0,
+   0.029999999329447746,
+   193.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.259845018386841
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Practice/Decor/FloorText",
+  "class": "Part",
+  "position": [
+   35.0,
+   0.05999999865889549,
+   180.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08
+  ],
+  "size": [
+   3.5999999046325684,
+   0.05000000074505806,
+   18.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ }
+]

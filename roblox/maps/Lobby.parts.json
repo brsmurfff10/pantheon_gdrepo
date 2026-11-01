@@ -1,0 +1,4972 @@
+[
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   -191.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   -183.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   -175.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   -167.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -28.0,
+   -1.0,
+   -159.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   -191.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   -183.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   -175.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   -167.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -20.0,
+   -1.0,
+   -159.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   -191.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   -183.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   -175.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   -167.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -12.0,
+   -1.0,
+   -159.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   -191.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   -183.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   -175.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   -167.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -4.0,
+   -1.0,
+   -159.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   -191.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   -183.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   -175.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   -167.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   4.0,
+   -1.0,
+   -159.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   -191.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   -183.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   -175.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   -167.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   12.0,
+   -1.0,
+   -159.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   -191.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   -183.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   -175.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   -167.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   20.0,
+   -1.0,
+   -159.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   -191.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   -183.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   -175.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   -167.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   46,
+   49,
+   68
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   28.0,
+   -1.0,
+   -159.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   2.0,
+   8.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   53,
+   56,
+   77
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallNorth",
+  "class": "Part",
+  "position": [
+   0.0,
+   1.0,
+   -196.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   6.0,
+   50.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   86,
+   78,
+   118
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallNorthBarrier",
+  "class": "Part",
+  "position": [
+   0.0,
+   24.0,
+   -196.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   50.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallSouth",
+  "class": "Part",
+  "position": [
+   0.0,
+   1.0,
+   -154.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   6.0,
+   50.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   86,
+   78,
+   118
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallSouthBarrier",
+  "class": "Part",
+  "position": [
+   0.0,
+   24.0,
+   -154.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   50.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallWest",
+  "class": "Part",
+  "position": [
+   -33.0,
+   1.0,
+   -175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   6.0,
+   26.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   86,
+   78,
+   118
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallWestBarrier",
+  "class": "Part",
+  "position": [
+   -33.0,
+   24.0,
+   -175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   26.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallEast",
+  "class": "Part",
+  "position": [
+   33.0,
+   1.0,
+   -175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   6.0,
+   26.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   86,
+   78,
+   118
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallEastBarrier",
+  "class": "Part",
+  "position": [
+   33.0,
+   24.0,
+   -175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   26.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   28.707107543945312,
+   1.0,
+   -158.2928924560547
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   -0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   6.0,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   86,
+   78,
+   118
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   28.707107543945312,
+   24.0,
+   -158.2928924560547
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   -0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   40.0,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   28.707107543945312,
+   1.0,
+   -191.7071075439453
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   -0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   6.0,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   86,
+   78,
+   118
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   28.707107543945312,
+   24.0,
+   -191.7071075439453
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   -0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   40.0,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   -28.707107543945312,
+   1.0,
+   -158.2928924560547
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   6.0,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   86,
+   78,
+   118
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   -28.707107543945312,
+   24.0,
+   -158.2928924560547
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   40.0,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   -28.707107543945312,
+   1.0,
+   -191.7071075439453
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   6.0,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   86,
+   78,
+   118
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   -28.707107543945312,
+   24.0,
+   -191.7071075439453
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   40.0,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/RankPlinth",
+  "class": "Part",
+  "position": [
+   -26.0,
+   0.5,
+   -192.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   2.4000000953674316,
+   1.0,
+   2.4000000953674316
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   60,
+   54,
+   86
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/RankPlinth",
+  "class": "Part",
+  "position": [
+   -17.33333396911621,
+   0.5,
+   -192.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   2.4000000953674316,
+   1.0,
+   2.4000000953674316
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   60,
+   54,
+   86
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/RankPlinth",
+  "class": "Part",
+  "position": [
+   -8.666666984558105,
+   0.5,
+   -192.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   2.4000000953674316,
+   1.0,
+   2.4000000953674316
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   60,
+   54,
+   86
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/RankPlinth",
+  "class": "Part",
+  "position": [
+   0.0,
+   0.5,
+   -192.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   2.4000000953674316,
+   1.0,
+   2.4000000953674316
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   60,
+   54,
+   86
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/RankPlinth",
+  "class": "Part",
+  "position": [
+   8.666666984558105,
+   0.5,
+   -192.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   2.4000000953674316,
+   1.0,
+   2.4000000953674316
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   60,
+   54,
+   86
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/RankPlinth",
+  "class": "Part",
+  "position": [
+   17.33333396911621,
+   0.5,
+   -192.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   2.4000000953674316,
+   1.0,
+   2.4000000953674316
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   60,
+   54,
+   86
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Collision/RankPlinth",
+  "class": "Part",
+  "position": [
+   26.0,
+   0.5,
+   -192.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   2.4000000953674316,
+   1.0,
+   2.4000000953674316
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   60,
+   54,
+   86
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Spawns/LobbySpawn1",
+  "class": "Part",
+  "position": [
+   -15.0,
+   0.03999999910593033,
+   -179.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Lobby/Spawns/LobbySpawn2",
+  "class": "Part",
+  "position": [
+   -10.0,
+   0.03999999910593033,
+   -179.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Lobby/Spawns/LobbySpawn3",
+  "class": "Part",
+  "position": [
+   10.0,
+   0.03999999910593033,
+   -179.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Lobby/Spawns/LobbySpawn4",
+  "class": "Part",
+  "position": [
+   15.0,
+   0.03999999910593033,
+   -179.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Lobby/Spawns/LobbySpawn5",
+  "class": "Part",
+  "position": [
+   -15.0,
+   0.03999999910593033,
+   -171.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Lobby/Spawns/LobbySpawn6",
+  "class": "Part",
+  "position": [
+   -10.0,
+   0.03999999910593033,
+   -171.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Lobby/Spawns/LobbySpawn7",
+  "class": "Part",
+  "position": [
+   10.0,
+   0.03999999910593033,
+   -171.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Lobby/Spawns/LobbySpawn8",
+  "class": "Part",
+  "position": [
+   15.0,
+   0.03999999910593033,
+   -171.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   3.0,
+   3.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.6000000238418579,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Lobby/Decor/WallNorthTrim",
+  "class": "Part",
+  "position": [
+   0.0,
+   4.099999904632568,
+   -196.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   50.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/WallSouthTrim",
+  "class": "Part",
+  "position": [
+   0.0,
+   4.099999904632568,
+   -154.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   50.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/WallWestTrim",
+  "class": "Part",
+  "position": [
+   -33.0,
+   4.099999904632568,
+   -175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   26.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/WallEastTrim",
+  "class": "Part",
+  "position": [
+   33.0,
+   4.099999904632568,
+   -175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   26.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   28.707107543945312,
+   4.099999904632568,
+   -158.2928924560547
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   -0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   28.707107543945312,
+   4.099999904632568,
+   -191.7071075439453
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   -0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   -28.707107543945312,
+   4.099999904632568,
+   -158.2928924560547
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   -28.707107543945312,
+   4.099999904632568,
+   -191.7071075439453
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   13.313708305358887
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   8.827067375183105,
+   0.029999999329447746,
+   -173.2441864013672
+  ],
+  "rotation": [
+   -0.9807852506637573,
+   0.0,
+   0.1950903832912445,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.19509035348892212,
+   0.0,
+   -0.9807853698730469
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   8.314915657043457,
+   0.029999999329447746,
+   -171.55584716796875
+  ],
+  "rotation": [
+   -0.9238793849945068,
+   0.0,
+   0.3826836347579956,
+   0.0,
+   1.0,
+   0.0,
+   -0.38268357515335083,
+   0.0,
+   -0.9238795042037964
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   7.483226299285889,
+   0.029999999329447746,
+   -169.99986267089844
+  ],
+  "rotation": [
+   -0.8314692974090576,
+   0.0,
+   0.5555706024169922,
+   0.0,
+   1.0,
+   0.0,
+   -0.5555705428123474,
+   0.0,
+   -0.8314694166183472
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   6.363961219787598,
+   0.029999999329447746,
+   -168.6360321044922
+  ],
+  "rotation": [
+   -0.7071064710617065,
+   0.0,
+   0.7071071267127991,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071071267127991,
+   0.0,
+   -0.7071064710617065
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   5.000132083892822,
+   0.029999999329447746,
+   -167.5167694091797
+  ],
+  "rotation": [
+   -0.5555700659751892,
+   0.0,
+   0.8314698338508606,
+   0.0,
+   1.0,
+   0.0,
+   -0.831469714641571,
+   0.0,
+   -0.555570125579834
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   3.444150924682617,
+   0.029999999329447746,
+   -166.68508911132812
+  ],
+  "rotation": [
+   -0.382683664560318,
+   0.0,
+   0.9238795042037964,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.9238795042037964,
+   0.0,
+   -0.382683664560318
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   1.7558128833770752,
+   0.029999999329447746,
+   -166.1729278564453
+  ],
+  "rotation": [
+   -0.19509026408195496,
+   0.0,
+   0.9807853698730469,
+   0.0,
+   1.0,
+   0.0,
+   -0.9807852506637573,
+   0.0,
+   -0.19509029388427734
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   5.510910704284357e-16,
+   0.029999999329447746,
+   -166.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   -1.0,
+   0.0,
+   -4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -1.7558128833770752,
+   0.029999999329447746,
+   -166.1729278564453
+  ],
+  "rotation": [
+   0.1950901746749878,
+   0.0,
+   0.9807853698730469,
+   0.0,
+   1.0,
+   0.0,
+   -0.9807852506637573,
+   0.0,
+   0.19509020447731018
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -3.444150924682617,
+   0.029999999329447746,
+   -166.68508911132812
+  ],
+  "rotation": [
+   0.3826836049556732,
+   0.0,
+   0.9238795042037964,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.9238795042037964,
+   0.0,
+   0.3826836049556732
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -5.000132083892822,
+   0.029999999329447746,
+   -167.5167694091797
+  ],
+  "rotation": [
+   0.5555699467658997,
+   0.0,
+   0.8314698338508606,
+   0.0,
+   1.0,
+   0.0,
+   -0.831469714641571,
+   0.0,
+   0.5555700063705444
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -6.363961219787598,
+   0.029999999329447746,
+   -168.6360321044922
+  ],
+  "rotation": [
+   0.707106351852417,
+   0.0,
+   0.7071072459220886,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071072459220886,
+   0.0,
+   0.707106351852417
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -7.483226299285889,
+   0.029999999329447746,
+   -169.99986267089844
+  ],
+  "rotation": [
+   0.8314692974090576,
+   0.0,
+   0.5555707216262817,
+   0.0,
+   1.0,
+   0.0,
+   -0.555570662021637,
+   0.0,
+   0.8314694166183472
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -8.314915657043457,
+   0.029999999329447746,
+   -171.55584716796875
+  ],
+  "rotation": [
+   0.9238793849945068,
+   0.0,
+   0.3826836943626404,
+   0.0,
+   1.0,
+   0.0,
+   -0.3826836347579956,
+   0.0,
+   0.9238795042037964
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -8.827067375183105,
+   0.029999999329447746,
+   -173.2441864013672
+  ],
+  "rotation": [
+   0.9807852506637573,
+   0.0,
+   0.19509047269821167,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.19509044289588928,
+   0.0,
+   0.9807853698730469
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -9.0,
+   0.029999999329447746,
+   -175.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -8.827067375183105,
+   0.029999999329447746,
+   -176.7558135986328
+  ],
+  "rotation": [
+   0.9807852506637573,
+   0.0,
+   -0.1950903832912445,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.19509035348892212,
+   0.0,
+   0.9807853698730469
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -8.314915657043457,
+   0.029999999329447746,
+   -178.44415283203125
+  ],
+  "rotation": [
+   0.9238793849945068,
+   0.0,
+   -0.3826836347579956,
+   0.0,
+   1.0,
+   0.0,
+   0.38268357515335083,
+   0.0,
+   0.9238795042037964
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -7.483226299285889,
+   0.029999999329447746,
+   -180.00013732910156
+  ],
+  "rotation": [
+   0.8314692974090576,
+   0.0,
+   -0.5555706024169922,
+   0.0,
+   1.0,
+   0.0,
+   0.5555705428123474,
+   0.0,
+   0.8314694166183472
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -6.363961219787598,
+   0.029999999329447746,
+   -181.3639678955078
+  ],
+  "rotation": [
+   0.7071064710617065,
+   0.0,
+   -0.7071071267127991,
+   0.0,
+   1.0,
+   0.0,
+   0.7071071267127991,
+   0.0,
+   0.7071064710617065
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -5.000132083892822,
+   0.029999999329447746,
+   -182.4832305908203
+  ],
+  "rotation": [
+   0.5555700659751892,
+   0.0,
+   -0.8314698338508606,
+   0.0,
+   1.0,
+   0.0,
+   0.831469714641571,
+   0.0,
+   0.555570125579834
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -3.444150924682617,
+   0.029999999329447746,
+   -183.31491088867188
+  ],
+  "rotation": [
+   0.382683664560318,
+   0.0,
+   -0.9238795042037964,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.9238795042037964,
+   0.0,
+   0.382683664560318
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -1.7558128833770752,
+   0.029999999329447746,
+   -183.8270721435547
+  ],
+  "rotation": [
+   0.19509026408195496,
+   0.0,
+   -0.9807853698730469,
+   0.0,
+   1.0,
+   0.0,
+   0.9807852506637573,
+   0.0,
+   0.19509029388427734
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   -1.6532732112853072e-15,
+   0.029999999329447746,
+   -184.0
+  ],
+  "rotation": [
+   4.371138828673793e-08,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   1.7558128833770752,
+   0.029999999329447746,
+   -183.8270721435547
+  ],
+  "rotation": [
+   -0.1950901746749878,
+   0.0,
+   -0.9807853698730469,
+   0.0,
+   1.0,
+   0.0,
+   0.9807852506637573,
+   0.0,
+   -0.19509020447731018
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   3.444150924682617,
+   0.029999999329447746,
+   -183.31491088867188
+  ],
+  "rotation": [
+   -0.3826836049556732,
+   0.0,
+   -0.9238795042037964,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.9238795042037964,
+   0.0,
+   -0.3826836049556732
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   5.000132083892822,
+   0.029999999329447746,
+   -182.4832305908203
+  ],
+  "rotation": [
+   -0.5555699467658997,
+   0.0,
+   -0.8314698338508606,
+   0.0,
+   1.0,
+   0.0,
+   0.831469714641571,
+   0.0,
+   -0.5555700063705444
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   6.363961219787598,
+   0.029999999329447746,
+   -181.3639678955078
+  ],
+  "rotation": [
+   -0.707106351852417,
+   0.0,
+   -0.7071072459220886,
+   0.0,
+   1.0,
+   0.0,
+   0.7071072459220886,
+   0.0,
+   -0.707106351852417
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   7.483226299285889,
+   0.029999999329447746,
+   -180.00013732910156
+  ],
+  "rotation": [
+   -0.8314692974090576,
+   0.0,
+   -0.5555707216262817,
+   0.0,
+   1.0,
+   0.0,
+   0.555570662021637,
+   0.0,
+   -0.8314694166183472
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   8.314915657043457,
+   0.029999999329447746,
+   -178.44415283203125
+  ],
+  "rotation": [
+   -0.9238793849945068,
+   0.0,
+   -0.3826836943626404,
+   0.0,
+   1.0,
+   0.0,
+   0.3826836347579956,
+   0.0,
+   -0.9238795042037964
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   8.827067375183105,
+   0.029999999329447746,
+   -176.7558135986328
+  ],
+  "rotation": [
+   -0.9807852506637573,
+   0.0,
+   -0.19509047269821167,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.19509044289588928,
+   0.0,
+   -0.9807853698730469
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblem",
+  "class": "Part",
+  "position": [
+   9.0,
+   0.029999999329447746,
+   -175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.8671458959579468
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   4.829628944396973,
+   0.029999999329447746,
+   -173.70590209960938
+  ],
+  "rotation": [
+   -0.9659257531166077,
+   0.0,
+   0.2588195204734802,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.2588195204734802,
+   0.0,
+   -0.9659257531166077
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   4.330127239227295,
+   0.029999999329447746,
+   -172.5
+  ],
+  "rotation": [
+   -0.866025447845459,
+   0.0,
+   0.4999999701976776,
+   0.0,
+   1.0,
+   0.0,
+   -0.4999999701976776,
+   0.0,
+   -0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   3.535533905029297,
+   0.029999999329447746,
+   -171.46446228027344
+  ],
+  "rotation": [
+   -0.7071064114570618,
+   0.0,
+   0.7071071267127991,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071070671081543,
+   0.0,
+   -0.7071064710617065
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   2.5,
+   0.029999999329447746,
+   -170.6698760986328
+  ],
+  "rotation": [
+   -0.5000002980232239,
+   0.0,
+   0.8660252690315247,
+   0.0,
+   1.0,
+   0.0,
+   -0.8660252690315247,
+   0.0,
+   -0.5000002980232239
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   1.2940952777862549,
+   0.029999999329447746,
+   -170.1703643798828
+  ],
+  "rotation": [
+   -0.25881877541542053,
+   0.0,
+   0.965925931930542,
+   0.0,
+   1.0,
+   0.0,
+   -0.965925931930542,
+   0.0,
+   -0.25881877541542053
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   3.0616169991140216e-16,
+   0.029999999329447746,
+   -170.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   -1.0,
+   0.0,
+   -4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -1.2940952777862549,
+   0.029999999329447746,
+   -170.1703643798828
+  ],
+  "rotation": [
+   0.25881871581077576,
+   0.0,
+   0.965925931930542,
+   0.0,
+   1.0,
+   0.0,
+   -0.965925931930542,
+   0.0,
+   0.25881871581077576
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -2.5,
+   0.029999999329447746,
+   -170.6698760986328
+  ],
+  "rotation": [
+   0.5000001788139343,
+   0.0,
+   0.8660252690315247,
+   0.0,
+   1.0,
+   0.0,
+   -0.8660252690315247,
+   0.0,
+   0.5000001788139343
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -3.535533905029297,
+   0.029999999329447746,
+   -171.46446228027344
+  ],
+  "rotation": [
+   0.7071062922477722,
+   0.0,
+   0.7071072459220886,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071071863174438,
+   0.0,
+   0.707106351852417
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -4.330127239227295,
+   0.029999999329447746,
+   -172.5
+  ],
+  "rotation": [
+   0.866025447845459,
+   0.0,
+   0.5000000596046448,
+   0.0,
+   1.0,
+   0.0,
+   -0.5000000596046448,
+   0.0,
+   0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -4.829628944396973,
+   0.029999999329447746,
+   -173.70590209960938
+  ],
+  "rotation": [
+   0.9659257531166077,
+   0.0,
+   0.258819580078125,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.258819580078125,
+   0.0,
+   0.9659257531166077
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -5.0,
+   0.029999999329447746,
+   -175.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -4.829628944396973,
+   0.029999999329447746,
+   -176.29409790039062
+  ],
+  "rotation": [
+   0.9659257531166077,
+   0.0,
+   -0.2588195204734802,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.2588195204734802,
+   0.0,
+   0.9659257531166077
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -4.330127239227295,
+   0.029999999329447746,
+   -177.5
+  ],
+  "rotation": [
+   0.866025447845459,
+   0.0,
+   -0.4999999701976776,
+   0.0,
+   1.0,
+   0.0,
+   0.4999999701976776,
+   0.0,
+   0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -3.535533905029297,
+   0.029999999329447746,
+   -178.53553771972656
+  ],
+  "rotation": [
+   0.7071064114570618,
+   0.0,
+   -0.7071071267127991,
+   0.0,
+   1.0,
+   0.0,
+   0.7071070671081543,
+   0.0,
+   0.7071064710617065
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -2.5,
+   0.029999999329447746,
+   -179.3301239013672
+  ],
+  "rotation": [
+   0.5000002980232239,
+   0.0,
+   -0.8660252690315247,
+   0.0,
+   1.0,
+   0.0,
+   0.8660252690315247,
+   0.0,
+   0.5000002980232239
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -1.2940952777862549,
+   0.029999999329447746,
+   -179.8296356201172
+  ],
+  "rotation": [
+   0.25881877541542053,
+   0.0,
+   -0.965925931930542,
+   0.0,
+   1.0,
+   0.0,
+   0.965925931930542,
+   0.0,
+   0.25881877541542053
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   -9.184850467946473e-16,
+   0.029999999329447746,
+   -180.0
+  ],
+  "rotation": [
+   4.371138828673793e-08,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   1.2940952777862549,
+   0.029999999329447746,
+   -179.8296356201172
+  ],
+  "rotation": [
+   -0.25881871581077576,
+   0.0,
+   -0.965925931930542,
+   0.0,
+   1.0,
+   0.0,
+   0.965925931930542,
+   0.0,
+   -0.25881871581077576
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   2.5,
+   0.029999999329447746,
+   -179.3301239013672
+  ],
+  "rotation": [
+   -0.5000001788139343,
+   0.0,
+   -0.8660252690315247,
+   0.0,
+   1.0,
+   0.0,
+   0.8660252690315247,
+   0.0,
+   -0.5000001788139343
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   3.535533905029297,
+   0.029999999329447746,
+   -178.53553771972656
+  ],
+  "rotation": [
+   -0.7071062922477722,
+   0.0,
+   -0.7071072459220886,
+   0.0,
+   1.0,
+   0.0,
+   0.7071071863174438,
+   0.0,
+   -0.707106351852417
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   4.330127239227295,
+   0.029999999329447746,
+   -177.5
+  ],
+  "rotation": [
+   -0.866025447845459,
+   0.0,
+   -0.5000000596046448,
+   0.0,
+   1.0,
+   0.0,
+   0.5000000596046448,
+   0.0,
+   -0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   4.829628944396973,
+   0.029999999329447746,
+   -176.29409790039062
+  ],
+  "rotation": [
+   -0.9659257531166077,
+   0.0,
+   -0.258819580078125,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.258819580078125,
+   0.0,
+   -0.9659257531166077
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/LobbyEmblemInner",
+  "class": "Part",
+  "position": [
+   5.0,
+   0.029999999329447746,
+   -175.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   1.4089969396591187
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/RankObeliskBronze",
+  "class": "Part",
+  "position": [
+   -26.0,
+   2.2249999046325684,
+   -192.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.100000023841858,
+   2.450000047683716,
+   1.100000023841858
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   196,
+   128,
+   76
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/RankObeliskSilver",
+  "class": "Part",
+  "position": [
+   -17.33333396911621,
+   2.450000047683716,
+   -192.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.100000023841858,
+   2.9000000953674316,
+   1.100000023841858
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   196,
+   206,
+   222
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/RankObeliskGold",
+  "class": "Part",
+  "position": [
+   -8.666666984558105,
+   2.674999952316284,
+   -192.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.100000023841858,
+   3.3499999046325684,
+   1.100000023841858
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   245,
+   200,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/RankObeliskPlatinum",
+  "class": "Part",
+  "position": [
+   0.0,
+   2.9000000953674316,
+   -192.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.100000023841858,
+   3.799999952316284,
+   1.100000023841858
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   90,
+   225,
+   205
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/RankObeliskDiamond",
+  "class": "Part",
+  "position": [
+   8.666666984558105,
+   3.125,
+   -192.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.100000023841858,
+   4.25,
+   1.100000023841858
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   115,
+   175,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/RankObeliskMaster",
+  "class": "Part",
+  "position": [
+   17.33333396911621,
+   3.3499999046325684,
+   -192.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.100000023841858,
+   4.699999809265137,
+   1.100000023841858
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   195,
+   115,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Lobby/Decor/RankObeliskGrandmaster",
+  "class": "Part",
+  "position": [
+   26.0,
+   3.575000047683716,
+   -192.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.100000023841858,
+   5.150000095367432,
+   1.100000023841858
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   255,
+   85,
+   95
+  ],
+  "shape": 1
+ }
+]

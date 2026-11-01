@@ -1,0 +1,11237 @@
+[
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -65.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -65.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -65.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -65.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -65.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -65.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -65.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -65.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -65.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -65.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -55.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -55.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -55.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -55.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -55.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -55.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -55.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -55.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -55.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -55.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -45.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -45.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -45.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -45.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -45.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -45.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -45.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -45.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -45.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -45.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -35.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -35.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -35.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -35.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -35.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -35.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -35.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -35.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -35.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -35.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -25.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -25.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -25.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -25.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -25.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -25.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -25.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -25.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -25.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -25.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -15.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -15.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -15.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -15.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -15.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -15.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -15.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -15.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -15.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -15.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -5.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -5.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -5.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -5.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -5.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -5.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -5.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -5.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -5.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   -5.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   5.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   5.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   5.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   5.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   5.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   5.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   5.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   5.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   5.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   5.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   15.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   15.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   15.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   15.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   15.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   15.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   15.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   15.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   15.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   15.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   25.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   25.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   25.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   25.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   25.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   25.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   25.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   25.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   25.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   25.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   35.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   35.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   35.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   35.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   35.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   35.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   35.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   35.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   35.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   35.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   45.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   45.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   45.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   45.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   45.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   45.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   45.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   45.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   45.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   45.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   55.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   55.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   55.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   55.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   55.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   55.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   55.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   55.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   55.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   55.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   65.0,
+   -1.0,
+   -45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   65.0,
+   -1.0,
+   -35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   65.0,
+   -1.0,
+   -25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   65.0,
+   -1.0,
+   -15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   65.0,
+   -1.0,
+   -5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   65.0,
+   -1.0,
+   5.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   65.0,
+   -1.0,
+   15.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   65.0,
+   -1.0,
+   25.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   65.0,
+   -1.0,
+   35.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   66,
+   66,
+   70
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Floor/FloorTile",
+  "class": "Part",
+  "position": [
+   65.0,
+   -1.0,
+   45.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   10.0,
+   2.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   58,
+   58,
+   62
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallNorth",
+  "class": "Part",
+  "position": [
+   0.0,
+   1.5,
+   -51.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   7.0,
+   110.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallNorthBarrier",
+  "class": "Part",
+  "position": [
+   0.0,
+   25.0,
+   -51.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   110.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallSouth",
+  "class": "Part",
+  "position": [
+   0.0,
+   1.5,
+   51.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   7.0,
+   110.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallSouthBarrier",
+  "class": "Part",
+  "position": [
+   0.0,
+   25.0,
+   51.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   110.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallWest",
+  "class": "Part",
+  "position": [
+   -71.0,
+   1.5,
+   0.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   7.0,
+   70.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallWestBarrier",
+  "class": "Part",
+  "position": [
+   -71.0,
+   25.0,
+   0.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   70.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallEast",
+  "class": "Part",
+  "position": [
+   71.0,
+   1.5,
+   0.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   7.0,
+   70.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallEastBarrier",
+  "class": "Part",
+  "position": [
+   71.0,
+   25.0,
+   0.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   2.0,
+   40.0,
+   70.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   62.70710754394531,
+   1.5,
+   42.70710754394531
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   -0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   7.0,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   62.70710754394531,
+   25.0,
+   42.70710754394531
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   -0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   40.0,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   62.70710754394531,
+   1.5,
+   -42.70710754394531
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   -0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   7.0,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   62.70710754394531,
+   25.0,
+   -42.70710754394531
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   -0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   40.0,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   -62.70710754394531,
+   1.5,
+   42.70710754394531
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   7.0,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   -62.70710754394531,
+   25.0,
+   42.70710754394531
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   40.0,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallCorner",
+  "class": "Part",
+  "position": [
+   -62.70710754394531,
+   1.5,
+   -42.70710754394531
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   7.0,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/WallCornerBarrier",
+  "class": "Part",
+  "position": [
+   -62.70710754394531,
+   25.0,
+   -42.70710754394531
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   2.0,
+   40.0,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 1.0,
+  "material": 256,
+  "color": [
+   163,
+   162,
+   165
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/Pillar",
+  "class": "Part",
+  "position": [
+   28.0,
+   4.0,
+   21.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   6.0,
+   6.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Collision/Pillar",
+  "class": "Part",
+  "position": [
+   -28.0,
+   4.0,
+   21.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   6.0,
+   6.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Collision/Pillar",
+  "class": "Part",
+  "position": [
+   28.0,
+   4.0,
+   -21.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   6.0,
+   6.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Collision/Pillar",
+  "class": "Part",
+  "position": [
+   -28.0,
+   4.0,
+   -21.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   8.0,
+   6.0,
+   6.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Collision/OuterPillar",
+  "class": "Part",
+  "position": [
+   43.0,
+   3.0,
+   31.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   6.0,
+   4.400000095367432,
+   4.400000095367432
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Collision/OuterPillar",
+  "class": "Part",
+  "position": [
+   -43.0,
+   3.0,
+   31.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   6.0,
+   4.400000095367432,
+   4.400000095367432
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Collision/OuterPillar",
+  "class": "Part",
+  "position": [
+   43.0,
+   3.0,
+   -31.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   6.0,
+   4.400000095367432,
+   4.400000095367432
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Collision/OuterPillar",
+  "class": "Part",
+  "position": [
+   -43.0,
+   3.0,
+   -31.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   6.0,
+   4.400000095367432,
+   4.400000095367432
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Collision/FlankCover",
+  "class": "Part",
+  "position": [
+   37.0,
+   2.0,
+   0.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   2.0,
+   4.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/FlankCover",
+  "class": "Part",
+  "position": [
+   -37.0,
+   2.0,
+   0.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   2.0,
+   4.0,
+   10.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/Monolith",
+  "class": "Part",
+  "position": [
+   0.0,
+   4.5,
+   0.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   4.5,
+   9.0,
+   4.5
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 784,
+  "color": [
+   68,
+   68,
+   72
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/CoverWall",
+  "class": "Part",
+  "position": [
+   0.0,
+   2.0,
+   34.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   14.0,
+   4.0,
+   2.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Collision/CoverWall",
+  "class": "Part",
+  "position": [
+   0.0,
+   2.0,
+   -34.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   14.0,
+   4.0,
+   2.0
+  ],
+  "anchored": true,
+  "canCollide": true,
+  "transparency": 0.0,
+  "material": 880,
+  "color": [
+   98,
+   98,
+   103
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Spawns/SpawnA1",
+  "class": "Part",
+  "position": [
+   -58.0,
+   0.03999999910593033,
+   -5.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   4.5,
+   4.5
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.44999998807907104,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Spawns/SpawnA2",
+  "class": "Part",
+  "position": [
+   -58.0,
+   0.03999999910593033,
+   5.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   4.5,
+   4.5
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.44999998807907104,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Spawns/SpawnA3",
+  "class": "Part",
+  "position": [
+   -58.0,
+   0.03999999910593033,
+   0.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   4.5,
+   4.5
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.44999998807907104,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Spawns/SpawnB1",
+  "class": "Part",
+  "position": [
+   58.0,
+   0.03999999910593033,
+   -5.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   4.5,
+   4.5
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.44999998807907104,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Spawns/SpawnB2",
+  "class": "Part",
+  "position": [
+   58.0,
+   0.03999999910593033,
+   5.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   4.5,
+   4.5
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.44999998807907104,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Spawns/SpawnB3",
+  "class": "Part",
+  "position": [
+   58.0,
+   0.03999999910593033,
+   0.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.10000000149011612,
+   4.5,
+   4.5
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.44999998807907104,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Decor/WallNorthTrim",
+  "class": "Part",
+  "position": [
+   0.0,
+   5.099999904632568,
+   -51.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   110.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/WallSouthTrim",
+  "class": "Part",
+  "position": [
+   0.0,
+   5.099999904632568,
+   51.0
+  ],
+  "rotation": [
+   0.0,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   110.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/WallWestTrim",
+  "class": "Part",
+  "position": [
+   -71.0,
+   5.099999904632568,
+   0.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   70.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/WallEastTrim",
+  "class": "Part",
+  "position": [
+   71.0,
+   5.099999904632568,
+   0.0
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   70.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   62.70710754394531,
+   5.099999904632568,
+   42.70710754394531
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   -0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   62.70710754394531,
+   5.099999904632568,
+   -42.70710754394531
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   0.7071068286895752,
+   -0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   -62.70710754394531,
+   5.099999904632568,
+   42.70710754394531
+  ],
+  "rotation": [
+   0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/WallCornerTrim",
+  "class": "Part",
+  "position": [
+   -62.70710754394531,
+   5.099999904632568,
+   -42.70710754394531
+  ],
+  "rotation": [
+   -0.7071068286895752,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   -0.0,
+   -0.7071068286895752,
+   0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   0.699999988079071,
+   0.20000000298023224,
+   24.627416610717773
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/PillarBase",
+  "class": "Part",
+  "position": [
+   28.0,
+   0.30000001192092896,
+   21.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.6000000238418579,
+   7.199999809265137,
+   7.199999809265137
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   68,
+   68,
+   72
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Decor/PillarCrystal",
+  "class": "Part",
+  "position": [
+   28.0,
+   9.199999809265137,
+   21.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.399999976158142,
+   2.4000000953674316,
+   1.399999976158142
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/PillarBase",
+  "class": "Part",
+  "position": [
+   -28.0,
+   0.30000001192092896,
+   21.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.6000000238418579,
+   7.199999809265137,
+   7.199999809265137
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   68,
+   68,
+   72
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Decor/PillarCrystal",
+  "class": "Part",
+  "position": [
+   -28.0,
+   9.199999809265137,
+   21.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.399999976158142,
+   2.4000000953674316,
+   1.399999976158142
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/PillarBase",
+  "class": "Part",
+  "position": [
+   28.0,
+   0.30000001192092896,
+   -21.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.6000000238418579,
+   7.199999809265137,
+   7.199999809265137
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   68,
+   68,
+   72
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Decor/PillarCrystal",
+  "class": "Part",
+  "position": [
+   28.0,
+   9.199999809265137,
+   -21.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.399999976158142,
+   2.4000000953674316,
+   1.399999976158142
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/PillarBase",
+  "class": "Part",
+  "position": [
+   -28.0,
+   0.30000001192092896,
+   -21.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.6000000238418579,
+   7.199999809265137,
+   7.199999809265137
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   68,
+   68,
+   72
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Decor/PillarCrystal",
+  "class": "Part",
+  "position": [
+   -28.0,
+   9.199999809265137,
+   -21.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.399999976158142,
+   2.4000000953674316,
+   1.399999976158142
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/OuterPillarBase",
+  "class": "Part",
+  "position": [
+   43.0,
+   0.30000001192092896,
+   31.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.6000000238418579,
+   5.599999904632568,
+   5.599999904632568
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   68,
+   68,
+   72
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Decor/OuterPillarCrystal",
+  "class": "Part",
+  "position": [
+   43.0,
+   7.199999809265137,
+   31.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.399999976158142,
+   2.4000000953674316,
+   1.399999976158142
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/OuterPillarBase",
+  "class": "Part",
+  "position": [
+   -43.0,
+   0.30000001192092896,
+   31.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.6000000238418579,
+   5.599999904632568,
+   5.599999904632568
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   68,
+   68,
+   72
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Decor/OuterPillarCrystal",
+  "class": "Part",
+  "position": [
+   -43.0,
+   7.199999809265137,
+   31.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.399999976158142,
+   2.4000000953674316,
+   1.399999976158142
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/OuterPillarBase",
+  "class": "Part",
+  "position": [
+   43.0,
+   0.30000001192092896,
+   -31.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.6000000238418579,
+   5.599999904632568,
+   5.599999904632568
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   68,
+   68,
+   72
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Decor/OuterPillarCrystal",
+  "class": "Part",
+  "position": [
+   43.0,
+   7.199999809265137,
+   -31.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.399999976158142,
+   2.4000000953674316,
+   1.399999976158142
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/OuterPillarBase",
+  "class": "Part",
+  "position": [
+   -43.0,
+   0.30000001192092896,
+   -31.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   -1.0,
+   0.0,
+   1.0,
+   -4.371138828673793e-08,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.6000000238418579,
+   5.599999904632568,
+   5.599999904632568
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 800,
+  "color": [
+   68,
+   68,
+   72
+  ],
+  "shape": 2
+ },
+ {
+  "path": "Arena/Decor/OuterPillarCrystal",
+  "class": "Part",
+  "position": [
+   -43.0,
+   7.199999809265137,
+   -31.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.399999976158142,
+   2.4000000953674316,
+   1.399999976158142
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/MonolithCore",
+  "class": "Part",
+  "position": [
+   0.0,
+   10.800000190734863,
+   0.0
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   1.2000000476837158,
+   3.0,
+   1.2000000476837158
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   13.787308692932129,
+   0.029999999329447746,
+   2.431074380874634
+  ],
+  "rotation": [
+   -0.9848077893257141,
+   0.0,
+   0.17364813387393951,
+   0.0,
+   1.0,
+   0.0,
+   -0.17364813387393951,
+   0.0,
+   -0.9848077893257141
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   13.155696868896484,
+   0.029999999329447746,
+   4.7882819175720215
+  ],
+  "rotation": [
+   -0.9396926760673523,
+   0.0,
+   0.3420201241970062,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.3420201241970062,
+   0.0,
+   -0.9396926760673523
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   12.12435531616211,
+   0.029999999329447746,
+   7.0
+  ],
+  "rotation": [
+   -0.866025447845459,
+   0.0,
+   0.4999999701976776,
+   0.0,
+   1.0,
+   0.0,
+   -0.4999999701976776,
+   0.0,
+   -0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   10.724621772766113,
+   0.029999999329447746,
+   8.99902629852295
+  ],
+  "rotation": [
+   -0.7660444378852844,
+   0.0,
+   0.6427875757217407,
+   0.0,
+   1.0,
+   0.0,
+   -0.6427875757217407,
+   0.0,
+   -0.7660444378852844
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   8.99902629852295,
+   0.029999999329447746,
+   10.724621772766113
+  ],
+  "rotation": [
+   -0.6427876949310303,
+   0.0,
+   0.7660444378852844,
+   0.0,
+   1.0,
+   0.0,
+   -0.7660444378852844,
+   0.0,
+   -0.6427876949310303
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   7.0,
+   0.029999999329447746,
+   12.12435531616211
+  ],
+  "rotation": [
+   -0.5000000596046448,
+   0.0,
+   0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   -0.5000000596046448
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   4.7882819175720215,
+   0.029999999329447746,
+   13.155696868896484
+  ],
+  "rotation": [
+   -0.342020183801651,
+   0.0,
+   0.9396926760673523,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.9396926760673523,
+   0.0,
+   -0.342020183801651
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   2.431074380874634,
+   0.029999999329447746,
+   13.787308692932129
+  ],
+  "rotation": [
+   -0.17364822328090668,
+   0.0,
+   0.9848077893257141,
+   0.0,
+   1.0,
+   0.0,
+   -0.9848077893257141,
+   0.0,
+   -0.17364822328090668
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   8.572527703398379e-16,
+   0.029999999329447746,
+   14.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   -1.0,
+   0.0,
+   -4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -2.431074380874634,
+   0.029999999329447746,
+   13.787308692932129
+  ],
+  "rotation": [
+   0.17364813387393951,
+   0.0,
+   0.9848077893257141,
+   0.0,
+   1.0,
+   0.0,
+   -0.9848077893257141,
+   0.0,
+   0.17364813387393951
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -4.7882819175720215,
+   0.029999999329447746,
+   13.155696868896484
+  ],
+  "rotation": [
+   0.3420201241970062,
+   0.0,
+   0.9396926760673523,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.9396926760673523,
+   0.0,
+   0.3420201241970062
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -7.0,
+   0.029999999329447746,
+   12.12435531616211
+  ],
+  "rotation": [
+   0.4999999701976776,
+   0.0,
+   0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   0.4999999701976776
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -8.99902629852295,
+   0.029999999329447746,
+   10.724621772766113
+  ],
+  "rotation": [
+   0.6427875757217407,
+   0.0,
+   0.7660444378852844,
+   0.0,
+   1.0,
+   0.0,
+   -0.7660444378852844,
+   0.0,
+   0.6427875757217407
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -10.724621772766113,
+   0.029999999329447746,
+   8.99902629852295
+  ],
+  "rotation": [
+   0.7660444378852844,
+   0.0,
+   0.6427876949310303,
+   0.0,
+   1.0,
+   0.0,
+   -0.6427876949310303,
+   0.0,
+   0.7660444378852844
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -12.12435531616211,
+   0.029999999329447746,
+   7.0
+  ],
+  "rotation": [
+   0.866025447845459,
+   0.0,
+   0.5000000596046448,
+   0.0,
+   1.0,
+   0.0,
+   -0.5000000596046448,
+   0.0,
+   0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -13.155696868896484,
+   0.029999999329447746,
+   4.7882819175720215
+  ],
+  "rotation": [
+   0.9396926760673523,
+   0.0,
+   0.342020183801651,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.342020183801651,
+   0.0,
+   0.9396926760673523
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -13.787308692932129,
+   0.029999999329447746,
+   2.431074380874634
+  ],
+  "rotation": [
+   0.9848077893257141,
+   0.0,
+   0.17364822328090668,
+   0.0,
+   1.0,
+   0.0,
+   -0.17364822328090668,
+   0.0,
+   0.9848077893257141
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -14.0,
+   0.029999999329447746,
+   1.7145055406796758e-15
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -13.787308692932129,
+   0.029999999329447746,
+   -2.431074380874634
+  ],
+  "rotation": [
+   0.9848077893257141,
+   0.0,
+   -0.17364813387393951,
+   0.0,
+   1.0,
+   0.0,
+   0.17364813387393951,
+   0.0,
+   0.9848077893257141
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -13.155696868896484,
+   0.029999999329447746,
+   -4.7882819175720215
+  ],
+  "rotation": [
+   0.9396926760673523,
+   0.0,
+   -0.3420201241970062,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.3420201241970062,
+   0.0,
+   0.9396926760673523
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -12.12435531616211,
+   0.029999999329447746,
+   -7.0
+  ],
+  "rotation": [
+   0.866025447845459,
+   0.0,
+   -0.4999999701976776,
+   0.0,
+   1.0,
+   0.0,
+   0.4999999701976776,
+   0.0,
+   0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -10.724621772766113,
+   0.029999999329447746,
+   -8.99902629852295
+  ],
+  "rotation": [
+   0.7660444378852844,
+   0.0,
+   -0.6427875757217407,
+   0.0,
+   1.0,
+   0.0,
+   0.6427875757217407,
+   0.0,
+   0.7660444378852844
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -8.99902629852295,
+   0.029999999329447746,
+   -10.724621772766113
+  ],
+  "rotation": [
+   0.6427876949310303,
+   0.0,
+   -0.7660444378852844,
+   0.0,
+   1.0,
+   0.0,
+   0.7660444378852844,
+   0.0,
+   0.6427876949310303
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -7.0,
+   0.029999999329447746,
+   -12.12435531616211
+  ],
+  "rotation": [
+   0.5000000596046448,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   0.866025447845459,
+   0.0,
+   0.5000000596046448
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -4.7882819175720215,
+   0.029999999329447746,
+   -13.155696868896484
+  ],
+  "rotation": [
+   0.342020183801651,
+   0.0,
+   -0.9396926760673523,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.9396926760673523,
+   0.0,
+   0.342020183801651
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -2.431074380874634,
+   0.029999999329447746,
+   -13.787308692932129
+  ],
+  "rotation": [
+   0.17364822328090668,
+   0.0,
+   -0.9848077893257141,
+   0.0,
+   1.0,
+   0.0,
+   0.9848077893257141,
+   0.0,
+   0.17364822328090668
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   -2.5717582580799545e-15,
+   0.029999999329447746,
+   -14.0
+  ],
+  "rotation": [
+   4.371138828673793e-08,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   2.431074380874634,
+   0.029999999329447746,
+   -13.787308692932129
+  ],
+  "rotation": [
+   -0.17364813387393951,
+   0.0,
+   -0.9848077893257141,
+   0.0,
+   1.0,
+   0.0,
+   0.9848077893257141,
+   0.0,
+   -0.17364813387393951
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   4.7882819175720215,
+   0.029999999329447746,
+   -13.155696868896484
+  ],
+  "rotation": [
+   -0.3420201241970062,
+   0.0,
+   -0.9396926760673523,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.9396926760673523,
+   0.0,
+   -0.3420201241970062
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   7.0,
+   0.029999999329447746,
+   -12.12435531616211
+  ],
+  "rotation": [
+   -0.4999999701976776,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   0.866025447845459,
+   0.0,
+   -0.4999999701976776
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   8.99902629852295,
+   0.029999999329447746,
+   -10.724621772766113
+  ],
+  "rotation": [
+   -0.6427875757217407,
+   0.0,
+   -0.7660444378852844,
+   0.0,
+   1.0,
+   0.0,
+   0.7660444378852844,
+   0.0,
+   -0.6427875757217407
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   10.724621772766113,
+   0.029999999329447746,
+   -8.99902629852295
+  ],
+  "rotation": [
+   -0.7660444378852844,
+   0.0,
+   -0.6427876949310303,
+   0.0,
+   1.0,
+   0.0,
+   0.6427876949310303,
+   0.0,
+   -0.7660444378852844
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   12.12435531616211,
+   0.029999999329447746,
+   -7.0
+  ],
+  "rotation": [
+   -0.866025447845459,
+   0.0,
+   -0.5000000596046448,
+   0.0,
+   1.0,
+   0.0,
+   0.5000000596046448,
+   0.0,
+   -0.866025447845459
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   13.155696868896484,
+   0.029999999329447746,
+   -4.7882819175720215
+  ],
+  "rotation": [
+   -0.9396926760673523,
+   0.0,
+   -0.342020183801651,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.342020183801651,
+   0.0,
+   -0.9396926760673523
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   13.787308692932129,
+   0.029999999329447746,
+   -2.431074380874634
+  ],
+  "rotation": [
+   -0.9848077893257141,
+   0.0,
+   -0.17364822328090668,
+   0.0,
+   1.0,
+   0.0,
+   0.17364822328090668,
+   0.0,
+   -0.9848077893257141
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRing",
+  "class": "Part",
+  "position": [
+   14.0,
+   0.029999999329447746,
+   -3.4290110813593516e-15
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.5434608459472656
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   7.7274065017700195,
+   0.029999999329447746,
+   2.070552349090576
+  ],
+  "rotation": [
+   -0.965925931930542,
+   0.0,
+   0.25881901383399963,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.258819043636322,
+   0.0,
+   -0.9659258127212524
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   6.928203105926514,
+   0.029999999329447746,
+   4.0
+  ],
+  "rotation": [
+   -0.8660253882408142,
+   0.0,
+   0.4999999701976776,
+   0.0,
+   1.0,
+   0.0,
+   -0.4999999701976776,
+   0.0,
+   -0.8660253882408142
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   5.656854152679443,
+   0.029999999329447746,
+   5.656854152679443
+  ],
+  "rotation": [
+   -0.70710688829422,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   -0.70710688829422
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   4.0,
+   0.029999999329447746,
+   6.928203105926514
+  ],
+  "rotation": [
+   -0.5000000596046448,
+   0.0,
+   0.8660253882408142,
+   0.0,
+   1.0,
+   0.0,
+   -0.8660253882408142,
+   0.0,
+   -0.5000000596046448
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   2.070552349090576,
+   0.029999999329447746,
+   7.7274065017700195
+  ],
+  "rotation": [
+   -0.2588191032409668,
+   0.0,
+   0.9659258127212524,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.965925931930542,
+   0.0,
+   -0.2588190734386444
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   4.898587410340671e-16,
+   0.029999999329447746,
+   8.0
+  ],
+  "rotation": [
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   -1.0,
+   0.0,
+   -4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -2.070552349090576,
+   0.029999999329447746,
+   7.7274065017700195
+  ],
+  "rotation": [
+   0.258819043636322,
+   0.0,
+   0.9659258127212524,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.965925931930542,
+   0.0,
+   0.25881901383399963
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -4.0,
+   0.029999999329447746,
+   6.928203105926514
+  ],
+  "rotation": [
+   0.4999999701976776,
+   0.0,
+   0.8660253882408142,
+   0.0,
+   1.0,
+   0.0,
+   -0.8660253882408142,
+   0.0,
+   0.4999999701976776
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -5.656854152679443,
+   0.029999999329447746,
+   5.656854152679443
+  ],
+  "rotation": [
+   0.7071067690849304,
+   0.0,
+   0.70710688829422,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.70710688829422,
+   0.0,
+   0.7071067690849304
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -6.928203105926514,
+   0.029999999329447746,
+   4.0
+  ],
+  "rotation": [
+   0.8660253882408142,
+   0.0,
+   0.5000000596046448,
+   0.0,
+   1.0,
+   0.0,
+   -0.5000000596046448,
+   0.0,
+   0.8660253882408142
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -7.7274065017700195,
+   0.029999999329447746,
+   2.070552349090576
+  ],
+  "rotation": [
+   0.965925931930542,
+   0.0,
+   0.2588190734386444,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.2588191032409668,
+   0.0,
+   0.9659258127212524
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -8.0,
+   0.029999999329447746,
+   9.797174820681343e-16
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -7.7274065017700195,
+   0.029999999329447746,
+   -2.070552349090576
+  ],
+  "rotation": [
+   0.965925931930542,
+   0.0,
+   -0.25881901383399963,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.258819043636322,
+   0.0,
+   0.9659258127212524
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -6.928203105926514,
+   0.029999999329447746,
+   -4.0
+  ],
+  "rotation": [
+   0.8660253882408142,
+   0.0,
+   -0.4999999701976776,
+   0.0,
+   1.0,
+   0.0,
+   0.4999999701976776,
+   0.0,
+   0.8660253882408142
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -5.656854152679443,
+   0.029999999329447746,
+   -5.656854152679443
+  ],
+  "rotation": [
+   0.70710688829422,
+   0.0,
+   -0.7071067690849304,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.7071067690849304,
+   0.0,
+   0.70710688829422
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -4.0,
+   0.029999999329447746,
+   -6.928203105926514
+  ],
+  "rotation": [
+   0.5000000596046448,
+   0.0,
+   -0.8660253882408142,
+   0.0,
+   1.0,
+   0.0,
+   0.8660253882408142,
+   0.0,
+   0.5000000596046448
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -2.070552349090576,
+   0.029999999329447746,
+   -7.7274065017700195
+  ],
+  "rotation": [
+   0.2588191032409668,
+   0.0,
+   -0.9659258127212524,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.965925931930542,
+   0.0,
+   0.2588190734386444
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   -1.469576117223083e-15,
+   0.029999999329447746,
+   -8.0
+  ],
+  "rotation": [
+   4.371138828673793e-08,
+   0.0,
+   -1.0,
+   0.0,
+   1.0,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   2.070552349090576,
+   0.029999999329447746,
+   -7.7274065017700195
+  ],
+  "rotation": [
+   -0.258819043636322,
+   0.0,
+   -0.9659258127212524,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.965925931930542,
+   0.0,
+   -0.25881901383399963
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   4.0,
+   0.029999999329447746,
+   -6.928203105926514
+  ],
+  "rotation": [
+   -0.4999999701976776,
+   0.0,
+   -0.8660253882408142,
+   0.0,
+   1.0,
+   0.0,
+   0.8660253882408142,
+   0.0,
+   -0.4999999701976776
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   5.656854152679443,
+   0.029999999329447746,
+   -5.656854152679443
+  ],
+  "rotation": [
+   -0.7071067690849304,
+   0.0,
+   -0.70710688829422,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.70710688829422,
+   0.0,
+   -0.7071067690849304
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   6.928203105926514,
+   0.029999999329447746,
+   -4.0
+  ],
+  "rotation": [
+   -0.8660253882408142,
+   0.0,
+   -0.5000000596046448,
+   0.0,
+   1.0,
+   0.0,
+   0.5000000596046448,
+   0.0,
+   -0.8660253882408142
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   7.7274065017700195,
+   0.029999999329447746,
+   -2.070552349090576
+  ],
+  "rotation": [
+   -0.965925931930542,
+   0.0,
+   -0.2588190734386444,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.2588191032409668,
+   0.0,
+   -0.9659258127212524
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/RuneRingInner",
+  "class": "Part",
+  "position": [
+   8.0,
+   0.029999999329447746,
+   -1.9594349641362686e-15
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   150,
+   110,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -48.21852493286133,
+   0.029999999329447746,
+   2.0791168212890625
+  ],
+  "rotation": [
+   -0.978147566318512,
+   0.0,
+   0.2079116851091385,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.2079116553068161,
+   0.0,
+   -0.9781476855278015
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -48.86454772949219,
+   0.029999999329447746,
+   4.067366600036621
+  ],
+  "rotation": [
+   -0.9135453701019287,
+   0.0,
+   0.4067367613315582,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.40673670172691345,
+   0.0,
+   -0.9135454893112183
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -49.909828186035156,
+   0.029999999329447746,
+   5.877852439880371
+  ],
+  "rotation": [
+   -0.80901700258255,
+   0.0,
+   0.5877851247787476,
+   0.0,
+   1.0,
+   0.0,
+   -0.5877850651741028,
+   0.0,
+   -0.8090171217918396
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -51.308692932128906,
+   0.029999999329447746,
+   7.431448459625244
+  ],
+  "rotation": [
+   -0.6691307425498962,
+   0.0,
+   0.7431448101997375,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.7431448101997375,
+   0.0,
+   -0.6691307425498962
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -53.0,
+   0.029999999329447746,
+   8.66025447845459
+  ],
+  "rotation": [
+   -0.5000000596046448,
+   0.0,
+   0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   -0.5000000596046448
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -54.909828186035156,
+   0.029999999329447746,
+   9.510564804077148
+  ],
+  "rotation": [
+   -0.30901721119880676,
+   0.0,
+   0.9510564804077148,
+   0.0,
+   1.0,
+   0.0,
+   -0.9510564804077148,
+   0.0,
+   -0.30901721119880676
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -56.954715728759766,
+   0.029999999329447746,
+   9.945219039916992
+  ],
+  "rotation": [
+   -0.10452847182750702,
+   0.0,
+   0.9945219159126282,
+   0.0,
+   1.0,
+   0.0,
+   -0.9945219159126282,
+   0.0,
+   -0.10452847182750702
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -59.045284271240234,
+   0.029999999329447746,
+   9.945219039916992
+  ],
+  "rotation": [
+   0.10452838242053986,
+   0.0,
+   0.9945219159126282,
+   0.0,
+   1.0,
+   0.0,
+   -0.9945219159126282,
+   0.0,
+   0.10452838242053986
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -61.090171813964844,
+   0.029999999329447746,
+   9.510564804077148
+  ],
+  "rotation": [
+   0.309017151594162,
+   0.0,
+   0.9510564804077148,
+   0.0,
+   1.0,
+   0.0,
+   -0.9510564804077148,
+   0.0,
+   0.309017151594162
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -63.0,
+   0.029999999329447746,
+   8.66025447845459
+  ],
+  "rotation": [
+   0.4999999701976776,
+   0.0,
+   0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   0.4999999701976776
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -64.6913070678711,
+   0.029999999329447746,
+   7.431448459625244
+  ],
+  "rotation": [
+   0.6691306233406067,
+   0.0,
+   0.7431448101997375,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.7431448101997375,
+   0.0,
+   0.6691306233406067
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -66.09017181396484,
+   0.029999999329447746,
+   5.877852439880371
+  ],
+  "rotation": [
+   0.80901700258255,
+   0.0,
+   0.5877852439880371,
+   0.0,
+   1.0,
+   0.0,
+   -0.5877851843833923,
+   0.0,
+   0.8090171217918396
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -67.13545227050781,
+   0.029999999329447746,
+   4.067366600036621
+  ],
+  "rotation": [
+   0.9135453701019287,
+   0.0,
+   0.406736820936203,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.4067367613315582,
+   0.0,
+   0.9135454893112183
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -67.78147888183594,
+   0.029999999329447746,
+   2.0791168212890625
+  ],
+  "rotation": [
+   0.9781476259231567,
+   0.0,
+   0.2079116702079773,
+   0.0,
+   1.0,
+   0.0,
+   -0.2079116702079773,
+   0.0,
+   0.9781476259231567
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -68.0,
+   0.029999999329447746,
+   1.2246467996456087e-15
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -67.78147888183594,
+   0.029999999329447746,
+   -2.0791168212890625
+  ],
+  "rotation": [
+   0.9781476259231567,
+   0.0,
+   -0.20791158080101013,
+   0.0,
+   1.0,
+   0.0,
+   0.20791158080101013,
+   0.0,
+   0.9781476259231567
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -67.13545227050781,
+   0.029999999329447746,
+   -4.067366600036621
+  ],
+  "rotation": [
+   0.9135453701019287,
+   0.0,
+   -0.4067367613315582,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.40673670172691345,
+   0.0,
+   0.9135454893112183
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -66.09017181396484,
+   0.029999999329447746,
+   -5.877852439880371
+  ],
+  "rotation": [
+   0.80901700258255,
+   0.0,
+   -0.5877851247787476,
+   0.0,
+   1.0,
+   0.0,
+   0.5877850651741028,
+   0.0,
+   0.8090171217918396
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -64.6913070678711,
+   0.029999999329447746,
+   -7.431448459625244
+  ],
+  "rotation": [
+   0.6691307425498962,
+   0.0,
+   -0.7431448101997375,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.7431448101997375,
+   0.0,
+   0.6691307425498962
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -63.0,
+   0.029999999329447746,
+   -8.66025447845459
+  ],
+  "rotation": [
+   0.5000000596046448,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   0.866025447845459,
+   0.0,
+   0.5000000596046448
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -61.090171813964844,
+   0.029999999329447746,
+   -9.510564804077148
+  ],
+  "rotation": [
+   0.30901721119880676,
+   0.0,
+   -0.9510564804077148,
+   0.0,
+   1.0,
+   0.0,
+   0.9510564804077148,
+   0.0,
+   0.30901721119880676
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -59.045284271240234,
+   0.029999999329447746,
+   -9.945219039916992
+  ],
+  "rotation": [
+   0.10452847182750702,
+   0.0,
+   -0.9945219159126282,
+   0.0,
+   1.0,
+   0.0,
+   0.9945219159126282,
+   0.0,
+   0.10452847182750702
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -56.954715728759766,
+   0.029999999329447746,
+   -9.945219039916992
+  ],
+  "rotation": [
+   -0.10452838242053986,
+   0.0,
+   -0.9945219159126282,
+   0.0,
+   1.0,
+   0.0,
+   0.9945219159126282,
+   0.0,
+   -0.10452838242053986
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -54.909828186035156,
+   0.029999999329447746,
+   -9.510564804077148
+  ],
+  "rotation": [
+   -0.309017151594162,
+   0.0,
+   -0.9510564804077148,
+   0.0,
+   1.0,
+   0.0,
+   0.9510564804077148,
+   0.0,
+   -0.309017151594162
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -53.0,
+   0.029999999329447746,
+   -8.66025447845459
+  ],
+  "rotation": [
+   -0.4999999701976776,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   0.866025447845459,
+   0.0,
+   -0.4999999701976776
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -51.308692932128906,
+   0.029999999329447746,
+   -7.431448459625244
+  ],
+  "rotation": [
+   -0.6691306233406067,
+   0.0,
+   -0.7431448101997375,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.7431448101997375,
+   0.0,
+   -0.6691306233406067
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -49.909828186035156,
+   0.029999999329447746,
+   -5.877852439880371
+  ],
+  "rotation": [
+   -0.80901700258255,
+   0.0,
+   -0.5877852439880371,
+   0.0,
+   1.0,
+   0.0,
+   0.5877851843833923,
+   0.0,
+   -0.8090171217918396
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -48.86454772949219,
+   0.029999999329447746,
+   -4.067366600036621
+  ],
+  "rotation": [
+   -0.9135453701019287,
+   0.0,
+   -0.406736820936203,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.4067367613315582,
+   0.0,
+   -0.9135454893112183
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -48.21852493286133,
+   0.029999999329447746,
+   -2.0791168212890625
+  ],
+  "rotation": [
+   -0.978147566318512,
+   0.0,
+   -0.20791177451610565,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.20791174471378326,
+   0.0,
+   -0.9781476855278015
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneA",
+  "class": "Part",
+  "position": [
+   -48.0,
+   0.029999999329447746,
+   -2.4492935992912173e-15
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   70,
+   170,
+   255
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   67.78147888183594,
+   0.029999999329447746,
+   2.0791168212890625
+  ],
+  "rotation": [
+   -0.9781476259231567,
+   0.0,
+   0.20791158080101013,
+   0.0,
+   1.0,
+   0.0,
+   -0.20791158080101013,
+   0.0,
+   -0.9781476259231567
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   67.13545227050781,
+   0.029999999329447746,
+   4.067366600036621
+  ],
+  "rotation": [
+   -0.9135453701019287,
+   0.0,
+   0.4067367613315582,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.40673670172691345,
+   0.0,
+   -0.9135454893112183
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   66.09017181396484,
+   0.029999999329447746,
+   5.877852439880371
+  ],
+  "rotation": [
+   -0.80901700258255,
+   0.0,
+   0.5877851247787476,
+   0.0,
+   1.0,
+   0.0,
+   -0.5877850651741028,
+   0.0,
+   -0.8090171217918396
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   64.6913070678711,
+   0.029999999329447746,
+   7.431448459625244
+  ],
+  "rotation": [
+   -0.6691307425498962,
+   0.0,
+   0.7431448101997375,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.7431448101997375,
+   0.0,
+   -0.6691307425498962
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   63.0,
+   0.029999999329447746,
+   8.66025447845459
+  ],
+  "rotation": [
+   -0.5000000596046448,
+   0.0,
+   0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   -0.5000000596046448
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   61.090171813964844,
+   0.029999999329447746,
+   9.510564804077148
+  ],
+  "rotation": [
+   -0.30901721119880676,
+   0.0,
+   0.9510564804077148,
+   0.0,
+   1.0,
+   0.0,
+   -0.9510564804077148,
+   0.0,
+   -0.30901721119880676
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   59.045284271240234,
+   0.029999999329447746,
+   9.945219039916992
+  ],
+  "rotation": [
+   -0.10452847182750702,
+   0.0,
+   0.9945219159126282,
+   0.0,
+   1.0,
+   0.0,
+   -0.9945219159126282,
+   0.0,
+   -0.10452847182750702
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   56.954715728759766,
+   0.029999999329447746,
+   9.945219039916992
+  ],
+  "rotation": [
+   0.10452838242053986,
+   0.0,
+   0.9945219159126282,
+   0.0,
+   1.0,
+   0.0,
+   -0.9945219159126282,
+   0.0,
+   0.10452838242053986
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   54.909828186035156,
+   0.029999999329447746,
+   9.510564804077148
+  ],
+  "rotation": [
+   0.309017151594162,
+   0.0,
+   0.9510564804077148,
+   0.0,
+   1.0,
+   0.0,
+   -0.9510564804077148,
+   0.0,
+   0.309017151594162
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   53.0,
+   0.029999999329447746,
+   8.66025447845459
+  ],
+  "rotation": [
+   0.4999999701976776,
+   0.0,
+   0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   0.4999999701976776
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   51.308692932128906,
+   0.029999999329447746,
+   7.431448459625244
+  ],
+  "rotation": [
+   0.6691306233406067,
+   0.0,
+   0.7431448101997375,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.7431448101997375,
+   0.0,
+   0.6691306233406067
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   49.909828186035156,
+   0.029999999329447746,
+   5.877852439880371
+  ],
+  "rotation": [
+   0.80901700258255,
+   0.0,
+   0.5877852439880371,
+   0.0,
+   1.0,
+   0.0,
+   -0.5877851843833923,
+   0.0,
+   0.8090171217918396
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   48.86454772949219,
+   0.029999999329447746,
+   4.067366600036621
+  ],
+  "rotation": [
+   0.9135453701019287,
+   0.0,
+   0.406736820936203,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.4067367613315582,
+   0.0,
+   0.9135454893112183
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   48.21852493286133,
+   0.029999999329447746,
+   2.0791168212890625
+  ],
+  "rotation": [
+   0.978147566318512,
+   0.0,
+   0.20791177451610565,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   -0.20791174471378326,
+   0.0,
+   0.9781476855278015
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   48.0,
+   0.029999999329447746,
+   1.2246467996456087e-15
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   48.21852493286133,
+   0.029999999329447746,
+   -2.0791168212890625
+  ],
+  "rotation": [
+   0.978147566318512,
+   0.0,
+   -0.2079116851091385,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.2079116553068161,
+   0.0,
+   0.9781476855278015
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   48.86454772949219,
+   0.029999999329447746,
+   -4.067366600036621
+  ],
+  "rotation": [
+   0.9135453701019287,
+   0.0,
+   -0.4067367613315582,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.40673670172691345,
+   0.0,
+   0.9135454893112183
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   49.909828186035156,
+   0.029999999329447746,
+   -5.877852439880371
+  ],
+  "rotation": [
+   0.80901700258255,
+   0.0,
+   -0.5877851247787476,
+   0.0,
+   1.0,
+   0.0,
+   0.5877850651741028,
+   0.0,
+   0.8090171217918396
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   51.308692932128906,
+   0.029999999329447746,
+   -7.431448459625244
+  ],
+  "rotation": [
+   0.6691307425498962,
+   0.0,
+   -0.7431448101997375,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.7431448101997375,
+   0.0,
+   0.6691307425498962
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   53.0,
+   0.029999999329447746,
+   -8.66025447845459
+  ],
+  "rotation": [
+   0.5000000596046448,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   0.866025447845459,
+   0.0,
+   0.5000000596046448
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   54.909828186035156,
+   0.029999999329447746,
+   -9.510564804077148
+  ],
+  "rotation": [
+   0.30901721119880676,
+   0.0,
+   -0.9510564804077148,
+   0.0,
+   1.0,
+   0.0,
+   0.9510564804077148,
+   0.0,
+   0.30901721119880676
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   56.954715728759766,
+   0.029999999329447746,
+   -9.945219039916992
+  ],
+  "rotation": [
+   0.10452847182750702,
+   0.0,
+   -0.9945219159126282,
+   0.0,
+   1.0,
+   0.0,
+   0.9945219159126282,
+   0.0,
+   0.10452847182750702
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   59.045284271240234,
+   0.029999999329447746,
+   -9.945219039916992
+  ],
+  "rotation": [
+   -0.10452838242053986,
+   0.0,
+   -0.9945219159126282,
+   0.0,
+   1.0,
+   0.0,
+   0.9945219159126282,
+   0.0,
+   -0.10452838242053986
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   61.090171813964844,
+   0.029999999329447746,
+   -9.510564804077148
+  ],
+  "rotation": [
+   -0.309017151594162,
+   0.0,
+   -0.9510564804077148,
+   0.0,
+   1.0,
+   0.0,
+   0.9510564804077148,
+   0.0,
+   -0.309017151594162
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   63.0,
+   0.029999999329447746,
+   -8.66025447845459
+  ],
+  "rotation": [
+   -0.4999999701976776,
+   0.0,
+   -0.866025447845459,
+   0.0,
+   1.0,
+   0.0,
+   0.866025447845459,
+   0.0,
+   -0.4999999701976776
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   64.6913070678711,
+   0.029999999329447746,
+   -7.431448459625244
+  ],
+  "rotation": [
+   -0.6691306233406067,
+   0.0,
+   -0.7431448101997375,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.7431448101997375,
+   0.0,
+   -0.6691306233406067
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   66.09017181396484,
+   0.029999999329447746,
+   -5.877852439880371
+  ],
+  "rotation": [
+   -0.80901700258255,
+   0.0,
+   -0.5877852439880371,
+   0.0,
+   1.0,
+   0.0,
+   0.5877851843833923,
+   0.0,
+   -0.8090171217918396
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   67.13545227050781,
+   0.029999999329447746,
+   -4.067366600036621
+  ],
+  "rotation": [
+   -0.9135453701019287,
+   0.0,
+   -0.406736820936203,
+   0.0,
+   1.0000001192092896,
+   0.0,
+   0.4067367613315582,
+   0.0,
+   -0.9135454893112183
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   67.78147888183594,
+   0.029999999329447746,
+   -2.0791168212890625
+  ],
+  "rotation": [
+   -0.9781476259231567,
+   0.0,
+   -0.2079116702079773,
+   0.0,
+   1.0,
+   0.0,
+   0.2079116702079773,
+   0.0,
+   -0.9781476259231567
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/TeamZoneB",
+  "class": "Part",
+  "position": [
+   68.0,
+   0.029999999329447746,
+   -2.4492935992912173e-15
+  ],
+  "rotation": [
+   -1.0,
+   0.0,
+   -4.371138828673793e-08,
+   0.0,
+   1.0,
+   0.0,
+   4.371138828673793e-08,
+   0.0,
+   -1.0
+  ],
+  "size": [
+   0.3499999940395355,
+   0.05000000074505806,
+   2.194395065307617
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.3499999940395355,
+  "material": 288,
+  "color": [
+   255,
+   140,
+   60
+  ],
+  "shape": 1
+ },
+ {
+  "path": "Arena/Decor/Abyss",
+  "class": "Part",
+  "position": [
+   0.0,
+   -14.0,
+   0.0
+  ],
+  "rotation": [
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "size": [
+   600.0,
+   2.0,
+   600.0
+  ],
+  "anchored": true,
+  "canCollide": false,
+  "transparency": 0.0,
+  "material": 788,
+  "color": [
+   26,
+   26,
+   28
+  ],
+  "shape": 1
+ }
+]

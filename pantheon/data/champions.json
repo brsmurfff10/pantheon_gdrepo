@@ -1,0 +1,317 @@
+{
+	"Vex": {
+		"DisplayName": "Vex",
+		"Role": "Ranged Damage",
+		"MaxHealth": 210,
+		"MoveSpeed": 18,
+		"Appearance": {
+			"Body": [
+				46,
+				38,
+				82
+			],
+			"Trim": [
+				92,
+				66,
+				160
+			],
+			"Accent": [
+				190,
+				150,
+				255
+			],
+			"Monogram": "V"
+		},
+		"Abilities": {
+			"Primary": "VexShard",
+			"Secondary": "PiercingBolt",
+			"Q": "PrismWard",
+			"E": "ArcaneSnare",
+			"R": "AstralBarrage",
+			"Space": "PhaseShift"
+		},
+		"Id": "Vex",
+		"Playable": true
+	},
+	"Bront": {
+		"DisplayName": "Bront",
+		"Role": "Melee Bruiser",
+		"MaxHealth": 265,
+		"MoveSpeed": 17,
+		"Appearance": {
+			"Body": [
+				88,
+				66,
+				48
+			],
+			"Trim": [
+				160,
+				96,
+				44
+			],
+			"Accent": [
+				255,
+				150,
+				60
+			],
+			"Monogram": "B"
+		},
+		"Abilities": {
+			"Primary": "BrontCleaves",
+			"Secondary": "AxeThrow",
+			"Q": "Bulwark",
+			"E": "Charge",
+			"R": "IronRally",
+			"Space": "BrontLeap"
+		},
+		"Id": "Bront",
+		"Playable": true
+	},
+	"Nyx": {
+		"DisplayName": "Nyx",
+		"Role": "Mobile Skirmisher",
+		"MaxHealth": 200,
+		"MoveSpeed": 19.5,
+		"Appearance": {
+			"Body": [
+				26,
+				26,
+				36
+			],
+			"Trim": [
+				52,
+				70,
+				78
+			],
+			"Accent": [
+				120,
+				255,
+				200
+			],
+			"Monogram": "N"
+		},
+		"Abilities": {
+			"Primary": "ShadeCombo",
+			"Secondary": "NyxDagger",
+			"Q": "Fade",
+			"E": "UmbralHook",
+			"R": "Nightfall",
+			"Space": "EvasiveDash"
+		},
+		"Id": "Nyx",
+		"Playable": true
+	},
+	"Liora": {
+		"DisplayName": "Liora",
+		"Role": "Healer",
+		"MaxHealth": 190,
+		"MoveSpeed": 18,
+		"Appearance": {
+			"Body": [
+				40,
+				70,
+				58
+			],
+			"Trim": [
+				205,
+				225,
+				210
+			],
+			"Accent": [
+				130,
+				245,
+				170
+			],
+			"Monogram": "L"
+		},
+		"Abilities": {
+			"Primary": "VenomDart",
+			"Secondary": "MendingFlask",
+			"Q": "PurifyingFlash",
+			"E": "Petrify",
+			"R": "Tumble",
+			"Space": "Sanctuary"
+		},
+		"Id": "Liora",
+		"Playable": true
+	},
+	"Korrin": {
+		"DisplayName": "Korrin",
+		"Role": "Melee Brawler",
+		"MaxHealth": 240,
+		"MoveSpeed": 18,
+		"Appearance": {
+			"Body": [
+				62,
+				38,
+				30
+			],
+			"Trim": [
+				150,
+				62,
+				30
+			],
+			"Accent": [
+				255,
+				140,
+				50
+			],
+			"Monogram": "K"
+		},
+		"Abilities": {
+			"Primary": "KorrinJab",
+			"Secondary": "SearingHaymaker",
+			"Q": "KindlingGuard",
+			"E": "CinderChain",
+			"R": "Eruption",
+			"Space": "BlazeRush"
+		},
+		"Id": "Korrin",
+		"Playable": true
+	},
+	"Thessa": {
+		"DisplayName": "Thessa",
+		"Role": "Ranged Mage",
+		"MaxHealth": 200,
+		"MoveSpeed": 18.5,
+		"Appearance": {
+			"Body": [
+				30,
+				34,
+				62
+			],
+			"Trim": [
+				70,
+				120,
+				200
+			],
+			"Accent": [
+				140,
+				210,
+				255
+			],
+			"Monogram": "T"
+		},
+		"Abilities": {
+			"Primary": "SparkBolt",
+			"Secondary": "ForkedLightning",
+			"Q": "StormWall",
+			"E": "PylonToss",
+			"R": "Thunderhead",
+			"Space": "StaticStep"
+		},
+		"Id": "Thessa",
+		"Playable": true
+	},
+	"Maren": {
+		"DisplayName": "Maren",
+		"Role": "Healer",
+		"MaxHealth": 195,
+		"MoveSpeed": 18,
+		"Appearance": {
+			"Body": [
+				28,
+				52,
+				86
+			],
+			"Trim": [
+				60,
+				140,
+				205
+			],
+			"Accent": [
+				130,
+				225,
+				255
+			],
+			"Monogram": "M"
+		},
+		"Abilities": {
+			"Primary": "TideOrb",
+			"Secondary": "Undertow",
+			"Q": "RiptideBubble",
+			"E": "Whirlpool",
+			"R": "HighTide",
+			"Space": "Surf"
+		},
+		"Id": "Maren",
+		"Playable": true
+	},
+	"Mammon": {
+		"DisplayName": "Mammon",
+		"Role": "Alchemist Brawler",
+		"MaxHealth": 225,
+		"MoveSpeed": 17.5,
+		"Appearance": {
+			"Body": [
+				92,
+				34,
+				40
+			],
+			"Trim": [
+				190,
+				140,
+				40
+			],
+			"Accent": [
+				255,
+				218,
+				98
+			],
+			"Monogram": "$"
+		},
+		"Abilities": {
+			"Primary": "GildedRend",
+			"Secondary": "AlchemistsGamble",
+			"Q": "MidasHoard",
+			"E": "BlackTithe",
+			"R": "GildedPyre",
+			"Space": "CoinRush"
+		},
+		"Id": "Mammon",
+		"Playable": true
+	},
+	"Plutus": {
+		"DisplayName": "Plutus",
+		"Role": "Crystal Warden",
+		"MaxHealth": 235,
+		"MoveSpeed": 17,
+		"Appearance": {
+			"Body": [
+				64,
+				50,
+				88
+			],
+			"Trim": [
+				89,
+				200,
+				255
+			],
+			"Accent": [
+				173,
+				124,
+				249
+			],
+			"Monogram": "◆"
+		},
+		"Abilities": {
+			"Primary": "CovetousStaff",
+			"Secondary": "CrystalBarrage",
+			"Q": "CrystalBulwark",
+			"E": "AvariceAura",
+			"R": "Shatterquake",
+			"Space": "Burrow"
+		},
+		"Id": "Plutus",
+		"Playable": true
+	},
+	"TrainingDummy": {
+		"DisplayName": "Training Dummy",
+		"Role": "Target",
+		"Playable": false,
+		"MaxHealth": 150,
+		"MoveSpeed": 10,
+		"Abilities": {},
+		"Id": "TrainingDummy"
+	}
+}
