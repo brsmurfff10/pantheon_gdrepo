@@ -14,8 +14,9 @@ func _init(owner_server) -> void:
 
 
 ## Pushes `target` along a planar unit `direction` by up to `distance` studs (wall-clamped) over
-## `duration` seconds. A newer push supersedes an older one.
-func push(target, direction: Vector3, distance: float, duration: float, _driver_peer := 0) -> void:
+## `duration` seconds. A newer push supersedes an older one. `source` (the combatant behind a knockback,
+## pull or carry; an int peer id or null credits nobody) is credited with a disable for the scoreboard.
+func push(target, direction: Vector3, distance: float, duration: float, source = null) -> void:
 	if not server.combat.is_alive(target):
 		return
 	var origin: Vector3 = target.global_position
@@ -32,3 +33,5 @@ func push(target, direction: Vector3, distance: float, duration: float, _driver_
 	else:
 		Net.to_owner(target.peer_id, "Forced", [velocity, duration])
 	Net.event("ForcedMovement", {"Target": target.cid, "From": origin, "To": destination, "Duration": duration})
+	if source is Combatant:
+		server.combat.record_disable(source, target, duration)

@@ -22,6 +22,7 @@ var champion_id := ""
 var display_name := ""
 var attrs: Dictionary = {}
 var alive := true # server bookkeeping (CombatService)
+var wounds := false # server: damage lowers MaxHealth (CombatService.register)
 var removed := false # taken out of the game (World.remove_combatant); freed a little later
 
 var simulated := false
@@ -204,6 +205,8 @@ func _build_body(info: Dictionary) -> void:
 	body = Node3D.new()
 	body.name = "Body"
 	add_child(body)
+	if champion.get("Role", "") == "Objective":
+		return # the centre orb: drawn by ArenaEventFx, not as a figure
 	# legs, torso, head, arms: a chunky toy figure about Roblox-sized (5.5 studs tall, root at 3)
 	_part(body, _box(Vector3(1.9, 2.6, 1.0)), Vector3(0, -1.65, 0), body_color.darkened(0.35))
 	_part(body, _box(Vector3(2.0, 2.0, 1.0)), Vector3(0, 0.65, 0), trim_color)
@@ -215,6 +218,31 @@ func _build_body(info: Dictionary) -> void:
 	_glow(crest, accent_color)
 	var nose := _part(body, _box(Vector3(0.5, 0.35, 0.6)), Vector3(0, 2.2, -0.75), accent_color)
 	_glow(nose, accent_color)
+	if champion_id == "Plutus" and PlutusFx.USE_TOON:
+		_toon_body("plutus_model")
+	elif champion_id == "Mammon" and MammonFx.USE_TOON:
+		_toon_body("mammon_model")
+	elif champion_id == "Ostra" and OstraFx.USE_TOON:
+		_toon_body("ostra_model", 3.0) # the kit is at 1 stud = 1/3 m (1.82 -> 5.5 studs)
+
+
+## A Blender-exported body (res://assets/vfx/<id>, played by ToonEffect) in place of the toy figure. The box
+## parts stay in `body`, hidden, so the status looks that walk them (tint, highlight, afterimage) still run;
+## they just don't show on this body. Authored facing +X with its feet at the origin, 2x (2.76 -> 5.5 studs).
+func _toon_body(id: String, scale := 2.0) -> void:
+	for part in body.get_children():
+		if part is MeshInstance3D:
+			part.visible = false
+	var model := ToonEffect.new()
+	model.effect_id = id
+	model.name = "ToonBody"
+	model.looping = true
+	model.free_on_finish = false
+	model.snap_ground = false
+	model.scale = Vector3.ONE * scale
+	model.rotation.y = PI / 2.0 # authored +X onto the body's forward (-Z)
+	model.position = Vector3(0, -Config.ROOT_HEIGHT, 0)
+	body.add_child(model)
 
 
 func _box(size: Vector3) -> Mesh:
@@ -242,8 +270,14 @@ func _part(parent: Node3D, mesh: Mesh, offset: Vector3, color: Color) -> MeshIns
 	return instance
 
 
+## Neon, as the crest is in Roblox: black and non-reflective, lit only by Roblox's Neon response.
 func _glow(instance: MeshInstance3D, color: Color) -> void:
 	var material: StandardMaterial3D = instance.material_override
+	var glow: Array = FxPart.neon_emission(color)
+	material.albedo_color = Color.BLACK
+	material.metallic_specular = 0.0
+	material.roughness = 1.0
+	material.disable_ambient_light = true
 	material.emission_enabled = true
-	material.emission = color
-	material.emission_energy_multiplier = 2.0
+	material.emission = glow[0]
+	material.emission_energy_multiplier = glow[1]

@@ -34,7 +34,7 @@ func _react(c: Combatant, attacker: Combatant, definition: Dictionary, reaction:
 		combat.apply_status(c, attacker, effect.Status, effect.Duration)
 	var knockback = reaction.get("Knockback")
 	if knockback != null and combat.is_alive(attacker) and not server.state.has(attacker, "Invulnerable"):
-		server.forced.push(attacker, to_attacker, knockback.Distance, knockback.Duration)
+		server.forced.push(attacker, to_attacker, knockback.Distance, knockback.Duration, c)
 	var self_shield = reaction.get("SelfShield")
 	if self_shield != null:
 		combat.add_shield(c, self_shield.Amount, self_shield.Duration)

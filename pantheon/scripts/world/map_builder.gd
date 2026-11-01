@@ -12,6 +12,12 @@ const MATERIAL_NEON := 288
 const MATERIAL_GLASS := 1568
 const MATERIAL_FORCEFIELD := 1584
 const SHAPE_CYLINDER := 2
+## Flat see-through floor markings (the rune rings round the centre, the team zones): drawn before every
+## effect and before the storm overlay (-50), so cast previews and ability effects always sit on top of them.
+## Opaque floor decor (the orb dais) is kept flush with the floor (top <= 0.035) under the previews'
+## lowest layer (Effects.FLOOR_LAYER, 0.05 up).
+const FLOOR_MARKING_PRIORITY := -60
+const FLOOR_MARKING_HEIGHT := 0.1 # a Decor part whose top is at most this far above the floor
 
 static var _materials := {}
 
@@ -46,7 +52,9 @@ static func build(parent: Node3D, map_name: String) -> Array:
 		var transparency: float = part.get("transparency", 0.0)
 		var holder: Node3D = groups.get(group, groups.Decor)
 		if transparency < 0.99:
-			holder.add_child(_mesh(part, xform, size, cylinder, transparency))
+			var top := position.y + (size.x if cylinder else size.y) / 2.0
+			var marking := group == "Decor" and transparency > 0.01 and top <= Config.ARENA.FloorY + FLOOR_MARKING_HEIGHT
+			holder.add_child(_mesh(part, xform, size, cylinder, transparency, marking))
 		if part.get("canCollide", true) and (group == "Floor" or group == "Collision"):
 			holder.add_child(_body(xform, size, cylinder, Config.LAYER_FLOOR if group == "Floor" else Config.LAYER_WALL))
 	return spawns
@@ -66,10 +74,10 @@ static func _spawn_marker(marker_name: String, position: Vector3) -> Dictionary:
 	return {"Name": marker_name, "TeamId": team, "Slot": slot, "Position": Vector3(position.x, 0.0, position.z)}
 
 
-static func _material(part: Dictionary, transparency: float) -> StandardMaterial3D:
+static func _material(part: Dictionary, transparency: float, marking := false) -> StandardMaterial3D:
 	var c: Array = part.get("color", [160, 160, 160])
 	var code := int(part.get("material", 256)) if part.get("material") != null else 256
-	var key := "%d,%d,%d,%d,%.2f" % [c[0], c[1], c[2], code, transparency]
+	var key := "%d,%d,%d,%d,%.2f,%s" % [c[0], c[1], c[2], code, transparency, marking]
 	if _materials.has(key):
 		return _materials[key]
 	var material := StandardMaterial3D.new()
@@ -77,18 +85,25 @@ static func _material(part: Dictionary, transparency: float) -> StandardMaterial
 	material.albedo_color = color
 	material.roughness = 0.85
 	if code == MATERIAL_NEON:
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		# Roblox's Neon response (FxPart.neon_emission): black, non-reflective, lit only by HDR emission
+		var glow: Array = FxPart.neon_emission(color)
+		material.albedo_color = Color(0, 0, 0, color.a)
+		material.metallic_specular = 0.0
+		material.roughness = 1.0
+		material.disable_ambient_light = true
 		material.emission_enabled = true
-		material.emission = color
-		material.emission_energy_multiplier = 1.5
+		material.emission = glow[0]
+		material.emission_energy_multiplier = glow[1]
 	if transparency > 0.01 or code == MATERIAL_GLASS or code == MATERIAL_FORCEFIELD:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.albedo_color.a = clampf(1.0 - transparency, 0.05, 1.0) if code != MATERIAL_GLASS else 0.35
+	if marking:
+		material.render_priority = FLOOR_MARKING_PRIORITY
 	_materials[key] = material
 	return material
 
 
-static func _mesh(part: Dictionary, xform: Transform3D, size: Vector3, cylinder: bool, transparency: float) -> MeshInstance3D:
+static func _mesh(part: Dictionary, xform: Transform3D, size: Vector3, cylinder: bool, transparency: float, marking := false) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	if cylinder:
 		var mesh := CylinderMesh.new()
@@ -104,7 +119,7 @@ static func _mesh(part: Dictionary, xform: Transform3D, size: Vector3, cylinder:
 		mesh.size = size
 		instance.mesh = mesh
 		instance.transform = xform
-	instance.material_override = _material(part, transparency)
+	instance.material_override = _material(part, transparency, marking)
 	return instance
 
 

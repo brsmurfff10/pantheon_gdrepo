@@ -22,6 +22,9 @@ extends RefCounted
 ##                            cards racing out over an ember line, torn smoke, a scorch. Ignited: a burning column.
 ## Everything runs on this module's own effect clock (time_scale, advance, hit-stop).
 
+## Draw the kit with the Blender exports (res://assets/vfx/mammon_*, played by ToonEffect: see "the Blender
+## exports" below) and give Mammon his Blender body (Combatant._toon_body). false: the Roblox-mesh port.
+const USE_TOON := true
 const PREFIX := "MamFx_"
 const RING_PREFIX := "LioraFx_"
 
@@ -76,15 +79,25 @@ const OFFSETS := {
 }
 
 # ======================================================================= colour
-# Roblox Neon brightens what it is given steeply, so the Luau ran Neon colours through the inverse of that
-# curve to render as the Blender kit's. Godot's Neon (unshaded) shows its colour as given, so neon() here is
-# the Blender colour itself.
+# Neon brightens what it is given steeply (FxPart.NEON_CURVE, as in Roblox), so Neon colours go through its
+# inverse (at 0.86 of the Blender colour, as for Maren) to render as the Blender kit's.
 static func _rgb(c: Array) -> Color:
 	return Color8(int(c[0]), int(c[1]), int(c[2]))
 
 
+static func _neon_channel(v: float) -> float:
+	v *= 0.86
+	var curve: Array = FxPart.NEON_CURVE
+	for i in range(1, curve.size()):
+		var a: Array = curve[i - 1]
+		var b: Array = curve[i]
+		if v <= b[1]:
+			return a[0] + (b[0] - a[0]) * (v - a[1]) / maxf(b[1] - a[1], 1)
+	return 160.0
+
+
 static func _neon(c: Array) -> Color:
-	return _rgb(c)
+	return Color8(int(round(_neon_channel(c[0]))), int(round(_neon_channel(c[1]))), int(round(_neon_channel(c[2]))))
 
 
 const WHITE := Color(1, 1, 1)
@@ -175,11 +188,16 @@ func init(world: FxWorld) -> void:
 	])
 	var own := FxLib.load_library(PREFIX, OFFSETS.keys().filter(func(n): return n != "Ring"))
 	var ring := FxLib.load_library(RING_PREFIX, ["Ring"])
-	ready = own and ring
+	ready = (own and ring) or USE_TOON
+	if USE_TOON and not PlutusFx.USE_TOON:
+		ToonEffect.prewarm_load() # (PlutusFx loads and warms every exported effect, these included)
 	# The effect clock: timers and pieces advance each frame by the frame time * time_scale.
 	fx.on_frame(func(dt):
 		if time_scale > 0.0:
-			_step(dt * time_scale))
+			_step(dt * time_scale)
+		if USE_TOON:
+			_warm_toon()
+			_step_toon())
 
 
 func _now() -> float:
@@ -560,12 +578,14 @@ func _riding(root: Combatant, offset: Vector3, duration: float, props: Dictionar
 
 
 ## Flame sprites; `size` is their width in studs, `rate` a second; extra props override.
+## (Luau: LightEmission 0.85, Brightness 2. FxEmitter draws >= 0.5 fully additive in HDR, so the pyre's
+## hundreds of overlapping flames summed to a white mass under the glow; blended, each stays a flame.)
 func _fire_props(rate: float, size: float, extra := {}) -> Dictionary:
 	var props := {
 		"Texture": SOFT,
 		"Color": FIRE_COLOR,
-		"LightEmission": 0.85,
-		"Brightness": 2.0,
+		"LightEmission": 0.3,
+		"Brightness": 1.25,
 		"Rate": rate,
 		"Lifetime": FxLib.nr(0.3, 0.55),
 		"Speed": FxLib.nr(2, 5),
@@ -669,6 +689,9 @@ void fragment() { ALBEDO = outline.rgb; ALPHA = outline.a; }
 """
 	var edge := ShaderMaterial.new()
 	edge.shader = _outline_shader
+	# drawn after the fill (else the transparent pass may draw the hull first and the whole body shows
+	# its colour through the faint fill)
+	edge.render_priority = 1
 	var edge_color := color.lerp(WHITE, 0.35)
 	edge.set_shader_parameter("outline", Color(edge_color, 1.0))
 	for copy in ghost.get_children():
@@ -1564,8 +1587,9 @@ func _pyre_cast(root: Combatant, duration: float, radius: float) -> void:
 			var hand: Vector3 = last.T * Vector3(side * 1.3, 1.6 + 0.6 * t, -0.3)
 			var h := _back_out(minf(t * 4, 1)) * (1.0 + 0.2 * sin(age * 34 + side))
 			return [_facing_camera(hand), 1.1 + 0.4 * t, Vector3(1, h, 1)])
-	# the blast's ring filling out on the floor
+	# the blast's ring filling out on the floor: a cast preview, so only for his own team (FxWorld)
 	var ring_part := _mesh("Ring", _neon(K.Flame[1]), 0.55, NEON)
+	ring_part.visible = fx.sees_cast_preview(root)
 	var unit := _ring_unit()
 	var feet := {"P": root.global_position}
 	_run([ring_part], duration, 0.1, func(t: float, _age: float):
@@ -1748,6 +1772,491 @@ func _ignited(data: Dictionary) -> void:
 				_puff(SMOKE, p + UP * 1.5, p + UP * 3.2, 0.7, 0.35, UP * 0.5))
 
 
+# ======================================================================= the Blender exports (USE_TOON)
+# res://assets/vfx/mammon_* (vfx/MammonGodot/README.md), played by ToonEffect. Each export is ONE beat of the
+# Blender kit (myth_gamedev/vfx/mammon_champion_toon), cut out with its own origin: Mammon's feet facing +X for
+# his pieces, the landing spot for the lobbed ones, the enemy for the `_target` pieces; at Myth scale (2x here).
+# The frame numbers below are the clips' (1-based, 30 fps; the sidecars carry the same events). Travelling pieces
+# (the flask, the oil glob) are exported sitting on their origin and carried here along the real lob; held
+# pieces (the puddle, the statuses on enemies) loop between their loop_start/loop_end events while the gameplay
+# lasts, then play out. The kit's status coats wrap a capsule stand-in, so on the blocky bodies they are hidden
+# and the Godot glow (fx.set_glow) stays; the drips, bubbles, foot ice and flames round the body are the kit's.
+
+const TOON_SCALE := 2.0 # the kit's ~2.5-tall Mammon onto the 5.5-stud body
+const REND_TOON_SCALE := 2.2 # the crescent's 3.0 reach onto the cone's 6.62 range
+## Pieces wrapped round the kit's capsule stand-in (0.6 across, 1.8 tall) onto the blocky body (~3.5 x 5.5).
+const BODY_FIT := Vector3(3.2, 2.6, 3.2)
+const BURN_FIT := Vector3(2.6, 2.4, 2.6) # the ignite's ring and puffs would swamp the body at BODY_FIT
+const T_FPS := 30.0
+const T_RUSH_LENGTH := 5.0 # kit units the dash covers (stretched to the real dash)
+const T_GAMBLE_RADIUS := 2.4 # the kit's blast radius (scaled to the real one)
+## Each lob's direction in the kit (degrees from +X toward +Y): the landing pieces turn with the real throw.
+const T_GAMBLE_ANGLE := {"Explosion": 23.2, "Poison": -9.9, "Slow": -36.6}
+const T_GAMBLE_FLIGHT := [1.0, 12.0] # mammon_gamble_throw_*: launch, impact
+const T_GAMBLE_HEIGHT := 4.4 # the lob's rise (the kit's 2.2 at 2x)
+const T_HOARD_BOOM := 73.0 # mammon_hoard: cracks from 65, the shell is gone on 73
+const T_HOARD_BURST_SCALE := 1.4 # the kit's 3.6 shock ring onto the 4-stud burst (plus the hitbox)
+const T_HOARD_TINK_ANGLE := -14.6
+const T_TITHE_FLIGHT := [2.0, 15.0] # mammon_tithe_throw: the glob leaves his hand, lands
+const T_TITHE_RADIUS := 2.2 # the kit's puddle radius
+const T_POOL_FADE := 121.0 # mammon_tithe_pool: the puddle erodes 121-131
+const T_PYRE_LAND := 10.0 # mammon_pyre_cast: the slam
+const T_PYRE_RADIUS := 5.0
+const T_PYRE_WAVE := 10.0 / 30.0 # the ring reaches the edge in 0.33 s (ease out, power 2.2)
+const T_PYRE_HIT_ANGLE := -71.6 # where the kit's clean enemy stood
+const T_PUDDLE_RADIUS := 1.3 # mammon_pyre_puddlefire: the kit's burning puddle
+const T_PUDDLE_OUT := 107.0 # its flames die down 107-116
+const T_PUDDLE_BURN := 0.8 # seconds a lit pool burns before its flames die down
+
+## One clip playing: {Fx: ToonEffect, Hold: frame it freezes on (-1 none), End: frame it is freed on,
+## Ride: Callable(fx) run every frame (or empty), Until: module-clock time it leaves its loop (-1 none)}.
+var _toon_runs: Array = []
+var _toon_pools: Dictionary = {} # pool id -> run
+var _toon_statuses: Dictionary = {} # "cid/key" -> run (Oil, Toxin, Frost, Burning)
+var _toon_statues: Dictionary = {} # cid -> run
+var _toon_casts: Dictionary = {} # cid -> run (the pyre's hand fire)
+var _last_pyre: Dictionary = {"At": -1e9, "Centre": Vector3.ZERO, "Radius": 7.5} # the last ring, for lit puddles
+var _toon_warmed := false
+
+
+## Plays export `id` at `at` (dropped on the floor), its +X turned along `aim`, showing only the pieces `keep`
+## accepts (all if empty). Returns the run.
+func _play(id: String, at: Vector3, aim: Vector3, scale = TOON_SCALE, keep := Callable()) -> Dictionary:
+	var s: Vector3 = scale if scale is Vector3 else Vector3.ONE * float(scale)
+	var e := ToonEffect.spawn_aimed(id, fx, at, aim, Vector3(1, 0, 0), s)
+	if keep.is_valid():
+		e.isolate(keep)
+	var run := {"Fx": e, "Hold": -1.0, "End": 1e9, "Ride": Callable(), "Until": -1.0}
+	_toon_runs.append(run)
+	return run
+
+
+## A keep-filter for ToonEffect.isolate: every piece whose name contains none of `words`.
+static func _without(words: Array) -> Callable:
+	return func(n: String) -> bool:
+		for w in words:
+			if n.contains(w):
+				return false
+		return true
+
+
+## Moves a run on to frame `from` (out of its loop), freed at `end` (null: when the clip ends).
+static func _seek(run, from: float, end = null) -> void:
+	if not (run is Dictionary) or not is_instance_valid(run.Fx):
+		return
+	var e: ToonEffect = run.Fx
+	run.Hold = -1.0
+	run.Until = -1.0
+	e.looping = false
+	if end != null:
+		run.End = end
+	if e.current_frame() < from:
+		e.start_frame = from
+
+
+static func _free_run(run) -> void:
+	if run is Dictionary and is_instance_valid(run.Fx):
+		run.Fx.queue_free()
+
+
+func _step_toon() -> void:
+	for i in range(_toon_runs.size() - 1, -1, -1):
+		var run: Dictionary = _toon_runs[i]
+		var e = run.Fx
+		if not is_instance_valid(e) or e.is_queued_for_deletion():
+			_toon_runs.remove_at(i)
+			continue
+		var f: float = e.current_frame()
+		if run.Hold > 0.0 and f >= run.Hold:
+			e.speed = 0.0
+			e.start_frame = run.Hold
+		if run.Until >= 0.0 and _now() >= run.Until:
+			run.Until = -1.0
+			e.finish()
+		if run.Ride.is_valid():
+			run.Ride.call(e)
+		if f >= run.End:
+			e.queue_free()
+			_toon_runs.remove_at(i)
+
+
+## Once a player's body is in: every export drawn once, tiny, under the floor, so the shaders compile now and
+## the first cast doesn't stall. PlutusFx does it for every export when its own exports are on.
+func _warm_toon() -> void:
+	if _toon_warmed or PlutusFx.USE_TOON or not fx.is_inside_tree():
+		return
+	var me = fx.client.local_body() if fx.client else null
+	if me == null:
+		return
+	_toon_warmed = true
+	ToonEffect.prewarm_render(fx, _ground(me.global_position, -1.5))
+
+
+## His Blender body (Combatant._toon_body), or null.
+static func _toon_body_of(c: Combatant) -> Node3D:
+	if c == null or c.body == null:
+		return null
+	return c.body.get_node_or_null("ToonBody") as Node3D
+
+
+## The kit's Mammon frame on the real one: his Blender body's own transform, else his feet turned to his facing.
+func _body_frame(c: Combatant) -> Transform3D:
+	var model := _toon_body_of(c)
+	if model:
+		return model.global_transform
+	var d := _flat(FxLib.look(c.global_transform))
+	return Transform3D(Basis(UP, atan2(-d.x, -d.z) + PI / 2.0).scaled(Vector3.ONE * TOON_SCALE), _ground(c.global_position))
+
+
+static func _arc(from: Vector3, to: Vector3, height: float, u: float) -> Vector3:
+	return from.lerp(to, u) + UP * 4.0 * height * u * (1.0 - u)
+
+
+## The aim that turns a piece authored `authored_deg` off the kit's +X so that direction lands on `d`.
+static func _aim_from(d: Vector3, authored_deg: float) -> Vector3:
+	return d.rotated(UP, -deg_to_rad(authored_deg))
+
+
+## Seconds until the pyre's ring (ease out, power 2.2, 0.33 s to the edge) reaches `distance` of `radius`.
+static func _wave_delay(distance: float, radius: float) -> float:
+	var u := 1.0 - pow(1.0 - clampf(distance / maxf(radius, 0.1), 0.0, 1.0), 1.0 / 2.2)
+	return u * T_PYRE_WAVE
+
+
+## A looping on-body piece for a status: spawned on the first application, held in its loop while the status
+## lasts (a re-application extends it), then played out.
+func _toon_status(c: Combatant, key: String, id: String, duration: float, hide: Array, scale: Vector3) -> void:
+	var k := "%d/%s" % [c.cid, key]
+	var run = _toon_statuses.get(k)
+	if run != null and is_instance_valid(run.Fx) and run.Fx.looping:
+		run.Until = maxf(run.Until, _now() + duration)
+		return
+	run = _play(id, _ground(c.global_position), _flat(FxLib.look(c.global_transform)), scale, _without(hide))
+	run.Fx.follow = c
+	run.Fx.looping = true
+	run.Until = _now() + duration
+	_toon_statuses[k] = run
+
+
+func _toon_end_status(c: Combatant, key: String) -> void:
+	var k := "%d/%s" % [c.cid, key]
+	var run = _toon_statuses.get(k)
+	_toon_statuses.erase(k)
+	if run != null and is_instance_valid(run.Fx):
+		run.Until = -1.0
+		run.Fx.finish(true)
+
+
+# ----------------------------------------------------------------------- Gilded Rend (LMB)
+
+## The crescent rides him (alternating sides); a coin pop on each enemy hit.
+func _toon_rend(data: Dictionary) -> void:
+	var caster := fx.combatant(data.get("Caster"))
+	if caster == null:
+		return
+	var side: int = -_swing_side.get(caster.cid, -1)
+	_swing_side[caster.cid] = side
+	var d := _flat(data.Direction)
+	var swing := _play("mammon_rend_swing%d" % (0 if side > 0 else 1), _ground(caster.global_position), d, REND_TOON_SCALE)
+	swing.Fx.follow = caster
+	for target in _cids(data.get("Hits")):
+		_play("mammon_rend_target", _ground(target.global_position), d)
+
+
+# ----------------------------------------------------------------------- Coin Rush (SPACE)
+
+## The kit's dash stretched along the real one (oil kick-off, ghosts, streaks, coins, skid stay on the path).
+func _toon_rush(data: Dictionary) -> void:
+	var from := _ground(data.From)
+	var travel := _ground(data.To) - from
+	var stretch := clampf(travel.length() / T_RUSH_LENGTH, 0.6, 3.0)
+	_play("mammon_rush", from, _flat(travel), Vector3(stretch, TOON_SCALE, TOON_SCALE))
+
+
+# ----------------------------------------------------------------------- Alchemist's Gamble (RMB)
+# The picker over his head stays the Godot one (_new_picker): its lit flask follows the server's shuffle clock,
+# which the kit's slowing selector can't.
+
+func _toon_gamble_thrown(data: Dictionary) -> void:
+	var caster := fx.combatant(data.get("Caster"))
+	var pick: String = data.Pick
+	if caster != null:
+		_close_picker(caster, pick)
+	var from: Vector3 = data.From + Vector3(0, 4.6, 0) # out of the picker plate
+	var to := _ground(data.Position, 0.6)
+	var height := T_GAMBLE_HEIGHT + (to - from).length() * 0.06
+	var span: float = T_GAMBLE_FLIGHT[1] - T_GAMBLE_FLIGHT[0]
+	var run := _play("mammon_gamble_throw_" + pick.to_lower(), from, _flat(to - from))
+	run.Fx.speed = span / T_FPS / maxf(float(data.FlightTime), 0.05)
+	run.End = T_GAMBLE_FLIGHT[1] + 1.0
+	run.Ride = func(e: ToonEffect):
+		e.global_position = _arc(from, to, height, clampf((e.current_frame() - T_GAMBLE_FLIGHT[0]) / span, 0.0, 1.0))
+	run.Ride.call(run.Fx)
+
+
+func _toon_gamble_landed(data: Dictionary) -> void:
+	var at := _ground(data.Position)
+	var pick: String = data.Pick
+	var caster := fx.combatant(data.get("Caster"))
+	var d := _flat(at - caster.global_position) if caster != null else Vector3(0, 0, -1)
+	_play("mammon_gamble_" + pick.to_lower(), at, _aim_from(d, T_GAMBLE_ANGLE.get(pick, 0.0)), float(data.Radius) / T_GAMBLE_RADIUS)
+	if pick == "Explosion":
+		_shake(at, 0.35, 0.25)
+	for target in _cids(data.get("Hits")):
+		var td := _flat(target.global_position - at)
+		if pick == "Explosion":
+			_play("mammon_gamble_explosion_target", _ground(target.global_position), td)
+		elif pick == "Poison":
+			_glow(target, "Toxin", Color8(80, 205, 105), 0.4, _rgb(K.PoisonPuff[2]), 4.2)
+			_toon_status(target, "Toxin", "mammon_gamble_poison_target", 4.2, ["Toxin"], BODY_FIT)
+		else:
+			_glow(target, "Frost", Color8(105, 185, 255), 0.4, WHITE, 3.0)
+			_toon_status(target, "Frost", "mammon_gamble_slow_target", 3.0, ["Chill"], BODY_FIT)
+
+
+# ----------------------------------------------------------------------- Midas Hoard (Q)
+
+## The gold shell climbs his body (riding his Blender body), heal rings and coins; it has cracked by the time
+## the burst comes (held there if the burst is late).
+func _toon_statue_started(data: Dictionary) -> void:
+	var caster := fx.combatant(data.get("Caster"))
+	if caster == null:
+		return
+	var cid := caster.cid
+	var duration := maxf(float(data.Duration), 0.1)
+	_free_run(_toon_statues.get(cid))
+	var run := _play("mammon_hoard", _ground(caster.global_position), _flat(FxLib.look(caster.global_transform)))
+	run.Fx.speed = (T_HOARD_BOOM - 2.0) / T_FPS / duration
+	run.Hold = T_HOARD_BOOM - 1.0
+	run.Ride = func(e: ToonEffect):
+		var c := fx.combatant(cid)
+		if _valid(c):
+			e.global_transform = _body_frame(c)
+	run.Ride.call(run.Fx)
+	_toon_statues[cid] = run
+	_later(duration + 0.8, func(): # in case the burst is lost
+		if is_same(_toon_statues.get(cid), run):
+			_toon_statues.erase(cid)
+			_free_run(run))
+
+
+func _toon_statue_burst(data: Dictionary) -> void:
+	var cid := int(data.get("Caster", 0))
+	_free_run(_toon_statues.get(cid))
+	_toon_statues.erase(cid)
+	var centre := _ground(data.Position)
+	var caster := fx.combatant(cid)
+	var d := _flat(FxLib.look(caster.global_transform)) if caster != null else Vector3(0, 0, -1)
+	_play("mammon_hoard_burst", centre, d, T_HOARD_BURST_SCALE)
+	for target in _cids(data.get("Hits")):
+		_play("mammon_hoard_target", _ground(target.global_position), _flat(target.global_position - centre))
+	_shake(centre, 0.6, 0.3)
+	_hit_stop(0.05)
+
+
+## Hits on the gold spark off it.
+func _toon_immune(data: Dictionary) -> void:
+	var target := fx.combatant(data.get("Target"))
+	if target == null or not target.status_active("Gilded"):
+		return
+	var out := _around()
+	_play("mammon_hoard_tink", _ground(target.global_position) + out * 0.9 * TOON_SCALE, _aim_from(out, T_HOARD_TINK_ANGLE))
+
+
+# ----------------------------------------------------------------------- Black Tithe (E)
+
+## The fling at his hand, and the glob carried along the real lob.
+func _toon_oil_thrown(data: Dictionary) -> void:
+	var caster := fx.combatant(data.get("Caster"))
+	var feet := _ground(data.From)
+	var to := _ground(data.Position)
+	var d := _flat(to - feet)
+	var span: float = T_TITHE_FLIGHT[1] - T_TITHE_FLIGHT[0]
+	var speed := span / T_FPS / maxf(float(data.FlightTime), 0.05)
+	var fling := _play("mammon_tithe_throw", feet, d, TOON_SCALE, func(n: String): return n.contains("Fling"))
+	fling.Fx.speed = speed
+	fling.End = T_TITHE_FLIGHT[0] + 4.0
+	if caster != null:
+		fling.Fx.follow = caster
+	var from := feet + d * 1.4 + UP * 3.4 # his hand (the kit's 0.7 ahead, 1.7 up)
+	var height := 5.0 + (to - from).length() * 0.05
+	var glob := _play("mammon_tithe_throw", from, d, TOON_SCALE, func(n: String): return not n.contains("Fling"))
+	glob.Fx.speed = speed
+	glob.End = T_TITHE_FLIGHT[1] + 1.0
+	glob.Ride = func(e: ToonEffect):
+		e.global_position = _arc(from, to, height, clampf((e.current_frame() - T_TITHE_FLIGHT[0]) / span, 0.0, 1.0))
+	glob.Ride.call(glob.Fx)
+
+
+func _toon_pool_created(data: Dictionary) -> void:
+	var id = data.Id
+	var run := _play("mammon_tithe_pool", _ground(data.Position), _around(), float(data.Radius) / T_TITHE_RADIUS)
+	run.Fx.looping = true # the puddle bloops in its loop until OilPoolEnded
+	_toon_pools[id] = run
+	_later(float(data.get("Duration", 5.0)) + 1.0, func(): # in case the end is lost
+		if is_same(_toon_pools.get(id), run):
+			_toon_pools.erase(id)
+			_seek(run, T_POOL_FADE))
+
+
+func _toon_pool_ended(data: Dictionary) -> void:
+	var run = _toon_pools.get(data.get("Id"))
+	_toon_pools.erase(data.get("Id"))
+	if run == null or not is_instance_valid(run.Fx):
+		return
+	var e: ToonEffect = run.Fx
+	if data.get("Reason") != "Ignited":
+		_seek(run, T_POOL_FADE)
+		return
+	# a pyre lights it as its ring reaches the puddle's edge (the server ends the pool, then sends AreaImpact)
+	_later(0.05, func():
+		if not is_instance_valid(e):
+			return
+		var delay := 0.0
+		if _now() - float(_last_pyre.At) < 0.3:
+			var off: Vector3 = e.global_position - _last_pyre.Centre
+			off.y = 0.0
+			delay = _wave_delay(maxf(off.length() - e.scale.x * T_TITHE_RADIUS, 0.0), _last_pyre.Radius)
+		_later(delay, _toon_pool_lit.bind(run)))
+
+
+## Set alight: the oil glows hot (the puddle shader's heat), the kit's burning-puddle flames spread over it, then
+## die down as the puddle dissolves.
+func _toon_pool_lit(run: Dictionary) -> void:
+	if not is_instance_valid(run.Fx):
+		return
+	var e: ToonEffect = run.Fx
+	var puddle := e.find_child("MCH_Tithe_Puddle", true, false) as GeometryInstance3D
+	var lit_at := _now()
+	run.Ride = func(_e: ToonEffect):
+		if is_instance_valid(puddle):
+			puddle.set_instance_shader_parameter("heat", clampf((_now() - lit_at) / 0.1, 0.0, 1.0))
+	var s := e.scale.x * T_TITHE_RADIUS / T_PUDDLE_RADIUS
+	var fire := _play("mammon_pyre_puddlefire", e.global_position, _around(), Vector3(s, TOON_SCALE, s))
+	_later(T_PUDDLE_BURN, func():
+		_seek(fire, T_PUDDLE_OUT)
+		_seek(run, T_POOL_FADE))
+
+
+## Oiled: the Godot glow (black, violet edge) and the kit's drips and swirl riding them (its capsule coat hidden).
+func _toon_oiled(c: Combatant, duration: float) -> void:
+	if not _valid(c):
+		return
+	_glow(c, "Oil", Color8(16, 10, 24), 0.12, _neon(K.OilSheen[0]), duration)
+	_toon_status(c, "Oil", "mammon_tithe_target", duration, ["EnemyOil_Coat"], BODY_FIT)
+
+
+# ----------------------------------------------------------------------- Gilded Pyre (R)
+
+## Fire gathering over his head through the wind-up, reaching the slam as the cast ends.
+func _toon_pyre_cast(root: Combatant, duration: float) -> void:
+	_free_run(_toon_casts.get(root.cid))
+	var run := _play("mammon_pyre_cast", _ground(root.global_position), _flat(FxLib.look(root.global_transform)))
+	run.Fx.follow = root
+	run.Fx.speed = (T_PYRE_LAND - 1.0) / T_FPS / maxf(duration, 0.05)
+	_toon_casts[root.cid] = run
+
+
+func _toon_pyre(data: Dictionary) -> void:
+	var centre := _ground(data.Position)
+	var radius: float = data.Radius
+	_last_pyre = {"At": _now(), "Centre": centre, "Radius": radius}
+	_play("mammon_pyre", centre, Vector3(1, 0, 0), radius / T_PYRE_RADIUS)
+	_shake(centre, 0.6, 0.32)
+	_hit_stop(0.04)
+	# each enemy's pop as the ring reaches it
+	for target in _cids(data.get("Hits")):
+		var off: Vector3 = target.global_position - centre
+		off.y = 0.0
+		_later(_wave_delay(off.length(), radius), func():
+			if _valid(target):
+				_play("mammon_pyre_target", _ground(target.global_position), _aim_from(_flat(off), T_PYRE_HIT_ANGLE)))
+
+
+## Ignited: the oil goes up (the coat ends), the kit's engulfing flames burn on them while it lasts.
+func _toon_ignited(data: Dictionary) -> void:
+	var target := fx.combatant(data.get("Target"))
+	if target == null:
+		return
+	_clear_oil(target)
+	_toon_end_status(target, "Oil")
+	var duration: float = data.get("Duration", 5)
+	var delay := 0.0
+	var source := fx.combatant(data.get("Source"))
+	if source != null and data.get("AbilityId") == "GildedPyre":
+		var off := target.global_position - source.global_position
+		off.y = 0.0
+		delay = _wave_delay(off.length(), Defs.ability("GildedPyre").Area.Radius)
+	_later(delay, func():
+		if not _valid(target):
+			return
+		_glow(target, "Burning", _rgb([255, 140, 50]), 0.6, _rgb(K.Flame[2]), duration)
+		_toon_status(target, "Burning", "mammon_pyre_ignite_target", duration, [], BURN_FIT))
+
+
+func _toon_handle(kind: String, data: Dictionary):
+	var ability = data.get("AbilityId")
+	if kind == "ConeStrike" and ability == "GildedRend":
+		_toon_rend(data)
+		return true
+	elif kind == "Dash" and RUSH_DASHES.has(ability):
+		_toon_rush(data)
+		return true
+	elif kind == "CastStarted" and ability == "GildedPyre":
+		var root := fx.combatant(data.get("Caster"))
+		if root != null:
+			_toon_pyre_cast(root, data.Duration)
+		return false # the generic cast bar and target preview still show
+	elif kind == "CastCancelled" or kind == "Interrupted":
+		var cid := int(data.get("Target", 0))
+		_free_run(_toon_casts.get(cid))
+		_toon_casts.erase(cid)
+		return null # (the picker closes as before)
+	elif kind == "GambleThrown":
+		_toon_gamble_thrown(data)
+		return true
+	elif kind == "GambleLanded":
+		_toon_gamble_landed(data)
+		return true
+	elif kind == "StatueStarted":
+		_toon_statue_started(data)
+		return true
+	elif kind == "StatueBurst":
+		_toon_statue_burst(data)
+		return true
+	elif kind == "Immune":
+		_toon_immune(data)
+		return false
+	elif kind == "OilThrown":
+		_toon_oil_thrown(data)
+		return true
+	elif kind == "OilPoolCreated":
+		_toon_pool_created(data)
+		return true
+	elif kind == "OilPoolEnded":
+		_toon_pool_ended(data)
+		return true
+	elif kind == "StatusApplied" and data.get("Status") == "Oiled":
+		var target := fx.combatant(data.get("Target"))
+		if target != null:
+			_toon_oiled(target, data.Duration)
+		return false
+	elif kind == "Ignited":
+		_toon_ignited(data)
+		return true
+	elif kind == "AreaImpact" and ability == "GildedPyre":
+		_toon_pyre(data)
+		return true
+	elif kind == "Death":
+		var target := fx.combatant(data.get("Target"))
+		if target != null:
+			for key in ["Oil", "Toxin", "Frost", "Burning"]:
+				_toon_end_status(target, key)
+			_free_run(_toon_statues.get(target.cid))
+			_toon_statues.erase(target.cid)
+	return null # the Roblox-mesh port draws it (the picker, Death's glows)
+
+
 # ======================================================================= events
 const RUSH_DASHES := {"CoinRush": true}
 
@@ -1762,6 +2271,10 @@ func _destroy_picker(cid: int) -> void:
 
 ## Draws the event if it is one of Mammon's; returns true when it replaces the generic effect.
 func handle(kind: String, data: Dictionary) -> bool:
+	if USE_TOON:
+		var drawn = _toon_handle(kind, data)
+		if drawn != null:
+			return drawn
 	var ability = data.get("AbilityId")
 	if kind == "Dash":
 		if ability == "GildedRend":

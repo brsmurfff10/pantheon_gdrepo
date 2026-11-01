@@ -154,11 +154,49 @@ func _apply_scale() -> void:
 		mesh_node.basis = Basis.from_scale(s)
 
 
+## Roblox Neon's response, per sRGB channel: [input, rendered], measured in the Roblox arena (the same table
+## MammonFx/PlutusFx/MarenFx invert to pre-compensate their colours). Dark channels sink, mid ones climb
+## steeply, and from 160 up a channel renders white. Channels over 160 also go a little past white (up to
+## NEON_PEAK at 255), so the Bloom (world.gd, threshold 0.9) catches only the brightest, as in Roblox.
+const NEON_CURVE := [[0, 0], [20, 2], [40, 8], [60, 32], [80, 82], [100, 146], [120, 198], [140, 241], [160, 255]]
+const NEON_PEAK := 1.1
+
+
+static func _neon_rendered(v: float) -> float:
+	for i in range(1, NEON_CURVE.size()):
+		var a: Array = NEON_CURVE[i - 1]
+		var b: Array = NEON_CURVE[i]
+		if v <= b[0]:
+			return a[1] + (b[1] - a[1]) * (v - a[0]) / float(b[0] - a[0])
+	return 255.0
+
+
+## Returns [emission colour (sRGB, peak 1), energy] for a Neon part of colour c.
+static func neon_emission(c: Color) -> Array:
+	var out := Vector3.ZERO
+	for i in 3:
+		var v: float = [c.r8, c.g8, c.b8][i]
+		var rendered := _neon_rendered(v) / 255.0
+		var linear := Color(rendered, rendered, rendered).srgb_to_linear().r
+		out[i] = linear * (1.0 + (NEON_PEAK - 1.0) * clampf((v - 160.0) / 95.0, 0.0, 1.0))
+	var peak := maxf(maxf(out.x, out.y), maxf(out.z, 1e-4))
+	var unit := Color(out.x / peak, out.y / peak, out.z / peak).linear_to_srgb()
+	return [unit, peak]
+
+
 func _rebuild_material() -> void:
 	_material = StandardMaterial3D.new()
 	_material.cull_mode = BaseMaterial3D.CULL_DISABLED if double_sided else BaseMaterial3D.CULL_BACK
 	match material:
-		"Neon", "ForceField":
+		"Neon":
+			# lit, but black and non-reflective, so only the (HDR) emission shows: an unshaded material
+			# ignores emission and cannot go brighter than white
+			_material.emission_enabled = true
+			_material.metallic_specular = 0.0
+			_material.roughness = 1.0
+			_material.disable_receive_shadows = true
+			_material.disable_ambient_light = true
+		"ForceField":
 			_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			_material.emission_enabled = true
 		"Glass":
@@ -184,13 +222,55 @@ func _apply_material() -> void:
 	elif material == "ForceField":
 		alpha *= 0.5
 	_material.albedo_color = Color(color.r, color.g, color.b, alpha)
-	if _material.emission_enabled:
+	if material == "Neon":
+		# all of the colour comes from emission, on Roblox's Neon curve (see neon_emission)
+		var glow := FxPart.neon_emission(color)
+		_material.albedo_color = Color(0, 0, 0, alpha)
+		_material.emission = glow[0]
+		_material.emission_energy_multiplier = glow[1]
+		if alpha < 0.999:
+			# the curve was measured on opaque Neon; translucent Neon (telegraph lanes, fills) reads closer
+			# to its plain colour, so blend back toward it as transparency rises
+			var plain := Color(color.r, color.g, color.b)
+			var lit: Color = (glow[0] as Color).srgb_to_linear() * float(glow[1])
+			var mixed := plain.srgb_to_linear().lerp(lit, alpha)
+			var peak := maxf(maxf(mixed.r, mixed.g), maxf(mixed.b, 1e-4))
+			_material.emission = Color(mixed.r / peak, mixed.g / peak, mixed.b / peak).linear_to_srgb()
+			_material.emission_energy_multiplier = peak
+	elif _material.emission_enabled:
 		_material.emission = color
 		_material.emission_energy_multiplier = 1.25
 	var see_through := alpha < 0.999
 	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if see_through else BaseMaterial3D.TRANSPARENCY_DISABLED
 	if mesh_node:
 		mesh_node.visible = alpha > 0.002
+	_keep_shader()
+
+
+## Godot frees a material shader once no material uses its settings, and compiles it again (a stall of
+## milliseconds) the next time one does. Effects make and fade hundreds of parts, so one idle copy of each
+## combination is kept alive here and its shader stays compiled.
+static var _keepers: Dictionary = {}
+
+
+## Compiles every material combination effects use up front, so no first cast stalls on it.
+static func prewarm() -> void:
+	if not _keepers.is_empty():
+		return
+	for kind in ["Neon", "SmoothPlastic", "ForceField", "Glass", "Metal"]:
+		for sided in [true, false]:
+			for fade in [0.0, 0.5]:
+				var part := FxPart.new()
+				part.double_sided = sided
+				part.material = kind
+				part.transparency = fade
+				part.free()
+
+
+func _keep_shader() -> void:
+	var key := "%s|%d|%d" % [material, _material.cull_mode, _material.transparency]
+	if not _keepers.has(key):
+		_keepers[key] = _material.duplicate()
 
 
 ## An Attachment: a frame on this part (Position/CFrame in the part's local space).

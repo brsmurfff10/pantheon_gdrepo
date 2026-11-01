@@ -5810,31 +5810,31 @@
   "shape": 1
  },
  {
-  "path": "Arena/Collision/Monolith",
+  "path": "Arena/Decor/OrbDais",
   "class": "Part",
   "position": [
    0.0,
-   4.5,
+   0.01,
    0.0
   ],
   "rotation": [
-   0.7071067690849304,
-   0.0,
-   0.7071067690849304,
+   -4.371138828673793e-08,
+   -1.0,
    0.0,
    1.0,
+   -4.371138828673793e-08,
    0.0,
-   -0.7071067690849304,
    0.0,
-   0.7071067690849304
+   0.0,
+   1.0
   ],
   "size": [
-   4.5,
-   9.0,
-   4.5
+   0.02,
+   7.0,
+   7.0
   ],
   "anchored": true,
-  "canCollide": true,
+  "canCollide": false,
   "transparency": 0.0,
   "material": 784,
   "color": [
@@ -5842,7 +5842,7 @@
    68,
    72
   ],
-  "shape": 1
+  "shape": 2
  },
  {
   "path": "Arena/Collision/CoverWall",
@@ -6965,28 +6965,28 @@
   "shape": 1
  },
  {
-  "path": "Arena/Decor/MonolithCore",
+  "path": "Arena/Decor/OrbDaisInlay",
   "class": "Part",
   "position": [
    0.0,
-   10.800000190734863,
+   0.0175,
    0.0
   ],
   "rotation": [
-   0.7071067690849304,
-   0.0,
-   0.7071067690849304,
+   -4.371138828673793e-08,
+   -1.0,
    0.0,
    1.0,
+   -4.371138828673793e-08,
    0.0,
-   -0.7071067690849304,
    0.0,
-   0.7071067690849304
+   0.0,
+   1.0
   ],
   "size": [
-   1.2000000476837158,
-   3.0,
-   1.2000000476837158
+   0.035,
+   3.2,
+   3.2
   ],
   "anchored": true,
   "canCollide": false,
@@ -6997,7 +6997,7 @@
    110,
    255
   ],
-  "shape": 1
+  "shape": 2
  },
  {
   "path": "Arena/Decor/RuneRing",
@@ -7025,7 +7025,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7060,7 +7060,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7095,7 +7095,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7130,7 +7130,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7165,7 +7165,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7200,7 +7200,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7235,7 +7235,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7270,7 +7270,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7305,7 +7305,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7340,7 +7340,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7375,7 +7375,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7410,7 +7410,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7445,7 +7445,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7480,7 +7480,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7515,7 +7515,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7550,7 +7550,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7585,7 +7585,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7620,7 +7620,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7655,7 +7655,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7690,7 +7690,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7725,7 +7725,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7760,7 +7760,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7795,7 +7795,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7830,7 +7830,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7865,7 +7865,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7900,7 +7900,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7935,7 +7935,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -7970,7 +7970,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8005,7 +8005,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8040,7 +8040,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8075,7 +8075,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8110,7 +8110,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8145,7 +8145,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8180,7 +8180,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8215,7 +8215,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8250,7 +8250,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8285,7 +8285,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8320,7 +8320,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8355,7 +8355,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8390,7 +8390,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8425,7 +8425,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8460,7 +8460,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8495,7 +8495,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8530,7 +8530,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8565,7 +8565,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8600,7 +8600,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8635,7 +8635,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8670,7 +8670,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8705,7 +8705,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8740,7 +8740,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8775,7 +8775,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8810,7 +8810,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8845,7 +8845,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8880,7 +8880,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8915,7 +8915,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8950,7 +8950,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -8985,7 +8985,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -9020,7 +9020,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -9055,7 +9055,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,
@@ -9090,7 +9090,7 @@
   ],
   "anchored": true,
   "canCollide": false,
-  "transparency": 0.3499999940395355,
+  "transparency": 0.6,
   "material": 288,
   "color": [
    150,

@@ -53,8 +53,39 @@ static func _lighten(color: Color, amount: float) -> Color:
 	return color.lerp(WHITE, amount)
 
 
+## A Roblox MeshPart is centred on its mesh's bounding box, but VexMeshes are not (the lance's box centre
+## sits 0.85 studs ahead of its model origin), so each mesh is moved onto its box centre once.
+static var _centred: Dictionary = {}
+
+
+static func _centred_mesh(mesh_name: String) -> Mesh:
+	if _centred.has(mesh_name):
+		return _centred[mesh_name]
+	var tpl := FxLib.template(PREFIX, mesh_name)
+	var source: Mesh = tpl.get("Mesh")
+	if source == null:
+		return null
+	var aabb := source.get_aabb()
+	var centre := aabb.position + aabb.size / 2.0
+	var result: Mesh = source
+	if centre.length() > 1e-4:
+		var arrays := source.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for k in range(verts.size()):
+			verts[k] -= centre
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		var moved := ArrayMesh.new()
+		moved.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		result = moved
+	_centred[mesh_name] = result
+	return result
+
+
 func _mesh(mesh_name: String, color: Color, transparency: float, scale := 1.0) -> FxPart:
 	var part := fx.mesh(PREFIX, mesh_name)
+	var centred := _centred_mesh(mesh_name)
+	if centred != null:
+		part.mesh_node.mesh = centred
 	part.color = color
 	part.transparency = transparency
 	part.size = _size(mesh_name) * scale
@@ -381,7 +412,8 @@ func new_cast(kind: String, floor_y: float, length: float) -> Dictionary:
 				var filled := maxf(length * progress, 0.05)
 				lane_fill.size = Vector3(lane.size.x * 0.7, 0.05, filled)
 				lane_fill.cframe = lane_frame * FxLib.cfxyz(0, 0.01, -filled / 2.0)
-	return {"Parts": parts, "Update": update}
+	# Preview: the floor lane, hidden from enemies (Effects._module_cast)
+	return {"Parts": parts, "Update": update, "Preview": [lane, lane_fill] if lane != null else []}
 
 
 # ======================================================================= Prism Ward

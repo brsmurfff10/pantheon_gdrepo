@@ -2,13 +2,14 @@ class_name HealthBars
 extends Node3D
 ## Overhead health/shield bars, active crowd-control labels, and a ground ring under every combatant
 ## (port of HealthBarController). Colour encodes relationship to the local player: self, ally or enemy.
-## Invisible enemies are hidden entirely (bar and ring); dead ones show nothing.
+## Invisible enemies are hidden entirely (bar and ring), as is anyone in Phase Shift's smoke; dead ones show nothing.
 
 const STATUS_LABELS := ["Petrified", "Gilded", "Stunned", "Silenced", "Rooted", "Countering", "Phased", "Burrowed",
 	"Invulnerable", "Invisible", "Crystallizing", "Burning", "Oiled", "Slowed", "Snared", "Poisoned", "Scorched", "Hasted"]
 const SELF_COLOR := Color8(110, 230, 120)
 const ALLY_COLOR := Color8(90, 170, 255)
 const ENEMY_COLOR := Color8(240, 80, 70)
+const NEUTRAL_COLOR := Color8(200, 150, 255) # the centre orb: anyone's target
 
 var client
 var _canvas: Control
@@ -35,6 +36,8 @@ func _relation_color(c: Combatant) -> Color:
 	var me: Combatant = client.local_body()
 	if me != null and c == me:
 		return SELF_COLOR
+	if c.get_attr("Objective", false) == true:
+		return NEUTRAL_COLOR
 	var my_team: String = me.team if me else "A"
 	return ALLY_COLOR if c.team == my_team else ENEMY_COLOR
 
@@ -42,7 +45,7 @@ func _relation_color(c: Combatant) -> Color:
 func _shown(c: Combatant) -> bool:
 	var me: Combatant = client.local_body()
 	var my_team: String = me.team if me else "A"
-	return not c.is_dead() and not (c.status_active("Invisible") and c.team != my_team)
+	return not c.is_dead() and not c.status_active("Phased") and not (c.status_active("Invisible") and c.team != my_team)
 
 
 func _process(_dt: float) -> void:
@@ -65,7 +68,7 @@ func _process(_dt: float) -> void:
 			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(ring)
 			_rings[c.cid] = ring
-		ring.visible = _shown(c)
+		ring.visible = _shown(c) and c.get_attr("Objective", false) != true
 		ring.global_position = Vector3(c.global_position.x, c.floor_y + 0.07, c.global_position.z)
 		ring.scale = Vector3(1, 0.15, 1)
 		(ring.material_override as StandardMaterial3D).albedo_color = Color(_relation_color(c), 0.8)
@@ -82,15 +85,17 @@ func _draw_bars() -> void:
 	for c in client.world.combatant_list():
 		if not _shown(c) or c.status_active("Burrowed"):
 			continue
-		var top: Vector3 = c.global_position + Vector3.UP * (4.4 + c.lift)
+		var top: Vector3 = c.global_position + Vector3.UP * (4.4 + c.lift + (1.6 if c.get_attr("Objective", false) == true else 0.0))
 		if camera.is_position_behind(top):
 			continue
 		var p := camera.unproject_position(top)
-		var width := 64.0
 		var height := 8.0
 		var max_health: float = maxf(c.get_attr("MaxHealth", 1.0), 1.0)
 		var health: float = c.get_attr("Health", 0.0)
 		var shield: float = c.get_attr("Shield", 0.0)
+		# wounds (max health lost) shrink the whole bar, from its full 64 px at the base max health
+		var base_max: float = maxf(c.get_attr("BaseMaxHealth", max_health), max_health)
+		var width := 64.0 * max_health / base_max
 		var total := maxf(max_health, health + shield)
 		var origin := p - Vector2(width / 2.0, height)
 		_canvas.draw_rect(Rect2(origin - Vector2(2, 2), Vector2(width + 4, height + 4)), Color(0, 0, 0, 0.75))

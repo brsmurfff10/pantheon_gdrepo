@@ -29,10 +29,19 @@ func _build_environment() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color8(150, 155, 175)
 	environment.ambient_light_energy = 0.6
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# Roblox's look: no highlight roll-off (Filmic greys out bright effect colours), and a Bloom (Size 24,
+	# Intensity 1, Threshold ~1) that only catches what is brighter than white: Neon and stacked
+	# additive particles. Glow levels 2-5 give that medium-wide halo.
+	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	environment.glow_enabled = true
-	environment.glow_intensity = 0.6
-	environment.glow_bloom = 0.05
+	environment.glow_intensity = 0.3
+	environment.glow_strength = 1.0
+	environment.glow_bloom = 0.0
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	environment.glow_hdr_threshold = 0.9
+	environment.glow_hdr_scale = 1.0
+	for level in 7:
+		environment.set_glow_level(level, [0.0, 1.0, 0.7, 0.35, 0.0, 0.0, 0.0][level])
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	add_child(world_environment)

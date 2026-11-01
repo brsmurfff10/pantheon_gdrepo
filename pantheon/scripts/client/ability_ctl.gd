@@ -6,15 +6,13 @@ extends Node
 ## Late aim: when a cast with a CastTime finishes locally, the cursor point is sent as an AbilityRelease
 ## and the server fires that way. Dashes go toward the cursor on press, unless they have a CastTime (a
 ## brace): then the dash starts with the release. The Cancel Cast key (C) abandons a wind-up.
+## Keys come from Keybinds (rebindable in Settings); input is ignored while a menu takes it.
 ## Toggle abilities take two presses; AimOnHold abilities aim while held and cast on release; Combo steps
 ## are tracked here too (so a step that dashes is predicted) and sent with the request.
 ## EndOnRecast abilities open a RecastWindow: pressing the slot again ends them, even while Burrowed.
 
 signal cooldown_changed(slot: String)
 signal rejected(slot: String, reason: String)
-
-const KEY_SLOTS := {KEY_Q: "Q", KEY_E: "E", KEY_R: "R", KEY_SPACE: "Space"}
-const CANCEL_KEY := KEY_C
 
 var client
 var ready_at: Dictionary = {}
@@ -261,38 +259,44 @@ func cancel_cast() -> void:
 
 func _process(_dt: float) -> void:
 	_update_release()
+	if primary_held and (Keybinds.input_blocked or not Keybinds.is_pressed("Primary")):
+		primary_held = false # released while a menu had the input
 	if primary_held and client.local_body() != null:
 		try_cast("Primary")
 
 
-func _slot_for_key(keycode: int) -> String:
-	return KEY_SLOTS.get(keycode, "")
+## The ability slot an input action casts, or "".
+func _slot_for_action(action: String) -> String:
+	for slot in Keybinds.SLOT_ACTIONS:
+		if Keybinds.SLOT_ACTIONS[slot] == action:
+			return slot
+	return ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if client.local_body() == null:
 		return
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			primary_held = event.pressed
-			if event.pressed:
-				_press("Primary")
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			if event.pressed:
-				_press("Secondary")
-			else:
-				_release_key("Secondary")
-	elif event is InputEventKey and not event.echo:
-		if event.physical_keycode == CANCEL_KEY and event.pressed:
+	if not (event is InputEventKey or event is InputEventMouseButton):
+		return
+	var action := Keybinds.action_for_event(event)
+	if action == "":
+		return
+	var pressed: bool = event.pressed
+	if pressed and Keybinds.input_blocked:
+		return # releases still go through, so a held aim or attack can end
+	if action == "CancelCast":
+		if pressed:
 			cancel_cast()
-			return
-		var slot := _slot_for_key(event.physical_keycode)
-		if slot == "":
-			return
-		if event.pressed:
-			_press(slot)
-		else:
-			_release_key(slot)
+		return
+	var slot := _slot_for_action(action)
+	if slot == "":
+		return
+	if slot == "Primary":
+		primary_held = pressed
+	if pressed:
+		_press(slot)
+	else:
+		_release_key(slot)
 
 
 func _press(slot: String) -> void:

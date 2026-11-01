@@ -222,12 +222,13 @@ Not in the repo: about 1.9 GB of smoke-simulation caches (`.vdb`), render frames
 
 ## The Godot build (`pantheon/`)
 
-Open `pantheon/project.godot` in Godot 4.4 and press Play. From the menu you pick a champion, then:
-- **PRACTICE**: offline. This one process is both the server and the only player.
-- **HOST**: the same, but others can join it over ENet on port 24680.
-- **JOIN**: connect to a host by address.
+Open `pantheon/project.godot` in Godot 4.4 and press Play. The main menu is the Roblox one (MATCHMAKING is marked SOON):
+- **VS AI**: pick a champion and a difficulty (Easy / Normal / Hard), then play a 3v3 on the Arena offline: you and two AI teammates against three AI bots, each team one Melee, one Ranged and one Healer. Rounds last until a team is eliminated; first to 3 wins, then the results screen (PLAY AGAIN or MAIN MENU).
+- **PRACTICE**: pick a champion, then play offline. This one process is both the server and the only player. The bar at the top swaps champion or leaves.
+- **SETTINGS**: rebind every key (saved to `user://settings.cfg`).
+- **LAN strip** (bottom right, port-only): **HOST** is practice others can join over ENet on port 24680; **JOIN** connects to a host by address.
 
-**Controls:** WASD moves, the mouse aims, LMB RMB Q E R SPACE are the abilities, C cancels a cast, Y locks the camera, Esc leaves.
+**Controls (defaults):** WASD moves, the mouse aims, LMB RMB Q E R SPACE are the abilities, C cancels a cast, Y locks the camera, M (or Esc) opens Settings.
 
 ### Status
 
@@ -245,7 +246,9 @@ Open `pantheon/project.godot` in Godot 4.4 and press Play. From the menu you pic
   - **Testing:** `tests/fx_bench.tscn` plays any champion's kit at a dummy and saves screenshots. `tests/fx/<champion>_bench.tscn` calls one module directly.
 - **Not done yet:**
   - Character models and animation: bodies are blocky stand-ins.
-  - Match flow (lobby, rounds, scoreboard), ratings and leaderboard, keybind settings, sound.
+  - Ranked match flow (lobby, matchmaking, rematch votes), ratings and leaderboard, sound.
+  - From the later Roblox build: the centre orb and the closing storm (and the bots' play around them). VS AI rounds have a 300 s safety limit instead (`Config.BOTS.RoundSafetyLimit`). Wounds (MaxHealth loss past `Config.COMBAT.WoundGrace`) are ported, for VS AI fighters only.
+- **AI bots** (`bot_service.gd`, the Roblox BotService): per-champion playbooks, lane steering, focus fire, dodging what BotIntel marks, perception `Reaction` seconds late. They press slots through `AbilityService.bot_request`, the same validation as players, so every cast fires the same events (and VFX). `match_service.gd` runs the VS AI rounds.
 
 ### Layout
 
@@ -256,12 +259,15 @@ Open `pantheon/project.godot` in Godot 4.4 and press Play. From the menu you pic
   - `sched.gd`: delays, repeats and per-frame loops, standing in for `task.delay` and Heartbeat.
 - **`scripts/net/net.gd`** (autoload `Net`): the event channel, attributes, spawns, snapshots, owner commands, requests and the server clock.
 - **`scripts/world/`**: `world.gd` (maps, lighting, the combatant registry), `map_builder.gd`, `combatant.gd` (a body with its replicated attributes).
-- **`scripts/server/`**: one file per Roblox service, plus `server.gd` (sessions, spawning, snapshots).
-- **`scripts/client/`**: `client.gd` (input and own-body movement), `ability_ctl.gd`, `dash_ctl.gd`, `camera_ctl.gd`, `effects.gd`, `health_bars.gd`, `hud.gd`, `main_menu.gd`.
+- **`scripts/server/`**: one file per Roblox service (including `bot_service.gd`, `bot_intel.gd` and a VS AI `match_service.gd`), plus `server.gd` (sessions, spawning, snapshots).
+- **`scripts/client/`**: `client.gd` (input and own-body movement), `ability_ctl.gd`, `dash_ctl.gd`, `camera_ctl.gd`, `effects.gd`, `health_bars.gd`, `hud.gd`, `main_menu.gd` (menu, picker with the VS AI difficulty, practice bar), `match_hud.gd` (score bar, banners, results), `settings_menu.gd`, `keybinds.gd` (rebindable input), `ui_kit.gd` (theme; Montserrat in `assets/ui/fonts`).
 - **`tests/`**:
   - `server_test.tscn`: 12 server checks, run headless.
+  - `bot_test.tscn`: all-AI 3v3 rounds, headless; casts and rejections per bot, round length, winner, stuck time (`-- --runs=seed:Difficulty:A1,A2,A3:B1,B2,B3;...`).
+  - `vsai_shots.tscn`: windowed; plays a VS AI match from the player's view and saves screenshots (`-- --out=<dir> --champion=<id> --difficulty=<d>`).
   - `net_client_test.tscn`: a joined client against a `--host` process.
   - `compile_all.tscn`: compiles every script.
+  - `ui_shots.tscn`: windowed; screenshots of the menu, picker, settings and practice HUD (`-- --out=<dir>`).
 
 **Running the tests:**
 
@@ -272,7 +278,7 @@ Godot_console --headless --path pantheon -- --host=Thessa      (then, in another
 Godot_console --headless --path pantheon res://tests/net_client_test.tscn
 ```
 
-`main.gd` also takes `--practice=<Champion>`, `--aim=x,z`, `--cast=<Slot>` and `--screenshot=<path>`, for automated visual checks.
+`main.gd` also takes `--practice=<Champion>`, `--vsai=<Champion>` (with `--difficulty=<d>`), `--aim=x,z`, `--cast=<Slot>` and `--screenshot=<path>`, for automated visual checks.
 
 ### Differences from the Roblox build
 

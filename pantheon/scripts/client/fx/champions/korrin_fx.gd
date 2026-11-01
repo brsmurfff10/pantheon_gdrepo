@@ -689,7 +689,8 @@ func _eruption_cast(radius: float, floor_y: float) -> Dictionary:
 		reach.transparency = 0.25 + 0.25 * sin(Sched.clock() * 12)
 		carrier.cframe = FxLib.cf(floor_ + Vector3(0, 0.2, 0))
 		glow.brightness = 4 * progress
-	return {"Parts": parts, "Update": update}
+	# Preview: the reach ring, hidden from enemies (Effects._module_cast)
+	return {"Parts": parts, "Update": update, "Preview": [reach]}
 
 
 ## Blaze Rush's brace: embers rise round his feet and flames lick up behind him (opposite where he aims),
@@ -927,10 +928,10 @@ func lunge(from: Vector3, to: Vector3, floor_y: float) -> void:
 		"Lifetime": FxLib.nr(0.12, 0.2),
 		"Size": FxLib.seq(0, 1.1, 1, 0),
 	})
-	# Luau emits before resizing the streak part (Emit(16) then Size = ...), so the burst comes from its
-	# 0.2-stud carrier; kept in that order.
-	e.emit(16)
+	# The Luau calls Emit(16) before resizing the part, but Roblox spawns emitted particles on the next
+	# simulation step, so they came from the resized box: fire lines along the whole lunge path.
 	streak.size = Vector3(1.5, 2.5, length)
+	e.emit(16)
 	fx.debris(streak, 0.5)
 	var look := FxLib.look_at(to, to + dir)
 	_smear(0.12, 1.5, 0.18, func(t: float) -> Transform3D:

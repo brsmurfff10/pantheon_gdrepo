@@ -253,18 +253,21 @@ func slash(origin: Vector3, direction: Vector3, range_: float, angle: float, col
 		fx.later(0.12 * i / steps, func():
 			var part := _holder(point)
 			part.cframe = FxLib.look_at(point, point + tangent)
-			_emitter(part, {
+			var wisps := _emitter(part, {
 				"Texture": TEXTURES.Wisp, "FlipbookLayout": "Grid4x4", "FlipbookMode": "OneShot", "EmissionDirection": "Front",
 				"Lifetime": FxLib.nr(0.2, 0.32), "Size": FxLib.seq(0, range_ * 0.35, 1, range_ * 0.55),
 				"Transparency": FxLib.seq(0, 0.2, 1, 1), "Color": FxLib.cseq(_lighten(color, 0.35), color),
 				"Speed": FxLib.nr(6, 10), "SpreadAngle": Vector2(15, 15), "Drag": 8.0,
-			}).emit(2)
+			})
 			var sparks := _emitter(part, {
 				"Texture": TEXTURES.Spark, "Orientation": "VelocityParallel", "Lifetime": FxLib.nr(0.15, 0.3),
 				"Size": FxLib.seq(0, 0.9, 1, 0), "Color": FxLib.cseq(_lighten(color, 0.3)), "Speed": FxLib.nr(10, 18),
 				"SpreadAngle": Vector2(25, 25), "Drag": 4.0, "Rotation": FxLib.nr(0),
 			})
 			part.cframe = FxLib.look_at(point, point + outward)
+			# Roblox's Emit spawns on the next simulation step, after the turn above, so the wisps (emitted
+			# first in the Luau) also leave the facing-outward part: they burst outward with the sparks.
+			wisps.emit(2)
 			sparks.set_prop("EmissionDirection", "Front")
 			sparks.emit(2)
 			if smoke_color != null:

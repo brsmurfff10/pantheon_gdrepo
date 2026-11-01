@@ -422,30 +422,11 @@ func _offset(mesh_name: String) -> Vector3:
 	return WAVE_OFFSETS.get(mesh_name, Vector3.ZERO)
 
 
-# Roblox's Neon renders steeply (measured in the arena: 60 -> 32, 80 -> 82, 100 -> 146, 120 -> 198, 140 -> 241,
-# 160 and up clip at 255); the wave's Neon colours were chosen through that curve, and Neon here is plain
-# unlit colour, so calibrated colours are put through it to render as approved.
-const NEON_CURVE := [[0.0, 0.0], [60.0, 32.0], [80.0, 82.0], [100.0, 146.0], [120.0, 198.0], [140.0, 241.0], [160.0, 255.0], [255.0, 255.0]]
-
-
-static func _neon(color: Color) -> Color:
-	var out: Array = [float(color.r8), float(color.g8), float(color.b8)]
-	for c in range(3):
-		var v: float = out[c]
-		for k in range(NEON_CURVE.size() - 1):
-			var a: Array = NEON_CURVE[k]
-			var b: Array = NEON_CURVE[k + 1]
-			if v <= b[0]:
-				out[c] = lerpf(a[1], b[1], (v - a[0]) / (b[0] - a[0]))
-				break
-	return Color8(int(out[0]), int(out[1]), int(out[2]))
-
-
-## calibrated: a colour picked through Roblox's Neon curve (the wave's palette); see _neon.
-func _mesh(mesh_name: String, color: Color, transparency: float, scale := 1.0, material := LIT, calibrated := false) -> FxPart:
+## Neon colours are given as in the Luau: FxPart puts them through Roblox's Neon response itself.
+func _mesh(mesh_name: String, color: Color, transparency: float, scale := 1.0, material := LIT) -> FxPart:
 	var part := fx.mesh(_prefix(mesh_name), mesh_name)
 	part.material = material
-	part.color = _neon(color) if calibrated and material == NEON else color
+	part.color = color
 	part.transparency = transparency
 	part.size = _tsize(mesh_name) * scale
 	return part
@@ -453,14 +434,14 @@ func _mesh(mesh_name: String, color: Color, transparency: float, scale := 1.0, m
 
 ## A cartoon piece: the body and its ink outline hull, placed and sized together. A banded mesh's body is
 ## its four band meshes in their own colours (`color` is not used for it).
-func _toon(mesh_name: String, color: Color, scale := 1.0, material := LIT, calibrated := false) -> Array:
+func _toon(mesh_name: String, color: Color, scale := 1.0, material := LIT) -> Array:
 	var parts := []
 	if BANDED.has(mesh_name):
 		var bands: Dictionary = BANDED[mesh_name]
 		for k in range(4):
-			parts.append(_mesh(mesh_name + "B" + str(k), bands.Colors[k], 0.0, scale, bands.Materials[k], true))
+			parts.append(_mesh(mesh_name + "B" + str(k), bands.Colors[k], 0.0, scale, bands.Materials[k]))
 	else:
-		parts.append(_mesh(mesh_name, color, 0.0, scale, material, calibrated))
+		parts.append(_mesh(mesh_name, color, 0.0, scale, material))
 	var ink := _mesh(mesh_name + "Ink", INK, 0.0, scale)
 	ink.double_sided = false # only the hull's far side draws: an outline around the body
 	parts.append(ink)
@@ -1121,7 +1102,7 @@ const BOLD_RISE := [[0, 0.02], [3, 1.4], [6, 0.9], [9, 1], [27, 1], [32, 0.03]]
 const BOLD_STAGES := [21.75, 23.25, 24.5, 25.5, 26.5, INF]
 
 # The wave's colours (mat_bold): the back's bands, the hollow face's a step darker, then the shine dashes.
-# Calibrated against Roblox's Neon curve (see _neon); the whites are lit SmoothPlastic.
+# Picked through Roblox's Neon response (FxPart applies it); the whites are lit SmoothPlastic.
 const BOLD_LOOK := [
 	["B0", Color8(61, 88, 110), NEON],
 	["B1", Color8(69, 101, 125), NEON],
@@ -1440,7 +1421,7 @@ func new_cast(kind: String, floor_y: float) -> Dictionary:
 func _bold_wave(stage: int) -> Array:
 	var parts := []
 	for look in BOLD_LOOK:
-		parts.append(_mesh("BoldWave%d%s" % [stage, look[0]], look[1], 0.0, 1.0, look[2], true))
+		parts.append(_mesh("BoldWave%d%s" % [stage, look[0]], look[1], 0.0, 1.0, look[2]))
 	var ink := _mesh("BoldWave%dInk" % stage, INK, 0.0, 1.0)
 	ink.double_sided = false
 	parts.append(ink)
@@ -1450,7 +1431,7 @@ func _bold_wave(stage: int) -> Array:
 func _petal() -> Array:
 	var parts := []
 	for k in range(PETAL_LOOK.size()):
-		parts.append(_mesh("BoldPetalB%d" % k, PETAL_LOOK[k][0], 0.0, 0.01, PETAL_LOOK[k][1], true))
+		parts.append(_mesh("BoldPetalB%d" % k, PETAL_LOOK[k][0], 0.0, 0.01, PETAL_LOOK[k][1]))
 	var ink := _mesh("BoldPetalInk", INK, 0.0, 0.01)
 	ink.double_sided = false
 	parts.append(ink)
@@ -1627,7 +1608,7 @@ func _undertow_crash(rig: Dictionary, floor_y: float) -> void:
 		var a := PI / 2.0 + deg_to_rad(BOLD_ARC * along)
 		var at := _ground(_carried(rig, cos(a) * BOLD_LAND, sin(a) * BOLD_LAND, 0, SLAM), floor_y, 0.02)
 		_later((SLAM + 1) / BOLD_FPS, func():
-			var ring := [_mesh("BoldRipple", RIPPLE, 0.0, 0.01, NEON, true)]
+			var ring := [_mesh("BoldRipple", RIPPLE, 0.0, 0.01, NEON)]
 			var update := func(t):
 				var k := _keyed([[0, 0.5, 1], [8, 2.3, 0.7], [16, 3.3, 0.3]], t * 15, _ease_out)
 				_place_stretched(ring, FxLib.cf(at), k[1] * fit, Vector3(1, k[2], 1))
@@ -1660,7 +1641,7 @@ func undertow(root: Combatant, direction: Vector3, range_: float, angle: float, 
 	var stages := []
 	for k in range(6):
 		stages.append(_bold_wave(k))
-	var bubbles := _toon("BoldBubbles", DOT, 1.0, NEON, true)
+	var bubbles := _toon("BoldBubbles", DOT, 1.0, NEON)
 	for parts in stages + [bubbles]:
 		for p in parts:
 			p.visible = false

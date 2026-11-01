@@ -6,7 +6,7 @@ const SLOTS := ["Primary", "Secondary", "Q", "E", "R", "Space"]
 
 const TARGETING := [
 	"DirectionalProjectile", "CursorProjectile", "GroundArea", "DirectionalLine", "Cone", "SelfArea",
-	"TargetedDash", "DirectionalDash", "SelfBuff", "TargetedUnit", "Counter", "Barrier",
+	"TargetedDash", "DirectionalDash", "SelfBuff", "TargetedUnit", "Counter", "Barrier", "Beam",
 ]
 
 # How a hit was delivered. Counters react to Melee and Projectile hits; area strikes and zones ignore them.

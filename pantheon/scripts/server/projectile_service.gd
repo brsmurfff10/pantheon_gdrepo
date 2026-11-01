@@ -17,6 +17,7 @@ var _active: Dictionary = {} # id -> projectile
 var _next_id := 0
 var _barriers: Dictionary = {} # id -> {Owner, A, B, Radius}
 var _next_barrier_id := 0
+var wall_stops: Dictionary = {} # owner cid -> their projectiles stopped by geometry (test instrumentation)
 
 
 func _init(owner_server) -> void:
@@ -110,6 +111,18 @@ func cancel_all() -> void:
 		_finish(p, p.Position, "Cancelled")
 
 
+## Every projectile in flight, as read-only views for the AI bots' dodging: Id, Owner, Position, Direction,
+## Speed, Radius, Remaining (studs of range left) and Age (seconds in flight).
+func get_active() -> Array:
+	var list := []
+	for p in _active.values():
+		list.append({
+			"Id": p.Id, "Owner": p.Owner, "Position": p.Position, "Direction": p.Direction, "Speed": p.Speed,
+			"Radius": p.Radius, "Remaining": p.Range - p.Travelled, "Age": p.Travelled / maxf(p.Speed, 1.0),
+		})
+	return list
+
+
 func active_count() -> int:
 	return _active.size()
 
@@ -173,6 +186,8 @@ func _step(p: Dictionary, dt: float) -> void:
 			return
 
 	if wall_at != null:
+		if barrier_hit == 0 and is_instance_valid(owner_c):
+			wall_stops[owner_c.cid] = int(wall_stops.get(owner_c.cid, 0)) + 1
 		_finish(p, wall_at, "Wall")
 		if barrier_hit != 0:
 			Net.event("BarrierHit", {"Id": barrier_hit, "Position": wall_at})

@@ -43,7 +43,7 @@ func _recompute_move_speed(c: Combatant) -> void:
 	if not is_instance_valid(c):
 		return
 	var state := _state(c)
-	var speed: float = state.BaseMoveSpeed
+	var speed: float = state.BaseMoveSpeed * Config.MOVEMENT.SpeedScale
 	if has(c, "Stunned") or has(c, "Rooted") or has(c, "Petrified") or has(c, "Preparing") or has(c, "Planted") or has(c, "Gilded"):
 		speed = 0.0
 	elif has(c, "Casting"):

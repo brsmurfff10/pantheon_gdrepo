@@ -2,6 +2,7 @@
 	"Vex": {
 		"DisplayName": "Vex",
 		"Role": "Ranged Damage",
+		"Lane": "Ranged",
 		"MaxHealth": 210,
 		"MoveSpeed": 18,
 		"Appearance": {
@@ -36,6 +37,7 @@
 	"Bront": {
 		"DisplayName": "Bront",
 		"Role": "Melee Bruiser",
+		"Lane": "Melee",
 		"MaxHealth": 265,
 		"MoveSpeed": 17,
 		"Appearance": {
@@ -70,6 +72,7 @@
 	"Nyx": {
 		"DisplayName": "Nyx",
 		"Role": "Mobile Skirmisher",
+		"Lane": "Melee",
 		"MaxHealth": 200,
 		"MoveSpeed": 19.5,
 		"Appearance": {
@@ -104,6 +107,7 @@
 	"Liora": {
 		"DisplayName": "Liora",
 		"Role": "Healer",
+		"Lane": "Healer",
 		"MaxHealth": 190,
 		"MoveSpeed": 18,
 		"Appearance": {
@@ -138,6 +142,7 @@
 	"Korrin": {
 		"DisplayName": "Korrin",
 		"Role": "Melee Brawler",
+		"Lane": "Melee",
 		"MaxHealth": 240,
 		"MoveSpeed": 18,
 		"Appearance": {
@@ -172,6 +177,7 @@
 	"Thessa": {
 		"DisplayName": "Thessa",
 		"Role": "Ranged Mage",
+		"Lane": "Ranged",
 		"MaxHealth": 200,
 		"MoveSpeed": 18.5,
 		"Appearance": {
@@ -206,6 +212,7 @@
 	"Maren": {
 		"DisplayName": "Maren",
 		"Role": "Healer",
+		"Lane": "Healer",
 		"MaxHealth": 195,
 		"MoveSpeed": 18,
 		"Appearance": {
@@ -240,6 +247,7 @@
 	"Mammon": {
 		"DisplayName": "Mammon",
 		"Role": "Alchemist Brawler",
+		"Lane": "Melee",
 		"MaxHealth": 225,
 		"MoveSpeed": 17.5,
 		"Appearance": {
@@ -274,6 +282,7 @@
 	"Plutus": {
 		"DisplayName": "Plutus",
 		"Role": "Crystal Warden",
+		"Lane": "Melee",
 		"MaxHealth": 235,
 		"MoveSpeed": 17,
 		"Appearance": {
@@ -304,6 +313,51 @@
 		},
 		"Id": "Plutus",
 		"Playable": true
+	},
+	"Ostra": {
+		"DisplayName": "Ostra",
+		"Title": "the Dawnkeeper",
+		"Role": "Healer",
+		"Lane": "Healer",
+		"MaxHealth": 195,
+		"MoveSpeed": 18,
+		"Appearance": {
+			"Body": [
+				74,
+				26,
+				58
+			],
+			"Trim": [
+				255,
+				196,
+				96
+			],
+			"Accent": [
+				255,
+				214,
+				140
+			],
+			"Monogram": "O"
+		},
+		"Abilities": {
+			"Primary": "OstraRay",
+			"Secondary": "MorningBloom",
+			"Q": "Dawnlink",
+			"E": "Daybreak",
+			"R": "SecondSunrise",
+			"Space": "Sunstep"
+		},
+		"Id": "Ostra",
+		"Playable": true
+	},
+	"CenterOrb": {
+		"DisplayName": "Arcane Orb",
+		"Role": "Objective",
+		"Playable": false,
+		"MaxHealth": 100,
+		"MoveSpeed": 0,
+		"Abilities": {},
+		"Id": "CenterOrb"
 	},
 	"TrainingDummy": {
 		"DisplayName": "Training Dummy",

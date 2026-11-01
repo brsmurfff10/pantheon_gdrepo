@@ -33,6 +33,7 @@ func handler_for(targeting: String) -> Callable:
 		"Counter": return counter
 		"Barrier": return barrier
 		"SelfArea": return self_area
+		"Beam": return server.ostra.beam
 	return Callable()
 
 
@@ -73,7 +74,7 @@ func _pull_target(definition: Dictionary, caster: Combatant, target: Combatant) 
 	if distance < 0.5:
 		return
 	var duration: float = distance / pull.Speed
-	server.forced.push(target, offset.normalized(), distance, duration, caster.peer_id)
+	server.forced.push(target, offset.normalized(), distance, duration, caster)
 	Net.event("TargetPulled", {"Caster": caster.cid, "Target": target.cid, "AbilityId": definition.Id, "Duration": duration})
 
 
@@ -83,7 +84,7 @@ func _knock_back(definition: Dictionary, caster: Combatant, target: Combatant) -
 	if not _combat().is_alive(target) or not is_instance_valid(caster) or _state().has(target, "Invulnerable"):
 		return
 	var direction := Geo.flat_unit(target.global_position - caster.global_position, caster.facing())
-	server.forced.push(target, direction, knockback.Distance, knockback.Duration, caster.peer_id)
+	server.forced.push(target, direction, knockback.Distance, knockback.Duration, caster)
 
 
 func _apply_on_hit(definition: Dictionary, caster: Combatant, target: Combatant) -> void:
@@ -440,6 +441,7 @@ func execute_dash(context: Dictionary) -> void:
 	if leap != null:
 		var land_after: float = dash.Startup + dash.Duration
 		Net.event("LeapStarted", {"Caster": caster.cid, "AbilityId": definition.Id, "Position": destination, "Radius": leap.Radius, "Duration": land_after})
+		server.bot_intel.mark(caster, destination, leap.Radius, land_after + 0.1)
 		server.sched.delay(land_after, func():
 			if not combat.is_alive(caster):
 				return
@@ -453,7 +455,7 @@ func execute_dash(context: Dictionary) -> void:
 						var room: float = offset.length() - (Config.COMBAT.HitboxRadius + Config.COMBAT.CharacterRadius)
 						var pull := minf(leap.Pull, room)
 						if pull > 0.3:
-							server.forced.push(c, offset.normalized(), pull, leap.PullDuration)
+							server.forced.push(c, offset.normalized(), pull, leap.PullDuration, caster)
 			Net.event("LeapLanded", {"Caster": caster.cid, "AbilityId": definition.Id, "Position": destination, "Radius": leap.Radius}))
 
 	# Cleave = { Range, Angle }: a cone strike from where the dash ends, the moment it gets there
@@ -462,6 +464,9 @@ func execute_dash(context: Dictionary) -> void:
 		server.sched.delay(dash.Startup + duration, func():
 			if combat.is_alive(caster):
 				_strike_cone(context, destination, context.Direction, cleave))
+
+	if definition.has("PassAllies"):
+		server.ostra.sunstep(context, origin, destination, duration)
 
 	if collide != null and collided != null and carried != null:
 		_carry(context, collide, collided, carried, origin, destination, duration)
@@ -502,7 +507,7 @@ func _carry(context: Dictionary, collide: Dictionary, collided: Combatant, carri
 		if _state().has(collided, "Invulnerable") or carried.Travel < 0.3:
 			return
 		var carry_time: float = carried.Travel / speed
-		server.forced.push(collided, context.Direction, carried.Travel, carry_time, caster.peer_id)
+		server.forced.push(collided, context.Direction, carried.Travel, carry_time, caster)
 		if carried.Travel < carry.Distance - 0.5 and carry.has("WallStun"):
 			server.sched.delay(carry_time, func():
 				if _combat().is_alive(collided):
@@ -542,7 +547,7 @@ func _sweep(context: Dictionary, collide: Dictionary, origin: Vector3, destinati
 			if collide.get("Stun", 0) > 0:
 				_combat().apply_status(caster, victim, "Stunned", collide.Stun)
 			if collide.has("KnockbackDistance") and not _state().has(victim, "Invulnerable"):
-				server.forced.push(victim, context.Direction, collide.KnockbackDistance, collide.KnockbackDuration, caster.peer_id)
+				server.forced.push(victim, context.Direction, collide.KnockbackDistance, collide.KnockbackDuration, caster)
 			# a dummy's dash stops at the contact, as a player's client stops its own
 			if caster.peer_id == 0:
 				caster.forced_until = 0.0
@@ -595,6 +600,7 @@ func _open_whirlpool(context: Dictionary) -> void:
 	var radius: float = definition.Area.Radius
 	var caster: Combatant = context.Caster
 	Net.event("WhirlpoolOpened", {"Caster": caster.cid, "AbilityId": definition.Id, "Position": centre, "Radius": radius, "Gather": pool.Gather})
+	server.bot_intel.mark(caster, centre, radius, pool.Gather + 0.1)
 	server.sched.delay(pool.Gather, func():
 		if not _combat().is_alive(caster):
 			Net.event("WhirlpoolBurst", {"AbilityId": definition.Id, "Position": centre, "Radius": radius, "Targets": [], "Fizzled": true})
@@ -615,7 +621,7 @@ func _open_whirlpool(context: Dictionary) -> void:
 				var stop_short: float = 0.0 if i == 0 else Config.COMBAT.CharacterRadius * 2.0 + 0.2
 				var travel: float = entry.Offset.length() - stop_short
 				if travel > 0.3:
-					server.forced.push(entry.C, entry.Offset.normalized(), travel, pool.PullDuration, caster.peer_id)
+					server.forced.push(entry.C, entry.Offset.normalized(), travel, pool.PullDuration, caster)
 		Net.event("WhirlpoolPulled", {"AbilityId": definition.Id, "Position": centre, "Duration": pool.PullDuration, "Targets": _cids(caught)})
 		server.sched.delay(pool.PullDuration, func():
 			var struck := []
@@ -732,6 +738,9 @@ func ground_area(context: Dictionary) -> void:
 	if definition.has("Whirlpool"):
 		_open_whirlpool(context)
 		return
+	if definition.has("Bloom"):
+		server.ostra.throw_bloom(context)
+		return
 	var caster: Combatant = context.Caster
 	var throw = definition.get("Rod")
 	if throw != null:
@@ -764,6 +773,7 @@ func ground_area(context: Dictionary) -> void:
 			if not _combat().is_alive(caster):
 				return
 			Net.event("AreaTelegraph", {"AbilityId": definition.Id, "Position": position, "Radius": area.StrikeRadius, "Duration": area.Warning})
+			server.bot_intel.mark(caster, position, area.StrikeRadius, area.Warning + 0.1)
 			server.sched.delay(area.Warning, func():
 				if not _combat().is_alive(caster):
 					return
@@ -783,6 +793,8 @@ func _run_zone(context: Dictionary, start_center: Vector3) -> void:
 	_next_zone_id += 1
 	var zone_id := _next_zone_id
 	Net.event("ZoneCreated", {"Id": zone_id, "Caster": caster.cid, "AbilityId": definition.Id, "Position": start_center, "Radius": zone.Radius, "Duration": zone.Duration, "Follow": zone.get("Follow", false) == true})
+	if not zone.get("Follow", false) and (float(definition.get("Damage", 0.0)) > 0.0 or definition.has("OnHit")):
+		server.bot_intel.mark(caster, start_center, zone.Radius, zone.Duration)
 	var run := {"Elapsed": 0.0, "Center": start_center}
 	server.sched.every(zone.TickInterval, func():
 		if run.Elapsed >= zone.Duration or not _combat().is_alive(caster):
@@ -802,6 +814,24 @@ func _run_zone(context: Dictionary, start_center: Vector3) -> void:
 		return true)
 
 
+## Who an AllyShield cast at `aim_point` lands on: the living ally (never the arena orb) within `range_` of
+## the caster standing nearest the aim point, or the caster when they are nearest.
+func ally_shield_target(caster: Combatant, aim_point: Vector3, range_: float) -> Combatant:
+	var combat := _combat()
+	var best: Combatant = caster
+	var best_distance := Geo.flat(caster.global_position - aim_point).length()
+	for c in combat.combatants():
+		if c == caster or not c.alive or c.get_attr("Objective", false) == true or not combat.can_affect(caster, c, "Allies"):
+			continue
+		if Geo.flat(c.global_position - caster.global_position).length() > range_:
+			continue
+		var distance := Geo.flat(c.global_position - aim_point).length()
+		if distance < best_distance:
+			best = c
+			best_distance = distance
+	return best
+
+
 func self_buff(context: Dictionary) -> void:
 	var definition: Dictionary = context.Definition
 	var caster: Combatant = context.Caster
@@ -813,10 +843,23 @@ func self_buff(context: Dictionary) -> void:
 		for rod in server.rods.owned_by(caster):
 			_detonate_rod(context, rod, storm, true)
 		return
+	if definition.has("Link"):
+		server.ostra.link(context)
+		return
+	if definition.has("Sunrise"):
+		server.ostra.sunrise(context)
+		return
 	var self_shield = definition.get("SelfShield")
 	if self_shield != null:
 		combat.add_shield(caster, self_shield.Amount, self_shield.Duration)
 		Net.event("SelfShield", {"Caster": caster.cid, "AbilityId": definition.Id, "Duration": self_shield.Duration})
+		return
+	# AllyShield: the ally (or the caster) within Range of the caster standing nearest the aim point
+	var ally_shield = definition.get("AllyShield")
+	if ally_shield != null:
+		var target := ally_shield_target(caster, context.get("AimPoint", caster.global_position), ally_shield.Range)
+		combat.add_shield(target, ally_shield.Amount, ally_shield.Duration, caster)
+		Net.event("SelfShield", {"Caster": caster.cid, "Target": target.cid, "AbilityId": definition.Id, "Duration": ally_shield.Duration})
 		return
 	var team_shield = definition.get("TeamShield")
 	if team_shield != null:
@@ -824,7 +867,7 @@ func self_buff(context: Dictionary) -> void:
 		var shielded := []
 		for c in combat.combatants():
 			if c.alive and combat.can_affect(caster, c, "Allies") and Geo.flat(c.global_position - centre).length() <= team_shield.Radius:
-				combat.add_shield(c, team_shield.Amount, team_shield.Duration)
+				combat.add_shield(c, team_shield.Amount, team_shield.Duration, caster)
 				shielded.append(c)
 		Net.event("TeamShield", {"Caster": caster.cid, "AbilityId": definition.Id, "Radius": team_shield.Radius, "Targets": _cids(shielded), "Duration": team_shield.Duration})
 		return
@@ -850,7 +893,7 @@ func self_buff(context: Dictionary) -> void:
 					var push = statue.get("Knockback")
 					if push != null and combat.is_alive(c) and not _state().has(c, "Invulnerable"):
 						var direction := Geo.flat_unit(c.global_position - centre, caster.facing())
-						server.forced.push(c, direction, push.Distance, push.Duration, caster.peer_id)
+						server.forced.push(c, direction, push.Distance, push.Duration, caster)
 			Net.event("StatueBurst", {"Caster": caster.cid, "AbilityId": definition.Id, "Position": centre, "Radius": statue.Radius, "Hits": _cids(struck)}))
 		return
 	var burrow = definition.get("Burrow")
@@ -897,6 +940,7 @@ func _burrow(context: Dictionary, burrow: Dictionary) -> void:
 			return
 		_state().apply(caster, "Planted", pause)
 		Net.event("BurrowSurfacing", {"Caster": caster.cid, "AbilityId": definition.Id, "Position": _floor(caster.global_position), "Radius": burrow.Radius, "Duration": pause})
+		server.bot_intel.mark(caster, caster.global_position, burrow.Radius, pause + 0.1)
 		server.sched.delay(pause, func(): surface.call(reason)))
 
 
@@ -921,7 +965,7 @@ func _raise_ring(context: Dictionary, wall_def: Dictionary) -> void:
 			var out := offset.normalized() if distance > 0.05 else Vector3.RIGHT
 			var inward: bool = distance < ring.Radius
 			var goal: float = ring.Radius - band - 0.1 if inward else ring.Radius + band + 0.1
-			server.forced.push(c, -out if inward else out, absf(goal - distance), 0.12)
+			server.forced.push(c, -out if inward else out, absf(goal - distance), 0.12, caster)
 	var wall := StaticBody3D.new()
 	wall.name = "Ring%d" % id
 	wall.collision_layer = Config.LAYER_ABILITY_WALL

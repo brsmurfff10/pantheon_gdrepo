@@ -24,11 +24,15 @@ var server
 var active := false
 var _generation := 0 # bumped on every start/stop so stale respawns and behaviours end
 var _spec_by_cid: Dictionary = {}
+## The practice session's scoreboard per practising player (peer -> MatchService stats), since the range
+## opened; sent once a second as "PracticeStats" (one "Session" column set on the hold-Tab scoreboard).
+var session_stats: Dictionary = {}
 
 
 func _init(owner_server) -> void:
 	server = owner_server
 	server.combat.died_listeners.append(_on_died)
+	server.combat.stat_listeners.append(_on_stat)
 
 
 func start_practice() -> void:
@@ -36,8 +40,37 @@ func start_practice() -> void:
 		return
 	active = true
 	_generation += 1
+	session_stats.clear()
 	for spec in SPECS:
 		_spawn(spec)
+	var generation := _generation
+	server.sched.every(1.0, func():
+		if generation != _generation:
+			return false
+		Net.event("PracticeStats", stats_data())
+		return true)
+
+
+func _on_stat(source, stat: String, amount: float, _target) -> void:
+	if not active or source.peer_id == 0 or server.matches.active():
+		return
+	if not session_stats.has(source.peer_id):
+		session_stats[source.peer_id] = MatchService.blank_stats()
+	var stats: Dictionary = session_stats[source.peer_id]
+	stats[stat] = float(stats.get(stat, 0.0)) + amount
+
+
+## The session scoreboard, shaped like MatchService.stats_data (a single "round": the session).
+func stats_data() -> Dictionary:
+	var roster := []
+	for peer in server.players:
+		var session: Dictionary = server.players[peer]
+		if not session.get("Practicing", false):
+			continue
+		var p := {"Rounds": [session_stats.get(peer, MatchService.blank_stats())]}
+		roster.append({"Name": "You" if peer == Net.my_id() else "Player %d" % peer, "TeamId": "A", "Slot": roster.size() + 1,
+			"ChampionId": session.ChampionId, "IsBot": false, "Peer": peer, "Alive": true, "Stats": MatchService.participant_stats(p)})
+	return {"Mode": "Practice", "Round": 1, "Phase": "Practice", "Participants": roster}
 
 
 func stop_practice() -> void:

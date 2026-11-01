@@ -44,8 +44,44 @@ func _size(mesh_name: String) -> Vector3:
 	return FxLib.template(PREFIX, mesh_name).get("Size", Vector3.ONE)
 
 
+## A Roblox MeshPart is centred on its mesh's bounding box, but NyxDaggerMeshes are not (the blade's origin is
+## its guard, its box centre 1.06 studs ahead), so each mesh is moved onto its box centre once, as in VexFx.
+## Roblox also shows these meshes turned half round about Y (VfxMeshes.glb predates the importer fix);
+## HALF_TURN reproduces that, but it flies the dagger guard first, so it is off.
+const HALF_TURN := false
+var _centred: Dictionary = {} # mesh name -> centred Mesh
+
+
+func _centred_mesh(mesh_name: String) -> Mesh:
+	if _centred.has(mesh_name):
+		return _centred[mesh_name]
+	var source: Mesh = FxLib.template(PREFIX, mesh_name).get("Mesh")
+	if source == null:
+		return null
+	var aabb := source.get_aabb()
+	var centre := aabb.position + aabb.size / 2.0
+	var turn := Basis(Vector3.UP, PI) if HALF_TURN else Basis()
+	var arrays := source.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for k in range(verts.size()):
+		verts[k] = turn * (verts[k] - centre)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var normals = arrays[Mesh.ARRAY_NORMAL]
+	if normals is PackedVector3Array:
+		for k in range(normals.size()):
+			normals[k] = turn * normals[k]
+		arrays[Mesh.ARRAY_NORMAL] = normals
+	var moved := ArrayMesh.new()
+	moved.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_centred[mesh_name] = moved
+	return moved
+
+
 func _mesh(mesh_name: String, props: Dictionary) -> FxPart:
 	var part := fx.mesh(PREFIX, mesh_name)
+	var centred := _centred_mesh(mesh_name)
+	if centred != null:
+		part.mesh_node.mesh = centred
 	for key in props:
 		part.set(key, props[key])
 	return part
@@ -521,7 +557,8 @@ func new_cast(floor_y: float, length: float) -> Dictionary:
 		edge.cframe = frame
 		core.size = _size("Blade") * grow
 		edge.size = _size("BladeEdge") * grow
-	return {"Parts": parts, "Update": update}
+	# Preview: the floor lane, hidden from enemies (Effects._module_cast)
+	return {"Parts": parts, "Update": update, "Preview": [base, fill, head_left, head_right]}
 
 
 ## Test helper: a full flight from origin along direction. `HitAt` (distance) ends it with an impact instead

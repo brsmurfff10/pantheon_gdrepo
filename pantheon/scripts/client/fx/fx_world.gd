@@ -41,6 +41,7 @@ class FxConn:
 func _init(owner_client = null) -> void:
 	client = owner_client
 	name = "Fx"
+	FxPart.prewarm()
 
 
 ## The combatant with this cid (event data names combatants by cid), or null.
@@ -48,6 +49,20 @@ func combatant(cid) -> Combatant:
 	if client == null or cid == null or int(cid) == 0:
 		return null
 	return client.world.get_combatant(int(cid))
+
+
+## Cast previews (the aim lanes, cones, arrows and area outlines a caster sees while winding up) are drawn
+## only for our own casts and our teammates' (as the Roblox build showed them to everyone on a team).
+## Enemies' previews are never drawn: an opponent reads a wind-up from the cast bar, the closing ring at
+## their feet and their body animation, not from where they are aiming. What the ability creates once it
+## goes off (zones, strike warnings, leap landings, flask rings) is the effect itself and shows to everyone.
+func sees_cast_preview(caster) -> bool:
+	if client == null or caster == null or not is_instance_valid(caster):
+		return false
+	var me = client.local_body()
+	if me == null or not is_instance_valid(me):
+		return false
+	return caster == me or caster.team == me.team
 
 
 # ------------------------------------------------------------------ instances
@@ -237,7 +252,7 @@ func current_highlight(c: Combatant) -> Dictionary:
 	var now := Sched.clock()
 	if now < state.FlashUntil:
 		var f: float = (state.FlashUntil - now) / FLASH_TIME
-		return {"Fill": state.FlashColor, "FillAlpha": 0.7 * f, "Outline": state.FlashColor, "OutlineAlpha": 0.0}
+		return {"Fill": state.FlashColor, "FillAlpha": 0.7 * f, "Outline": state.FlashColor, "OutlineAlpha": 0.0, "Flash": true}
 	if state.Counter != null:
 		var counter: Color = state.Counter
 		return {"Fill": counter.lerp(Color.WHITE, 0.35), "FillAlpha": 1.0 - COUNTER_FILL, "Outline": counter.lerp(Color.WHITE, 0.6), "OutlineAlpha": 1.0}
@@ -266,6 +281,13 @@ func apply_highlight(c: Combatant) -> void:
 	for part in c.body.get_children():
 		if part is MeshInstance3D:
 			part.material_overlay = overlay
+	# a Blender body (Combatant._toon_body) in place of the hidden box parts: its meshes take the status glows
+	# (silhouette, not an oval); the hit / heal flashes are left off it (they washed the cel bands out)
+	var model := c.body.get_node_or_null("ToonBody")
+	if model != null:
+		var lasting: ShaderMaterial = null if h.get("Flash", false) else overlay
+		for part in model.find_children("*", "MeshInstance3D", true, false):
+			part.material_overlay = lasting
 
 
 func _highlight_material(h: Dictionary) -> ShaderMaterial:

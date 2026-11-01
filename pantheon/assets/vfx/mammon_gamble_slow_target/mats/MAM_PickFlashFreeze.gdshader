@@ -1,0 +1,45 @@
+// Auto-generated from Blender material "MAM_PickFlashFreeze" by vfx/shared/godot_export.py -- do not edit.
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_always, skip_vertex_transform;
+const vec3 SUN_L = vec3(0.45059, -0.35046, 0.82107);
+const float SUN_E = 2.6000;
+const float AMB_E = 0.0273;
+#include "res://shaders/toon_fx_lib.gdshaderinc"
+uniform float fx_frame = 0.0;
+uniform float fx_opacity = 1.0;
+// patched in by mammon_champion_toon/scripts/export_pantheon.py:
+uniform float fx_world_scale = 1.0;
+uniform float fx_hdr_keep = 0.35;
+instance uniform vec3 gen_min : instance_index(0) = vec3(-1.0);
+instance uniform vec3 gen_size : instance_index(1) = vec3(2.0);
+instance uniform float erode : instance_index(2) = 0.0;
+instance uniform float fade : instance_index(3) = 0.0;
+
+void vertex() {
+	v_obj = blender_dir(VERTEX);
+	v_gen = (v_obj - gen_min) / max(gen_size, vec3(1e-5));
+	b_pos = blender_dir((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz) / fx_world_scale;
+	b_nrm = normalize(blender_dir((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz));
+	b_obj_loc = blender_dir(MODEL_MATRIX[3].xyz);
+	VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	NORMAL = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec3 b_nrm_view = FRONT_FACING ? NORMAL : -NORMAL;
+	vec3 b_inc = normalize(blender_dir((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz));
+	vec3 b_nrm_obj = b_nrm;
+	float v1 = fbm3(((v_obj) * (3.000000)), 1.500000, 0.500000, 0.000000);
+	float v2 = clamp((0.001000 + ((v1) - (0.300000)) / max((0.700000) - (0.300000), 1e-6) * ((1.000000) - (0.001000))), min(0.001000, 1.000000), max(0.001000, 1.000000));
+	float v3 = max(erode, fade);
+	float v4 = ((v2) > (v3) ? 1.0 : 0.0);
+	float v5 = (v4) * (1.000000);
+	vec4 v6 = vec4((vec3(0.650000, 0.880000, 1.000000)) * (2.400000), 1.0);
+	vec4 v7 = mix(vec4(0.0), v6, clamp(v5, 0.0, 1.0));
+	vec4 S = v7;
+	float a = clamp(S.a * fx_opacity, 0.0, 1.0);
+	if (a < 0.004) { discard; }
+	ALBEDO = S.rgb / max(S.a, 1e-4);
+	ALBEDO = min(ALBEDO, vec3(0.9)) + max(ALBEDO - vec3(0.9), vec3(0.0)) * fx_hdr_keep;
+	ALPHA = a;
+}

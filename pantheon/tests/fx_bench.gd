@@ -7,6 +7,11 @@ extends Node
 ## Times are seconds after the bench starts casting. --offset puts the player that far from the target
 ## (x, z studs). --zoom scales the camera's follow offset (0.5 = twice as close). --slow sets
 ## Engine.time_scale for slow-motion inspection.
+## Helpers (champions that heal or channel):
+##   --ally=x/z            moves the first "Ally Dummy" to the target + (x, z) (the default target stays the enemy)
+##   --cast=Slot@t:ally    aims that cast at the ally dummy (":me" at yourself, ":x/z" at target + offset)
+##   --hold=Slot@t0-t1[:ally],...  keeps pressing the slot every frame between t0 and t1 (held primaries, channels)
+##   --hit=ally@t:amount,...  deals `amount` to the ally (or "target") at t, from the target dummy
 
 var world: World
 var server: Server
@@ -41,6 +46,36 @@ func _target() -> Combatant:
 	return null
 
 
+func _ally() -> Combatant:
+	for c in world.combatant_list():
+		if c.display_name == "Ally Dummy":
+			return c
+	return null
+
+
+## Where a scripted cast aims: "" the target, "ally" the ally dummy, "me" the player, "x/z" target + offset.
+func _aim_point(aim: String, target: Combatant) -> Vector3:
+	if aim == "ally" and _ally() != null:
+		return _ally().global_position
+	if aim == "me" and client.local_body() != null:
+		return client.local_body().global_position
+	if aim.contains("/"):
+		var xz := aim.split("/")
+		return target.global_position + Vector3(float(xz[0]), 0, float(xz[1]))
+	return target.global_position
+
+
+## Presses `slot` every frame from t0 to t1 (seconds after casting starts), aimed per _aim_point.
+func _hold(slot: String, t0: float, t1: float, aim: String, target: Combatant) -> void:
+	var begin := Time.get_ticks_msec() / 1000.0
+	await get_tree().create_timer(t0).timeout
+	while Time.get_ticks_msec() / 1000.0 - begin < t1:
+		if is_instance_valid(target):
+			client.aim_override = _aim_point(aim, target)
+		client.abilities.try_cast(slot)
+		await get_tree().process_frame
+
+
 func _run() -> void:
 	await get_tree().create_timer(1.0).timeout
 	var body := client.local_body()
@@ -55,6 +90,10 @@ func _run() -> void:
 		offset = Vector3(float(xz[0]), 0, float(xz[1]))
 	body.global_position = target.global_position + offset
 	client.aim_override = target.global_position
+	var ally := _ally()
+	if ally != null and options.has("ally"):
+		var axz: PackedStringArray = options.ally.split("/")
+		ally.global_position = target.global_position + Vector3(float(axz[0]), 0, float(axz[1]))
 	await get_tree().create_timer(0.4).timeout
 	if options.has("slow"):
 		Engine.time_scale = float(options.slow)
@@ -64,7 +103,17 @@ func _run() -> void:
 	var events := []
 	for item in str(options.get("cast", "")).split(",", false):
 		var bits := item.split("@")
-		events.append({"At": float(bits[1]) if bits.size() > 1 else 0.0, "Slot": bits[0]})
+		var when := bits[1].split(":", true, 1) if bits.size() > 1 else PackedStringArray(["0"])
+		events.append({"At": float(when[0]), "Slot": bits[0], "Aim": when[1] if when.size() > 1 else ""})
+	for item in str(options.get("hold", "")).split(",", false):
+		var bits := item.split("@")
+		var when := bits[1].split(":", true, 1)
+		var span := when[0].split("-")
+		_hold(bits[0], float(span[0]), float(span[1]), when[1] if when.size() > 1 else "", target)
+	for item in str(options.get("hit", "")).split(",", false):
+		var bits := item.split("@")
+		var when := bits[1].split(":")
+		events.append({"At": float(when[0]), "Hit": bits[0], "Amount": float(when[1]) if when.size() > 1 else 50.0})
 	for shot in str(options.get("shots", "1")).split(",", false):
 		events.append({"At": float(shot), "Shot": true})
 	events.sort_custom(func(a, b): return a.At < b.At)
@@ -74,7 +123,12 @@ func _run() -> void:
 		if wait > 0.0:
 			await get_tree().create_timer(wait).timeout
 		client.aim_override = target.global_position if is_instance_valid(target) else client.aim_override
-		if e.has("Slot"):
+		if e.has("Hit"):
+			var victim: Combatant = _ally() if e.Hit == "ally" else target
+			if victim != null:
+				server.combat.apply_damage(victim, e.Amount, target if victim != target else null, "BenchHit")
+		elif e.has("Slot"):
+			client.aim_override = _aim_point(e.Aim, target)
 			client.abilities.try_cast(e.Slot)
 		else:
 			await RenderingServer.frame_post_draw

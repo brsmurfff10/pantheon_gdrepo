@@ -62,6 +62,14 @@ func bench() -> void:
 		await wait(0.12)
 		await shot("orb_heal")
 		await wait(0.8)
+		# a heal on its own (on the caster), to look at the + signs and ring
+		var h3 := maren.spawn(origin, dir)
+		maren.finish(h3, me().global_position, dir, "Hit", true, floor_y)
+		await wait(0.1)
+		await shot("orb_heal_self_a")
+		await wait(0.15)
+		await shot("orb_heal_self_b")
+		await wait(0.6)
 
 	if _on("undertow"):
 		await _run_cast(maren.new_cast("Undertow", floor_y), 0.4, {0.3: "undertow_cast_a", 0.85: "undertow_cast_b"})

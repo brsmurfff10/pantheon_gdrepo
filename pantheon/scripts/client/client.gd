@@ -19,6 +19,9 @@ var dash: DashCtl
 var effects: Effects
 var hud: Hud
 var bars: HealthBars
+var match_hud: MatchHud
+var scoreboard: Scoreboard
+var arena_events: ArenaEventCtl
 
 var local_cid := 0
 var _report_accum := 0.0
@@ -45,6 +48,12 @@ func _ready() -> void:
 	add_child(bars)
 	hud = Hud.new(self)
 	add_child(hud)
+	match_hud = MatchHud.new(self)
+	add_child(match_hud)
+	scoreboard = Scoreboard.new(self)
+	add_child(scoreboard)
+	arena_events = ArenaEventCtl.new(self)
+	add_child(arena_events)
 	Net.event_received.connect(_on_event)
 	Net.spawn_received.connect(_on_spawn)
 	Net.despawn_received.connect(_on_despawn)
@@ -59,13 +68,16 @@ func local_body() -> Combatant:
 
 # ------------------------------------------------------------------ input helpers
 
-## The WASD direction in world space (unit or zero).
+## The held movement keys (Keybinds: Move Up/Left/Down/Right, WASD by default) as a world-space
+## direction (unit or zero). Zero while a menu takes the input.
 func move_vector() -> Vector3:
 	var v := Vector3.ZERO
-	if Input.is_physical_key_pressed(KEY_W): v.z -= 1.0
-	if Input.is_physical_key_pressed(KEY_S): v.z += 1.0
-	if Input.is_physical_key_pressed(KEY_A): v.x -= 1.0
-	if Input.is_physical_key_pressed(KEY_D): v.x += 1.0
+	if Keybinds.input_blocked:
+		return v
+	if Keybinds.is_pressed("MoveUp"): v.z -= 1.0
+	if Keybinds.is_pressed("MoveDown"): v.z += 1.0
+	if Keybinds.is_pressed("MoveLeft"): v.x -= 1.0
+	if Keybinds.is_pressed("MoveRight"): v.x += 1.0
 	return v.normalized()
 
 
@@ -108,6 +120,9 @@ func _on_event(kind: String, data: Dictionary) -> void:
 	abilities.on_event(kind, data)
 	effects.on_event(kind, data)
 	hud.on_event(kind, data)
+	match_hud.on_event(kind, data)
+	scoreboard.on_event(kind, data)
+	arena_events.on_event(kind, data)
 
 
 func _on_spawn(info: Dictionary) -> void:

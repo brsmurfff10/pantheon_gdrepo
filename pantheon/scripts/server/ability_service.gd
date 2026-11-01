@@ -21,7 +21,7 @@ var handlers: AbilityHandlers
 var stats := {"Accepted": 0, "Rejected": 0, "Malformed": 0, "RateLimited": 0, "Released": 0, "ReleaseTimeouts": 0, "Cancelled": 0}
 
 var _buckets: Dictionary = {} # peer -> {Tokens, Last}
-var _pending: Dictionary = {} # peer -> pending cast
+var _pending: Dictionary = {} # requester (a player's peer, or -cid for a bot) -> pending cast
 var _toggles: Dictionary = {} # cid -> {Slot, AbilityId, StartedAt}
 var _sustains: Dictionary = {} # cid -> {slot: {StartedAt, End: Callable(reason)}}
 var _recasts: Dictionary = {} # cid -> {slot: {Origin, Rod, Until}}
@@ -130,6 +130,8 @@ static func _finite_vector(value) -> bool:
 
 func _reject(peer: int, slot: String, reason: String, c = null) -> void:
 	stats.Rejected += 1
+	if peer == 0:
+		return # a bot (or server tooling): the reason is returned to it instead
 	Net.event("AbilityRejected", {
 		"Slot": slot, "Reason": reason,
 		"ReadyAt": server.cooldowns.get_ready_at(c, slot) if c != null else 0.0,
@@ -242,47 +244,57 @@ func _recast_return(c: Combatant, definition: Dictionary, recast: Dictionary) ->
 # ------------------------------------------------------------------ requests
 
 func on_request(peer: int, c: Combatant, slot, aim_point, pick, origin) -> void:
-	if not _take_token(peer):
+	handle_request(peer, c, slot, aim_point, pick, origin, false)
+
+
+## A request to use `slot`, from a player (`peer`, whose combatant `c` casts) or an AI bot (`bot` true,
+## peer 0). Bots go through exactly the same checks; they are only spared the rate limit and the client
+## origin, and get the outcome returned: {Ok, Reason, Fired}, Fired = {Definition, Direction, AimPoint,
+## TargetPoint, CastTime} for an ability that started (null for a recast, a toggle start or a sustain end).
+func handle_request(peer: int, c: Combatant, slot, aim_point, pick, origin, bot := false) -> Dictionary:
+	if not bot and not _take_token(peer):
 		stats.RateLimited += 1
-		return
+		return _outcome(false, "RateLimited")
 	if not (slot is String) or not CombatTypes.SLOTS.has(slot) or not _finite_vector(aim_point):
 		stats.Malformed += 1
-		return
+		return _outcome(false, "Malformed")
 	if c == null or not c.alive:
 		_reject(peer, slot, "Dead")
-		return
+		return _outcome(false, "Dead")
 	var champion := Defs.champion(c.champion_id)
 	var ability_id = champion.get("Abilities", {}).get(slot)
 	if ability_id == null:
 		_reject(peer, slot, "NoAbility")
-		return
+		return _outcome(false, "NoAbility")
 	var definition := Defs.ability(ability_id)
+	var requester: int = _requester(peer, c, bot)
 	# a sustained effect of this slot: the press ends it
 	var held = _sustains.get(c.cid, {}).get(slot)
 	if held != null:
 		if Sched.clock() - held.StartedAt >= SUSTAIN_MIN:
 			stats.Accepted += 1
 			held.End.call("Recast")
-		return
+			return _outcome(true, "Recast")
+		return _outcome(false, "TooSoon")
 	var usable: Array = server.state.can_use(c, slot, definition)
 	if not usable[0]:
 		_reject(peer, slot, usable[1], c)
-		return
+		return _outcome(false, usable[1])
 	var recast = _recasts.get(c.cid, {}).get(slot)
 	if recast != null and Sched.clock() <= recast.Until + Config.COMBAT.CooldownTolerance:
 		stats.Accepted += 1
 		_set_recast(peer, c, slot, null, 0.0)
 		_recast_return(c, definition, recast)
-		return
+		return _outcome(true, "Recast")
 	if not server.cooldowns.is_ready(c, slot, Config.COMBAT.CooldownTolerance):
 		_reject(peer, slot, "Cooldown", c)
-		return
+		return _outcome(false, "Cooldown")
 	if definition.has("Charges") and not server.cooldowns.has_charge(c, slot, definition.Charges, Config.COMBAT.CooldownTolerance):
 		_reject(peer, slot, "Cooldown", c)
-		return
+		return _outcome(false, "Cooldown")
 	if definition.has("Storm") and server.rods.owned_by(c).is_empty():
 		_reject(peer, slot, "NoRods", c)
-		return
+		return _outcome(false, "NoRods")
 	var toggle = definition.get("Toggle")
 	var lit_pick := 0
 	if toggle != null:
@@ -290,7 +302,7 @@ func on_request(peer: int, c: Combatant, slot, aim_point, pick, origin) -> void:
 		if active == null or active.Slot != slot:
 			stats.Accepted += 1
 			_start_toggle(c, slot, ability_id, toggle)
-			return
+			return _outcome(true, "Toggle")
 		lit_pick = _lit_option(active, toggle, pick)
 		_end_toggle(c, "Used")
 
@@ -301,7 +313,7 @@ func on_request(peer: int, c: Combatant, slot, aim_point, pick, origin) -> void:
 	var dash = definition.get("Dash")
 	var collides: bool = dash != null and dash.get("Collide") != null and dash.Collide.get("Carry") == null and not dash.get("Teleport", false)
 	var cast_origin = null
-	if (definition.Targeting == "Cone" or collides) and _finite_vector(origin) \
+	if not bot and (definition.Targeting == "Cone" or collides) and _finite_vector(origin) \
 			and Geo.flat(origin - c.global_position).length() <= _origin_allowance(peer, c):
 		cast_origin = Vector3(origin.x, c.global_position.y, origin.z)
 	var aim := _aim_from(c, aim_point, definition, cast_origin)
@@ -319,9 +331,10 @@ func on_request(peer: int, c: Combatant, slot, aim_point, pick, origin) -> void:
 		"Origin": cast_origin, "Rewind": server.lag.rewind_for(peer),
 		"Hold": _hold_for(peer, c, slot, definition),
 	}
+	var fired := {"Definition": definition, "Direction": aim[0], "AimPoint": aim_point, "TargetPoint": aim[1], "CastTime": float(definition.CastTime)}
 	if definition.CastTime <= 0.0:
 		_fire(context)
-		return
+		return _outcome(true, "", fired)
 
 	var token: int = server.state.begin_cast(c, definition.CastTime + Config.COMBAT.ReleaseGrace, definition.CastMoveSpeedMultiplier, definition.Interruptible)
 	# a braced dash: the client starts it the moment its cast ends, so its travel is authorised now
@@ -334,6 +347,7 @@ func on_request(peer: int, c: Combatant, slot, aim_point, pick, origin) -> void:
 		"Caster": c.cid, "AbilityId": ability_id, "Duration": definition.CastTime, "Origin": c.global_position,
 		"Direction": aim[0], "TargetPoint": aim[1], "ComboStep": step, "Cone": definition.get("Cone", {}),
 	})
+	_mark_wind_up(c, definition, aim[0], aim[1])
 	var pending := {
 		"Slot": slot, "Token": token, "EarliestRelease": Sched.clock() + definition.CastTime - Config.COMBAT.ReleaseEarlyTolerance,
 		"ReleasePoint": null, "Finished": false, "Dash": context.get("DisplacementGranted", false),
@@ -343,8 +357,8 @@ func on_request(peer: int, c: Combatant, slot, aim_point, pick, origin) -> void:
 		if pending.Finished:
 			return
 		pending.Finished = true
-		if is_same(_pending.get(peer), pending):
-			_pending.erase(peer)
+		if is_same(_pending.get(requester), pending):
+			_pending.erase(requester)
 		if not is_instance_valid(c) or not server.state.end_cast(c, token) or not server.combat.is_alive(c):
 			return
 		# re-aim from where the caster stands now
@@ -360,27 +374,89 @@ func on_request(peer: int, c: Combatant, slot, aim_point, pick, origin) -> void:
 		context.TargetPoint = re_aim[1]
 		context.AimPoint = final_aim
 		_fire(context)
-	_pending[peer] = pending
+	_pending[requester] = pending
 	# a release that arrived early fires at the earliest allowed time; none at all fires on timeout
 	server.sched.delay(maxf(pending.EarliestRelease - Sched.clock(), 0.0), func():
 		if pending.ReleasePoint != null:
 			pending.Finish.call())
 	server.sched.delay(definition.CastTime + Config.COMBAT.ReleaseGrace, pending.Finish)
+	return _outcome(true, "", fired)
+
+
+static func _outcome(ok: bool, reason: String, fired = null) -> Dictionary:
+	return {"Ok": ok, "Reason": reason, "Fired": fired}
+
+
+## The key of a requester's cast in progress: the player's peer, or minus a bot's cid.
+static func _requester(peer: int, c: Combatant, bot: bool) -> int:
+	return -c.cid if bot else peer
+
+
+## The AI bots read the wind-up of an area or a long cone as an area about to be hit (BotIntel).
+func _mark_wind_up(c: Combatant, definition: Dictionary, direction: Vector3, target_point: Vector3) -> void:
+	var intel: BotIntel = server.bot_intel
+	var area = definition.get("Area")
+	if area is Dictionary and area.has("Radius") and definition.Targeting == "SelfArea":
+		intel.mark(c, c.global_position, area.Radius, definition.CastTime + 0.2)
+	elif area is Dictionary and area.has("Radius") and definition.Targeting == "GroundArea" and definition.get("Affects") != "Allies":
+		intel.mark(c, target_point, area.Radius, definition.CastTime + float(area.get("Warning", 0.0)) + 0.2)
+	elif definition.get("Cone") is Dictionary and definition.CastTime >= 0.4:
+		var cone_range: float = definition.Cone.Range
+		intel.mark(c, c.global_position + direction * cone_range * 0.5, cone_range * 0.55, definition.CastTime + 0.1)
 
 
 func on_release(peer: int, slot, aim_point) -> void:
 	if not _take_token(peer):
 		stats.RateLimited += 1
 		return
+	_release_for(peer, slot, aim_point)
+
+
+## The release for the requester's cast in progress (it fires at aim_point). Returns whether it was taken.
+func _release_for(requester: int, slot, aim_point) -> bool:
 	if not (slot is String) or not _finite_vector(aim_point):
 		stats.Malformed += 1
-		return
-	var pending = _pending.get(peer)
+		return false
+	var pending = _pending.get(requester)
 	if pending == null or pending.Slot != slot or pending.ReleasePoint != null:
-		return # stale (interrupted, timed out) or duplicate
+		return false # stale (interrupted, timed out) or duplicate
 	pending.ReleasePoint = aim_point
 	if Sched.clock() >= pending.EarliestRelease:
 		pending.Finish.call()
+	return true
+
+
+# ------------------------------------------------------------------ AI bots (BotService)
+
+## A bot presses `slot` aiming at `aim_point`, through the same checks as a player.
+func bot_request(c: Combatant, slot: String, aim_point: Vector3, pick = null) -> Dictionary:
+	return handle_request(0, c, slot, aim_point, pick, null, true)
+
+
+## A bot's late aim: the point its cast in progress fires at. Returns whether it was taken.
+func bot_release(c: Combatant, slot: String, aim_point: Vector3) -> bool:
+	return _release_for(-c.cid, slot, aim_point)
+
+
+## Whether the bot's slot is off cooldown (and has a charge) right now.
+func bot_ready(c: Combatant, slot: String) -> bool:
+	var definition := Defs.ability(str(Defs.champion(c.champion_id).get("Abilities", {}).get(slot, "")))
+	if definition.is_empty() or not server.cooldowns.is_ready(c, slot, 0.0):
+		return false
+	return not definition.has("Charges") or server.cooldowns.has_charge(c, slot, definition.Charges, 0.0)
+
+
+## Whether the bot holds a sustained effect (Burrow, a ring wall) or a running Toggle on `slot`.
+func bot_holding(c: Combatant, slot: String) -> bool:
+	if _sustains.get(c.cid, {}).has(slot):
+		return true
+	var toggle = _toggles.get(c.cid)
+	return toggle != null and toggle.Slot == slot
+
+
+## Forgets a bot's cast in progress (it left the game).
+func forget_bot(c: Combatant) -> void:
+	_pending.erase(-c.cid)
 
 
 ## The Cancel Cast key: cancels a wind-up and refunds its cooldown; ends a counter stance or a shuffle.

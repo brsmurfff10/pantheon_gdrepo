@@ -2,8 +2,9 @@ class_name CameraCtl
 extends Camera3D
 ## Fixed-yaw elevated camera following the local body with exponential smoothing (port of
 ## CameraController). Unlocked (default) it pans toward the cursor by the cursor's offset from the screen
-## centre; Config.CAMERA.ToggleKey switches to a locked, body-centred view. With no body (menus) it slowly
-## orbits the arena.
+## centre; the Camera Lock key (Keybinds, default Config.CAMERA.ToggleKey) switches to a locked,
+## body-centred view. With no body (menus) it slowly orbits the arena, yawed so the arena sits right of the
+## main menu's column (MainMenuController's menu shot).
 
 var client
 var locked := false
@@ -25,7 +26,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == Config.CAMERA.ToggleKey:
+	var pressed: bool = (event is InputEventKey and event.pressed) or (event is InputEventMouseButton and event.pressed)
+	if pressed and not Keybinds.input_blocked and Keybinds.matches("CameraLock", event):
 		locked = not locked
 
 
@@ -44,13 +46,17 @@ func _look_ahead() -> Vector3:
 func _process(dt: float) -> void:
 	var body: Combatant = client.local_body()
 	if body == null:
-		# menu backdrop: a slow orbit of the arena
-		_orbit += dt * 0.08
+		# menu backdrop: a slow orbit of the arena, turned 14 degrees so it sits right of the menu column
+		_orbit += dt
+		var angle := 0.7 + _orbit * 0.045
 		var centre: Vector3 = Config.ARENA.Center
-		global_position = centre + Vector3(sin(_orbit) * 95.0, 55.0, cos(_orbit) * 95.0)
-		look_at(centre, Vector3.UP)
+		global_position = centre + Vector3(sin(angle) * 82.0, 36.0, cos(angle) * 82.0)
+		look_at(centre + Vector3(0, 2, 0), Vector3.UP)
+		rotate_object_local(Vector3.UP, deg_to_rad(14.0))
+		fov = 48.0
 		focus = centre
 		return
+	fov = Config.CAMERA.FieldOfView
 	var goal := Geo.flat(body.global_position) + _look_ahead()
 	var alpha := 1.0 - exp(-Config.CAMERA.FollowStiffness * dt)
 	if focus.distance_to(goal) > 80.0:

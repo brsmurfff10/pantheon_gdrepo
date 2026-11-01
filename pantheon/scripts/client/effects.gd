@@ -76,6 +76,8 @@ var nightfall = NightfallFx.new()
 # Mammon's and Plutus' kits draw their own events (handle) ahead of the generic effects.
 var mammon = MammonFx.new()
 var plutus = PlutusFx.new()
+# Ostra's kit is drawn entirely from her Blender exports (OstraFx.handle, ahead of the generic effects).
+var ostra = OstraFx.new()
 
 var _handlers: Dictionary = {}
 var _ability_themes: Dictionary = {}
@@ -116,7 +118,7 @@ func _init(owner_client) -> void:
 func _ready() -> void:
 	fx = FxWorld.new(client)
 	add_child(fx)
-	for module in [toon, glow, dagger, nightfall, vex, liora, korrin, thessa, maren, mammon, plutus]:
+	for module in [toon, glow, dagger, nightfall, vex, liora, korrin, thessa, maren, mammon, plutus, ostra]:
 		module.init(fx)
 	for champion_id in THEMES:
 		for ability_id in Defs.champion(champion_id).get("Abilities", {}).values():
@@ -163,6 +165,8 @@ func on_event(kind: String, data: Dictionary) -> void:
 	if mammon.ready and mammon.handle(kind, data):
 		return
 	if plutus.ready and plutus.handle(kind, data):
+		return
+	if ostra.ready and ostra.handle(kind, data):
 		return
 	_fallback(kind, data)
 	var handler = _handlers.get(kind)
@@ -377,6 +381,11 @@ func _hand_point(root: Combatant) -> Vector3:
 func _module_cast(root: Combatant, cast: Dictionary, duration: float) -> void:
 	var now := Sched.clock()
 	var update: Callable = cast.Update
+	# a module's floor lane / reach ring is a cast preview: hidden from enemies (FxWorld.sees_cast_preview)
+	if not fx.sees_cast_preview(root):
+		for part in cast.get("Preview", []):
+			if is_instance_valid(part):
+				part.visible = false
 	_add_telegraph({
 		"Parts": [], "Extras": cast.Parts, "Root": root, "Locate": _facing_locator(root), "StartsAt": now,
 		"EndsAt": now + duration,
@@ -648,17 +657,22 @@ func _on_cast_started(data: Dictionary) -> void:
 		var area_radius = definition.Area.Radius if definition.has("Area") else null
 		_module_cast(root, korrin.new_cast(korrin_kind, area_radius, _floor_y()), duration)
 
+	# Aim previews (lanes, arrows, cones, self-area outlines) only for our own and our teammates' casts;
+	# the cast indicator above and the module wind-ups' body effects show to everyone.
+	var preview := fx.sees_cast_preview(root)
 	if vex_kind != "":
 		# lanes start 1 stud in front of the caster and reach the ability's full range
 		_module_cast(root, vex.new_cast(vex_kind, _floor_y(), definition.Projectile.Range - 1), duration)
 	elif liora_kind != "":
-		if definition.get("Telegraph", false):
+		if definition.get("Telegraph", false) and preview:
 			var projectile: Dictionary = definition.Projectile
 			_line_telegraph(root, projectile.Range, projectile.Radius * 2 + 0.6, definition.Color, duration)
 		_module_cast(root, liora.new_cast(liora_kind), duration)
 	elif dagger_own:
 		# The dagger's own telegraph: floor lane with an advancing fill, glints into the hand, the blade forming.
 		_module_cast(root, dagger.new_cast(_floor_y(), definition.Projectile.Range - 1), duration)
+	elif not preview:
+		pass # an enemy's cast: no lane, arrow, cone or area outline
 	elif definition.has("Dash") and definition.get("Telegraph", false):
 		# A braced charge: its lane turns with the caster's aim until the charge goes.
 		var width: float = (Config.COMBAT.CharacterRadius + Config.COMBAT.HitboxRadius) * 2
@@ -682,7 +696,7 @@ func _on_cast_started(data: Dictionary) -> void:
 	elif definition.get("Targeting") == "SelfArea" and definition.has("Zone"):
 		_self_area_telegraph(root, definition, definition.Zone.Radius, duration)
 	elif definition.get("Targeting") == "SelfArea" and definition.get("CleanseAllies", false):
-		# High Tide: everyone sees how far the tide will reach.
+		# High Tide: the caster's team sees how far the tide will reach.
 		_self_area_telegraph(root, definition, definition.Area.Radius, duration)
 
 
@@ -1183,7 +1197,7 @@ func _on_dash(data: Dictionary) -> void:
 		return
 	# Telegraphed charges: the caster's own client drew the lane on press (client.dash.started).
 	var definition := Defs.ability(str(data.AbilityId))
-	if caster != client.local_body():
+	if caster != client.local_body() and fx.sees_cast_preview(caster):
 		_charge_lane(caster, definition, raw_from, raw_to, startup)
 	var from := _floor_point(raw_from, 1)
 	var to := _floor_point(raw_to, 1)
@@ -1233,7 +1247,10 @@ func _on_team_shield(data: Dictionary) -> void:
 
 ## Sanctuary: a shimmering shell around the caster until the shield expires or is used up.
 func _on_self_shield(data: Dictionary) -> void:
-	var caster := fx.combatant(data.Caster)
+	# Sanctuary shields whichever ally is nearest the cursor: the shell follows data.Target (else the caster).
+	var caster := fx.combatant(data.get("Target", 0))
+	if not _alive(caster):
+		caster = fx.combatant(data.Caster)
 	var root := caster
 	if not _alive(caster):
 		return
@@ -1516,6 +1533,8 @@ func _on_death(data: Dictionary) -> void:
 	var position = data.get("Position")
 	if position == null:
 		return
+	if ArenaEventFx.USE_TOON and target != null and target.get_attr("Objective", false) == true:
+		return # the centre orb: its break (ArenaEventFx, orb_break) is the death effect; the nova smeared over it
 	glow.nova(_floor_point(position, 0.8), Color8(200, 160, 255), 5, Color8(50, 40, 70))
 
 
@@ -1783,23 +1802,29 @@ func _update_bodies() -> void:
 		if c.body == null:
 			continue
 		var fade := fx.body_hidden(c) # a module sinking or fading the body (Plutus' burrow), 0..1
-		var hidden: bool = c.is_dead() or c.status_active("Burrowed") or (c.status_active("Invisible") and c.team != my_team) \
-				or fade >= 0.99
+		# Plutus' Blender body sinks into the floor (PlutusFx) before Burrowed hides it
+		var burrowed: bool = c.status_active("Burrowed") and not (PlutusFx.USE_TOON and c.champion_id == "Plutus" and fade < 0.99)
+		# Phase Shift: only the smoke shows, to everyone
+		var hidden: bool = c.is_dead() or burrowed or c.status_active("Phased") \
+				or (c.status_active("Invisible") and c.team != my_team) or fade >= 0.99
 		c.body.visible = not hidden
+		# Nightfall: enemies inside their team's fog show as dark silhouettes (HealthBarController.refreshShroud)
+		fx.set_shrouded(c, c.status_active("Shrouded") and c.team != my_team)
 		fx.apply_highlight(c)
 		var tint := Color(1, 1, 1, 1)
-		if c.status_active("Petrified"):
-			tint = Color(0.6, 0.6, 0.65) # grey stone (Luau stoneLook)
+		var stone: bool = c.status_active("Petrified")
+		if stone:
+			tint = STONE_COLOR # Luau stoneLook: every part turns the one stone grey (not a tint)
 		elif c.status_active("Gilded"):
 			tint = Color(1.0, 0.85, 0.3)
-		var alpha := 0.35 if c.status_active("Phased") or c.status_active("Invisible") else 1.0
-		_tint_body(c, tint, alpha * (1.0 - fade))
+		var alpha := 0.35 if c.status_active("Invisible") else 1.0
+		_tint_body(c, tint, alpha * (1.0 - fade), stone)
 
 
 ## Tints the body's own materials. A part whose material a champion module has swapped for its own look
 ## (Plutus' crystal, Mammon's gold statue) keeps that look untouched.
-func _tint_body(c: Combatant, tint: Color, alpha: float) -> void:
-	var key := "%s/%.2f" % [tint.to_html(), alpha]
+func _tint_body(c: Combatant, tint: Color, alpha: float, replace := false) -> void:
+	var key := "%s/%.2f/%s" % [tint.to_html(), alpha, replace]
 	if c.get_meta("tint_key", "") == key:
 		return
 	c.set_meta("tint_key", key)
@@ -1814,7 +1839,7 @@ func _tint_body(c: Combatant, tint: Color, alpha: float) -> void:
 			if not part.has_meta("base_color"):
 				part.set_meta("base_color", m.albedo_color)
 			var base: Color = part.get_meta("base_color")
-			m.albedo_color = Color(base.r * tint.r, base.g * tint.g, base.b * tint.b, alpha)
+			m.albedo_color = Color(tint.r, tint.g, tint.b, alpha) if replace else Color(base.r * tint.r, base.g * tint.g, base.b * tint.b, alpha)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if alpha < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
 
 
@@ -1830,7 +1855,7 @@ func _draw_overlay() -> void:
 		if not (node is Billboard) or node.is_queued_for_deletion():
 			continue
 		var c: Combatant = node.caster
-		if not _alive(c) or c.is_dead() or (c.status_active("Invisible") and c.team != my_team):
+		if not _alive(c) or c.is_dead() or c.status_active("Phased") or (c.status_active("Invisible") and c.team != my_team):
 			continue
 		var top: Vector3 = c.global_position + Vector3.UP * (4.4 + c.lift)
 		if camera.is_position_behind(top):

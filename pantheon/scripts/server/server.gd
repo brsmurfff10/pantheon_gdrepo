@@ -5,6 +5,7 @@ extends Node
 ## and position snapshots for joined clients.
 ##
 ## Requests from clients (Net.request): SelectChampion [id], EnterPractice [], LeavePractice [],
+## PlayVsAI [champion, difficulty], LeaveMatch [], Rematch [],
 ## AbilityRequest [slot, aim, pick, origin], AbilityRelease [slot, aim], CancelCast [].
 
 var world: World
@@ -20,6 +21,11 @@ var rods: RodService
 var validation: MovementValidation
 var abilities: AbilityService
 var training: TrainingService
+var ostra: OstraService
+var bot_intel: BotIntel
+var bots: BotService
+var arena_events: ArenaEventService
+var matches: MatchService
 
 var players: Dictionary = {} # peer -> {ChampionId, Cid, Practicing}
 var _next_cid := 0
@@ -44,8 +50,13 @@ func _ready() -> void:
 	lag = LagCompensation.new(self)
 	projectiles = ProjectileService.new(self)
 	rods = RodService.new(self)
+	ostra = OstraService.new(self)
+	bot_intel = BotIntel.new()
 	abilities = AbilityService.new(self)
 	training = TrainingService.new(self)
+	bots = BotService.new(self)
+	arena_events = ArenaEventService.new(self)
+	matches = MatchService.new(self)
 	combat.died_listeners.append(_on_died)
 	Net.server = self
 	Net.peer_joined.connect(_on_peer_joined)
@@ -110,6 +121,7 @@ func _on_peer_joined(peer: int) -> void:
 
 
 func _on_peer_left(peer: int) -> void:
+	matches.leave(peer)
 	var c := player_combatant(peer)
 	if c != null:
 		despawn(c)
@@ -140,13 +152,36 @@ func _spawn_player(peer: int) -> void:
 		"Name": "Player %d" % peer if peer != 1 else "You", "TeamId": "A", "ChampionId": session.ChampionId,
 		"Peer": peer, "Position": point.Position, "Facing": Vector3.FORWARD,
 	})
-	combat.register(c, "A", session.ChampionId, champion.MaxHealth)
+	combat.register(c, "A", session.ChampionId, champion.MaxHealth, true)
 	state.set_base_move_speed(c, champion.MoveSpeed)
 	cooldowns.reset_all(c, peer)
 	if not c.simulated:
 		validation.track(c, Config.PRACTICE)
 	session.Cid = c.cid
 	Net.event("YouAre", {"Cid": c.cid}, peer)
+
+
+## A player's body for a match (MatchService), at `position` facing `facing`; replaces any body they had.
+func spawn_match_player(peer: int, champion_id: String, team: String, position: Vector3, facing: Vector3) -> Combatant:
+	var session = players.get(peer)
+	if session != null:
+		var old := player_combatant(peer)
+		if old != null:
+			despawn(old)
+	var champion := Defs.champion(champion_id)
+	var c := spawn_combatant({
+		"Name": "Player %d" % peer if peer != 1 else "You", "TeamId": team, "ChampionId": champion_id,
+		"Peer": peer, "Position": position, "Facing": facing,
+	})
+	combat.register(c, team, champion_id, champion.MaxHealth, true)
+	state.set_base_move_speed(c, champion.MoveSpeed)
+	cooldowns.reset_all(c, peer)
+	if not c.simulated:
+		validation.track(c, Config.ARENA)
+	if session != null:
+		session.Cid = c.cid
+	Net.event("YouAre", {"Cid": c.cid}, peer)
+	return c
 
 
 func _on_died(c: Combatant, _killer) -> void:
@@ -173,6 +208,7 @@ func handle_request(peer: int, method: String, args: Array) -> void:
 			if session.Practicing:
 				_spawn_player(peer)
 		"EnterPractice":
+			matches.leave(peer)
 			session.Practicing = true
 			_update_practice()
 			_spawn_player(peer)
@@ -183,6 +219,27 @@ func handle_request(peer: int, method: String, args: Array) -> void:
 				despawn(c)
 			session.Cid = 0
 			_update_practice()
+		"PlayVsAI":
+			var id := str(args[0]) if args.size() > 0 else str(session.ChampionId)
+			var champion := Defs.champion(id)
+			if champion.is_empty() or not champion.get("Playable", true):
+				return
+			var difficulty := str(args[1]) if args.size() > 1 else str(Config.BOTS.DefaultDifficulty)
+			session.ChampionId = id
+			if session.Practicing:
+				session.Practicing = false
+				var old := player_combatant(peer)
+				if old != null:
+					despawn(old)
+				session.Cid = 0
+				_update_practice()
+			if not matches.start_vs_ai(peer, id, difficulty):
+				Net.event("Notice", {"Text": "The arena is busy. Try again when the current match ends."}, peer)
+		"LeaveMatch":
+			matches.leave(peer)
+			session.Cid = 0
+		"Rematch":
+			matches.rematch(peer)
 		"AbilityRequest":
 			abilities.on_request(peer, player_combatant(peer), args[0] if args.size() > 0 else null,
 				args[1] if args.size() > 1 else null, args[2] if args.size() > 2 else null, args[3] if args.size() > 3 else null)
@@ -202,6 +259,8 @@ func handle_move(peer: int, position: Vector3, body_yaw: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	lag.record()
+	bots.tick(dt)
+	arena_events.tick(dt)
 	projectiles.tick(dt)
 	if Net.networked():
 		_snapshot_accum += dt

@@ -25,7 +25,7 @@
 			]
 		},
 		"Projectile": {
-			"Speed": 90,
+			"Speed": 81,
 			"Radius": 0.6,
 			"Range": 52,
 			"Pierce": false
@@ -51,7 +51,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 140,
+			"Speed": 126,
 			"Radius": 0.45,
 			"Range": 43,
 			"Pierce": true
@@ -76,7 +76,7 @@
 			220
 		],
 		"Projectile": {
-			"Speed": 55,
+			"Speed": 49.5,
 			"Radius": 0.95,
 			"Range": 42,
 			"Pierce": false
@@ -478,7 +478,7 @@
 			70
 		],
 		"Projectile": {
-			"Speed": 70,
+			"Speed": 63,
 			"Radius": 0.7,
 			"Range": 32,
 			"Pierce": false
@@ -658,7 +658,7 @@
 			200
 		],
 		"Projectile": {
-			"Speed": 100,
+			"Speed": 90,
 			"Radius": 0.5,
 			"Range": 40,
 			"Pierce": false
@@ -803,7 +803,7 @@
 			200
 		],
 		"Projectile": {
-			"Speed": 95,
+			"Speed": 85.5,
 			"Radius": 0.6,
 			"Range": 34,
 			"Pierce": false
@@ -831,7 +831,7 @@
 			220
 		],
 		"Projectile": {
-			"Speed": 75,
+			"Speed": 67.5,
 			"Radius": 0.5,
 			"Range": 30,
 			"Pierce": false,
@@ -933,7 +933,7 @@
 			90
 		],
 		"Projectile": {
-			"Speed": 80,
+			"Speed": 72,
 			"Radius": 0.55,
 			"Range": 42,
 			"Pierce": false
@@ -982,7 +982,7 @@
 	},
 	"PurifyingFlash": {
 		"DisplayName": "Purifying Flash",
-		"Description": "Instantly lob a flash that, 1s later, bursts in white light at the target area, removing every debuff (stun, root, snare, slow, silence, poison, petrify, marks) from allies inside, including you.",
+		"Description": "Instantly lob a flash that, 0.1s later, bursts in white light at the target area, removing every debuff (stun, root, snare, slow, silence, poison, petrify, marks) from allies inside, including you.",
 		"IconText": "◇",
 		"Targeting": "GroundArea",
 		"Cooldown": 12,
@@ -998,7 +998,7 @@
 			"Radius": 5
 		},
 		"Splash": {
-			"FlightTime": 1,
+			"FlightTime": 0.1,
 			"Cleanse": true
 		},
 		"Id": "PurifyingFlash",
@@ -1022,7 +1022,7 @@
 			185
 		],
 		"Projectile": {
-			"Speed": 65,
+			"Speed": 58.5,
 			"Radius": 0.8,
 			"Range": 30,
 			"Pierce": false
@@ -1071,7 +1071,7 @@
 	},
 	"Sanctuary": {
 		"DisplayName": "Sanctuary",
-		"Description": "Wrap yourself in a 50 shield for 4s.",
+		"Description": "Wrap the ally nearest your cursor (or yourself) within 30 studs in a 50 shield for 4s.",
 		"IconText": "◎",
 		"Targeting": "SelfBuff",
 		"Cooldown": 14,
@@ -1081,9 +1081,10 @@
 			255,
 			220
 		],
-		"SelfShield": {
+		"AllyShield": {
 			"Amount": 50,
-			"Duration": 4
+			"Duration": 4,
+			"Range": 30
 		},
 		"Id": "Sanctuary",
 		"CastTime": 0,
@@ -1273,7 +1274,7 @@
 			50
 		],
 		"Projectile": {
-			"Speed": 75,
+			"Speed": 67.5,
 			"Radius": 0.6,
 			"Range": 24,
 			"Pierce": false
@@ -1377,7 +1378,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 71.5,
+			"Speed": 64.35,
 			"Radius": 0.45,
 			"Range": 38,
 			"Pierce": false
@@ -1418,7 +1419,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 90,
+			"Speed": 81,
 			"Radius": 0.7,
 			"Range": 30,
 			"Pierce": false
@@ -1428,7 +1429,7 @@
 			"Spread": 56,
 			"Range": 9,
 			"Damage": 6,
-			"Speed": 80,
+			"Speed": 72,
 			"Radius": 0.5
 		},
 		"DetonatesRods": {
@@ -1573,7 +1574,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 62,
+			"Speed": 55.8,
 			"Radius": 0.6,
 			"Range": 34,
 			"Pierce": false
@@ -1781,7 +1782,7 @@
 			"Options": 3
 		},
 		"Gamble": {
-			"FlightTime": 0.37,
+			"FlightTime": 0.411,
 			"Explosion": {
 				"Damage": 16,
 				"Ignite": {
@@ -1884,7 +1885,7 @@
 		},
 		"AimOnHold": true,
 		"OilPool": {
-			"FlightTime": 0.52,
+			"FlightTime": 0.578,
 			"Duration": 5,
 			"OilDuration": 3,
 			"TickInterval": 0.2
@@ -1937,7 +1938,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 85,
+			"Speed": 76.5,
 			"Radius": 0.6,
 			"Range": 50,
 			"Pierce": false
@@ -2027,7 +2028,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 39,
+			"Speed": 35.1,
 			"Radius": 0.45,
 			"Range": 24,
 			"Pierce": false
@@ -2062,7 +2063,7 @@
 		"Burrow": {
 			"Duration": 2.5,
 			"MoveSpeedMultiplier": 1.3,
-			"Radius": 4.5,
+			"Radius": 5.85,
 			"SurfaceTime": 0.35,
 			"ShieldPerHit": 10,
 			"ShieldDuration": 3
@@ -2175,5 +2176,186 @@
 		"DamageType": "Magic",
 		"Interruptible": true,
 		"Affects": "Enemies"
+	},
+	"OstraRay": {
+		"DisplayName": "Ray of Dawn",
+		"Description": "Hold to pour a ray of dawn into whoever is nearest the cursor within 22 studs. It heals an ally for 12 a second, or burns an enemy for 6 a second; either way, you heal 1 a second. You move 30% slower while it flows. The ray breaks if they get out of range or out of sight; aim at someone else to turn it onto them.",
+		"IconText": "◎",
+		"Targeting": "Beam",
+		"Cooldown": 0.25,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Range": 22,
+		"Damage": 6,
+		"AllyHeal": 12,
+		"SelfHeal": 1,
+		"Affects": "All",
+		"Beam": {
+			"Interval": 0.25,
+			"Lease": 0.45,
+			"MoveSpeedMultiplier": 0.7,
+			"SwitchMargin": 1.5,
+			"RangeSlack": 1.5
+		},
+		"Color": [
+			255,
+			200,
+			120
+		],
+		"Id": "OstraRay",
+		"DamageType": "Magic",
+		"Interruptible": true
+	},
+	"MorningBloom": {
+		"DisplayName": "Morning Bloom",
+		"Description": "Lob a flower bud up to 25 studs. After 1.2s it blooms, healing every ally within 5 studs for 22. If an enemy steps on the bud first, it bursts instead: 10 damage and rooted for 1.5s, and no heal. Holds 2 charges; one returns every 4s.",
+		"IconText": "◌",
+		"Targeting": "GroundArea",
+		"Cooldown": 0.4,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Range": 25,
+		"Damage": 10,
+		"Affects": "Allies",
+		"Charges": {
+			"Count": 2,
+			"Recharge": 4
+		},
+		"Area": {
+			"Radius": 5
+		},
+		"Bloom": {
+			"FlightTime": 0.35,
+			"Delay": 1.2,
+			"TriggerRadius": 1.5,
+			"Heal": 22,
+			"RootDuration": 1.5
+		},
+		"Color": [
+			255,
+			150,
+			170
+		],
+		"Id": "MorningBloom",
+		"DamageType": "Magic",
+		"Interruptible": false
+	},
+	"Dawnlink": {
+		"DisplayName": "Dawnlink",
+		"Description": "Bind yourself to the ally nearest the cursor within 30 studs for 5s. They heal 4 a second, and 30% of the damage they take is dealt to you instead. The link snaps if they get more than 30 studs away.",
+		"IconText": "◊",
+		"Targeting": "SelfBuff",
+		"Cooldown": 14,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Range": 30,
+		"Damage": 0,
+		"Affects": "Allies",
+		"Link": {
+			"Range": 30,
+			"Duration": 5,
+			"Share": 0.3,
+			"HealPerSecond": 4,
+			"TickInterval": 0.5
+		},
+		"Color": [
+			255,
+			186,
+			110
+		],
+		"Id": "Dawnlink",
+		"DamageType": "Magic",
+		"Interruptible": false
+	},
+	"Daybreak": {
+		"DisplayName": "Daybreak",
+		"Description": "After a 0.3s cast, break a sun across a 12-stud cone in front of you. Enemies take 6 and are silenced for 1.5s.",
+		"IconText": "◤",
+		"Targeting": "Cone",
+		"Cooldown": 12,
+		"CastTime": 0.3,
+		"CastMoveSpeedMultiplier": 0.3,
+		"Damage": 6,
+		"Affects": "Enemies",
+		"Cone": {
+			"Range": 12,
+			"Angle": 70
+		},
+		"OnHit": {
+			"Statuses": [
+				{
+					"Status": "Silenced",
+					"Duration": 1.5
+				}
+			]
+		},
+		"Color": [
+			255,
+			214,
+			120
+		],
+		"Id": "Daybreak",
+		"DamageType": "Magic",
+		"Interruptible": true
+	},
+	"SecondSunrise": {
+		"DisplayName": "Second Sunrise",
+		"Description": "Raise a sun behind the ally nearest the cursor within 30 studs (or yourself) for 4s. When it sets, they heal 60% of the damage they took meanwhile and win back up to 20 max health lost to wounds. A blow that would kill them leaves them at 1 health instead, and the sun sets at once.",
+		"IconText": "◒",
+		"Targeting": "SelfBuff",
+		"Cooldown": 40,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Range": 30,
+		"Damage": 0,
+		"Affects": "Allies",
+		"Sunrise": {
+			"Range": 30,
+			"Duration": 4,
+			"HealFraction": 0.6,
+			"MaxHealthRestore": 20
+		},
+		"Color": [
+			255,
+			205,
+			90
+		],
+		"Id": "SecondSunrise",
+		"DamageType": "Magic",
+		"Interruptible": false
+	},
+	"Sunstep": {
+		"DisplayName": "Sunstep",
+		"Description": "Step 10 studs toward the cursor in a flurry of petals. Allies you pass through heal 12 and move 20% faster for 1.5s.",
+		"IconText": "►",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 12,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"Affects": "Enemies",
+		"Dash": {
+			"Distance": 10,
+			"Startup": 0.05,
+			"Duration": 0.25,
+			"Recovery": 0.05,
+			"Invulnerable": false
+		},
+		"PassAllies": {
+			"Heal": 12,
+			"Reach": 2.4,
+			"Haste": {
+				"Duration": 1.5,
+				"Multiplier": 1.2
+			}
+		},
+		"Color": [
+			255,
+			190,
+			150
+		],
+		"Id": "Sunstep",
+		"DamageType": "Magic",
+		"Interruptible": false
 	}
 }

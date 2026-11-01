@@ -25,6 +25,9 @@ extends RefCounted
 ##                           bands climb the enemy; StatusApplied Petrified: crystal shell until it clears.
 ## Every effect runs on the module's own clock (time_scale, advance(), held still during hit-stop).
 
+## Draw the kit with the Blender exports (res://assets/vfx/plutus_*, played by ToonEffect: see "the Blender
+## exports" below) and give Plutus his Blender body (Combatant._toon_body). false: the Roblox-mesh port.
+const USE_TOON := true
 const PREFIX := "PlcFx_"
 const SPARKLE := "rbxassetid://139504827476109" # four-point star
 const SOFT := "rbxassetid://111795129603891" # soft round glow
@@ -81,7 +84,7 @@ const SCALE := 2.0
 const WHITE := Color(1, 1, 1)
 
 # Neon brightens what it is given steeply (measured in the Roblox arena), so Neon colours go through its inverse.
-const NEON_COMPENSATE := false
+const NEON_COMPENSATE := true
 const NEON_CURVE := [[0, 0], [20, 2], [40, 8], [60, 32], [80, 82], [100, 146], [120, 198], [140, 241], [160, 255]]
 
 const GEM_ORDER := ["Ruby", "Emerald", "Sapphire", "Topaz", "Ruby", "Sapphire"]
@@ -104,6 +107,9 @@ const AURA_KEY := {"AuraHem": "Hem", "AuraWall": "Wall", "AuraCrown": "Crown", "
 const AURA_STRETCH := 1.6 # the field's height on a Roblox body
 const QUAKE_SPEED := 40.0
 const BAND_SCALE := SCALE * 1.45
+# The Godot stand-in body is a 2-stud-wide box (legs 1.9 x 1.0, torso 2.0 x 1.0): at the Roblox size the
+# collars sat inside it and only their spikes showed, so they (and the spikes on them) are widened to clear it.
+const BAND_FIT := 1.3
 # BillboardGui pixels -> studs for the labels and pips.
 const PX := 0.05
 
@@ -141,7 +147,9 @@ var _encased: Dictionary = {} # target cid -> Encased
 
 func init(world: FxWorld) -> void:
 	fx = world
-	ready = FxLib.load_library(PREFIX, O.keys())
+	ready = FxLib.load_library(PREFIX, O.keys()) or USE_TOON
+	if USE_TOON:
+		ToonEffect.prewarm_load() # the reels load on threads now, not on the first cast
 	INK = _rgb(K.Ink)
 	CLEAVE_INK = _rgb(K.CleaveInk)
 	CLEAVE_BANDS = []
@@ -154,6 +162,9 @@ func init(world: FxWorld) -> void:
 	conn.fn = func(dt: float):
 		if time_scale > 0.0:
 			_step(dt * time_scale)
+		if USE_TOON:
+			_warm_toon()
+			_step_toon()
 
 
 # ======================================================================= colour
@@ -172,8 +183,8 @@ static func _rgb(c: Array) -> Color:
 	return Color8(int(c[0]), int(c[1]), int(c[2]))
 
 
-## Godot's Neon (FxPart: unshaded + emission) has no such steep curve, so the colours stay as given unless
-## NEON_COMPENSATE is set (the Roblox inverse is kept for reference).
+## FxPart's Neon now follows Roblox's measured curve (FxPart.neon_emission), so Neon colours go through its
+## inverse as in the Luau (NEON_COMPENSATE false shows them as given).
 static func _neon(c: Array) -> Color:
 	if not NEON_COMPENSATE:
 		return _rgb(c)
@@ -313,12 +324,20 @@ func _size(mesh_name: String) -> Vector3:
 func _mesh(mesh_name: String, color: Color, transparency: float, material = null) -> FxPart:
 	var part := fx.mesh(PREFIX, mesh_name)
 	part.material = material if material != null else LIT
-	# Roblox MeshParts are single-sided; the flat cards' geometry already has both faces (coplanar copies,
-	# which z-fight when drawn double-sided)
-	part.double_sided = false
+	# MeshLibrary makes every clone DoubleSided (only ink() turns it off). The flat cards and the aura's walls
+	# already carry both faces (coplanar copies, which z-fight drawn double-sided), so they stay single-sided;
+	# open shells such as the Band collar need it, or the far half of the ring is culled away
+	part.double_sided = not _two_faced(mesh_name)
 	part.color = color
 	part.transparency = transparency
 	return part
+
+
+## Meshes whose geometry already has a face on each side (data/vfx/PlcFx.json): the flat cards, the
+## crescent stages and the aura field's parts.
+static func _two_faced(mesh_name: String) -> bool:
+	return mesh_name.begins_with("Cleave") or mesh_name.begins_with("Aura") \
+		or mesh_name in ["Ring", "PulseRing", "Chip", "Spark"]
 
 
 ## The ink outline hull of a mesh: single-sided, so only its rim shows round the body.
@@ -808,10 +827,57 @@ func _unglow(c: Combatant, key: String) -> void:
 	fx.set_glow(c, key, null)
 
 
-## A ghost of the body left where it stands: a faint fill, fading.
+## A ghost of the body left where it stands: a faint fill and a bright white outline (the clone's Highlight),
+## both holding for 40% of `life`, then fading. Built here: fx.afterimage has no outline and fades from the start.
+var _ghost_outline: Shader
+
 func _afterimage(r: Dictionary, color: Color, life: float) -> void:
-	if _valid(r):
-		fx.afterimage(r.C, color, life, 0.86)
+	if not _valid(r) or r.C.body == null:
+		return
+	if _ghost_outline == null:
+		_ghost_outline = Shader.new()
+		_ghost_outline.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_front, depth_draw_never;
+uniform vec4 outline : source_color;
+uniform float grow = 0.06;
+void vertex() { VERTEX += NORMAL * grow; }
+void fragment() { ALBEDO = outline.rgb; ALPHA = outline.a; }
+"""
+	var body: Node3D = r.C.body
+	var ghost := Node3D.new()
+	ghost.name = "PlutusFxGhost"
+	fx.add_child(ghost)
+	ghost.global_transform = body.global_transform
+	var edge := ShaderMaterial.new()
+	edge.shader = _ghost_outline
+	edge.render_priority = 1 # after the fill, so only the hull's rim shows round it
+	edge.set_shader_parameter("outline", Color(WHITE, 1.0))
+	var fills := []
+	for source in body.get_children():
+		if source is MeshInstance3D and source.visible:
+			var copy := MeshInstance3D.new()
+			copy.mesh = source.mesh
+			copy.transform = source.transform
+			copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+			# parts at Transparency 0.86 under the Highlight's 0.9 fill of the same colour
+			m.albedo_color = Color(color, 0.16)
+			m.next_pass = edge
+			copy.material_override = m
+			ghost.add_child(copy)
+			fills.append(m)
+	var step_ghost := func(t: float):
+		var fade := (t - 0.4) / 0.6 if t > 0.4 else 0.0
+		for m in fills:
+			m.albedo_color.a = 0.16 * (1.0 - fade)
+		edge.set_shader_parameter("outline", Color(WHITE, 1.0 - fade))
+	_animate(life, step_ghost, func():
+		if is_instance_valid(ghost):
+			ghost.queue_free())
 
 
 ## Hides (or shows again) a character's body on this client (Burrow).
@@ -1256,27 +1322,7 @@ func _burrow_started(data: Dictionary) -> void:
 	_animate(0.33, func(t: float):
 		if _burrowing.get(cid) == token:
 			_set_hidden(root, clampf((t - 0.4) / 0.6, 0.0, 1.0)))
-	# his own player sees where he will burst out: a ring of the surfacing radius following him, pulsing,
-	# over a faint crystal floor
-	if root.C == fx.client.local_body():
-		var radius: float = Defs.ability("Burrow").Burrow.Radius
-		var grown := func(age: float) -> float:
-			return _back_out(minf(age / 0.2, 1.0))
-		var previews := []
-		previews.append(_run([_mesh("Ring", _neon(K.Ring), 0.25, NEON)], 60.0, 0.001, func(_t: float, age: float):
-			return [FxLib.cf(_feet(root) + UP * 0.08), radius * grown.call(age) * (1.0 + 0.03 * sin(age * 9.0))]))
-		previews.append(_run([_mesh("Ring", _neon(VIOLET[1]), 0.5, NEON)], 60.0, 0.001, func(_t: float, age: float):
-			return [FxLib.cf(_feet(root) + UP * 0.07) * FxLib.angles(0, age * 1.5, 0), radius * 0.62 * grown.call(age)]))
-		previews.append(_run([_mesh("AuraFill", _rgb(SAPPHIRE[1]), 0.82, NEON)], 60.0, 0.001, func(_t: float, age: float):
-			return [FxLib.cf(_feet(root) + UP * 0.06), radius / 4.5 * grown.call(age)]))
-		var watch := {}
-		watch.fn = func():
-			if _burrowing.get(cid) != token:
-				for piece in previews:
-					_fade_out(piece, 0.12)
-				return
-			_later(0.05, watch.fn)
-		_later(0.05, watch.fn)
+	_burrow_preview(root, cid, token)
 	# the tunnel: rocks and dust hop up along his path while he is down
 	var state := {"Pops": 0}
 	var tunnel := {}
@@ -1298,6 +1344,30 @@ func _burrow_started(data: Dictionary) -> void:
 				return [FxLib.cf(spot), 1.0, Vector3(0.45, 0.45 * h + 0.01, 0.45) * SCALE])
 		_later(0.1, tunnel.fn)
 	_later(0.33, tunnel.fn)
+
+
+## His own player sees where he will burst out: a ring of the surfacing radius following him, pulsing, over
+## a faint crystal floor, while burrow `token` lasts.
+func _burrow_preview(root: Dictionary, cid: int, token: int) -> void:
+	if root.C == fx.client.local_body():
+		var radius: float = Defs.ability("Burrow").Burrow.Radius
+		var grown := func(age: float) -> float:
+			return _back_out(minf(age / 0.2, 1.0))
+		var previews := []
+		previews.append(_run([_mesh("Ring", _neon(K.Ring), 0.25, NEON)], 60.0, 0.001, func(_t: float, age: float):
+			return [FxLib.cf(_feet(root) + UP * 0.08), radius * grown.call(age) * (1.0 + 0.03 * sin(age * 9.0))]))
+		previews.append(_run([_mesh("Ring", _neon(VIOLET[1]), 0.5, NEON)], 60.0, 0.001, func(_t: float, age: float):
+			return [FxLib.cf(_feet(root) + UP * 0.07) * FxLib.angles(0, age * 1.5, 0), radius * 0.62 * grown.call(age)]))
+		previews.append(_run([_mesh("AuraFill", _rgb(SAPPHIRE[1]), 0.82, NEON)], 60.0, 0.001, func(_t: float, age: float):
+			return [FxLib.cf(_feet(root) + UP * 0.06), radius / 4.5 * grown.call(age)]))
+		var watch := {}
+		watch.fn = func():
+			if _burrowing.get(cid) != token:
+				for piece in previews:
+					_fade_out(piece, 0.12)
+				return
+			_later(0.05, watch.fn)
+		_later(0.05, watch.fn)
 
 
 ## The pause before he bursts out: everyone sees the area that will erupt, filling in over the pause, the
@@ -1699,8 +1769,13 @@ func _aura_created(data: Dictionary) -> void:
 		if _valid(root):
 			rim.cframe = FxLib.cf(_feet(root) + UP * 0.2)
 	_animate(duration, step_5, func(): _let_fade(rim, 1.2))
-	# enemies inside glow violet with a -20% tag
-	var team: String = caster.team
+	_watch_hexed(root, aura, aura_id, radius, duration)
+
+
+## Enemies inside the aura glow violet with a -20% tag, for as long as it lasts.
+func _watch_hexed(root: Dictionary, aura: Dictionary, aura_id, radius: float, duration: float) -> void:
+	var born := _now()
+	var team: String = root.C.team
 	var conn := fx.on_frame(func(_dt): pass)
 	conn.fn = func(_dt):
 		var done: bool = not is_same(_auras.get(aura_id), aura) or aura.Ended != null or _now() - born > duration or not _valid(root)
@@ -1753,9 +1828,9 @@ func _quake_cast(data: Dictionary) -> void:
 			if _valid(root):
 				var look := _flat(_rlook(root))
 				_floor_burst(_feet(root) + look * (2.0 + k * 1.5), 2.0 + k, 6 + k * 3))
-	# the slam
+	# the slam (the Blender reel has its own)
 	_later(duration, func():
-		if not _valid(root):
+		if USE_TOON or not _valid(root):
 			return
 		var look := _flat(_rlook(root))
 		var head := _feet(root) + look * 1.3 * SCALE
@@ -1862,7 +1937,7 @@ func _crystallizing(data: Dictionary) -> void:
 				var grow := _back_out(minf(age / 0.12, 1.0))
 				var rp := _rpos(root)
 				var base := Vector3(rp.x, rp.y + height, rp.z)
-				return [FxLib.cf(base) * FxLib.angles(0, spin, 0), BAND_SCALE, Vector3(grow, maxf(grow, 0.2) * 0.55, grow)])
+				return [FxLib.cf(base) * FxLib.angles(0, spin, 0), BAND_SCALE, Vector3(grow * BAND_FIT, maxf(grow, 0.2) * 0.55, grow * BAND_FIT)])
 			entry.Pieces.append(piece)
 			for k in range(1, 3):
 				var a := spin + k * PI + _rand(-0.4, 0.4)
@@ -1871,7 +1946,7 @@ func _crystallizing(data: Dictionary) -> void:
 				var spike := _run(cparts, duration - step * (i - 1) + 2.2, 0.1, func(_t: float, age: float):
 					var grow := _back_out(minf(age / 0.12, 1.0))
 					var rp := _rpos(root)
-					var base := Vector3(rp.x, rp.y + height, rp.z) + outward * 0.85
+					var base := Vector3(rp.x, rp.y + height, rp.z) + outward * 0.85 * BAND_FIT
 					return [_pointing(base, (outward + UP * 0.6).normalized()), 1.0, Vector3(0.5, 0.55 * grow + 0.01, 0.5) * SCALE])
 				entry.Pieces.append(spike)
 			_glints(_rpos(root) + UP * height, 2, 3, 0.25))
@@ -1918,22 +1993,25 @@ func _petrified(cid: int, duration: float) -> void:
 			part.material_override = ice
 		entry.Saved = saved
 	fx.set_glow(target, "PlutusCrystal", _rgb(SAPPHIRE[2]), 0.7, _rgb(SAPPHIRE[2]))
-	var at := _rpos(root)
-	_flash(at + UP * 0.4, 0.42 * SCALE, 0.12)
-	_face_ring(at, _neon(K.Ring), 0.4, 1.2 * SCALE, 0.25)
-	_chips(at + UP, 8, 7, 0.35, 6)
-	_glints(at + UP, 5, 5, 0.3)
-	_shake(at, 0.12, 0.15)
-	# four spikes jut from the shell
-	for i in range(1, 5):
-		var a := i / 4.0 * TAU + 0.4
-		var outward := Vector3(cos(a), 0, sin(a))
-		var h := -1.6 + i * 0.9
-		var parts := _crystal_piece("Crystal", _crystal_of(i))
-		var piece := _run(parts, duration + 0.3, 0.15, func(_t: float, age: float):
-			var grow := _back_out(minf(age / 0.1, 1.0))
-			return [_pointing(_rpos(root) + UP * h + outward * 0.8, (outward + UP * 0.5).normalized()), 1.0, Vector3(0.6, 0.9 * grow + 0.01, 0.6) * SCALE])
-		entry.Pieces.append(piece)
+	if USE_TOON:
+		_toon_petrified(root, entry)
+	else:
+		var at := _rpos(root)
+		_flash(at + UP * 0.4, 0.42 * SCALE, 0.12)
+		_face_ring(at, _neon(K.Ring), 0.4, 1.2 * SCALE, 0.25)
+		_chips(at + UP, 8, 7, 0.35, 6)
+		_glints(at + UP, 5, 5, 0.3)
+		_shake(at, 0.12, 0.15)
+		# four spikes jut from the shell
+		for i in range(1, 5):
+			var a := i / 4.0 * TAU + 0.4
+			var outward := Vector3(cos(a), 0, sin(a))
+			var h := -1.6 + i * 0.9
+			var parts := _crystal_piece("Crystal", _crystal_of(i))
+			var piece := _run(parts, duration + 0.3, 0.15, func(_t: float, age: float):
+				var grow := _back_out(minf(age / 0.1, 1.0))
+				return [_pointing(_rpos(root) + UP * h + outward * 0.8, (outward + UP * 0.5).normalized()), 1.0, Vector3(0.6, 0.9 * grow + 0.01, 0.6) * SCALE])
+			entry.Pieces.append(piece)
 	entry.Label = _label(root, "PETRIFIED", _rgb(SAPPHIRE[2]), 0, 22)
 	# the shell comes off when the status clears (the Status_Petrified attribute)
 	if entry.get("Watch") != null:
@@ -1958,6 +2036,9 @@ func _petrified(cid: int, duration: float) -> void:
 			piece.Gone = true
 		if is_instance_valid(entry.Label):
 			entry.Label.queue_free()
+		if USE_TOON:
+			_toon_unpetrified(entry)
+			return
 		var p := _rpos(root)
 		_chips(p + UP, 14, 9, 0.4, 7)
 		_glints(p + UP, 6, 6, 0.3)
@@ -1966,10 +2047,680 @@ func _petrified(cid: int, duration: float) -> void:
 	target.attr_changed.connect(watch.fn)
 
 
+# ======================================================================= the Blender exports (USE_TOON)
+# res://assets/vfx/plutus_* (vfx/PlutusGodot/README.md), played by ToonEffect. Each export is a 5-second demo
+# reel at 30 fps: several beats one after another, Plutus at the origin facing +X, at Myth scale (2x here).
+# Every server event plays its beat's frame window: start_frame on the beat, the other beats' pieces hidden
+# (ToonEffect.isolate), freed when the window ends. Pieces that land on an enemy are anchored so the spot the
+# reel's enemy stood on lands on the real one; pieces that travel with Plutus ride his live position. The
+# frame numbers are the reels' (1-based), read off the exported tracks against vfx/PlutusToon/README.md.
+# The reels' status coats were shaped for a capsule stand-in, so enemies keep the Godot coats (fx.set_glow,
+# the petrify ice) and get only the reels' shards, pips, bands and glints.
+
+const TOON_SCALE := 2.0 # Myth's 2.76-tall Plutus onto the 5.5-stud body
+const AURA_TOON_SCALE := 1.2 # the reel's 4.5 field radius onto the 5.4 zone
+const QUAKE_TOON_SCALE := 1.5 # the reel's 9.5 cone onto the 14.25 range
+## The petrify bands fit the capsule stand-in (about 0.6 across, 1.6 tall); the blocky body is ~2 x 5.5.
+const BAND_TOON_SCALE := Vector3(2.9, 3.2, 2.9)
+const FPS := 30.0
+# Covetous Staff: the press frame of each swing (the head sweeps from the next frame, the hit pops 3 later)
+const T_CLEAVE := [5.0, 20.0]
+const T_CLEAVE_END := 16.0 # frames after the press: the tail has eaten the crescent, the glints are down
+const T_CLEAVE_HIT := [Vector3(4.40, 0, -0.40), Vector3(4.70, 0, -0.50)] # where the reel's enemy stood
+const T_HIT_END := 22.0 # a hit pop's chips are down 22 frames after its press
+const T_PIERCE := 34.0 # the staff levels; the lance grows on 35 and rides to 43, shatters 44-69
+const T_PIERCE_END := 70.0
+const T_PIERCE_RIDE := 43.0
+const T_LUNGE_FROM := Vector3(1.2, 0, 0) # the stand-in's feet as the lunge starts (the kick dust)
+const T_LANCE_AHEAD := 1.5 # the lance rides 1.5 ahead of him
+const T_PIERCE_HIT := 37.0
+const T_PIERCE_HIT_AT := Vector3(4.80, 0, -0.60)
+# Crystal Barrage: shot 0 is sapphire, shot 1 violet (the reel alternates)
+const T_DRAW := [3.0, 46.0] # motes drawn into the staff head through the channel
+const T_SHOT := [6.0, 14.0] # muzzle frame of each shot
+const T_SHOT_HOLD := 3.0 # frames into the flight it holds while the real shot flies
+const T_SHOT_HIT := [11.0, 18.0]
+const T_SHOT_FROM := [Vector3(1.67, 0, 0), Vector3(1.85, 0, 0)]
+const T_SHOT_END := [Vector3(8.20, 0, 0.12), Vector3(8.32, 0, 0)]
+const T_SHOT_FADE := 5.0 # the trail is gone 4-5 frames after the hit
+const T_STACK := [[2.0, 8.0], [9.0, 15.0]] # plutus_barrage_target: [from, hold] for 1 and 2 stacks
+const T_PROC := [16.0, 22.0] # the third crystal goes in, the stuck ones swell and vanish, the pips flash
+const T_LAPSE := [104.0, 117.0] # the stacks time out: the crystals and pips fade
+const T_BURST := [25.0, 66.0] # the 3-hit burst (spikes on 29, 0.13 after the hit; shards down by 66)
+const T_BURST_AT := Vector3(8.86, 0, 0)
+const PIP_LIFT := 1.6 # studs: the reel's pips (4.96 up at 2x) sat inside the blocky head
+# Burrow
+const T_DIVE := [4.0, 60.0] # press 4, slam 8 (0.13 s), slabs settle and fade by 55
+const T_SINK := 6.4 # he sinks 3.2 (x2) in 0.2 s
+## The tunnel pops, one every 0.1 s: [frame, the reel's spot]. Pops 2, 6 and 10 carry the crystal tip.
+const T_POPS := [[14.0, Vector3(0.14, 0, 0.03)], [17.0, Vector3(0.76, 0, 0.12)], [20.0, Vector3(1.67, 0, 0.29)],
+		[23.0, Vector3(2.66, 0, 0.44)], [26.0, Vector3(3.5, 0, 0.55)], [29.0, Vector3(3.96, 0, 0.61)],
+		[32.0, Vector3(4.08, 0, 0.57)], [35.0, Vector3(4.45, 0, 0.41)], [38.0, Vector3(5.04, 0, 0.14)],
+		[41.0, Vector3(5.75, 0, -0.17)], [44.0, Vector3(6.5, 0, -0.52)], [47.0, Vector3(7.18, 0, -0.84)],
+		[50.0, Vector3(7.71, 0, -1.11)]]
+const T_POP_END := 16.0
+const T_SURFACE := [54.0, 98.0] # he bursts out on 54; slabs land by 83, the spike ring sinks by ~95
+const T_SURFACE_AT := Vector3(8.0, 0, -1.2)
+const T_STUN := [54.0, 72.0]
+const T_STUN_AT := Vector3(9.10, 0, -1.90)
+const T_SHIELD := [66.0, 150.0] # 0.4 s after surfacing, the coat and plates, fading over the last second
+# Crystal Bulwark
+const T_WALL := [6.0, 45.0] # the slam ring on 6, pillars sweep up 7-22; holds on 45 (all standing)
+const T_WALL_DROP := [110.0, 146.0] # the recast: pillars sink 114-122, chips and slabs gone by 146
+const T_WALL_RADIUS := 3.6
+const T_ORB := [72.0, 100.0] # a shot shattering on the wall
+const T_ORB_AT := Vector3(-3.88, 0, 1.15)
+# Avarice Aura
+const T_AURA := [6.0, 149.0] # the cast pop on 6, the field rises; it has sunk flat by 149
+const T_AURA_SINK := 137.0 # where an early end jumps to
+# Shatterquake
+const T_QUAKE := [9.0, 80.0] # the slam on 9, rows break out 11-16, settle and crumble by ~70
+const T_QUAKE_ROWS := [11.0, 16.0, 1.5, 9.1] # first row frame, last row frame, their reach (reel units)
+const T_QUAKE_HIT_AT := Vector3(4.60, 0, -0.90) # enemy A, reached on 13
+const T_QUAKE_HIT := 12.0
+const T_CLIMB := [13.0, 72.0] # glints while the bands climb (enemy A: hit 13, petrified 73)
+const T_PETRIFY := 73.0 # pop, ring, chips and the still glints over the shell
+const T_BANDS := [2.0, 59.0] # plutus_petrify_target: bands climb 2-59 (2 s), hold
+const T_SHELL := [60.0, 128.0] # shell spikes jut on 61; held until the petrify clears
+const T_SHELL_END := 137.0
+
+## One beat playing: {Fx: ToonEffect, Hold: frame it freezes on (-1 none), End: frame it is freed on,
+## Speed, Ride: Callable(fx) run every frame (or empty)}.
+var _toon_runs: Array = []
+var _toon_marks: Dictionary = {} # target cid -> [stuck crystals run, pips run]
+var _toon_shots: Dictionary = {} # projectile id -> {Run, K, Origin, Direction, Speed, Range, StartTime}
+var _toon_walls: Dictionary = {} # wall id -> {Run, Centre, Radius}
+var _toon_auras: Dictionary = {} # zone id -> [runs]
+var _toon_warmed := false
+
+
+## A keep-filter for ToonEffect.isolate: names (without "PCH_") starting with one of `keep` (all if empty),
+## minus those starting with one of `drop`.
+static func _names(keep: Array, drop: Array = []) -> Callable:
+	return func(n: String) -> bool:
+		var s := n.trim_prefix("PCH_")
+		for p in drop:
+			if s.begins_with(p):
+				return false
+		if keep.is_empty():
+			return true
+		for p in keep:
+			if s.begins_with(p):
+				return true
+		return false
+
+
+## Plays frames `from`..`to` of export `id` at `at` (on the floor), its +X turned along `aim`, showing only
+## the pieces `keep` accepts. With `anchor` (a spot in the reel, its units) that spot lands on `at` instead of
+## the reel's origin. Returns the run.
+func _slice(id: String, at: Vector3, aim: Vector3, from: float, to: float, keep: Callable, scale = TOON_SCALE, anchor = null) -> Dictionary:
+	var s: Vector3 = scale if scale is Vector3 else Vector3.ONE * float(scale)
+	var e: ToonEffect
+	if anchor != null:
+		e = ToonEffect.spawn_anchored(id, fx, at, anchor, aim, Vector3(1, 0, 0), s)
+	else:
+		e = ToonEffect.spawn_aimed(id, fx, at, aim, Vector3(1, 0, 0), s)
+	e.start_frame = from
+	if keep.is_valid():
+		e.isolate(keep)
+	e._process(0.0) # pose it on `from` now, not on frame 1 for its first drawn frame
+	var run := {"Fx": e, "Hold": -1.0, "End": to, "Speed": 1.0, "Ride": Callable()}
+	_toon_runs.append(run)
+	return run
+
+
+## Moves a run on to frame `from`, playing until `hold` (-1: no hold), freed at `end` (null: unchanged).
+static func _seek(run: Dictionary, from: float, hold := -1.0, end = null) -> void:
+	var e = run.Fx
+	if not is_instance_valid(e):
+		return
+	run.Hold = hold
+	if end != null:
+		run.End = end
+	e.speed = run.Speed
+	e.start_frame = from
+
+
+func _step_toon() -> void:
+	for i in range(_toon_runs.size() - 1, -1, -1):
+		var run: Dictionary = _toon_runs[i]
+		var e = run.Fx
+		if not is_instance_valid(e) or e.is_queued_for_deletion():
+			_toon_runs.remove_at(i)
+			continue
+		var f: float = e.current_frame()
+		if run.Hold > 0.0 and f >= run.Hold:
+			e.speed = 0.0
+			e.start_frame = run.Hold
+		if run.Ride.is_valid():
+			run.Ride.call(e)
+		if f >= run.End:
+			e.queue_free()
+			_toon_runs.remove_at(i)
+
+
+## Once his player's body is in: every reel drawn once, tiny, just under the floor at his feet, so their
+## shaders compile now and the first cast of each doesn't stall (a first Shatterquake played ~0.6 s late).
+func _warm_toon() -> void:
+	if _toon_warmed or not fx.is_inside_tree():
+		return
+	var me = fx.client.local_body() if fx.client else null
+	if me == null:
+		return
+	_toon_warmed = true
+	ToonEffect.prewarm_render(fx, _ground(me.global_position, -1.5))
+
+
+static func _free_run(run) -> void:
+	if run is Dictionary and is_instance_valid(run.Fx):
+		run.Fx.queue_free()
+
+
+## His Blender body (Combatant._toon_body), or null.
+static func _toon_body_of(c: Combatant) -> Node3D:
+	if c == null or c.body == null:
+		return null
+	return c.body.get_node_or_null("ToonBody") as Node3D
+
+
+## Where his model's stand-in root is in the world: the Blender body's own root, else his feet turned to his
+## facing at 2x.
+func _body_frame(root: Dictionary) -> Transform3D:
+	var model := _toon_body_of(root.C) if _valid(root) else null
+	var rest := model.find_child("PCH_Staff_Plutus", true, false) as Node3D if model else null
+	if rest:
+		return rest.global_transform
+	var d := _flat(_rlook(root))
+	return Transform3D(Basis(UP, atan2(-d.x, -d.z) + PI / 2.0).scaled(Vector3.ONE * TOON_SCALE), _feet(root))
+
+
+## Keeps the reel's stand-in Plutus node `node_name` on the real body, so what hangs off it (the shield
+## coat and plates, the hex glow) sits on him and turns with him.
+func _ride_body(run: Dictionary, root: Dictionary, node_name: String) -> void:
+	var e: ToonEffect = run.Fx
+	var node := e.find_child(node_name, true, false) as Node3D
+	if node == null:
+		return
+	run.Ride = func(_e):
+		if not _valid(root):
+			return
+		var local := e.global_transform.affine_inverse() * node.global_transform
+		e.global_transform = _body_frame(root) * local.affine_inverse()
+	run.Ride.call(e)
+
+
+## Keeps the reel point `anchor` (its units, on the floor) on his feet.
+func _ride_feet(run: Dictionary, root: Dictionary, anchor: Vector3) -> void:
+	run.Ride = func(e: ToonEffect):
+		if _valid(root):
+			e.global_position = _feet(root) - e.global_basis * anchor
+
+
+# ----------------------------------------------------------------------- Covetous Staff (LMB)
+
+func _toon_cleave(data: Dictionary) -> void:
+	var root := _root(data.get("Caster"))
+	if root.is_empty():
+		return
+	var k := 1 if int(data.get("ComboStep", 0)) == 2 else 0
+	var d := _flat(data.Direction)
+	var from: float = T_CLEAVE[k]
+	var swing := _slice("plutus_staff", _feet(root), d, from, from + T_CLEAVE_END, _names(["Staff_Cleave%d_" % k]))
+	swing.Fx.follow = root.C # the crescent stays on him as he steps through it
+	for cid in data.get("Hits", []):
+		var hit := fx.combatant(cid)
+		if hit != null:
+			_slice("plutus_staff", _ground(hit.global_position), d, from, from + T_HIT_END, _names(["Staff_Hit%d_" % k]), TOON_SCALE, T_CLEAVE_HIT[k])
+
+
+## The pierce: ghosts, streaks and the kick stay where the lunge began; the lance rides ahead of him until it
+## stops, then bursts there.
+func _toon_pierce(data: Dictionary) -> void:
+	var root := _root(data.get("Caster"))
+	if root.is_empty():
+		return
+	var from_p := _ground(data.From)
+	var travel: Vector3 = data.To - data.From
+	var d := _flat(travel) if travel.length() > 0.1 else _flat(_rlook(root))
+	_slice("plutus_staff", from_p, d, T_PIERCE, T_PIERCE_END, _names(["Staff_Ghost", "Staff_Streak", "Staff_Kick"]), TOON_SCALE, T_LUNGE_FROM)
+	var lance := _slice("plutus_staff", from_p, d, T_PIERCE, T_PIERCE_END, _names(["Staff_Lance", "Staff_StopSp"]), TOON_SCALE, T_LUNGE_FROM)
+	var node := (lance.Fx as ToonEffect).find_child("PCH_Staff_Lance", true, false) as Node3D
+	if node == null:
+		return
+	lance.Ride = func(e: ToonEffect):
+		if e.current_frame() > T_PIERCE_RIDE or not _valid(root):
+			return
+		var want := _feet(root) + d * T_LANCE_AHEAD * TOON_SCALE
+		var have := node.global_position
+		e.global_position += Vector3(want.x - have.x, 0, want.z - have.z)
+
+
+func _toon_pierce_hit(data: Dictionary) -> void:
+	var target := fx.combatant(data.get("Target"))
+	var caster := fx.combatant(data.get("Caster"))
+	if target == null:
+		return
+	var d := _flat(target.global_position - caster.global_position) if caster != null else _flat(-FxLib.look(target.global_transform))
+	_slice("plutus_staff", _ground(target.global_position), d, T_PIERCE_HIT, T_PIERCE_HIT + T_HIT_END, _names(["Staff_HitP_"]), TOON_SCALE, T_PIERCE_HIT_AT)
+	_hit_stop(0.04)
+	_shake(target.global_position, 0.12, 0.15)
+
+
+# ----------------------------------------------------------------------- Crystal Barrage (RMB)
+
+func _toon_channel(data: Dictionary) -> void:
+	var root := _root(data.get("Caster"))
+	if root.is_empty():
+		return
+	var run := _slice("plutus_barrage", _feet(root), _flat(_rlook(root)), T_DRAW[0], T_DRAW[1], _names(["Barrage_Draw"]))
+	# the motes keep to his staff head as he walks and turns
+	run.Ride = func(e: ToonEffect):
+		if _valid(root):
+			var d := _flat(_rlook(root))
+			e.global_transform = Transform3D(Basis(UP, atan2(-d.x, -d.z) + PI / 2.0).scaled(Vector3.ONE * TOON_SCALE), _feet(root))
+
+
+func _toon_shot(data: Dictionary) -> void:
+	var k := 1 if data.get("Style", "") == "Violet" else 0
+	var d := _flat(data.Direction)
+	var origin: Vector3 = data.Origin
+	_slice("plutus_barrage", _ground(origin), d, T_SHOT[k], T_SHOT[k] + 3.0, _names(["Barrage_Muzzle%d" % k]), TOON_SCALE, T_SHOT_FROM[k])
+	var keep := _names(["Barrage_Shot%d" % k, "Barrage_ShotTip%d" % k, "Barrage_Trail%d" % k, "Barrage_TrailV%d" % k])
+	var run := _slice("plutus_barrage", _ground(origin), d, T_SHOT[k], 999.0, keep, TOON_SCALE, T_SHOT_FROM[k])
+	run.Hold = T_SHOT[k] + T_SHOT_HOLD
+	var shot := {"Run": run, "K": k, "Origin": origin, "Direction": d, "Speed": data.Speed, "Range": data.Range, "StartTime": data.StartTime}
+	_toon_shots[data.Id] = shot
+	var node := (run.Fx as ToonEffect).find_child("PCH_Barrage_Shot%d" % k, true, false) as Node3D
+	if node == null:
+		return
+	# the reel's shot (78 studs/s at 2x) is held mid-flight and carried along the real one's path
+	run.Ride = func(e: ToonEffect):
+		var at: Vector3 = _shot_position(shot)[0]
+		var have := node.global_position
+		e.global_position += Vector3(at.x - have.x, 0, at.z - have.z)
+
+
+func _toon_shot_ended(data: Dictionary) -> bool:
+	var shot = _toon_shots.get(data.get("Id"))
+	if shot == null:
+		return false
+	_toon_shots.erase(data.Id)
+	var run: Dictionary = shot.Run
+	var k: int = shot.K
+	var at: Vector3 = data.Position if data.get("Position") != null else _shot_position(shot)[0]
+	var reason: String = data.get("Reason", "")
+	# the shot plays out its hit frames from where it ended: it goes in and its trail closes up behind it
+	run.Ride = Callable()
+	if is_instance_valid(run.Fx):
+		var e: ToonEffect = run.Fx
+		e.global_position = _ground(at) - e.global_basis * T_SHOT_END[k]
+		_seek(run, T_SHOT_HIT[k], -1.0, T_SHOT_HIT[k] + T_SHOT_FADE)
+	if reason == "Hit" or reason == "Wall" or reason == "Countered":
+		_slice("plutus_barrage", _ground(at), shot.Direction, T_SHOT_HIT[k] - 1.0, T_SHOT_HIT[k] + 19.0, _names(["Barrage_Hit%d_" % k]), TOON_SCALE, T_SHOT_END[k])
+	if reason == "Wall":
+		_toon_wall_struck(at)
+	return true
+
+
+func _toon_mark_stacks(data: Dictionary) -> void:
+	var target := fx.combatant(data.get("Target"))
+	if target == null:
+		return
+	var cid := target.cid
+	var runs = _toon_marks.get(cid) # [stuck crystals, pips]
+	if runs != null and not is_instance_valid(runs[0].Fx):
+		runs = null
+	var source := fx.combatant(data.get("Source"))
+	var d := _flat(target.global_position - source.global_position) if source != null else _flat(-FxLib.look(target.global_transform))
+	var stacks := int(data.get("Stacks", 0))
+	if data.get("Proc", false):
+		# the third crystal: the stuck ones swell and go, the pips flash; seven spikes burst out of them
+		if runs != null:
+			for run in runs:
+				_seek(run, T_PROC[0], -1.0, T_PROC[1])
+			_toon_marks.erase(cid)
+		_slice("plutus_barrage", _ground(target.global_position), d, T_BURST[0], T_BURST[1], _names(["Barrage_Burst"]), TOON_SCALE, T_BURST_AT)
+		_later(0.13, func(): _shake(target.global_position, 0.15, 0.18))
+		return
+	if stacks <= 0:
+		if runs != null:
+			for run in runs:
+				_seek(run, T_LAPSE[0], -1.0, T_LAPSE[1])
+			_toon_marks.erase(cid)
+		return
+	var step: Array = T_STACK[mini(stacks, 2) - 1]
+	if runs == null:
+		var at := _ground(target.global_position)
+		runs = [_slice("plutus_barrage_target", at, d, step[0], 999.0, _names(["Barrage_Stuck"])),
+				_slice("plutus_barrage_target", at, d, step[0], 999.0, _names(["Barrage_Pip"]))]
+		# the pips sat over the capsule's head; the blocky body's head and crest are taller
+		(runs[1].Fx as ToonEffect).get_child(0).position.y += PIP_LIFT / TOON_SCALE
+		for run in runs:
+			run.Fx.follow = target
+		_toon_marks[cid] = runs
+	else:
+		for run in runs:
+			_seek(run, step[0])
+	for run in runs:
+		run.Hold = step[1]
+
+
+# ----------------------------------------------------------------------- Burrow (SPACE)
+
+func _toon_burrow_started(data: Dictionary) -> void:
+	var root := _root(data.get("Caster"))
+	if root.is_empty():
+		return
+	var cid: int = root.C.cid
+	var token: int = _burrowing.get(cid, 0) + 1
+	_burrowing[cid] = token
+	var d := _flat(_rlook(root))
+	_slice("plutus_burrow", _feet(root), d, T_DIVE[0], T_DIVE[1], _names(["Burrow_Dive"]))
+	_later(0.13, func(): _shake(_feet(root), 0.1, 0.15))
+	# the slam at 0.13, then he sinks 6.4 into the floor in 0.2 s and is gone
+	var model := _toon_body_of(root.C)
+	_animate(0.33, func(t: float):
+		if _burrowing.get(cid) != token:
+			return
+		if is_instance_valid(model):
+			model.position.y = -Config.ROOT_HEIGHT - T_SINK * clampf((t * 0.33 - 0.13) / 0.2, 0.0, 1.0)
+		_set_hidden(root, clampf((t - 0.4) / 0.6, 0.0, 1.0)))
+	_burrow_preview(root, cid, token)
+	# the tunnel: the reel's pops in turn, each placed on his live position
+	var state := {"Pops": 0}
+	var tunnel := {}
+	tunnel.fn = func():
+		if _burrowing.get(cid) != token or not _valid(root):
+			return
+		_set_hidden(root, 1.0)
+		var i: int = state.Pops % T_POPS.size()
+		state.Pops += 1
+		var pop: Array = T_POPS[i]
+		_slice("plutus_burrow", _feet(root), _flat(_rlook(root)), pop[0], pop[0] + T_POP_END, _names(["Burrow_Trail%02d_" % i]), TOON_SCALE, pop[1])
+		_later(0.1, tunnel.fn)
+	_later(0.33, tunnel.fn)
+
+
+const BURROW_AUTHORED_RADIUS := 4.5
+
+
+func _toon_burrow_surfaced(data: Dictionary) -> void:
+	var root := _root(data.get("Caster"))
+	if root.is_empty():
+		return
+	var cid: int = root.C.cid
+	_burrowing[cid] = _burrowing.get(cid, 0) + 1
+	var at := _ground(data.Position)
+	if root.C == fx.client.local_body() and ((_feet(root) - at) * Vector3(1, 0, 1)).length() < 3.0:
+		at = _feet(root) # ours: right under us, not where the server last saw us
+	# up in 0.13 s (BACK out)
+	var model := _toon_body_of(root.C)
+	_set_hidden(root, 0.0)
+	var step_rise := func(t: float):
+		if is_instance_valid(model):
+			model.position.y = -Config.ROOT_HEIGHT - T_SINK * (1.0 - _back_out(t))
+	_animate(0.13, step_rise, func():
+		if is_instance_valid(model):
+			model.position.y = -Config.ROOT_HEIGHT)
+	var d := _flat(_rlook(root))
+	# the eruption was authored for a 4.5-stud surfacing radius: grown to the ability's
+	var radius: float = data.get("Radius", BURROW_AUTHORED_RADIUS) if data.get("Radius") != null else BURROW_AUTHORED_RADIUS
+	_slice("plutus_burrow", at, d, T_SURFACE[0], T_SURFACE[1], _names(["Burrow_Up"]), TOON_SCALE * radius / BURROW_AUTHORED_RADIUS, T_SURFACE_AT)
+	_shake(at, 0.32, 0.26)
+	_hit_stop(0.03)
+	# each enemy hit: the stun pop and glints from the reel, the Godot stun coat
+	for cid_hit in data.get("Hits", []):
+		var hit := _root(cid_hit)
+		if not hit.is_empty():
+			_glow(hit, "PlutusStun", _rgb(K.StunCoat), 0.8, _rgb(SAPPHIRE[2]), 0.25, 0.2)
+			_slice("plutus_burrow", _feet(hit), _flat(_rpos(hit) - at), T_STUN[0], T_STUN[1], _names(["Burrow_HitA_", "Burrow_StunGlintA"]), TOON_SCALE, T_STUN_AT)
+	# the shield coat and its four plates, 0.4 s after surfacing, riding him
+	var shield: float = data.get("Shield", 0.0) if data.get("Shield") != null else 0.0
+	if shield > 0.0:
+		var duration: float = data.get("ShieldDuration", 3.0) if data.get("ShieldDuration") != null else 3.0
+		var run := _slice("plutus_burrow", at, d, T_SHIELD[0] - 12.0, T_SHIELD[1], _names(["Burrow_Shield_", "Burrow_Plate", "Burrow_ShieldPop"]))
+		run.Speed = (T_SHIELD[1] - T_SHIELD[0] + 12.0) / (duration * FPS)
+		run.Fx.speed = run.Speed
+		_ride_body(run, root, "PCH_Burrow_Plutus")
+		_later(0.4, func():
+			if _alive(root):
+				var amount := str(int(shield)) if is_equal_approx(shield, round(shield)) else str(shield)
+				_label(root, "+" + amount, _rgb(K.ShieldCoat), 0.9, 24))
+
+
+# ----------------------------------------------------------------------- Crystal Bulwark (Q)
+
+func _toon_wall_raised(data: Dictionary) -> void:
+	var centre := _ground(data.Position)
+	var caster := _root(data.get("Caster"))
+	var d := _flat(_rlook(caster)) if not caster.is_empty() else Vector3(1, 0, 0)
+	var radius: float = data.Radius
+	var run := _slice("plutus_wall", centre, d, T_WALL[0], 999.0, _names([], ["Wall_Bump", "Wall_Orb"]), radius / T_WALL_RADIUS) # the reel ring is 3.6
+	run.Hold = T_WALL[1]
+	var wall := {"Run": run, "Centre": centre, "Radius": radius}
+	var id = data.Id
+	_toon_walls[id] = wall
+	_later(0.07, func(): _shake(centre, 0.12, 0.18))
+	# a safety net if WallLowered is lost
+	var wall_duration: float = data.get("Duration", 5.0) if data.get("Duration") != null else 5.0
+	_later(wall_duration + 1.0, func():
+		if is_same(_toon_walls.get(id), wall):
+			_toon_wall_lowered({"Id": id}))
+
+
+func _toon_wall_lowered(data: Dictionary) -> void:
+	var wall = _toon_walls.get(data.get("Id"))
+	if wall == null:
+		return
+	_toon_walls.erase(data.Id)
+	_seek(wall.Run, T_WALL_DROP[0], -1.0, T_WALL_DROP[1])
+
+
+## A shot that struck a standing wall: the reel's shatter at that spot of the ring.
+func _toon_wall_struck(position: Vector3) -> void:
+	for wall in _toon_walls.values():
+		var offset := Vector3(position.x - wall.Centre.x, 0, position.z - wall.Centre.z)
+		if absf(offset.length() - wall.Radius) < 1.6 and offset.length() > 0.1:
+			var e := ToonEffect.spawn_anchored("plutus_wall", fx, _ground(position), T_ORB_AT, offset, T_ORB_AT.normalized(), Vector3.ONE * TOON_SCALE)
+			e.start_frame = T_ORB[0]
+			e.isolate(_names(["Wall_Orb"]))
+			e._process(0.0)
+			_toon_runs.append({"Fx": e, "Hold": -1.0, "End": T_ORB[1], "Speed": 1.0, "Ride": Callable()})
+			_shake(position, 0.06, 0.1)
+			return
+
+
+# ----------------------------------------------------------------------- Avarice Aura (E)
+
+func _toon_aura_created(data: Dictionary) -> void:
+	var root := _root(data.get("Caster"))
+	if root.is_empty():
+		return
+	var radius: float = data.Radius
+	var duration: float = data.Duration
+	var aura := {"Id": data.Id, "Caster": root.C, "Duration": duration, "Ended": null}
+	_auras[data.Id] = aura
+	var d := _flat(_rlook(root))
+	var speed := (T_AURA[1] - T_AURA[0]) / (duration * FPS) # the reel's field lasts the zone's duration
+	# the field, pulses, motes and gems at the zone's radius, following him (it doesn't turn with him)
+	var field := _slice("plutus_aura", _feet(root), d, T_AURA[0], T_AURA[1], _names([], ["Aura_Glow_", "Aura_Drag"]), AURA_TOON_SCALE * radius / 5.4)
+	field.Speed = speed
+	field.Fx.speed = speed
+	field.Fx.follow = root.C
+	# the hex glow on his body, at body scale, turning with him
+	var glow := _slice("plutus_aura", _feet(root), d, T_AURA[0], T_AURA[1], _names(["Aura_Glow_"]))
+	glow.Speed = speed
+	glow.Fx.speed = speed
+	_ride_body(glow, root, "PCH_Aura_Plutus")
+	_toon_auras[data.Id] = [field, glow]
+	_watch_hexed(root, aura, data.Id, radius, duration)
+
+
+func _toon_aura_ended(data: Dictionary) -> bool:
+	var runs = _toon_auras.get(data.get("Id"))
+	if runs == null:
+		return false
+	_toon_auras.erase(data.Id)
+	for run in runs:
+		if is_instance_valid(run.Fx) and run.Fx.current_frame() < T_AURA_SINK:
+			_seek(run, T_AURA_SINK, -1.0, T_AURA[1])
+	_aura_ended(data)
+	return true
+
+
+# ----------------------------------------------------------------------- Shatterquake (R)
+
+func _toon_quake(data: Dictionary) -> void:
+	var d := _flat(data.Direction)
+	var origin := _ground(data.Origin)
+	var range_: float = data.Range
+	var s := QUAKE_TOON_SCALE * range_ / 14.25
+	_slice("plutus_petrify", origin, d, T_QUAKE[0], T_QUAKE[1], _names(["Petrify_Slam", "Petrify_Slab", "Petrify_Spike", "Petrify_FrontDust"]), s)
+	_shake(origin, 0.4, 0.35)
+	_hit_stop(0.04)
+	# each enemy hit: the reel's pop as the break reaches them (the reel's rows race out faster than 40/s)
+	for cid in data.get("Hits", []):
+		var hit := _root(cid)
+		if hit.is_empty():
+			continue
+		var hp := _rpos(hit)
+		var reach := Vector3(hp.x - origin.x, 0, hp.z - origin.z).length() / s
+		var u := clampf((reach - T_QUAKE_ROWS[2]) / (T_QUAKE_ROWS[3] - T_QUAKE_ROWS[2]), 0.0, 1.0)
+		var row_frame: float = lerpf(T_QUAKE_ROWS[0], T_QUAKE_ROWS[1], u)
+		_later(maxf(row_frame - T_QUAKE_HIT - 1.0, 0.0) / FPS, func():
+			if _valid(hit):
+				_slice("plutus_petrify", _feet(hit), d, T_QUAKE_HIT, T_QUAKE_HIT + T_HIT_END, _names(["Petrify_HitA_"]), TOON_SCALE, T_QUAKE_HIT_AT))
+
+
+## Crystal climbs the target: the reel's bands and their spikes (not its capsule shell), glints round them.
+func _toon_crystallizing(data: Dictionary) -> void:
+	var root := _root(data.get("Target"))
+	if root.is_empty():
+		return
+	var cid: int = root.C.cid
+	var entry: Dictionary = _encased.get(cid, {"Pieces": [], "Token": 0, "Saved": null, "Label": null})
+	_encased[cid] = entry
+	entry.Token += 1
+	var token: int = entry.Token
+	_free_run(entry.get("Toon"))
+	var duration: float = data.get("Duration", 2.0) if data.get("Duration") != null else 2.0
+	var source := fx.combatant(data.get("Source"))
+	var d := _flat(_rpos(root) - source.global_position) if source != null else _flat(-_rlook(root))
+	var bands := _slice("plutus_petrify_target", _feet(root), d, T_BANDS[0], 999.0, _names([], ["Petrify_ShellA"]), BAND_TOON_SCALE)
+	bands.Hold = T_BANDS[1]
+	bands.Speed = (T_BANDS[1] - T_BANDS[0]) / (duration * FPS)
+	bands.Fx.speed = bands.Speed
+	bands.Fx.follow = root.C
+	entry.Toon = bands
+	var climb := _slice("plutus_petrify", _feet(root), d, T_CLIMB[0], T_CLIMB[1], _names(["Petrify_ClimbA"]), TOON_SCALE, T_QUAKE_HIT_AT)
+	_ride_feet(climb, root, T_QUAKE_HIT_AT)
+	# if it ends without a petrify (cleansed), the bands go
+	_later(duration + 0.4, func():
+		if is_same(_encased.get(cid), entry) and entry.Token == token and entry.Saved == null:
+			_free_run(entry.get("Toon"))
+			_encased.erase(cid))
+
+
+## Turned to crystal (called from _petrified, which swaps the body to ice): the reel's shell spikes, the
+## pop, ring and chips, glints while it lasts.
+func _toon_petrified(root: Dictionary, entry: Dictionary) -> void:
+	var run = entry.get("Toon")
+	var d := _flat(-_rlook(root))
+	if run == null or not is_instance_valid(run.Fx):
+		run = _slice("plutus_petrify_target", _feet(root), d, T_SHELL[0], 999.0, _names([], ["Petrify_ShellA"]), BAND_TOON_SCALE)
+		run.Fx.follow = root.C
+		entry.Toon = run
+	run.Speed = 1.0
+	_seek(run, T_SHELL[0], T_SHELL[1])
+	var pop := _slice("plutus_petrify", _feet(root), d, T_PETRIFY, 150.0, _names(["Petrify_PopA", "Petrify_RingA", "Petrify_ChipsA", "Petrify_StillA"]), TOON_SCALE, T_QUAKE_HIT_AT)
+	_ride_feet(pop, root, T_QUAKE_HIT_AT)
+	entry.ToonPop = pop
+	_shake(_rpos(root), 0.12, 0.15)
+
+
+## The petrify cleared: the shell spikes play out and the glints stop.
+func _toon_unpetrified(entry: Dictionary) -> void:
+	var run = entry.get("Toon")
+	if run != null:
+		_seek(run, T_SHELL[1], -1.0, T_SHELL_END)
+	_free_run(entry.get("ToonPop"))
+
+
+# ----------------------------------------------------------------------- events
+
+## The Blender-export version of handle(). Returns null for the events it leaves to the Roblox-mesh path
+## (the cast gathers, the burrow surfacing telegraph, the petrify status, Death's clean-up).
+func _toon_handle(kind: String, data: Dictionary):
+	var ability = data.get("AbilityId")
+	if kind == "ConeStrike":
+		if ability == "CovetousStaff":
+			_toon_cleave(data)
+			return true
+		elif ability == "Shatterquake":
+			_toon_quake(data)
+			return true
+	elif kind == "Dash" and ability == "CovetousStaff":
+		_toon_pierce(data)
+		return true
+	elif kind == "DashCollided" and ability == "CovetousStaff":
+		_toon_pierce_hit(data)
+		return true
+	elif kind == "ChannelStarted" and ability == "CrystalBarrage":
+		_toon_channel(data)
+		return true
+	elif kind == "ProjectileSpawned" and ability == "CrystalBarrage":
+		_toon_shot(data)
+		return true
+	elif kind == "ProjectileEnded":
+		if _toon_shot_ended(data):
+			return true
+		if data.get("Reason") == "Wall" and data.get("Position") != null:
+			_toon_wall_struck(data.Position)
+		return false
+	elif kind == "MarkStacks" and (ability == "CrystalBarrage" or (ability == null and _is_plutus(data.get("Source")))):
+		_toon_mark_stacks(data)
+		return true
+	elif kind == "BurrowStarted":
+		_toon_burrow_started(data)
+		return true
+	elif kind == "BurrowSurfaced":
+		_toon_burrow_surfaced(data)
+		return true
+	elif kind == "WallRaised":
+		_toon_wall_raised(data)
+		return true
+	elif kind == "WallLowered":
+		_toon_wall_lowered(data)
+		return true
+	elif kind == "ZoneCreated" and ability == "AvariceAura":
+		_toon_aura_created(data)
+		return true
+	elif kind == "ZoneEnded":
+		return _toon_aura_ended(data)
+	elif kind == "Crystallizing":
+		_toon_crystallizing(data)
+		return true
+	elif kind == "Death" and int(data.get("Target", 0)) != 0:
+		var cid := int(data.Target)
+		var marks = _toon_marks.get(cid)
+		if marks != null:
+			_toon_marks.erase(cid)
+			for run in marks:
+				_seek(run, T_LAPSE[0], -1.0, T_LAPSE[1])
+		var model := _toon_body_of(fx.combatant(cid))
+		if model != null:
+			model.position.y = -Config.ROOT_HEIGHT
+	return null
+
+
 # ======================================================================= events
 
 ## Draws the event if it is one of Plutus'; returns true when it replaces the generic effect.
 func handle(kind: String, data: Dictionary) -> bool:
+	if USE_TOON:
+		var drawn = _toon_handle(kind, data)
+		if drawn != null:
+			return drawn
 	var ability = data.get("AbilityId")
 	if kind == "ConeStrike":
 		if ability == "CovetousStaff":
