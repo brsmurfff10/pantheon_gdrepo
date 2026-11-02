@@ -26,6 +26,9 @@ func _react(c: Combatant, attacker: Combatant, definition: Dictionary, reaction:
 		return
 	var combat: CombatService = server.combat
 	var to_attacker := _toward(c, attacker)
+	if reaction.has("Riposte"): # Oren: dash to an attacker in range and cut them (OrenService)
+		server.oren.riposte(c, attacker, definition, reaction.Riposte)
+		return
 	if reaction.get("Reflect") and info.has("Reflect"):
 		info.Reflect.call(c, to_attacker)
 	if reaction.get("Damage", 0) > 0:

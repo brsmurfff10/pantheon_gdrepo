@@ -22,6 +22,8 @@ var validation: MovementValidation
 var abilities: AbilityService
 var training: TrainingService
 var ostra: OstraService
+var ariadne: AriadneService
+var oren: OrenService
 var bot_intel: BotIntel
 var bots: BotService
 var arena_events: ArenaEventService
@@ -51,6 +53,8 @@ func _ready() -> void:
 	projectiles = ProjectileService.new(self)
 	rods = RodService.new(self)
 	ostra = OstraService.new(self)
+	ariadne = AriadneService.new(self)
+	oren = OrenService.new(self)
 	bot_intel = BotIntel.new()
 	abilities = AbilityService.new(self)
 	training = TrainingService.new(self)

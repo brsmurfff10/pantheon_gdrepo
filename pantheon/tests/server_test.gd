@@ -132,6 +132,8 @@ func _run() -> void:
 		"Sanctuary shielded the ally by the cursor (target %d, ally %d, me %d, ally shield %.0f)" % [shielded, ally.cid, me().cid, float(ally.get_attr("Shield", 0.0))])
 
 	await _ostra(ally, target)
+	await AriadneChecks.new(self).run(ally, target)
+	await OrenChecks.new(self).run(ally, target)
 
 	# --- dummies fight back: shooters fire ArcaneBolt at the player
 	await wait(2.5)
@@ -211,17 +213,18 @@ func _ostra(ally: Combatant, target: Combatant) -> void:
 	check(not bloomed.is_empty() and bloomed[0].Targets.has(ally.cid) and absf(ally.health() - 122.0) < 0.5 and _of("BloomBurst").is_empty(),
 		"Morning Bloom heals the ally for 22 (%.0f)" % ally.health())
 
-	# --- Morning Bloom under an enemy: it bursts on them, 10 damage + rooted, no heal
+	# --- Morning Bloom under an enemy: nothing until it blooms, then 10 damage + rooted
 	o.global_position = target.global_position + Vector3(10, 0, 0)
 	hp = target.health()
 	events.clear()
 	request("Secondary", target.global_position)
 	await wait(0.5)
+	check(_of("BloomBurst").is_empty() and not target.status_active("Rooted") and absf(hp - target.health()) < 0.5,
+		"stepping on the bud does nothing before it blooms")
+	await wait(0.35 + 1.2 - 0.5 + 0.25)
 	var bursts := _of("BloomBurst")
-	check(not bursts.is_empty() and int(bursts[0].Target) == target.cid and target.status_active("Rooted") and absf(hp - target.health() - 10.0) < 0.5,
-		"an enemy on the bud bursts it (-%.0f, rooted %s)" % [hp - target.health(), target.status_active("Rooted")])
-	await wait(1.4)
-	check(_of("BloomBloomed").is_empty(), "the burst bud never blooms")
+	check(not bursts.is_empty() and bursts[0].Targets.has(target.cid) and target.status_active("Rooted") and absf(hp - target.health() - 10.0) < 0.5,
+		"the bloom roots the enemy in it (-%.0f, rooted %s)" % [hp - target.health(), target.status_active("Rooted")])
 
 	# --- Dawnlink: 30% of the ally's damage goes to Ostra (Protection), and the ally heals 4/s
 	o.global_position = ally.global_position + Vector3(-10, 0, 0)

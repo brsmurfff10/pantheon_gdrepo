@@ -158,8 +158,8 @@ const BOTS := {
 		"RogueAbortHealth": 0.4, # and breaks it off below this
 	},
 	"Lanes": {
-		"Melee": ["Bront", "Korrin", "Nyx", "Mammon", "Plutus"],
-		"Ranged": ["Vex", "Thessa"],
+		"Melee": ["Bront", "Korrin", "Nyx", "Mammon", "Plutus", "Oren"],
+		"Ranged": ["Vex", "Thessa", "Ariadne"],
 		"Healer": ["Liora", "Maren", "Ostra"],
 	},
 	"RoundSafetyLimit": 420.0, # the storm is fully closed at 180 s

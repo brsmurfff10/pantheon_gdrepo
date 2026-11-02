@@ -224,6 +224,10 @@ func _build_body(info: Dictionary) -> void:
 		_toon_body("mammon_model")
 	elif champion_id == "Ostra" and OstraFx.USE_TOON:
 		_toon_body("ostra_model", 3.0) # the kit is at 1 stud = 1/3 m (1.82 -> 5.5 studs)
+	elif champion_id == "Ariadne" and AriadneFx.USE_TOON:
+		_toon_body("ariadne_model", 3.0) # (1.86 -> 5.6 studs); the halo orbit loops in the model clip
+	elif champion_id == "Oren" and OrenFx.USE_TOON:
+		_toon_body("oren_model", 3.0) # (1.85 -> 5.6 studs); the ink drops orbit in the model clip, OrenFx poses arm + sword
 
 
 ## A Blender-exported body (res://assets/vfx/<id>, played by ToonEffect) in place of the toy figure. The box

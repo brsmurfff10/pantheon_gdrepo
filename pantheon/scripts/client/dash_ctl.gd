@@ -49,7 +49,9 @@ func execute(definition: Dictionary, direction: Vector3, aim_point: Vector3) -> 
 	var collide = dash.get("Collide")
 	var sweeping: bool = collide != null and collide.get("Carry") == null and not dash.get("Teleport", false)
 	var destination: Vector3
-	if sweeping:
+	if dash.has("Swing"):
+		destination = AriadneLogic.swing(body, definition, origin, direction, aim_point).Destination
+	elif sweeping:
 		destination = ArenaQuery.resolve_dash(definition, origin, direction, aim_point, Config.COMBAT.CharacterRadius)
 	else:
 		var resolved := ArenaQuery.resolve_colliding_dash(definition, origin, direction, aim_point,

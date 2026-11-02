@@ -145,9 +145,12 @@ func _apply_mark(context: Dictionary, target: Combatant) -> void:
 	if count >= int(mark.Stacks):
 		by_target.erase(target.cid)
 		Net.event("MarkStacks", {"Target": target.cid, "Source": caster.cid, "AbilityId": definition.Id, "Stacks": 0, "Proc": true})
-		_combat().apply_damage(target, mark.Damage, caster, definition.Id, definition.DamageType)
+		if float(mark.Damage) > 0.0:
+			_combat().apply_damage(target, mark.Damage, caster, definition.Id, definition.DamageType)
 		for effect in mark.get("Statuses", []):
-			_combat().apply_status(caster, target, effect.Status, effect.Duration)
+			# Multiplier: a Slowed of its own strength (Ariadne's stitch)
+			if _combat().apply_status(caster, target, effect.Status, effect.Duration) and effect.has("Multiplier") and effect.Status == "Slowed":
+				_state().begin_slow(target, effect.Duration, effect.Multiplier)
 		return
 	by_target[target.cid] = {"Count": count, "LastAt": now}
 	Net.event("MarkStacks", {"Target": target.cid, "Source": caster.cid, "AbilityId": definition.Id, "Stacks": count, "Window": mark.Window, "Proc": false})
@@ -175,6 +178,8 @@ func _hit(context: Dictionary, target: Combatant, amount = null, delivery := "",
 		_combat().apply_damage(target, damage, context.Caster, definition.Id, definition.DamageType)
 	_apply_on_hit(definition, context.Caster, target)
 	_apply_mark(context, target)
+	if definition.get("InkStroke", false):
+		server.oren.add_stroke(context.Caster, target)
 	return false
 
 
@@ -280,6 +285,10 @@ func _fire_projectile(context: Dictionary, direction: Vector3, origin = null, ig
 			for i in range(count):
 				var angle := base - spread / 2.0 + spread * i / maxf(count - 1, 1)
 				_fire_projectile(fork_context, Geo.from_angle(angle), position, [hooked.C], "Fork")
+	elif definition.has("Reel"):
+		on_end = func(_position: Vector3, reason: String):
+			if reason == "Hit" and _combat().is_alive(hooked.C):
+				server.ariadne.reel_hooked(context, hooked.C)
 	elif definition.has("Hook"):
 		on_end = func(position: Vector3, reason: String):
 			if reason == "Hit" and _combat().is_alive(hooked.C):
@@ -405,7 +414,9 @@ func execute_dash(context: Dictionary) -> void:
 	var destination: Vector3
 	var collided = null
 	var carried = null
-	if sweeping:
+	if dash.has("Swing"):
+		destination = server.ariadne.swing(context, origin)
+	elif sweeping:
 		destination = ArenaQuery.resolve_dash(definition, origin, context.Direction, context.AimPoint, Config.COMBAT.CharacterRadius)
 	else:
 		var resolved := ArenaQuery.resolve_colliding_dash(definition, origin, context.Direction, context.AimPoint,
@@ -467,6 +478,10 @@ func execute_dash(context: Dictionary) -> void:
 
 	if definition.has("PassAllies"):
 		server.ostra.sunstep(context, origin, destination, duration)
+	if definition.has("PassEnemies"):
+		server.oren.lunge(context, origin, destination, duration)
+	if definition.has("InkPool"):
+		server.oren.pool(context, origin)
 
 	if collide != null and collided != null and carried != null:
 		_carry(context, collide, collided, carried, origin, destination, duration)
@@ -741,6 +756,9 @@ func ground_area(context: Dictionary) -> void:
 	if definition.has("Bloom"):
 		server.ostra.throw_bloom(context)
 		return
+	if definition.has("Spindle"):
+		server.ariadne.plant(context)
+		return
 	var caster: Combatant = context.Caster
 	var throw = definition.get("Rod")
 	if throw != null:
@@ -843,8 +861,20 @@ func self_buff(context: Dictionary) -> void:
 		for rod in server.rods.owned_by(caster):
 			_detonate_rod(context, rod, storm, true)
 		return
+	if definition.has("Snap"):
+		server.ariadne.snap(context)
+		return
+	if definition.has("Labyrinth"):
+		server.ariadne.labyrinth(context)
+		return
 	if definition.has("Link"):
 		server.ostra.link(context)
+		return
+	if definition.has("Seal"):
+		server.oren.seal(context)
+		return
+	if definition.has("Final"):
+		server.oren.final(context)
 		return
 	if definition.has("Sunrise"):
 		server.ostra.sunrise(context)

@@ -350,6 +350,78 @@
 		"Id": "Ostra",
 		"Playable": true
 	},
+	"Ariadne": {
+		"DisplayName": "Ariadne",
+		"Title": "the Threadspinner",
+		"Role": "Ranged Controller",
+		"Lane": "Ranged",
+		"MaxHealth": 200,
+		"MoveSpeed": 18,
+		"Appearance": {
+			"Body": [
+				110,
+				14,
+				30
+			],
+			"Trim": [
+				205,
+				205,
+				220
+			],
+			"Accent": [
+				235,
+				60,
+				80
+			],
+			"Monogram": "A"
+		},
+		"Abilities": {
+			"Primary": "AriadneNeedle",
+			"Secondary": "Spindle",
+			"Q": "Snap",
+			"E": "Reel",
+			"R": "Labyrinth",
+			"Space": "SilkSwing"
+		},
+		"Id": "Ariadne",
+		"Playable": true
+	},
+	"Oren": {
+		"DisplayName": "Oren",
+		"Title": "the Inkblade",
+		"Role": "Melee Duelist",
+		"Lane": "Melee",
+		"MaxHealth": 220,
+		"MoveSpeed": 18.5,
+		"Appearance": {
+			"Body": [
+				18,
+				20,
+				28
+			],
+			"Trim": [
+				240,
+				232,
+				214
+			],
+			"Accent": [
+				235,
+				85,
+				40
+			],
+			"Monogram": "O"
+		},
+		"Abilities": {
+			"Primary": "OrenBrushstroke",
+			"Secondary": "Riposte",
+			"Q": "InkLunge",
+			"E": "Seal",
+			"R": "FinalCalligraphy",
+			"Space": "InkStep"
+		},
+		"Id": "Oren",
+		"Playable": true
+	},
 	"CenterOrb": {
 		"DisplayName": "Arcane Orb",
 		"Role": "Objective",

@@ -78,6 +78,10 @@ var mammon = MammonFx.new()
 var plutus = PlutusFx.new()
 # Ostra's kit is drawn entirely from her Blender exports (OstraFx.handle, ahead of the generic effects).
 var ostra = OstraFx.new()
+# Ariadne's kit: her Blender exports plus live-posed threads (AriadneFx.handle, ahead of the generic effects).
+var ariadne = AriadneFx.new()
+# Oren's kit: his Blender exports, his model's arm + brush-sword posed live (OrenFx.handle, ahead of the generic effects).
+var oren = OrenFx.new()
 
 var _handlers: Dictionary = {}
 var _ability_themes: Dictionary = {}
@@ -118,7 +122,7 @@ func _init(owner_client) -> void:
 func _ready() -> void:
 	fx = FxWorld.new(client)
 	add_child(fx)
-	for module in [toon, glow, dagger, nightfall, vex, liora, korrin, thessa, maren, mammon, plutus, ostra]:
+	for module in [toon, glow, dagger, nightfall, vex, liora, korrin, thessa, maren, mammon, plutus, ostra, ariadne, oren]:
 		module.init(fx)
 	for champion_id in THEMES:
 		for ability_id in Defs.champion(champion_id).get("Abilities", {}).values():
@@ -167,6 +171,10 @@ func on_event(kind: String, data: Dictionary) -> void:
 	if plutus.ready and plutus.handle(kind, data):
 		return
 	if ostra.ready and ostra.handle(kind, data):
+		return
+	if ariadne.ready and ariadne.handle(kind, data):
+		return
+	if oren.ready and oren.handle(kind, data):
 		return
 	_fallback(kind, data)
 	var handler = _handlers.get(kind)
@@ -1488,7 +1496,7 @@ func _on_status_applied(data: Dictionary) -> void:
 	if status != "Slowed":
 		_floating_text(target, status.to_upper(), COLORS.Status, 0.85)
 		# Roots (Arcane Snare): shackles hold the target for the root's duration.
-		if status == "Rooted" and vex.ready:
+		if status == "Rooted" and vex.ready and source_champion != "Ariadne": # (Ariadne's roots: AriadneFx's thread binding)
 			vex.shackles(target, _floor_y(), duration)
 		# Korrin's stuns get cartoon stars circling the head.
 		if status == "Stunned" and korrin.ready and source_champion == "Korrin":

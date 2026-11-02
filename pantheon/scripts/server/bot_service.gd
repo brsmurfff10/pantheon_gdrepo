@@ -120,6 +120,25 @@ const PLAYBOOKS := {
 		"R": {"Use": "Custom", "Plan": "Sunrise", "Range": 28.0, "Below": 0.4, "Priority": 3},
 		"Space": {"Use": "Custom", "Plan": "Sunstep", "Below": 0.45, "Priority": 2},
 	},
+	# Ariadne lays her web first (spindles between her and the fight), springs it, and keeps the needle going
+	"Ariadne": {
+		"Primary": {"Use": "Attack", "Range": 46.0},
+		"Secondary": {"Use": "Custom", "Plan": "Spindle", "Range": 19.0, "Priority": 10},
+		"Q": {"Use": "Custom", "Plan": "Snap", "Priority": 4},
+		"E": {"Use": "Custom", "Plan": "Reel", "Range": 20.0, "Priority": 8},
+		"R": {"Use": "Custom", "Plan": "Labyrinth", "Radius": 8.0, "Priority": 5},
+		"Space": {"Use": "Custom", "Plan": "Swing", "Below": 0.5, "Priority": 2},
+	},
+	# Oren sticks to a target painting strokes, seals at 3 (or for the kill), parries wind-ups, lunges in and
+	# snaps back out when hurt (_oren_recast), and draws his Final on a crowd or a weak target
+	"Oren": {
+		"Primary": {"Use": "Attack", "Range": 6.0},
+		"Secondary": {"Use": "Custom", "Plan": "Riposte", "Priority": 1},
+		"Q": {"Use": "Custom", "Plan": "InkLunge", "Range": 9.0, "MinRange": 3.5, "Priority": 9},
+		"E": {"Use": "Custom", "Plan": "Seal", "Priority": 4},
+		"R": {"Use": "Custom", "Plan": "Final", "Range": 12.0, "Priority": 5},
+		"Space": {"Use": "Custom", "Plan": "InkStep", "Below": 0.35, "Priority": 2},
+	},
 }
 
 # Which intents a bot considers first (lower first).
@@ -185,6 +204,8 @@ class Bot:
 	var blind_shots := 0
 	# Ostra: who her Ray of Dawn pours into, renewed every step between thinks (_keep_ray)
 	var ray_target: Combatant = null
+	# Ariadne: when she last planted a spindle
+	var spindle_at := 0.0
 
 
 var server
@@ -492,6 +513,16 @@ func _intent(use: String, bot: Bot, slot: String, plan: Dictionary, definition: 
 				"Daybreak": return _plan_daybreak(bot, slot, plan, definition, ctx)
 				"Sunrise": return _plan_sunrise(bot, slot, plan, definition, ctx)
 				"Sunstep": return _plan_sunstep(bot, slot, plan, definition, ctx)
+				"Spindle": return _plan_spindle(bot, slot, plan, definition, ctx)
+				"Snap": return _plan_snap(bot, slot, plan, definition, ctx)
+				"Reel": return _plan_reel(bot, slot, plan, definition, ctx)
+				"Labyrinth": return _plan_labyrinth(bot, slot, plan, definition, ctx)
+				"Swing": return _plan_swing(bot, slot, plan, definition, ctx)
+				"Riposte": return _plan_riposte(bot, slot, plan, definition, ctx)
+				"InkLunge": return _plan_ink_lunge(bot, slot, plan, definition, ctx)
+				"Seal": return _plan_seal(bot, slot, plan, definition, ctx)
+				"Final": return _plan_final(bot, slot, plan, definition, ctx)
+				"InkStep": return _plan_ink_step(bot, slot, plan, definition, ctx)
 	return false
 
 
@@ -791,7 +822,7 @@ func _keep_ray(bot: Bot) -> void:
 
 
 ## Morning Bloom: at a hurt ally's feet in a fight (where most hurt allies stand), else, with both charges, in
-## the path of an enemy closing in.
+## the path of an enemy closing in (the bloom roots them).
 func _plan_bloom(bot: Bot, slot: String, plan: Dictionary, definition: Dictionary, ctx: Dictionary) -> bool:
 	if not _willing(bot):
 		return false
@@ -818,8 +849,8 @@ func _plan_bloom(bot: Bot, slot: String, plan: Dictionary, definition: Dictionar
 	for enemy in ctx.Enemies:
 		if full and enemy.distance <= plan.Range and enemy.distance >= 6.0 and enemy.velocity.length() > 5.0 \
 				and enemy.velocity.dot(bot.c.global_position - enemy.position) > 0.0:
-			# where they will be when the bud is down, a step ahead of them
-			return _press(bot, slot, _wobble(bot, _predict(bot, enemy, float(definition.Bloom.FlightTime) + 0.45, 0.0)))
+			# where they will be when the bud blooms
+			return _press(bot, slot, _wobble(bot, _predict(bot, enemy, float(definition.Bloom.FlightTime) + float(definition.Bloom.Delay), 0.0)))
 	return false
 
 
@@ -893,6 +924,209 @@ func _plan_sunstep(bot: Bot, slot: String, plan: Dictionary, definition: Diction
 			if nearest != null and _flat(beyond - nearest.position).length() < 5.0:
 				continue
 			return _press(bot, slot, beyond)
+	return false
+
+
+# ------------------------------------------------------------------ Ariadne
+
+## Spindle: build a web between her and the fight (or round the contested orb in a lull): each new spindle
+## goes near the point 60% of the way to her target, where it strings threads to the ones already planted
+## (6-17 studs from them) without crowding one (4 studs). A full web is only rebuilt once the fight has left it.
+func _plan_spindle(bot: Bot, slot: String, plan: Dictionary, definition: Dictionary, ctx: Dictionary) -> bool:
+	var now := Sched.clock()
+	if now - bot.spindle_at < 2.0 or not _willing(bot):
+		return false
+	var me := bot.c.global_position
+	var goal = null
+	var target: Seen = ctx.Target
+	if target != null and target.c.get_attr("Objective", false) != true and target.distance <= 34.0:
+		goal = me.lerp(target.position, 0.6 if target.distance > 10.0 else 0.4)
+	elif ctx.Orb != null and ctx.Orb.distance <= 30.0:
+		goal = ctx.Orb.position
+	if goal == null:
+		return false
+	var link: float = float(definition.Spindle.Link)
+	var max_count: int = int(definition.Spindle.Max)
+	var posts: Array = server.ariadne.spindles(bot.c)
+	if posts.size() >= max_count:
+		# the web still holds the fight: leave it
+		var near := false
+		for s in posts:
+			if _flat(s.Position - goal).length() < 14.0:
+				near = true
+		if near:
+			return false
+	var best = null
+	var best_score := -INF
+	for i in range(10):
+		var angle := TAU * i / 10.0 + rng.randf() * 0.4
+		var p: Vector3 = goal + Vector3(cos(angle), 0, sin(angle)) * (0.0 if i == 0 else 6.0)
+		if _flat(p - me).length() > plan.Range:
+			p = me + _unit(p - me) * plan.Range
+		var score := -_flat(p - goal).length() * 0.4
+		for s in posts.slice(1 if posts.size() >= max_count else 0):
+			var d := _flat(s.Position - p).length()
+			if d < 4.0:
+				score -= 8.0
+			elif d >= 6.0 and d <= link - 1.0:
+				score += 4.0
+		if score > best_score:
+			best = p
+			best_score = score
+	if best == null or not _press(bot, slot, best):
+		return false
+	bot.spindle_at = now
+	return true
+
+
+## Snap: as soon as an enemy is touching one of her threads.
+func _plan_snap(bot: Bot, slot: String, _plan: Dictionary, definition: Dictionary, ctx: Dictionary) -> bool:
+	var reach: float = float(definition.Snap.Reach) + _hitbox() * 0.5 - 0.2
+	for t in server.ariadne.threads_of(bot.c):
+		for enemy in ctx.Enemies:
+			if AriadneLogic.distance_to_segment(enemy.position, t.PA, t.PB) <= reach:
+				return _press(bot, slot, bot.c.global_position)
+	return false
+
+
+## Reel: a diver on her or a ranged ally, an enemy her pull would drag across a thread, or a weak one in reach.
+func _plan_reel(bot: Bot, slot: String, plan: Dictionary, definition: Dictionary, ctx: Dictionary) -> bool:
+	var me := bot.c.global_position
+	var pick: Seen = _dived_ally(bot, ctx.Enemies, ctx.Allies, 9.0)
+	if pick != null and pick.distance > plan.Range:
+		pick = null
+	if pick == null:
+		var threads: Array = server.ariadne.threads_of(bot.c)
+		for enemy in ctx.Enemies:
+			if enemy.distance > plan.Range or enemy.distance < 7.0:
+				continue
+			var pulled: Vector3 = enemy.position + _unit(me - enemy.position) * float(definition.Reel.Distance)
+			for t in threads:
+				if AriadneLogic.path_crosses(enemy.position, pulled, t.PA, t.PB) != null:
+					pick = enemy
+					break
+			if pick != null:
+				break
+	if pick == null and ctx.Target != null and ctx.Target.distance <= plan.Range and ctx.Target.health < 0.35 			and ctx.Target.c.get_attr("Objective", false) != true:
+		pick = ctx.Target
+	if pick == null or not _willing(bot):
+		return false
+	return _press(bot, slot, _aim_at(bot, definition, pick), _aim_callable(bot, definition, pick))
+
+
+## Labyrinth: two or more enemies inside the ring's reach, or a melee diver right on her.
+func _plan_labyrinth(bot: Bot, slot: String, plan: Dictionary, _definition: Dictionary, ctx: Dictionary) -> bool:
+	var near := _count_near(ctx.Enemies, bot.c.global_position, float(plan.Radius))
+	var diver := false
+	for enemy in ctx.Enemies:
+		if enemy.melee and enemy.distance <= 6.0:
+			diver = true
+	if (near < 2 and not diver) or not _willing(bot):
+		return false
+	return _press(bot, slot, bot.c.global_position)
+
+
+## Silk Swing: threatened and hurt, zip to the spindle farthest from the enemy (else simply away).
+func _plan_swing(bot: Bot, slot: String, plan: Dictionary, definition: Dictionary, ctx: Dictionary) -> bool:
+	var nearest: Seen = ctx.Enemies[0] if not ctx.Enemies.is_empty() else null
+	if nearest == null or nearest.distance > 9.0 or ctx.Health > float(plan.Below) or not _willing(bot):
+		return false
+	var me := bot.c.global_position
+	var best = null
+	var best_gain := 4.0
+	for s in server.ariadne.spindles(bot.c):
+		var reach := _flat(s.Position - me).length()
+		if reach > float(definition.Dash.Swing.Range) - 1.0 or reach < 6.0:
+			continue
+		var gain := _flat(s.Position - nearest.position).length() - nearest.distance
+		if gain > best_gain:
+			best = s.Position
+			best_gain = gain
+	return _press(bot, slot, best if best != null else _away_point(bot, ctx.Enemies, float(definition.Dash.Distance)))
+
+
+# ------------------------------------------------------------------ Oren
+
+## Riposte: an enemy melee winding up on him (Casting, in reach) or a shot about to land; else, now and then
+## in a close melee trade.
+func _plan_riposte(bot: Bot, _slot: String, _plan: Dictionary, _definition: Dictionary, ctx: Dictionary) -> bool:
+	var shot: Array = _incoming(bot, 0.35)
+	var nearest: Seen = ctx.Enemies[0] if not ctx.Enemies.is_empty() else null
+	var winding: bool = nearest != null and nearest.distance < 7.0 and _has(nearest.c, "Casting")
+	if shot[0] != null and shot[1] > 0.05 or winding:
+		if rng.randf() > bot.difficulty.Dodge + 0.15:
+			return false
+		return _press(bot, _slot, shot[0].Position if shot[0] != null else nearest.position)
+	if nearest != null and nearest.distance < 5.0 and rng.randf() < 0.035 * bot.difficulty.Skill:
+		return _press(bot, _slot, nearest.position)
+	return false
+
+
+## Ink Lunge: dive through the target (the lunge cuts everyone on the way) from a few studs out.
+func _plan_ink_lunge(bot: Bot, slot: String, plan: Dictionary, definition: Dictionary, ctx: Dictionary) -> bool:
+	var target: Seen = ctx.Target
+	if target == null or target.c.get_attr("Objective", false) == true:
+		return false
+	if target.distance > float(plan.Range) or target.distance < float(plan.MinRange) or ctx.Health < 0.3 or not _willing(bot):
+		return false
+	var me := bot.c.global_position
+	# aim a little past them so the lunge carries through
+	return _press(bot, slot, target.position + _unit(target.position - me) * 3.0)
+
+
+## The lunge's recast: hurt and pressed in, snap back to the ink copy (where it started).
+func _oren_recast(bot: Bot, ctx: Dictionary) -> bool:
+	var recast = server.abilities._recasts.get(bot.c.cid, {}).get("Q")
+	if recast == null or Sched.clock() > float(recast.Until):
+		return false
+	var nearest: Seen = ctx.Enemies[0] if not ctx.Enemies.is_empty() else null
+	var pressed: bool = nearest != null and nearest.distance < 8.0 and (ctx.Health < 0.35 or _count_near(ctx.Enemies, bot.c.global_position, 9.0) >= 3)
+	if not pressed or _flat(recast.Origin - bot.c.global_position).length() < 4.0 or not _willing(bot):
+		return false
+	return _press(bot, "Q", recast.Origin)
+
+
+## Seal: the nearest-to-aim enemy in reach carrying 3 strokes, or strokes enough to finish them.
+func _plan_seal(bot: Bot, slot: String, _plan: Dictionary, definition: Dictionary, ctx: Dictionary) -> bool:
+	var settings: Dictionary = definition.Seal
+	var reach: float = float(settings.Range) + _hitbox() * 0.5 - 0.3
+	for enemy in ctx.Enemies:
+		if enemy.distance > reach or enemy.c.get_attr("Objective", false) == true:
+			continue
+		var count: int = server.oren.strokes(enemy.c)
+		if count <= 0:
+			continue
+		var lethal: bool = enemy.c.health() <= float(settings.DamagePerStroke) * count
+		if count >= OrenService.MAX_STROKES or lethal:
+			return _press(bot, slot, enemy.position)
+	return false
+
+
+## Final Calligraphy: two or more enemies in reach, or a weak one to finish.
+func _plan_final(bot: Bot, slot: String, plan: Dictionary, _definition: Dictionary, ctx: Dictionary) -> bool:
+	var me := bot.c.global_position
+	var near := 0
+	var weak := false
+	for enemy in ctx.Enemies:
+		if enemy.c.get_attr("Objective", false) == true:
+			continue
+		if _flat(enemy.position - me).length() <= float(plan.Range) - 1.0:
+			near += 1
+			weak = weak or enemy.c.health() <= 22.0
+	if (near < 2 and not weak) or not _willing(bot):
+		return false
+	return _press(bot, slot, ctx.Target.position if ctx.Target != null else me)
+
+
+## Ink Step: hurt with an enemy on him, blink away (the pool slows the chase); or close on a fleeing weak target.
+func _plan_ink_step(bot: Bot, slot: String, plan: Dictionary, definition: Dictionary, ctx: Dictionary) -> bool:
+	var reach: float = float(definition.Dash.Distance)
+	var nearest: Seen = ctx.Enemies[0] if not ctx.Enemies.is_empty() else null
+	if nearest != null and ctx.Health < float(plan.Below) and nearest.distance < 9.0:
+		return _willing(bot) and _press(bot, slot, _away_point(bot, ctx.Enemies, reach))
+	var target: Seen = ctx.Target
+	if target != null and target.health < 0.45 and target.distance > 9.0 and target.distance < 16.0 			and target.c.get_attr("Objective", false) != true and _willing(bot):
+		return _press(bot, slot, target.position)
 	return false
 
 
@@ -971,6 +1205,8 @@ func _decide(bot: Bot, ctx: Dictionary) -> void:
 			return
 	var burrowed := _has(c, "Burrowed")
 	var silenced := _has(c, "Silenced")
+	if bot.champion_id == "Oren" and not silenced and _oren_recast(bot, ctx):
+		return
 	var order := []
 	for slot in CombatTypes.SLOTS:
 		var plan = bot.playbook.get(slot)

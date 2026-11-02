@@ -95,6 +95,9 @@ static func resolve_colliding_dash(definition: Dictionary, origin: Vector3, dire
 ## (Distance / Duration) over its actual path.
 static func dash_duration(definition: Dictionary, origin: Vector3, destination: Vector3) -> float:
 	var dash: Dictionary = definition.Dash
+	var swing = dash.get("Swing")
+	if swing is Dictionary: # Silk Swing: a zip of varying length at a set speed
+		return maxf(Geo.flat(destination - origin).length() / float(swing.Speed), dash.Duration * 0.5)
 	if dash.get("Collide") == null:
 		return dash.Duration
 	var length := Geo.flat(destination - origin).length()

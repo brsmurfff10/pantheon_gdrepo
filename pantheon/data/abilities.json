@@ -2179,7 +2179,7 @@
 	},
 	"OstraRay": {
 		"DisplayName": "Ray of Dawn",
-		"Description": "Hold to pour a ray of dawn into whoever is nearest the cursor within 22 studs. It heals an ally for 12 a second, or burns an enemy for 6 a second; either way, you heal 1 a second. You move 30% slower while it flows. The ray breaks if they get out of range or out of sight; aim at someone else to turn it onto them.",
+		"Description": "Hold to pour a ray of dawn into whoever is nearest the cursor within 22 studs. It heals an ally for 12 a second, or burns an enemy for 6 a second; either way, you heal 2 a second. You move 30% slower while it flows. The ray breaks if they get out of range or out of sight; aim at someone else to turn it onto them.",
 		"IconText": "◎",
 		"Targeting": "Beam",
 		"Cooldown": 0.25,
@@ -2188,7 +2188,7 @@
 		"Range": 22,
 		"Damage": 6,
 		"AllyHeal": 12,
-		"SelfHeal": 1,
+		"SelfHeal": 2,
 		"Affects": "All",
 		"Beam": {
 			"Interval": 0.25,
@@ -2208,7 +2208,7 @@
 	},
 	"MorningBloom": {
 		"DisplayName": "Morning Bloom",
-		"Description": "Lob a flower bud up to 25 studs. After 1.2s it blooms, healing every ally within 5 studs for 22. If an enemy steps on the bud first, it bursts instead: 10 damage and rooted for 1.5s, and no heal. Holds 2 charges; one returns every 4s.",
+		"Description": "Lob a flower bud up to 25 studs. After 1.2s it blooms: every ally within 5 studs heals 22, and every enemy within 5 studs takes 10 and is rooted for 1.5s. Holds 2 charges; one returns every 4s.",
 		"IconText": "◌",
 		"Targeting": "GroundArea",
 		"Cooldown": 0.4,
@@ -2227,7 +2227,6 @@
 		"Bloom": {
 			"FlightTime": 0.35,
 			"Delay": 1.2,
-			"TriggerRadius": 1.5,
 			"Heal": 22,
 			"RootDuration": 1.5
 		},
@@ -2357,5 +2356,402 @@
 		"Id": "Sunstep",
 		"DamageType": "Magic",
 		"Interruptible": false
+	},
+	"AriadneNeedle": {
+		"DisplayName": "Needle",
+		"Description": "Flick a silver needle trailing crimson thread. Every third hit on the same enemy within 4s stitches them, slowing them by 30% for 1s.",
+		"IconText": "◇",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 0.5,
+		"CastTime": 0.2,
+		"CastMoveSpeedMultiplier": 0.6,
+		"Damage": 9,
+		"Color": [
+			225,
+			45,
+			70
+		],
+		"Mark": {
+			"Stacks": 3,
+			"Window": 4,
+			"Damage": 0,
+			"Statuses": [
+				{
+					"Status": "Slowed",
+					"Duration": 1,
+					"Multiplier": 0.7
+				}
+			]
+		},
+		"Projectile": {
+			"Speed": 84,
+			"Radius": 0.55,
+			"Range": 48,
+			"Pierce": false
+		},
+		"Id": "AriadneNeedle",
+		"DamageType": "Physical",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"Spindle": {
+		"DisplayName": "Spindle",
+		"Description": "Plant a spindle up to 20 studs away (3 at most; a fourth replaces the oldest). Spindles within 18 studs of each other string a taut thread between them. An enemy who crosses a thread takes 8 and is slowed by 40% for 1.5s. Spindles last 12s.",
+		"IconText": "◊",
+		"Targeting": "GroundArea",
+		"Cooldown": 1,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Range": 20,
+		"Damage": 8,
+		"Color": [
+			225,
+			45,
+			70
+		],
+		"Area": {
+			"Radius": 1.5
+		},
+		"Spindle": {
+			"FlightTime": 0.3,
+			"Duration": 12,
+			"Max": 3,
+			"Link": 18,
+			"SlowDuration": 1.5,
+			"SlowMultiplier": 0.6,
+			"Rehit": 1,
+			"Tick": 0.05
+		},
+		"Id": "Spindle",
+		"DamageType": "Physical",
+		"Interruptible": false,
+		"Affects": "Enemies"
+	},
+	"Snap": {
+		"DisplayName": "Snap",
+		"Description": "Snap every thread at once. Enemies touching one take 12 and are rooted for 1s. Your spindles are consumed. With no spindles out, nothing happens and the cooldown is returned.",
+		"IconText": "◈",
+		"Targeting": "SelfBuff",
+		"Cooldown": 12,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 12,
+		"Color": [
+			225,
+			45,
+			70
+		],
+		"Snap": {
+			"Reach": 1.2,
+			"RootDuration": 1
+		},
+		"Id": "Snap",
+		"DamageType": "Physical",
+		"Interruptible": false,
+		"Affects": "Enemies"
+	},
+	"Reel": {
+		"DisplayName": "Reel",
+		"Description": "Lash out a barbed thread up to 22 studs. It hooks the first enemy hit; after 0.8s it reels them 6 studs toward you, unless they have got more than 20 studs away.",
+		"IconText": "►",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 14,
+		"CastTime": 0.15,
+		"CastMoveSpeedMultiplier": 0.5,
+		"Damage": 0,
+		"Color": [
+			225,
+			45,
+			70
+		],
+		"Projectile": {
+			"Speed": 76,
+			"Radius": 0.7,
+			"Range": 22,
+			"Pierce": false
+		},
+		"Reel": {
+			"Delay": 0.8,
+			"Distance": 6,
+			"PullDuration": 0.25,
+			"MaxDistance": 20
+		},
+		"Id": "Reel",
+		"DamageType": "Physical",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"Labyrinth": {
+		"DisplayName": "Labyrinth",
+		"Description": "Raise a 16-stud ring of woven thread around you for 5s. Any enemy who crosses the ring, in or out, takes 15 and is rooted for 1.5s (once per Labyrinth).",
+		"IconText": "◯",
+		"Targeting": "SelfBuff",
+		"Cooldown": 45,
+		"CastTime": 0.2,
+		"CastMoveSpeedMultiplier": 0.3,
+		"Damage": 15,
+		"Color": [
+			225,
+			45,
+			70
+		],
+		"Labyrinth": {
+			"Radius": 8,
+			"Duration": 5,
+			"RootDuration": 1.5,
+			"Tick": 0.05
+		},
+		"Id": "Labyrinth",
+		"DamageType": "Physical",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"SilkSwing": {
+		"DisplayName": "Silk Swing",
+		"Description": "Zip along a thread to your spindle nearest the cursor, up to 25 studs away; with none in reach, zip 10 studs toward the cursor.",
+		"IconText": "▶",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 10,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"Color": [
+			225,
+			45,
+			70
+		],
+		"Dash": {
+			"Distance": 10,
+			"Startup": 0.08,
+			"Duration": 0.22,
+			"Recovery": 0.08,
+			"Invulnerable": false,
+			"Swing": {
+				"Range": 25,
+				"Speed": 70,
+				"StopShort": 1.8
+			}
+		},
+		"Id": "SilkSwing",
+		"DamageType": "Physical",
+		"Interruptible": false,
+		"Affects": "Enemies"
+	},
+	"OrenBrushstroke": {
+		"DisplayName": "Brushstroke",
+		"Description": "Melee combo: a horizontal cut, a reverse cut, then an overhead finisher that hits harder. Every hit paints an ink stroke on the enemy (up to 3, fading after 4s). Resets if you pause.",
+		"IconText": "■",
+		"Targeting": "Cone",
+		"CastMoveSpeedMultiplier": 0.7,
+		"DamageType": "Physical",
+		"Color": [
+			235,
+			85,
+			40
+		],
+		"Cooldown": 0.32,
+		"CastTime": 0.13,
+		"Damage": 10,
+		"Cone": {
+			"Range": 6.5,
+			"Angle": 80
+		},
+		"InkStroke": true,
+		"Combo": {
+			"Window": 0.9,
+			"Steps": [
+				{
+					"Cone": {
+						"Range": 6.5,
+						"Angle": 80
+					},
+					"Damage": 10,
+					"CastTime": 0.13,
+					"Cooldown": 0.32
+				},
+				{
+					"Cone": {
+						"Range": 6.5,
+						"Angle": 80
+					},
+					"Damage": 10,
+					"CastTime": 0.13,
+					"Cooldown": 0.32
+				},
+				{
+					"Cone": {
+						"Range": 7,
+						"Angle": 60
+					},
+					"Damage": 15,
+					"CastTime": 0.24,
+					"Cooldown": 0.8
+				}
+			]
+		},
+		"Id": "OrenBrushstroke",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"Riposte": {
+		"DisplayName": "Riposte",
+		"Description": "Raise your blade for 0.6s inside a brush ensō. The first melee or projectile hit is blocked; if the attacker is within 10 studs you dash to them and cut for 14, stunning them for 1s and filling their ink strokes to 3.",
+		"IconText": "◎",
+		"Targeting": "Counter",
+		"Cooldown": 9,
+		"Interruptible": false,
+		"DamageType": "Physical",
+		"Color": [
+			235,
+			85,
+			40
+		],
+		"Counter": {
+			"Duration": 0.6,
+			"MoveSpeedMultiplier": 0.4,
+			"TriggerGrace": 0.2,
+			"OnMelee": {
+				"Riposte": {
+					"Range": 10,
+					"Distance": 3.0,
+					"Damage": 14,
+					"Stun": 1,
+					"Strokes": 3
+				}
+			},
+			"OnProjectile": {
+				"Riposte": {
+					"Range": 10,
+					"Distance": 3.0,
+					"Damage": 14,
+					"Stun": 1,
+					"Strokes": 3
+				}
+			}
+		},
+		"Id": "Riposte",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"Affects": "Enemies"
+	},
+	"InkLunge": {
+		"DisplayName": "Ink Lunge",
+		"Description": "Lunge 9 studs, cutting through every enemy in your way for 8 and painting a stroke on each. An ink copy of you stays where you started: use it again within 3s to snap back to it.",
+		"IconText": "▶",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 10,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 8,
+		"Color": [
+			235,
+			85,
+			40
+		],
+		"Dash": {
+			"Distance": 9,
+			"Startup": 0.04,
+			"Duration": 0.16,
+			"Recovery": 0.08,
+			"Invulnerable": false
+		},
+		"PassEnemies": {
+			"Damage": 8,
+			"Reach": 2.6
+		},
+		"InkStroke": true,
+		"Recast": {
+			"Window": 3
+		},
+		"Id": "InkLunge",
+		"DamageType": "Physical",
+		"Interruptible": false,
+		"Affects": "Enemies"
+	},
+	"Seal": {
+		"DisplayName": "Seal",
+		"Description": "Stamp a vermilion seal on the enemy nearest the cursor within 6 studs: 6 damage for each ink stroke on them, consuming the strokes. At 3 strokes they are also stunned for 1.5s. With no strokes it does nothing and half the cooldown is returned.",
+		"IconText": "▣",
+		"Targeting": "SelfBuff",
+		"Cooldown": 8,
+		"CastTime": 0.15,
+		"CastMoveSpeedMultiplier": 0.6,
+		"Damage": 0,
+		"Color": [
+			235,
+			85,
+			40
+		],
+		"Seal": {
+			"Range": 6,
+			"DamagePerStroke": 6,
+			"Stun": 1.5,
+			"Refund": 0.5
+		},
+		"Id": "Seal",
+		"DamageType": "Magic",
+		"Interruptible": true,
+		"Affects": "Enemies"
+	},
+	"FinalCalligraphy": {
+		"DisplayName": "Final Calligraphy",
+		"Description": "Draw your blade, then flicker between up to 4 enemies within 12 studs, untouchable, leaving a cut hanging on each. A beat later every cut lands at once for 18; enemies carrying 3 ink strokes are also Sealed (stunned 1.5s).",
+		"IconText": "◈",
+		"Targeting": "SelfBuff",
+		"Cooldown": 45,
+		"CastTime": 0.4,
+		"CastMoveSpeedMultiplier": 0.3,
+		"Damage": 18,
+		"Color": [
+			235,
+			85,
+			40
+		],
+		"Final": {
+			"Range": 12,
+			"Max": 4,
+			"Flicker": 0.12,
+			"Freeze": 0.4,
+			"Damage": 18,
+			"Stun": 1.5
+		},
+		"Id": "FinalCalligraphy",
+		"DamageType": "Physical",
+		"Interruptible": false,
+		"Affects": "Enemies"
+	},
+	"InkStep": {
+		"DisplayName": "Ink Step",
+		"Description": "Melt into ink and re-form 7 studs toward the cursor, leaving a pool of ink 3 studs round where you stood for 3s. Enemies in it are slowed by 30%, and for 0.5s after they wade out.",
+		"IconText": "◇",
+		"Targeting": "TargetedDash",
+		"Cooldown": 9,
+		"Interruptible": false,
+		"Color": [
+			235,
+			85,
+			40
+		],
+		"Dash": {
+			"Distance": 7,
+			"Startup": 0.05,
+			"Duration": 0,
+			"Recovery": 0.08,
+			"Invulnerable": false,
+			"Teleport": true
+		},
+		"InkPool": {
+			"Radius": 3,
+			"Duration": 3,
+			"Multiplier": 0.7,
+			"Linger": 0.5
+		},
+		"Id": "InkStep",
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies"
 	}
 }

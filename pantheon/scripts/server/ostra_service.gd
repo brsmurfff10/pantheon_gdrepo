@@ -9,7 +9,7 @@ extends RefCounted
 ## The beam breaks when the lease runs out (released), out of Range (+ RangeSlack) or sight, or on death.
 ## Replicated as caster attrs BeamTarget (cid, absent = none) and BeamMode ("Heal" / "Burn"), plus events.
 ## Morning Bloom (GroundArea + Bloom): a bud lobbed to the target point; after Delay it blooms and heals allies
-## within Area.Radius, unless an enemy steps within TriggerRadius first: then it bursts on them (Damage, Rooted).
+## within Area.Radius; the same bloom bursts on every enemy inside it (Damage, Rooted).
 ## Dawnlink (SelfBuff + Link): an ally takes Share less damage, which Ostra takes instead, and heals over time.
 ## Second Sunrise (SelfBuff + Sunrise): damage taken while marked is paid back (HealFraction) when the mark ends,
 ## with up to MaxHealthRestore max health lost to wounds; a killing blow leaves them at 1 and ends it at once.
@@ -198,7 +198,7 @@ func throw_bloom(context: Dictionary) -> void:
 	_next_bloom += 1
 	var id := _next_bloom
 	Net.event("BloomThrown", {"Id": id, "Caster": caster.cid, "AbilityId": definition.Id, "From": caster.global_position,
-		"Position": centre, "Radius": definition.Area.Radius, "TriggerRadius": bloom.TriggerRadius,
+		"Position": centre, "Radius": definition.Area.Radius,
 		"FlightTime": bloom.FlightTime, "Delay": bloom.Delay})
 	server.sched.delay(bloom.FlightTime, func():
 		if not _combat().is_alive(caster):
@@ -220,22 +220,6 @@ func _bloom_tick(bud: Dictionary) -> bool:
 		_finish_bloom(bud)
 		Net.event("BloomBloomed", {"Id": bud.Id, "Caster": CombatService.cid_of(caster), "Position": bud.Position, "Radius": definition.Area.Radius, "Targets": [], "Fizzled": true})
 		return false
-	# an enemy stepping on the bud snaps it: it bursts on them instead of blooming
-	var trigger: float = bloom.TriggerRadius + Config.COMBAT.HitboxRadius * 0.5
-	var victim: Combatant = null
-	var nearest := INF
-	for c in combat.combatants():
-		if c.alive and combat.can_affect(caster, c, "Enemies") and c.get_attr("Objective", false) != true and not server.state.has(c, "Burrowed"):
-			var distance := _flat_distance(c.global_position, bud.Position)
-			if distance <= trigger and distance < nearest:
-				victim = c
-				nearest = distance
-	if victim != null:
-		_finish_bloom(bud)
-		combat.apply_damage(victim, definition.Damage, caster, definition.Id, definition.DamageType)
-		combat.apply_status(caster, victim, "Rooted", bloom.RootDuration)
-		Net.event("BloomBurst", {"Id": bud.Id, "Caster": caster.cid, "Position": bud.Position, "Target": victim.cid, "RootDuration": bloom.RootDuration})
-		return false
 	if _now() < bud.BloomsAt:
 		return true
 	_finish_bloom(bud)
@@ -247,6 +231,15 @@ func _bloom_tick(bud: Dictionary) -> bool:
 			combat.heal(caster, c, bloom.Heal)
 			healed.append(c.cid)
 	Net.event("BloomBloomed", {"Id": bud.Id, "Caster": caster.cid, "Position": bud.Position, "Radius": definition.Area.Radius, "Targets": healed})
+	# the bloom's burst roots every enemy caught in it
+	var rooted := []
+	for c in combat.combatants():
+		if c.alive and combat.can_affect(caster, c, "Enemies") and c.get_attr("Objective", false) != true 				and not server.state.has(c, "Burrowed") and _flat_distance(c.global_position, bud.Position) <= reach:
+			combat.apply_damage(c, definition.Damage, caster, definition.Id, definition.DamageType)
+			combat.apply_status(caster, c, "Rooted", bloom.RootDuration)
+			rooted.append(c.cid)
+	if not rooted.is_empty():
+		Net.event("BloomBurst", {"Id": bud.Id, "Caster": caster.cid, "Position": bud.Position, "Targets": rooted, "RootDuration": bloom.RootDuration})
 	return false
 
 

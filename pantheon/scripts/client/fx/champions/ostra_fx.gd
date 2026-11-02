@@ -434,8 +434,7 @@ func _bloom_burst(data: Dictionary) -> void:
 	var caster := fx.combatant(data.get("Caster"))
 	var at := _ground(data.Position)
 	_play("ostra_bloom_burst", at, Vector3(1, 0, 0), S, _hide_telegraph(caster))
-	var target := fx.combatant(data.get("Target"))
-	if _valid(target):
+	for target in _cids(data.get("Targets")):
 		var duration := float(data.get("RootDuration", 1.5))
 		var key := "%d/Root" % target.cid
 		_free(_statuses.get(key))

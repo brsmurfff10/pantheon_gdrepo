@@ -59,7 +59,7 @@ func _recompute_move_speed(c: Combatant) -> void:
 	if has(c, "Hasted"):
 		speed *= state.HasteMultiplier
 	if has(c, "Slowed"):
-		speed *= SLOW_MULTIPLIER
+		speed *= slow_multiplier(c)
 	if has(c, "Snared"):
 		speed *= clampf((_now() - state.SnareStart) / state.SnareDuration, 0.0, 1.0)
 	c.set_attr("MoveSpeed", speed)
@@ -165,6 +165,33 @@ func begin_haste(c: Combatant, duration: float, multiplier: float) -> void:
 func begin_encumber(c: Combatant, duration: float, multiplier: float) -> void:
 	_state(c).EncumberMultiplier = multiplier
 	apply(c, "Encumbered", duration)
+
+
+## A Slowed stronger (or weaker) than SLOW_MULTIPLIER for `duration` (Ariadne's threads and stitches): the
+## strongest one running wins while the combatant is Slowed. The caller applies "Slowed" (CombatService).
+func begin_slow(c: Combatant, duration: float, multiplier: float) -> void:
+	var state := _state(c)
+	var now := _now()
+	var slows: Array = state.get("Slows", []).filter(func(s): return s[1] > now)
+	slows.append([multiplier, now + duration])
+	state.Slows = slows
+	_recompute_move_speed(c)
+	server.sched.delay(duration + 0.02, func():
+		if is_instance_valid(c) and _states.has(c.cid):
+			_recompute_move_speed(c))
+
+
+## The speed factor while Slowed: the strongest begin_slow still running, else SLOW_MULTIPLIER.
+func slow_multiplier(c: Combatant) -> float:
+	var state = _states.get(c.cid)
+	var now := _now()
+	var m := SLOW_MULTIPLIER
+	var custom := INF
+	if state != null:
+		for s in state.get("Slows", []):
+			if s[1] > now:
+				custom = minf(custom, s[0])
+	return custom if custom < INF else m
 
 
 ## Prepares a fading snare; the caller then applies "Snared" (through CombatService, so invulnerability

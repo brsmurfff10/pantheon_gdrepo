@@ -3,7 +3,7 @@ extends Node
 ##   Godot_console.exe --headless --path pantheon res://tests/bot_test.tscn -- [--runs=<list>] [--timeout=260]
 ##       [--cohesion=0|1] [--events=0|1] [--skip=<seconds>]
 ## <list> is runs separated by ";", each "seed:difficulty:A1,A2,A3:B1,B2,B3" (champion ids; an empty team
-## gets lane picks). Default: four Normal runs that between them field all 10 champions.
+## gets lane picks). Default: eight Normal runs that between them field all 12 champions (5 and 6 bring Ariadne in, 7 and 8 Oren).
 ## --cohesion=0 turns the bots' team cohesion off (BotService.cohesion_enabled) and --events=0 the centre orb
 ## and closing storm (MatchService.arena_events_enabled), for before/after comparisons. --skip jumps each
 ## round's clock forward that far once the fight starts (MatchService.debug_skip_round_clock), so the storm
@@ -21,7 +21,7 @@ extends Node
 ## absorbed, Disables in seconds and applications) and fails a run on a negative or absurd figure; at the
 ## end, per champion over all runs, and checks that the healers protect and the CC kits disable.
 
-const DEFAULT_RUNS := "1:Normal:Bront,Vex,Liora:Korrin,Thessa,Maren;2:Normal:Nyx,Thessa,Maren:Mammon,Vex,Liora;3:Normal:Plutus,Vex,Maren:Bront,Thessa,Liora;4:Normal:Korrin,Vex,Ostra:Plutus,Thessa,Maren"
+const DEFAULT_RUNS := "1:Normal:Bront,Vex,Liora:Korrin,Thessa,Maren;2:Normal:Nyx,Thessa,Maren:Mammon,Vex,Liora;3:Normal:Plutus,Vex,Maren:Bront,Thessa,Liora;4:Normal:Korrin,Vex,Ostra:Plutus,Thessa,Maren;5:Normal:Bront,Ariadne,Liora:Korrin,Thessa,Ostra;6:Normal:Nyx,Vex,Maren:Mammon,Ariadne,Liora;7:Normal:Oren,Vex,Liora:Bront,Thessa,Ostra;8:Normal:Korrin,Ariadne,Maren:Oren,Vex,Liora"
 const STUCK_LIMIT := 3.0
 
 var world: World
@@ -322,7 +322,7 @@ func _print_stat_totals() -> void:
 	if stat_totals.has("Liora"):
 		checks.append(["Liora shields absorbed damage", float(stat_totals.Liora.Shielding) > 0.0])
 	# the kits with enemy crowd control (Nyx has none in this build: Umbral Hook pulls Nyx, not the target)
-	for id in ["Plutus", "Mammon", "Bront", "Maren", "Vex", "Korrin", "Ostra"]:
+	for id in ["Plutus", "Mammon", "Bront", "Maren", "Vex", "Korrin", "Ostra", "Ariadne", "Oren"]:
 		if stat_totals.has(id):
 			checks.append(["%s disables > 0" % id, float(stat_totals[id].Disable) > 0.0])
 	for check in checks:
