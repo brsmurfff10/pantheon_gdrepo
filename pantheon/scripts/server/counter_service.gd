@@ -108,6 +108,21 @@ func try_counter(target: Combatant, attacker: Combatant, delivery: String, info:
 	if stance.Triggered:
 		return true
 	stance.Triggered = true
+	# Empower = {Damage, Duration}: the counterer's next damaging hit on an enemy within Duration deals Damage
+	# more (AbilityHandlers._hit uses it up); the reaction's own strike does not count
+	var empower = counter.get("Empower")
+	if empower is Dictionary:
+		target.set_attr("EmpowerBonus", float(empower.Damage))
+		server.state.apply(target, "Empowered", float(empower.Duration))
+		Net.event("Empowered", {"Target": target.cid, "AbilityId": definition.Id, "Duration": float(empower.Duration), "Damage": float(empower.Damage)})
+	# Berserk = {Haste, Duration, DamageReduction}: a speed burst that fades back to normal over Duration, and
+	# damage taken is cut by DamageReduction while it lasts (CombatService.apply_damage)
+	var berserk = counter.get("Berserk")
+	if berserk is Dictionary:
+		target.set_attr("BerserkReduction", float(berserk.DamageReduction))
+		server.state.begin_haste(target, float(berserk.Duration), float(berserk.Haste), true)
+		server.state.apply(target, "Berserk", float(berserk.Duration))
+		Net.event("Berserk", {"Target": target.cid, "AbilityId": definition.Id, "Duration": float(berserk.Duration)})
 	if reaction != null:
 		# deferred: the attacker's handler is mid-resolution
 		server.sched.delay(0.0, func():

@@ -22,9 +22,11 @@ var bars: HealthBars
 var match_hud: MatchHud
 var scoreboard: Scoreboard
 var arena_events: ArenaEventCtl
+var spectate: SpectateCtl
 
 var local_cid := 0
 var _report_accum := 0.0
+var _roll_heading := Vector3.ZERO # Khepri's Rolling Sun heading while it rolls
 
 
 func _init(game_world: World) -> void:
@@ -54,6 +56,8 @@ func _ready() -> void:
 	add_child(scoreboard)
 	arena_events = ArenaEventCtl.new(self)
 	add_child(arena_events)
+	spectate = SpectateCtl.new(self)
+	add_child(spectate)
 	Net.event_received.connect(_on_event)
 	Net.spawn_received.connect(_on_spawn)
 	Net.despawn_received.connect(_on_despawn)
@@ -64,6 +68,27 @@ func _ready() -> void:
 
 func local_body() -> Combatant:
 	return world.get_combatant(local_cid) if local_cid != 0 else null
+
+
+## Whether this client is a bodiless spectator of a match (Spectate AI).
+func is_spectator() -> bool:
+	return spectate != null and spectate.mode == "Match"
+
+
+## The team this client sees the match as: its body's, "A" with no body, or "" for a spectator (who sees
+## everyone, invisible fighters included, as an ally would).
+func view_team() -> String:
+	var me := local_body()
+	if me != null:
+		return me.team
+	return "" if is_spectator() else "A"
+
+
+## The body the camera centres on: the spectated fighter while spectating, else the local body.
+func focus_body() -> Combatant:
+	if spectate != null and spectate.active():
+		return spectate.subject()
+	return local_body()
 
 
 # ------------------------------------------------------------------ input helpers
@@ -116,6 +141,7 @@ func _on_event(kind: String, data: Dictionary) -> void:
 			body.simulated = true
 			body.puppet = false
 		abilities.reset()
+		spectate.reset()
 		local_body_changed.emit(body)
 	abilities.on_event(kind, data)
 	effects.on_event(kind, data)
@@ -162,6 +188,8 @@ func _on_owner_command(command: String, args: Array) -> void:
 		"Teleport", "Correct":
 			var target: Vector3 = args[0]
 			body.global_position = Vector3(target.x, body.global_position.y, target.z)
+			if command == "Teleport":
+				body.forced_until = 0.0 # a server relocation ends any push in progress (a sinkhole's drag)
 			if command == "Teleport" and args.size() > 1:
 				body.set_facing(args[1])
 			dash.cancel()
@@ -178,8 +206,19 @@ func _physics_process(dt: float) -> void:
 		return
 	var speed: float = maxf(body.get_attr("MoveSpeed", Config.MOVEMENT.WalkSpeed), 0.0)
 	body.move_velocity = move_vector() * speed
+	# Khepri's Rolling Sun: the ball keeps rolling at RollSpeed, turning toward the cursor at RollTurn rad/s
+	if body.status_active("Rolling") and body.get_attr("RollSpeed") != null:
+		var want := aim_direction()
+		if _roll_heading == Vector3.ZERO:
+			_roll_heading = Geo.flat_unit(body.facing(), want)
+		if want.length() > 0.1:
+			_roll_heading = KhepriService._turn(_roll_heading, want, float(body.get_attr("RollTurn", 2.6)) * dt)
+		body.move_velocity = _roll_heading * float(body.get_attr("RollSpeed"))
+		body.set_facing(_roll_heading)
+	else:
+		_roll_heading = Vector3.ZERO
 	# facing follows the cursor unless the body cannot turn
-	if not (body.status_active("Stunned") or body.status_active("Petrified") or body.status_active("Gilded")):
+	if not (body.status_active("Stunned") or body.status_active("Petrified") or body.status_active("Gilded") or _roll_heading != Vector3.ZERO):
 		body.set_facing(aim_direction())
 	if Net.networked() and not Net.is_server():
 		_report_accum += dt

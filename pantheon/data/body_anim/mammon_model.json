@@ -1,0 +1,42 @@
+{
+ "model": "mammon_model",
+ "source": "hand-authored (the Mammon kit body is one mesh: whole-figure poses only)",
+ "parts": {
+  "Body": "MCH_Rend_Mammon"
+ },
+ "anchors": {
+  "Hand": [
+   "Body",
+   [
+    0.2,
+    1.0,
+    0.95
+   ]
+  ],
+  "HandL": [
+   "Body",
+   [
+    0.2,
+    1.0,
+    -0.95
+   ]
+  ],
+  "Tip": [
+   "Body",
+   [
+    0.6,
+    1.2,
+    0.6
+   ]
+  ],
+  "Chest": [
+   "Body",
+   [
+    0.3,
+    1.4,
+    0.0
+   ]
+  ]
+ },
+ "poses": {}
+}

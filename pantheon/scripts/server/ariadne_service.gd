@@ -26,6 +26,8 @@ var _spindles: Dictionary = {} # caster cid -> {Caster, List: [{Id, Position, Un
 var _next_id := 0
 var _crossed: Dictionary = {} # "threadkey/cid" -> time of the last hit
 var _last: Dictionary = {} # cid -> planar position at the last tick (crossing tests)
+var _relocated: Dictionary = {} # cid -> until (Sched.clock()): just relocated by the server (no crossing tests)
+const RELOCATE_GRACE := 0.4
 var _reels: Dictionary = {} # caster cid -> {Caster, Target}
 var _labyrinths: Dictionary = {} # id -> {Id, Caster, Center, Radius, Until, Hit, Definition}
 var _next_labyrinth := 0
@@ -286,7 +288,7 @@ func _tick() -> void:
 	if not _spindles.is_empty() or not _labyrinths.is_empty():
 		for c in everyone:
 			var before = _last.get(c.cid)
-			if before == null:
+			if before == null or now < float(_relocated.get(c.cid, -1.0)):
 				continue
 			var p := _floor(c.global_position)
 			if Geo.flat(p - before).length() < 0.01:
@@ -318,6 +320,15 @@ func _tick() -> void:
 	for c in everyone:
 		if is_instance_valid(c):
 			_last[c.cid] = _floor(c.global_position)
+
+
+## A server relocation (Lyra's Waltz swap): the jump is not a path, so it crosses no thread or ring line.
+## For a joined player the owner's last reports from before the Teleport may still arrive, so the crossing tests skip
+## them for RELOCATE_GRACE seconds.
+func relocated(c) -> void:
+	if is_instance_valid(c):
+		_last[c.cid] = _floor(c.global_position)
+		_relocated[c.cid] = _now() + RELOCATE_GRACE
 
 
 func _thread_hit(caster: Combatant, c: Combatant, thread: Dictionary, at: Vector3, definition: Dictionary) -> void:

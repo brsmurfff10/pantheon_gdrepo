@@ -10,7 +10,12 @@ extends RefCounted
 ##   OnHit(target, position) -> true to stop even a piercing one (countered),
 ##   OnEnd(position, reason) once ("Hit", "Countered", "Wall", "Expired", "Cancelled", "Obstacle"),
 ##   Obstacle(from, direction, length) -> [distance, strike Callable] or [] (Thessa's rods),
-##   Ignore (combatants it passes through), Style (shown to clients).
+##   Ignore (combatants it passes through), Style (shown to clients),
+##   AllyHitScale (optional: allies are reached within this times the usual contact distance; enemies are not),
+##   Steer (optional, Tamamo's wisps: {Point (Vector3), Rate (rad/s), Stop (studs)}): every step, BEFORE moving,
+##     the direction turns toward Point by TamamoLogic.steer_step (that function documents the exact rule; the
+##     ProjectileSpawned event carries the same "Steer" so clients replay the curve). Allied Mirror Foxes (attr
+##     Decoy) are passed through by their own team's projectiles.
 
 var server
 var _active: Dictionary = {} # id -> projectile
@@ -90,11 +95,16 @@ func fire(params: Dictionary) -> int:
 	for c in params.get("Ignore", []):
 		if is_instance_valid(c):
 			p.HitSet[c.cid] = true
-	Net.event("ProjectileSpawned", {
+	var spawned := {
 		"Id": _next_id, "Owner": params.Owner.cid, "AbilityId": params.AbilityId, "Origin": base,
 		"Direction": params.Direction, "Speed": params.Speed, "Range": params.Range, "Radius": params.Radius,
 		"Style": params.get("Style", ""), "StartTime": Net.now(),
-	})
+	}
+	if params.get("Steer") is Dictionary:
+		var steer: Dictionary = params.Steer
+		p.Steer = steer.duplicate() # its own copy: steer_step marks it Done
+		spawned.Steer = {"Point": steer.Point, "Rate": float(steer.Rate), "Stop": float(steer.get("Stop", 2.0))}
+	Net.event("ProjectileSpawned", spawned)
 	p.Position = base
 	_active[_next_id] = p
 	return _next_id
@@ -128,6 +138,8 @@ func active_count() -> int:
 
 
 func _step(p: Dictionary, dt: float) -> void:
+	if p.has("Steer"):
+		p.Direction = TamamoLogic.steer_step(p.Direction, p.Position, p.Steer, dt)
 	var from: Vector3 = p.Position
 	var direction: Vector3 = p.Direction
 	var length := minf(p.Speed * dt, p.Range - p.Travelled)
@@ -163,8 +175,12 @@ func _step(p: Dictionary, dt: float) -> void:
 	for c in combat.combatants():
 		if c != owner_c and c.alive and not p.HitSet.has(c.cid) \
 				and not server.state.has(c, "Phased") and not server.state.has(c, "Burrowed") \
-				and combat.can_affect(owner_c, c, p.Affects):
-			var t := Geo.sweep_circle(from, direction, limit, c.global_position, Config.COMBAT.HitboxRadius + p.Radius)
+				and combat.can_affect(owner_c, c, p.Affects) \
+				and not (c.team == owner_c.team and c.get_attr("Decoy") != null):
+			var contact: float = Config.COMBAT.HitboxRadius + p.Radius
+			if c.team == owner_c.team and c.get_attr("Objective", false) != true:
+				contact *= float(p.get("AllyHitScale", 1.0))
+			var t := Geo.sweep_circle(from, direction, limit, c.global_position, contact)
 			if t >= 0.0:
 				hits.append({"C": c, "T": t})
 	hits.sort_custom(func(a, b): return a.T < b.T)

@@ -44,6 +44,7 @@ var _results_table: VBoxContainer
 var _results_timer: Label
 var _last_phase := ""
 var _fight_until := 0.0
+var _again: Button
 
 
 func _init(owner_client) -> void:
@@ -244,6 +245,7 @@ func _build_results() -> void:
 	menu.pressed.connect(func(): leave_requested.emit())
 	panel.add_child(menu)
 	var again := UiKit.button("PLAY AGAIN", Vector2(220, 48), 20)
+	_again = again
 	again.position = Vector2(size.x - 30 - 220, size.y - 20 - 48)
 	again.pressed.connect(func(): rematch_requested.emit())
 	panel.add_child(again)
@@ -286,6 +288,15 @@ func _announce_now(title: String, subtitle: String, color: Color) -> void:
 	_announce_until = Sched.clock() + 3.6
 
 
+## Whether we watch this match without a body (Spectate AI): team A shows blue, team B red.
+func spectating() -> bool:
+	return Array(state.get("Spectators", [])).has(Net.my_id())
+
+
+static func team_name(team: String) -> String:
+	return "BLUE TEAM" if team == "A" else "RED TEAM"
+
+
 func _my_team() -> String:
 	for p in state.get("Participants", []):
 		if not p.IsBot and int(p.Peer) == Net.my_id():
@@ -300,7 +311,7 @@ func _apply_state() -> void:
 	var score: Dictionary = state.get("Score", {})
 	var to_win := int(state.get("RoundsToWin", 3))
 	_round_label.text = "ROUND %d" % int(state.get("Round", 1))
-	_sub_label.text = "VS AI  ·  %s  ·  FIRST TO %d" % [str(state.get("Difficulty", "")).to_upper(), to_win]
+	_sub_label.text = "%s  ·  %s  ·  FIRST TO %d" % ["SPECTATE" if spectating() else "VS AI", str(state.get("Difficulty", "")).to_upper(), to_win]
 	for side in ["Mine", "Theirs"]:
 		var team := mine if side == "Mine" else theirs
 		var pips: PipRow = _pips[side]
@@ -326,6 +337,11 @@ func _fill_results(mine: String) -> void:
 	var won: bool = state.get("Winner", "") == mine
 	_results_title.text = "VICTORY" if won else "DEFEAT"
 	_results_title.add_theme_color_override("font_color", UiKit.GOOD if won else UiKit.BAD)
+	_again.text = "WATCH AGAIN" if spectating() else "PLAY AGAIN"
+	if spectating():
+		var winner := str(state.get("Winner", ""))
+		_results_title.text = "%s WINS" % team_name(winner) if winner != "" else "DRAW"
+		_results_title.add_theme_color_override("font_color", ALLY if winner == "A" else (ENEMY if winner == "B" else UiKit.TEXT))
 	var score: Dictionary = state.get("Score", {})
 	var theirs := "B" if mine == "A" else "A"
 	_results_score.text = "%d  –  %d" % [int(score.get(mine, 0)), int(score.get(theirs, 0))]
@@ -385,6 +401,9 @@ func _process(_dt: float) -> void:
 			else:
 				_banner.text = "ROUND WON" if winner == mine else "ROUND LOST"
 				_banner.add_theme_color_override("font_color", UiKit.GOOD if winner == mine else UiKit.BAD)
+				if spectating():
+					_banner.text = "%s TAKES THE ROUND" % team_name(winner)
+					_banner.add_theme_color_override("font_color", ALLY if winner == "A" else ENEMY)
 			var score: Dictionary = state.get("Score", {})
 			_banner_sub.text = "%d  –  %d" % [int(score.get(mine, 0)), int(score.get("B" if mine == "A" else "A", 0))]
 		_:

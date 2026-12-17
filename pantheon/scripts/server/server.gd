@@ -5,8 +5,8 @@ extends Node
 ## and position snapshots for joined clients.
 ##
 ## Requests from clients (Net.request): SelectChampion [id], EnterPractice [], LeavePractice [],
-## PlayVsAI [champion, difficulty], LeaveMatch [], Rematch [],
-## AbilityRequest [slot, aim, pick, origin], AbilityRelease [slot, aim], CancelCast [].
+## PlayVsAI [champion, difficulty], SpectateAI [difficulty], LeaveMatch [], Rematch [],
+## AbilityRequest [slot, aim, pick, origin], AbilityRelease [slot, aim], CancelCast [], ChargeStart [slot].
 
 var world: World
 var sched: Sched
@@ -24,6 +24,10 @@ var training: TrainingService
 var ostra: OstraService
 var ariadne: AriadneService
 var oren: OrenService
+var khepri: KhepriService
+var skadi: SkadiService
+var lyra: LyraService
+var tamamo: TamamoService
 var bot_intel: BotIntel
 var bots: BotService
 var arena_events: ArenaEventService
@@ -55,6 +59,10 @@ func _ready() -> void:
 	ostra = OstraService.new(self)
 	ariadne = AriadneService.new(self)
 	oren = OrenService.new(self)
+	khepri = KhepriService.new(self)
+	skadi = SkadiService.new(self)
+	lyra = LyraService.new(self)
+	tamamo = TamamoService.new(self)
 	bot_intel = BotIntel.new()
 	abilities = AbilityService.new(self)
 	training = TrainingService.new(self)
@@ -239,6 +247,17 @@ func handle_request(peer: int, method: String, args: Array) -> void:
 				_update_practice()
 			if not matches.start_vs_ai(peer, id, difficulty):
 				Net.event("Notice", {"Text": "The arena is busy. Try again when the current match ends."}, peer)
+		"SpectateAI":
+			var level := str(args[0]) if args.size() > 0 else str(Config.BOTS.DefaultDifficulty)
+			if session.Practicing:
+				session.Practicing = false
+				_update_practice()
+			var body := player_combatant(peer)
+			if body != null:
+				despawn(body)
+			session.Cid = 0
+			if not matches.start_spectate(peer, level):
+				Net.event("Notice", {"Text": "The arena is busy. Try again when the current match ends."}, peer)
 		"LeaveMatch":
 			matches.leave(peer)
 			session.Cid = 0
@@ -251,6 +270,8 @@ func handle_request(peer: int, method: String, args: Array) -> void:
 			abilities.on_release(peer, args[0] if args.size() > 0 else null, args[1] if args.size() > 1 else null)
 		"CancelCast":
 			abilities.on_cancel(peer, player_combatant(peer))
+		"ChargeStart": # a hold-to-charge press (Skadi's Frost Javelin); the release is the AbilityRequest
+			skadi.begin_charge(peer, player_combatant(peer), args[0] if args.size() > 0 else null)
 
 
 ## A joined client's report of where its own body is.

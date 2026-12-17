@@ -439,5 +439,226 @@
 		"MoveSpeed": 10,
 		"Abilities": {},
 		"Id": "TrainingDummy"
+	},
+	"Khepri": {
+		"DisplayName": "Khepri",
+		"Title": "the Dunewarden",
+		"Role": "Tank",
+		"Lane": "Melee",
+		"MaxHealth": 280,
+		"MoveSpeed": 16.5,
+		"Appearance": {
+			"Body": [
+				196,
+				150,
+				92
+			],
+			"Trim": [
+				150,
+				70,
+				30
+			],
+			"Accent": [
+				60,
+				210,
+				180
+			],
+			"Monogram": "K"
+		},
+		"Abilities": {
+			"Primary": "ScarabMaul",
+			"Secondary": "Sandwall",
+			"Q": "DuneShell",
+			"E": "Sinkhole",
+			"R": "RollingSun",
+			"Space": "SandSurge"
+		},
+		"Passive": {
+			"Name": "Sand Armour",
+			"Description": "Every 5s without taking damage, sand hardens into a 20 shield of sandstone plates, stacking to 40.",
+			"Interval": 5,
+			"Amount": 20,
+			"Max": 40
+		},
+		"Id": "Khepri",
+		"Playable": true
+	},
+	"Skadi": {
+		"DisplayName": "Skadi",
+		"Title": "the Frostcaller",
+		"Role": "Ranged Artillery",
+		"Lane": "Ranged",
+		"MaxHealth": 195,
+		"MoveSpeed": 18,
+		"Appearance": {
+			"Body": [
+				228,
+				240,
+				252
+			],
+			"Trim": [
+				22,
+				42,
+				96
+			],
+			"Accent": [
+				70,
+				205,
+				250
+			],
+			"Monogram": "S"
+		},
+		"Abilities": {
+			"Primary": "FrostJavelin",
+			"Secondary": "GlacialShard",
+			"Q": "FrostSentinel",
+			"E": "AvalancheStep",
+			"R": "Fimbulwinter",
+			"Space": "Glide"
+		},
+		"Passive": {
+			"Name": "Chill",
+			"Description": "Your frost hits add Chill stacks (up to 3, 3s, refreshed by each hit). At 3 the enemy is Frozen solid for 1s, then cannot be Chilled for 4s. Enemies on your ice slide; you skate 25% faster on it.",
+			"Chill": {
+				"Max": 3,
+				"Duration": 3,
+				"Freeze": 1,
+				"Immune": 4
+			},
+			"Ice": {
+				"SelfSpeed": 1.25
+			}
+		},
+		"Id": "Skadi",
+		"Playable": true
+	},
+	"SkadiOwl": {
+		"DisplayName": "Frost Sentinel",
+		"Role": "Summon",
+		"Playable": false,
+		"MaxHealth": 30,
+		"MoveSpeed": 0,
+		"Abilities": {},
+		"Id": "SkadiOwl"
+	},
+	"Lyra": {
+		"DisplayName": "Lyra",
+		"Title": "the Songweaver",
+		"Role": "Support",
+		"Lane": "Healer",
+		"MaxHealth": 190,
+		"MoveSpeed": 18,
+		"Appearance": {
+			"Body": [
+				255,
+				46,
+				170
+			],
+			"Trim": [
+				60,
+				14,
+				90
+			],
+			"Accent": [
+				80,
+				235,
+				255
+			],
+			"Monogram": "L"
+		},
+		"Abilities": {
+			"Primary": "NoteShot",
+			"Secondary": "Chorus",
+			"Q": "Crescendo",
+			"E": "Discord",
+			"R": "GrandFinale",
+			"Space": "Waltz"
+		},
+		"Passive": {
+			"Name": "Tempo",
+			"Description": "Your song keeps a beat every 0.8s, pulsing round your feet. Cast anything within 0.15s of a beat and it lands On Beat: 30% stronger damage, healing, shields and buffs.",
+			"Tempo": {
+				"Period": 0.8,
+				"Window": 0.15,
+				"Bonus": 0.3,
+				"NetSlack": 0.04,
+				"LatencyCap": 0.12
+			}
+		},
+		"Id": "Lyra",
+		"Playable": true
+	},
+	"Tamamo": {
+		"DisplayName": "Tamamo",
+		"Title": "the Foxfire Trickster",
+		"Role": "Ranged Assassin",
+		"Lane": "Ranged",
+		"MaxHealth": 185,
+		"MoveSpeed": 18.5,
+		"Appearance": {
+			"Body": [
+				245,
+				238,
+				225
+			],
+			"Trim": [
+				215,
+				40,
+				30
+			],
+			"Accent": [
+				90,
+				170,
+				255
+			],
+			"Monogram": "T"
+		},
+		"Abilities": {
+			"Primary": "FoxfireWisp",
+			"Secondary": "KitsuneBi",
+			"Q": "MirrorFox",
+			"E": "FoxMaskCharm",
+			"R": "ShrineGates",
+			"Space": "SwapStep"
+		},
+		"Passive": {
+			"Name": "Nine Tails",
+			"Description": "You start each life with 9 tails. Your abilities spend tails (shown on each one) and one regrows every 3s. With 6 or more tails your Foxfire Wisps pierce.",
+			"NineTails": {
+				"Max": 9,
+				"Regen": 3.0,
+				"PierceAt": 6
+			}
+		},
+		"Id": "Tamamo",
+		"Playable": true
+	},
+	"TamamoClone": {
+		"DisplayName": "Tamamo",
+		"Role": "Decoy",
+		"Lane": "Ranged",
+		"Playable": false,
+		"MaxHealth": 185,
+		"MoveSpeed": 18.5,
+		"Appearance": {
+			"Body": [
+				245,
+				238,
+				225
+			],
+			"Trim": [
+				215,
+				40,
+				30
+			],
+			"Accent": [
+				90,
+				170,
+				255
+			],
+			"Monogram": "T"
+		},
+		"Abilities": {},
+		"Id": "TamamoClone"
 	}
 }

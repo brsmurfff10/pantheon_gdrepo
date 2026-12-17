@@ -5,13 +5,16 @@ extends Node
 
 const MOVEMENT := {
 	"WalkSpeed": 18.0, # studs/s, base planar move speed (per-combatant: attr "MoveSpeed")
-	"SpeedScale": 0.7, # every champion's base MoveSpeed is scaled by this (dashes are not)
+	"SpeedScale": 0.63, # every champion's base MoveSpeed is scaled by this (dashes are not)
 }
 
 const CAMERA := {
 	"Height": 62.0, # studs above the focus point
 	"BackOffset": 34.0, # studs toward +Z (screen-down) from the focus point
 	"FieldOfView": 40.0,
+	# the in-game view: Height/BackOffset scaled by Zoom (0.9 = 10% closer). Zoom is also the furthest out
+	# any view may go (spectating's wheel zoom included); closer is allowed.
+	"Zoom": 0.9,
 	"FollowStiffness": 16.0, # exponential follow rate; higher = tighter
 	# Unlocked camera: the focus pans toward the cursor by its offset from the screen centre.
 	# ToggleKey switches to a locked, character-centred camera and back.
@@ -54,6 +57,7 @@ const COMBAT := {
 	# Wounds: health lost beyond this far below MaxHealth lowers MaxHealth 1:1 (200 max, 55 lost -> 195).
 	"WoundGrace": 50.0,
 	"HitboxRadius": 1.68, # planar radius of every combatant for projectile/area hit tests
+	"AllyHitScale": 1.6, # a healing projectile (AllyHeal) reaches allies within this times its usual contact distance (enemies unchanged)
 	"CharacterRadius": 1.2, # planar radius used when resolving dash paths against walls
 	"ProjectileHeight": 3.0, # projectiles fly at FloorY + this
 	"CooldownTolerance": 0.12, # seconds of latency slack when the server checks cooldowns
@@ -90,7 +94,7 @@ const MATCH := {
 # Round events in the arena (ArenaEventService, port of Config.ArenaEvents). Times are seconds after FIGHT.
 #   The orb: a neutral OrbHealth target over the arena centre from OrbSpawnTime. The team that destroys it
 #   gets OrbMaxHealth back (MaxHealth lost to wounds, never above BaseMaxHealth) and then OrbHeal health,
-#   each living member.
+#   each living member. A destroyed orb comes back OrbRespawnTime later, for as long as the round runs.
 #   The storm: from StormStartTime the safe circle round the centre shrinks from StormStartRadius to
 #   StormEndRadius over StormCloseTime, then stays. A match fighter continuously outside it for StormDelay
 #   takes a tick, then one every StormTickInterval while it stays out (leaving resets the timer). A tick
@@ -98,6 +102,7 @@ const MATCH := {
 #   wounds; Health is clamped to the new MaxHealth, and MaxHealth reaching 0 kills (credited to the storm).
 const ARENA_EVENTS := {
 	"OrbSpawnTime": 30.0,
+	"OrbRespawnTime": 30.0,
 	"OrbHealth": 100.0,
 	"OrbHeal": 10.0,
 	"OrbMaxHealth": 10.0,
@@ -128,14 +133,17 @@ const ARENA_EVENTS := {
 #   Discipline how firmly it keeps to its team (Cohesion leashes; 0..1)
 #   Rogue      chance, every Cohesion.RogueCheck seconds, that a melee or ranged bot goes rogue (a dive or
 #              a flank for RogueDuration seconds, then it regroups; at most once per RogueCooldown)
+#   Beat       chance Lyra times a cast onto her Tempo beat (it holds the press up to one beat for it)
+#   Fooled     chance a bot is fooled by a given enemy Mirror Fox (Tamamo's decoy): rolled once per bot and clone;
+#              fooled, it sees the clone as a ranged enemy it may target and shoot; otherwise it ignores it
 const BOTS := {
 	"VsAITeamSize": 3,
 	"DefaultDifficulty": "Normal",
 	"DifficultyOrder": ["Easy", "Normal", "Hard"],
 	"Difficulties": {
-		"Easy": {"Reaction": 0.5, "AimError": 9.0, "Lead": 0.35, "Dodge": 0.1, "Think": 0.35, "Skill": 0.5, "Juke": 0.2, "Discipline": 0.6, "Rogue": 0.3},
-		"Normal": {"Reaction": 0.3, "AimError": 4.5, "Lead": 0.75, "Dodge": 0.35, "Think": 0.2, "Skill": 0.8, "Juke": 0.45, "Discipline": 0.85, "Rogue": 0.2},
-		"Hard": {"Reaction": 0.15, "AimError": 1.8, "Lead": 1.0, "Dodge": 0.7, "Think": 0.1, "Skill": 1.0, "Juke": 0.75, "Discipline": 1.0, "Rogue": 0.14},
+		"Easy": {"Reaction": 0.5, "AimError": 9.0, "Lead": 0.35, "Dodge": 0.1, "Think": 0.35, "Skill": 0.5, "Juke": 0.2, "Discipline": 0.6, "Rogue": 0.3, "Beat": 0.3, "Fooled": 0.8, "LaneDodge": 0.0},
+		"Normal": {"Reaction": 0.3, "AimError": 4.5, "Lead": 0.75, "Dodge": 0.35, "Think": 0.2, "Skill": 0.8, "Juke": 0.45, "Discipline": 0.85, "Rogue": 0.2, "Beat": 0.55, "Fooled": 0.45, "LaneDodge": 0.25},
+		"Hard": {"Reaction": 0.15, "AimError": 1.8, "Lead": 1.0, "Dodge": 0.7, "Think": 0.1, "Skill": 1.0, "Juke": 0.75, "Discipline": 1.0, "Rogue": 0.14, "Beat": 0.8, "Fooled": 0.12, "LaneDodge": 0.75},
 	},
 	# Team cohesion (BotService._cohere). Each bot keeps within Leash[lane] studs of its anchor (melee and
 	# ranged: their healer, else the allies' centroid; the healer: the allies' centroid), pulled back
@@ -158,9 +166,9 @@ const BOTS := {
 		"RogueAbortHealth": 0.4, # and breaks it off below this
 	},
 	"Lanes": {
-		"Melee": ["Bront", "Korrin", "Nyx", "Mammon", "Plutus", "Oren"],
-		"Ranged": ["Vex", "Thessa", "Ariadne"],
-		"Healer": ["Liora", "Maren", "Ostra"],
+		"Melee": ["Bront", "Korrin", "Nyx", "Mammon", "Plutus", "Oren", "Khepri"],
+		"Ranged": ["Vex", "Thessa", "Ariadne", "Skadi", "Tamamo"],
+		"Healer": ["Liora", "Maren", "Ostra", "Lyra"],
 	},
 	"RoundSafetyLimit": 420.0, # the storm is fully closed at 180 s
 }

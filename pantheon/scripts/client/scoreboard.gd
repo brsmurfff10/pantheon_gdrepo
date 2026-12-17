@@ -247,7 +247,7 @@ func _rebuild() -> void:
 		bar.size = Vector2(4, 14)
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_content.add_child(bar)
-		var team_label := UiKit.label(("PRACTICE SESSION" if is_practice() else ("YOUR TEAM" if ally else "ENEMY TEAM")), 13, "Black", team_color)
+		var team_label := UiKit.label(("PRACTICE SESSION" if is_practice() else (MatchHud.team_name(team) if Array(data.get("Spectators", [])).has(Net.my_id()) else ("YOUR TEAM" if ally else "ENEMY TEAM"))), 13, "Black", team_color)
 		team_label.position = Vector2(PAD + 12, y)
 		_content.add_child(team_label)
 		y += 24.0

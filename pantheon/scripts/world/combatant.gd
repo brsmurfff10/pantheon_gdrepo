@@ -38,6 +38,7 @@ var forced_velocity := Vector3.ZERO
 var forced_until := 0.0 # Sched.clock()
 var held_until := 0.0 # Sched.clock(): stands still until then (a Burrow surfacing)
 var lift := 0.0 # visual height of an Airborne cast (the body itself stays on the floor)
+var slide_velocity := Vector3.ZERO # on an enemy Skadi's ice its own movement only eases toward what it wants (SkadiLogic)
 
 var body: Node3D # the visual model
 var _snapshots: Array = [] # puppet: [{t, pos, yaw}]
@@ -151,6 +152,8 @@ func _physics_process(dt: float) -> void:
 		v = forced_velocity
 	elif now < held_until:
 		v = Vector3.ZERO
+	else:
+		v = SkadiLogic.ground_velocity(self, v, dt)
 	velocity = Geo.flat(v)
 	# a Burrow passes under ability walls
 	collision_mask = Config.LAYER_WALL if status_active("Burrowed") else Config.LAYER_WALL | Config.LAYER_ABILITY_WALL
@@ -205,7 +208,7 @@ func _build_body(info: Dictionary) -> void:
 	body = Node3D.new()
 	body.name = "Body"
 	add_child(body)
-	if champion.get("Role", "") == "Objective":
+	if champion.get("Role", "") == "Objective" or champion.get("Role", "") == "Summon":
 		return # the centre orb: drawn by ArenaEventFx, not as a figure
 	# legs, torso, head, arms: a chunky toy figure about Roblox-sized (5.5 studs tall, root at 3)
 	_part(body, _box(Vector3(1.9, 2.6, 1.0)), Vector3(0, -1.65, 0), body_color.darkened(0.35))
@@ -228,6 +231,23 @@ func _build_body(info: Dictionary) -> void:
 		_toon_body("ariadne_model", 3.0) # (1.86 -> 5.6 studs); the halo orbit loops in the model clip
 	elif champion_id == "Oren" and OrenFx.USE_TOON:
 		_toon_body("oren_model", 3.0) # (1.85 -> 5.6 studs); the ink drops orbit in the model clip, OrenFx poses arm + sword
+	elif champion_id == "Khepri" and KhepriFx.USE_TOON:
+		_toon_body("khepri_model", 3.0) # (1.95 -> 5.9 studs); the sun disc + sand trickle loop in the clip, KhepriFx poses arms + maul
+	elif champion_id == "Skadi" and SkadiFx.USE_TOON:
+		_toon_body("skadi_model", 3.0) # (1.92 -> 5.8 studs); snow drift + frost breath loop in the clip, SkadiFx poses arm + javelin + cloak
+	elif champion_id == "Lyra" and LyraFx.USE_TOON:
+		_toon_body("lyra_model", 3.0) # (1.86 -> 5.6 studs); notes orbit + ribbon tails loop in the clip, BodyAnim poses arms + lyre
+	elif (champion_id == "Tamamo" or champion_id == "TamamoClone") and TamamoFx.USE_TOON:
+		_toon_body("tamamo_model", 3.0) # (1.82 -> 5.5 studs); the tails float in the clip, TamamoFx shows attr Tails, BodyAnim poses arms
+	elif USE_ROSTER_TOON and ROSTER_BODIES.has(champion_id):
+		_toon_body(ROSTER_BODIES[champion_id], 3.0) # vfx/roster_models_toon: ~1.8 m -> 5.4 studs, idle element loops in the clip
+
+
+## The seven original champions' Blender bodies (myth_gamedev/vfx/roster_models_toon, export_pantheon.py). Each is a
+## static figure with one looping idle element (Vex's prism shards, Nyx's wisps, Thessa's sparks, ...).
+const USE_ROSTER_TOON := true
+const ROSTER_BODIES := {"Vex": "vex_model", "Bront": "bront_model", "Nyx": "nyx_model", "Liora": "liora_model",
+		"Korrin": "korrin_model", "Thessa": "thessa_model", "Maren": "maren_model"}
 
 
 ## A Blender-exported body (res://assets/vfx/<id>, played by ToonEffect) in place of the toy figure. The box
@@ -247,6 +267,10 @@ func _toon_body(id: String, scale := 2.0) -> void:
 	model.rotation.y = PI / 2.0 # authored +X onto the body's forward (-Z)
 	model.position = Vector3(0, -Config.ROOT_HEIGHT, 0)
 	body.add_child(model)
+	# cast / attack poses on the body's pivoted parts (scripts/client/fx/body_anim.gd; inert without a rig)
+	var anim := BodyAnim.new()
+	anim.name = "BodyAnim"
+	model.add_child(anim)
 
 
 func _box(size: Vector3) -> Mesh:

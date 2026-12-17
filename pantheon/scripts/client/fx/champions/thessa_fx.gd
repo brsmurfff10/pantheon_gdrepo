@@ -709,6 +709,12 @@ func throw_rod(from: Vector3, to: Vector3, flight_time: float, floor_y: float) -
 ## She calls the storm: a bolt from her raised hand up into the sky.
 func storm(root: Combatant) -> void:
 	var hand := root.global_position + Vector3(0, 2.6, 0)
+	if Combatant.USE_ROSTER_TOON:
+		# the Blender body's conductor rod: its bolt orb sits forward-right of her, just above her head
+		var f := root.facing()
+		hand = root.global_position + f * 0.92 + f.cross(Vector3.UP) * 0.9 + Vector3(0, 2.84 + root.lift, 0)
+		if BodyAnim.anchor(root, "Tip") != null:
+			hand = BodyAnim.anchor_point(root, "Tip") # the orb where the cast pose holds it (raised to the sky)
 	_strike(hand, hand + Vector3(randf() * 2 - 1, 15, randf() * 2 - 1), 0.14, 0.5, 12, 0.7)
 	_impact(hand, 1.6)
 	_crackle(hand, 4, 1.4)

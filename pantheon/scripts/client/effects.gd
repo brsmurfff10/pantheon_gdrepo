@@ -57,6 +57,8 @@ const INSTANT_AREAS := {"SearingHaymaker": true}
 const POISON_COLOR := Color8(140, 235, 80)
 const POISON_BUBBLE := "rbxassetid://107282696611538" # soft round mote
 const STONE_COLOR := Color8(150, 150, 155)
+# champions whose module drives its Blender body's looks itself (_tint_body leaves their ToonBody alone)
+const TINT_OWN_BODY := {"Plutus": true, "Mammon": true, "TamamoClone": true} # TamamoFx: the clone shows see-through to her team
 const PHASE_FOG := "rbxassetid://120009489169857"
 const PHASE_MOTE := "rbxassetid://107282696611538"
 const HEAD_HEIGHT := 2.25 # the body's head above its root (Roblox BillboardGuis are adorned to the Head)
@@ -82,6 +84,18 @@ var ostra = OstraFx.new()
 var ariadne = AriadneFx.new()
 # Oren's kit: his Blender exports, his model's arm + brush-sword posed live (OrenFx.handle, ahead of the generic effects).
 var oren = OrenFx.new()
+# Khepri's kit: his Blender exports, his model's arms + maul posed live (KhepriFx.handle, ahead of the other modules).
+var khepri = KhepriFx.new()
+# Skadi's kit: her Blender exports, her model's arm + javelin + cloak posed live (SkadiFx.handle, ahead of the other modules).
+var skadi = SkadiFx.new()
+# Lyra's kit: her Blender exports, the beat ring + statuses (LyraFx.handle, ahead of the other modules; BodyAnim poses her).
+var lyra = LyraFx.new()
+# Tamamo's kit: her Blender exports, tails shown per attr Tails, the clone's ally-only tell (TamamoFx.handle, ahead of the other modules).
+var tamamo = TamamoFx.new()
+# Bront's kit: his Blender exports (BrontFx.handle, ahead of the other modules; BodyAnim poses his body).
+var bront = BrontFx.new()
+# Skillshot cast indicators: a charge-up light at the caster's hand / weapon tip, shown to everyone.
+var cast_indicators := CastIndicators.new()
 
 var _handlers: Dictionary = {}
 var _ability_themes: Dictionary = {}
@@ -122,8 +136,11 @@ func _init(owner_client) -> void:
 func _ready() -> void:
 	fx = FxWorld.new(client)
 	add_child(fx)
-	for module in [toon, glow, dagger, nightfall, vex, liora, korrin, thessa, maren, mammon, plutus, ostra, ariadne, oren]:
+	for module in [toon, glow, dagger, nightfall, vex, liora, korrin, thessa, maren, mammon, plutus, ostra, ariadne, oren, khepri, bront, skadi, lyra, tamamo]:
 		module.init(fx)
+	cast_indicators.name = "CastIndicators"
+	fx.add_child(cast_indicators)
+	cast_indicators.init(fx)
 	for champion_id in THEMES:
 		for ability_id in Defs.champion(champion_id).get("Abilities", {}).values():
 			_ability_themes[ability_id] = THEMES[champion_id]
@@ -166,6 +183,27 @@ func on_event(kind: String, data: Dictionary) -> void:
 		_wall_body_raised(data)
 	elif kind == "WallLowered":
 		_wall_lowered(int(data.Id))
+	elif kind == "SandwallRaised":
+		_sandwall_body_raised(data)
+	elif kind == "SandwallLowered":
+		var sand = _sandwalls.get(int(data.Id))
+		_sandwalls.erase(int(data.Id))
+		if sand != null and is_instance_valid(sand):
+			sand.queue_free()
+	# the toon bodies' cast / attack poses (every champion; before the kit modules, which may claim the event)
+	BodyAnim.on_event(kind, data)
+	# the skillshot cast indicators read casts / releases / interrupts but never claim an event
+	cast_indicators.on_event(kind, data)
+	if bront.ready and bront.handle(kind, data):
+		return
+	if skadi.ready and skadi.handle(kind, data):
+		return
+	if lyra.ready and lyra.handle(kind, data):
+		return
+	if tamamo.ready and tamamo.handle(kind, data):
+		return
+	if khepri.ready and khepri.handle(kind, data):
+		return
 	if mammon.ready and mammon.handle(kind, data):
 		return
 	if plutus.ready and plutus.handle(kind, data):
@@ -385,10 +423,16 @@ func _hand_point(root: Combatant) -> Vector3:
 	return root.global_position + _flat_facing(root) * 1.7 + Vector3(0, 0.3, 0)
 
 
-## A telegraph that only runs a module cast ({Parts, Update}) over the wind-up.
-func _module_cast(root: Combatant, cast: Dictionary, duration: float) -> void:
+## A telegraph that only runs a module cast ({Parts, Update}) over the wind-up. own_hand: CastIndicators draws
+## this ability's hand charge-up, so only the module's floor preview parts (its Preview list) are kept.
+func _module_cast(root: Combatant, cast: Dictionary, duration: float, own_hand := false) -> void:
 	var now := Sched.clock()
 	var update: Callable = cast.Update
+	if own_hand:
+		var keep: Array = cast.get("Preview", [])
+		for part in cast.Parts:
+			if is_instance_valid(part) and not keep.has(part):
+				part.visible = false
 	# a module's floor lane / reach ring is a cast preview: hidden from enemies (FxWorld.sees_cast_preview)
 	if not fx.sees_cast_preview(root):
 		for part in cast.get("Preview", []):
@@ -563,10 +607,12 @@ func _area_preview(root: Combatant, definition: Dictionary, duration: float) -> 
 ## (within Range), shown to the caster only until the aim ends.
 func _start_aim_preview(slot: String, definition: Dictionary) -> void:
 	var root: Combatant = client.local_body()
-	if not _alive(root) or not definition.has("Area") or _aim_previews.has(slot):
+	var leap = definition.get("Dash", {}).get("Leap")
+	if not _alive(root) or not (definition.has("Area") or leap is Dictionary) or _aim_previews.has(slot):
 		return
-	var range_: float = definition.get("Range", INF)
-	var radius: float = definition.Area.Radius
+	# a ground area at its Range, or a leap's landing circle at its dash distance
+	var range_: float = definition.get("Range", definition.get("Dash", {}).get("Distance", INF))
+	var radius: float = definition.Area.Radius if definition.has("Area") else float(leap.Radius)
 	var marker := _disk(Vector3.ZERO, radius, definition.Color, 0.7, 0)
 	var edge := _disk(Vector3.ZERO, radius, definition.Color, 0.35, 0)
 	var locate := func():
@@ -649,8 +695,10 @@ func _on_cast_started(data: Dictionary) -> void:
 	# these draw their own hand wind-up
 	var dagger_own := _dagger_style(data.AbilityId) or vex_kind != "" or liora_kind != ""
 	# Combo swings are too quick and frequent for the full cast indicator; their cone telegraph is enough.
+	# skillshots whose hand charge-up CastIndicators draws skip the generic hand gather (it would stack)
+	var own_hand := CastIndicators.covers(data.AbilityId)
 	if not definition.get("Combo", false):
-		_cast_indicator(caster, root, definition, duration, not dagger_own and korrin_kind == "" and thessa_kind == "" and maren_kind == "")
+		_cast_indicator(caster, root, definition, duration, not own_hand and not dagger_own and korrin_kind == "" and thessa_kind == "" and maren_kind == "")
 	var cone = data.get("Cone")
 	if cone is Dictionary and not cone.is_empty():
 		# This cast's cone (a combo step may differ from the base definition).
@@ -658,27 +706,27 @@ func _on_cast_started(data: Dictionary) -> void:
 		definition.Cone = cone
 
 	if thessa_kind != "":
-		_module_cast(root, thessa.new_cast(thessa_kind), duration)
+		_module_cast(root, thessa.new_cast(thessa_kind), duration, own_hand)
 	if maren_kind != "":
-		_module_cast(root, maren.new_cast(maren_kind, _floor_y()), duration)
+		_module_cast(root, maren.new_cast(maren_kind, _floor_y()), duration, own_hand)
 	if korrin_kind != "":
 		var area_radius = definition.Area.Radius if definition.has("Area") else null
-		_module_cast(root, korrin.new_cast(korrin_kind, area_radius, _floor_y()), duration)
+		_module_cast(root, korrin.new_cast(korrin_kind, area_radius, _floor_y()), duration, own_hand)
 
 	# Aim previews (lanes, arrows, cones, self-area outlines) only for our own and our teammates' casts;
 	# the cast indicator above and the module wind-ups' body effects show to everyone.
 	var preview := fx.sees_cast_preview(root)
 	if vex_kind != "":
 		# lanes start 1 stud in front of the caster and reach the ability's full range
-		_module_cast(root, vex.new_cast(vex_kind, _floor_y(), definition.Projectile.Range - 1), duration)
+		_module_cast(root, vex.new_cast(vex_kind, _floor_y(), definition.Projectile.Range - 1), duration, own_hand)
 	elif liora_kind != "":
 		if definition.get("Telegraph", false) and preview:
 			var projectile: Dictionary = definition.Projectile
 			_line_telegraph(root, projectile.Range, projectile.Radius * 2 + 0.6, definition.Color, duration)
-		_module_cast(root, liora.new_cast(liora_kind), duration)
+		_module_cast(root, liora.new_cast(liora_kind), duration, own_hand)
 	elif dagger_own:
 		# The dagger's own telegraph: floor lane with an advancing fill, glints into the hand, the blade forming.
-		_module_cast(root, dagger.new_cast(_floor_y(), definition.Projectile.Range - 1), duration)
+		_module_cast(root, dagger.new_cast(_floor_y(), definition.Projectile.Range - 1), duration, own_hand)
 	elif not preview:
 		pass # an enemy's cast: no lane, arrow, cone or area outline
 	elif definition.has("Dash") and definition.get("Telegraph", false):
@@ -1164,6 +1212,8 @@ func _dash_impact(ability_id, enemy, direction: Vector3) -> void:
 		return
 	if ability_id == "BlazeRush" and korrin.ready:
 		korrin.charge_hit(enemy, direction)
+	elif ability_id == "Charge" and bront.ready:
+		pass # BrontFx draws the contact from the server's Damage event
 	else:
 		glow.impact(enemy.global_position, _ability_color(ability_id), 1, _smoke(ability_id))
 
@@ -1758,6 +1808,24 @@ func _wall_body_raised(data: Dictionary) -> void:
 		entry.Body = body)
 
 
+## Khepri's Sandwall: a joined client raises its own solid copy (the arc's box segments, KhepriService.wall_body).
+var _sandwalls: Dictionary = {} # id -> StaticBody3D
+
+
+func _sandwall_body_raised(data: Dictionary) -> void:
+	if Net.is_server():
+		return
+	var id := int(data.Id)
+	var arc := {"Centre": data.Centre, "Radius": float(data.Radius), "From": float(data.From), "To": float(data.To)}
+	_sandwalls[id] = null
+	client.sched.delay(0.15, func():
+		if not _sandwalls.has(id):
+			return
+		var body := KhepriService.wall_body(arc, int(data.Segments), float(data.Height), float(data.Thickness))
+		client.world.ability_walls.add_child(body)
+		_sandwalls[id] = body)
+
+
 func _wall_lowered(id: int) -> void:
 	var entry = _walls.get(id)
 	if entry == null:
@@ -1804,8 +1872,7 @@ func _update_telegraphs() -> void:
 ## Status looks on bodies (HealthBarController / HighlightController): hidden when dead or underground,
 ## ghostly when phased, hidden from enemies when invisible, grey stone when petrified, gold when gilded.
 func _update_bodies() -> void:
-	var me: Combatant = client.local_body()
-	var my_team: String = me.team if me else "A"
+	var my_team: String = client.view_team() # "" for a spectator: sees everyone
 	for c in client.world.combatant_list():
 		if c.body == null:
 			continue
@@ -1814,10 +1881,10 @@ func _update_bodies() -> void:
 		var burrowed: bool = c.status_active("Burrowed") and not (PlutusFx.USE_TOON and c.champion_id == "Plutus" and fade < 0.99)
 		# Phase Shift: only the smoke shows, to everyone
 		var hidden: bool = c.is_dead() or burrowed or c.status_active("Phased") \
-				or (c.status_active("Invisible") and c.team != my_team) or fade >= 0.99
+				or (c.status_active("Invisible") and my_team != "" and c.team != my_team) or fade >= 0.99
 		c.body.visible = not hidden
 		# Nightfall: enemies inside their team's fog show as dark silhouettes (HealthBarController.refreshShroud)
-		fx.set_shrouded(c, c.status_active("Shrouded") and c.team != my_team)
+		fx.set_shrouded(c, c.status_active("Shrouded") and my_team != "" and c.team != my_team)
 		fx.apply_highlight(c)
 		var tint := Color(1, 1, 1, 1)
 		var stone: bool = c.status_active("Petrified")
@@ -1836,6 +1903,14 @@ func _tint_body(c: Combatant, tint: Color, alpha: float, replace := false) -> vo
 	if c.get_meta("tint_key", "") == key:
 		return
 	c.set_meta("tint_key", key)
+	# a Blender body (Combatant._toon_body): its materials take the opacity, stone and gold through shader
+	# uniforms (Plutus' and Mammon's modules drive their own bodies' looks)
+	var model := c.body.get_node_or_null("ToonBody") as ToonEffect
+	if model != null and not TINT_OWN_BODY.has(c.champion_id):
+		if not model.is_node_ready():
+			c.set_meta("tint_key", "") # try again once its materials exist
+		else:
+			model.set_body_look(alpha, 1.0 if replace else 0.0, Color.WHITE if replace else tint)
 	for part in c.body.get_children():
 		if part is MeshInstance3D:
 			if not part.has_meta("own_material"):
@@ -1857,13 +1932,12 @@ func _draw_overlay() -> void:
 	if camera == null:
 		return
 	var font := ThemeDB.fallback_font
-	var me: Combatant = client.local_body()
-	var my_team: String = me.team if me else "A"
+	var my_team: String = client.view_team()
 	for node in get_children():
 		if not (node is Billboard) or node.is_queued_for_deletion():
 			continue
 		var c: Combatant = node.caster
-		if not _alive(c) or c.is_dead() or c.status_active("Phased") or (c.status_active("Invisible") and c.team != my_team):
+		if not _alive(c) or c.is_dead() or c.status_active("Phased") or (c.status_active("Invisible") and my_team != "" and c.team != my_team):
 			continue
 		var top: Vector3 = c.global_position + Vector3.UP * (4.4 + c.lift)
 		if camera.is_position_behind(top):

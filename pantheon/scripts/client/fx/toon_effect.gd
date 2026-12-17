@@ -238,6 +238,16 @@ func current_frame() -> float:
 	return _frame
 
 
+## Status looks on a Blender body (Combatant._toon_body; effects.gd._tint_body): opacity (Invisible to allies,
+## partial body fades), Petrify's stone (0..1) and a colour multiply (Gilded). Shaders without fx_stone / fx_tint
+## (the older champion exports) only take the opacity.
+func set_body_look(opacity: float, stone: float, tint: Color) -> void:
+	for sm in _materials:
+		sm.set_shader_parameter("fx_opacity", opacity)
+		sm.set_shader_parameter("fx_stone", stone)
+		sm.set_shader_parameter("fx_tint", tint)
+
+
 ## Drop the cached effect scenes / shaders. Called as the game shuts down: kept
 ## in a static past the renderer's teardown they spammed tens of thousands of
 ## "material is null" errors on exit and could hang or crash the quit.

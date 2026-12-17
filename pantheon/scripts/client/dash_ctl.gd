@@ -44,8 +44,21 @@ func execute(definition: Dictionary, direction: Vector3, aim_point: Vector3) -> 
 	var body: Combatant = client.local_body()
 	if body == null:
 		return
-	var dash: Dictionary = definition.Dash
 	var origin := body.global_position
+	# Lyra's Waltz: with an ally by the cursor it is a swap the server performs (a Teleport owner command after the
+	# twirl), so nothing is predicted -- a jump to where this client draws the ally (an interpolation delay behind)
+	# would only be corrected a moment later; with no partner it is the plain dash below (the server agrees)
+	if definition.has("Waltz") and LyraLogic.waltz_partner(body, origin, aim_point, definition) != null:
+		return
+	# Tamamo's Swap Step with her Mirror Fox alive: the server swaps them (Teleport owner command), nothing predicted
+	if definition.has("SwapStep") and TamamoLogic.live_clone(body) != null:
+		return
+	# Skadi: Avalanche Step goes away from the cursor, a Glide from ice goes further (the server resolves the same)
+	definition = SkadiLogic.dash_definition(definition, body, origin)
+	direction = SkadiLogic.dash_direction(definition, direction)
+	if definition.Dash.get("Away", false):
+		aim_point = origin + direction * float(definition.Dash.Distance)
+	var dash: Dictionary = definition.Dash
 	var collide = dash.get("Collide")
 	var sweeping: bool = collide != null and collide.get("Carry") == null and not dash.get("Teleport", false)
 	var destination: Vector3

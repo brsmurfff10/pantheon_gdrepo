@@ -23,7 +23,7 @@ var lethal_guards: Array = []
 
 ## The crowd control the scoreboard counts (DoTs and the Oiled / Scorched / Crystallizing marks are left
 ## out: their damage counts as damage, and Crystallizing counts once it petrifies).
-const DISABLES := {"Stunned": true, "Rooted": true, "Snared": true, "Slowed": true, "Silenced": true, "Petrified": true}
+const DISABLES := {"Stunned": true, "Rooted": true, "Snared": true, "Slowed": true, "Silenced": true, "Petrified": true, "Frozen": true, "Charmed": true}
 
 # Active petrifications: the part of the target's Shield that is the stone shell.
 var _petrified: Dictionary = {} # cid -> {Shell, Token}
@@ -55,6 +55,8 @@ func record_protection(source, amount: float, target = null) -> void:
 func _stat(source, stat: String, amount: float, target = null) -> void:
 	if amount <= 0.0 or not is_instance_valid(source) or not (source is Combatant):
 		return
+	if target != null and is_instance_valid(target) and target.get_attr("Decoy") != null:
+		return # Tamamo's Mirror Fox is not a fighter: nothing done to it (or for it) counts
 	for fn in stat_listeners:
 		fn.call(source, stat, amount, target)
 
@@ -64,7 +66,7 @@ func _stat(source, stat: String, amount: float, target = null) -> void:
 func record_disable(source, target, seconds: float, fresh := true) -> void:
 	if not is_instance_valid(source) or not is_instance_valid(target) or source == target or source.team == target.team:
 		return
-	if target.get_attr("Objective", false) == true:
+	if target.get_attr("Objective", false) == true or target.get_attr("Summon", false) == true or target.get_attr("Decoy") != null:
 		return
 	_stat(source, "Disable", seconds, target)
 	if fresh:
@@ -99,6 +101,10 @@ func register(c: Combatant, team: String, champion_id: String, max_health: float
 	c.set_attr("Health", max_health)
 	c.set_attr("Shield", 0.0)
 	c.set_attr("Dead", null)
+	if champion_id == "Lyra" and c.get_attr("TempoStart") == null:
+		c.set_attr("TempoStart", Net.now()) # her beat's phase, from this body's first spawn (LyraLogic)
+	if champion_id == "Tamamo":
+		c.set_attr("Tails", TamamoLogic.max_tails()) # Nine Tails: every life starts full (TamamoService)
 
 
 func combatants() -> Array:
@@ -147,6 +153,8 @@ func apply_damage(target, amount: float, source = null, ability_id := "", _damag
 		Net.event("Immune", {"Target": target.cid})
 		return 0.0
 	amount = maxf(amount, 0.0)
+	if _state().has(target, "Berserk"):
+		amount *= 1.0 - float(target.get_attr("BerserkReduction", 0.0))
 	for fn in damage_filters:
 		amount = maxf(float(fn.call(target, amount, source, ability_id)), 0.0)
 	var shield: float = target.get_attr("Shield", 0.0)
@@ -178,7 +186,7 @@ func apply_damage(target, amount: float, source = null, ability_id := "", _damag
 	Net.event("Damage", {"Target": target.cid, "Source": cid_of(source), "Amount": amount, "Absorbed": absorbed, "AbilityId": ability_id})
 	for fn in damaged_listeners:
 		fn.call(target, amount, source, ability_id)
-	if source != target:
+	if source != target and target.get_attr("Summon", false) != true: # a summon (Skadi's owl) is not a fighter: no Damage stat
 		var dealt := absorbed + minf(amount - absorbed, health_before)
 		_stat(source, "Objective" if target.get_attr("Objective", false) == true else "Damage", dealt, target)
 	if health <= 0.0:
@@ -214,10 +222,11 @@ func restore_max_health(target, amount: float) -> float:
 
 
 ## Adds a shield granted by `source` (the wearer if null: a self shield); any unspent part of this shield
-## is removed after duration. Damage it absorbs counts as the granter's Protection (scoreboard).
-func add_shield(target, amount: float, duration: float, source = null) -> void:
+## is removed after duration. Damage it absorbs counts as the granter's Protection (scoreboard). Returns the
+## layer ({Source, Amount}: Amount drops as it absorbs), or {} if the target is dead (Khepri's Sand Armour tracks it).
+func add_shield(target, amount: float, duration: float, source = null) -> Dictionary:
 	if not is_alive(target):
-		return
+		return {}
 	target.set_attr("Shield", target.get_attr("Shield", 0.0) + amount)
 	var cid: int = target.cid
 	if not _shields.has(cid):
@@ -231,6 +240,7 @@ func add_shield(target, amount: float, duration: float, source = null) -> void:
 				layers.remove_at(i)
 		if is_alive(target):
 			target.set_attr("Shield", maxf(target.get_attr("Shield", 0.0) - amount, 0.0)))
+	return layer
 
 
 ## Damage over time shown as `status`: `damage` every second for `ticks` seconds. Re-applying refreshes
@@ -316,7 +326,7 @@ func cleanse(target) -> Array:
 func apply_status(source, target, status: String, duration: float) -> bool:
 	if not is_alive(target) or not _source_can_act(source):
 		return false
-	if CombatTypes.CROWD_CONTROL.has(status) and _state().has(target, "Invulnerable"):
+	if CombatTypes.CROWD_CONTROL.has(status) and (_state().has(target, "Invulnerable") or _state().has(target, "Unstoppable")):
 		Net.event("Immune", {"Target": target.cid})
 		return false
 	if DISABLES.has(status) and is_instance_valid(source):

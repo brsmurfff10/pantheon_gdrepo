@@ -3,7 +3,7 @@ extends Node
 ##   Godot_console.exe --headless --path pantheon res://tests/bot_test.tscn -- [--runs=<list>] [--timeout=260]
 ##       [--cohesion=0|1] [--events=0|1] [--skip=<seconds>]
 ## <list> is runs separated by ";", each "seed:difficulty:A1,A2,A3:B1,B2,B3" (champion ids; an empty team
-## gets lane picks). Default: eight Normal runs that between them field all 12 champions (5 and 6 bring Ariadne in, 7 and 8 Oren).
+## gets lane picks). Default: sixteen Normal runs that between them field all 16 champions (5 and 6 bring Ariadne in, 7 and 8 Oren, 9 and 10 Khepri, 11 and 12 Skadi, 13 and 14 Lyra, 15 and 16 Tamamo).
 ## --cohesion=0 turns the bots' team cohesion off (BotService.cohesion_enabled) and --events=0 the centre orb
 ## and closing storm (MatchService.arena_events_enabled), for before/after comparisons. --skip jumps each
 ## round's clock forward that far once the fight starts (MatchService.debug_skip_round_clock), so the storm
@@ -20,8 +20,10 @@ extends Node
 ## It also prints each bot's scoreboard per round (MatchService stats: Damage, Protection = heal + shield
 ## absorbed, Disables in seconds and applications) and fails a run on a negative or absurd figure; at the
 ## end, per champion over all runs, and checks that the healers protect and the CC kits disable.
+## HEALER ACCURACY (tests/heal_audit.gd): per heal ability, the bots' ally-meant casts that healed that ally
+## and where the misses went; HEALING lines: each healer's healing per round and per minute.
 
-const DEFAULT_RUNS := "1:Normal:Bront,Vex,Liora:Korrin,Thessa,Maren;2:Normal:Nyx,Thessa,Maren:Mammon,Vex,Liora;3:Normal:Plutus,Vex,Maren:Bront,Thessa,Liora;4:Normal:Korrin,Vex,Ostra:Plutus,Thessa,Maren;5:Normal:Bront,Ariadne,Liora:Korrin,Thessa,Ostra;6:Normal:Nyx,Vex,Maren:Mammon,Ariadne,Liora;7:Normal:Oren,Vex,Liora:Bront,Thessa,Ostra;8:Normal:Korrin,Ariadne,Maren:Oren,Vex,Liora"
+const DEFAULT_RUNS := "1:Normal:Bront,Vex,Liora:Korrin,Thessa,Maren;2:Normal:Nyx,Thessa,Maren:Mammon,Vex,Liora;3:Normal:Plutus,Vex,Maren:Bront,Thessa,Liora;4:Normal:Korrin,Vex,Ostra:Plutus,Thessa,Maren;5:Normal:Bront,Ariadne,Liora:Korrin,Thessa,Ostra;6:Normal:Nyx,Vex,Maren:Mammon,Ariadne,Liora;7:Normal:Oren,Vex,Liora:Bront,Thessa,Ostra;8:Normal:Korrin,Ariadne,Maren:Oren,Vex,Liora;9:Normal:Khepri,Vex,Liora:Oren,Thessa,Maren;10:Normal:Bront,Ariadne,Ostra:Khepri,Thessa,Liora;11:Normal:Khepri,Skadi,Liora:Oren,Vex,Ostra;12:Normal:Korrin,Thessa,Maren:Bront,Skadi,Liora;13:Normal:Khepri,Vex,Lyra:Oren,Ariadne,Ostra;14:Normal:Korrin,Skadi,Maren:Bront,Thessa,Lyra;15:Normal:Khepri,Tamamo,Lyra:Oren,Skadi,Ostra;16:Normal:Bront,Vex,Maren:Korrin,Tamamo,Liora"
 const STUCK_LIMIT := 3.0
 
 var world: World
@@ -32,12 +34,14 @@ var failures := 0
 var summaries := []
 var totals := {"Runs": 0, "Duration": 0.0, "CohesionSum": 0.0, "CohesionRuns": 0, "PreStormSum": 0.0, "PreStormRuns": 0,
 	"OrbA": 0, "OrbB": 0, "OrbNone": 0, "OrbNotUp": 0, "BeforeStorm": 0, "Closing": 0, "Closed": 0, "StormDeaths": 0, "Rogue": 0,
-	"StormTicks": 0, "StormMaxLost": 0.0, "Shots": 0, "BlindShots": 0, "WallStops": 0}
+	"StormTicks": 0, "StormMaxLost": 0.0, "Shots": 0, "BlindShots": 0, "WallStops": 0, "LaneDodges": 0}
 # per run (listeners)
 var _storm_damage := 0.0
 var _storm_deaths := 0
 var _last_hit_storm: Dictionary = {} # cid -> bool
 var stat_totals: Dictionary = {} # champion id -> summed scoreboard stats over every run
+const HealAudit := preload("res://tests/heal_audit.gd")
+var heal_audit # the healers' accuracy: heal casts that reached the ally they were meant for
 
 
 func _ready() -> void:
@@ -57,6 +61,9 @@ func _ready() -> void:
 	server.bots.los_checks_enabled = str(options.get("los", "1")) != "0"
 	print("bot_test: cohesion=%s events=%s los=%s" % [server.bots.cohesion_enabled, server.matches.arena_events_enabled, server.bots.los_checks_enabled])
 	server.combat.damaged_listeners.append(_on_damaged)
+	heal_audit = HealAudit.new(server)
+	add_child(heal_audit)
+	heal_audit.start()
 	server.combat.died_listeners.append(_on_died)
 	_run_all.call_deferred(str(options.get("runs", DEFAULT_RUNS)))
 
@@ -104,11 +111,23 @@ func _run_all(runs_text: String) -> void:
 	print("TOTALS LOS: projectile shots=%d  blind (fired without line of sight)=%d (%.1f%%)  wall stops=%d (%.1f%%)" % [
 		totals.Shots, totals.BlindShots, 100.0 * totals.BlindShots / maxi(totals.Shots, 1), totals.WallStops,
 		100.0 * totals.WallStops / maxi(totals.Shots, 1)])
+	print("TOTALS skillshot wind-ups side-stepped by bots: %d" % totals.LaneDodges)
 	print("TOTALS runs=%d  mean_duration=%.1fs  mean_cohesion=%.2f  mean_cohesion_prestorm=%.2f  orb: A=%d B=%d unclaimed=%d not_up=%d  ended: before_storm=%d closing=%d closed=%d  storm_deaths=%d  storm_ticks=%d storm_max_hp_lost=%.0f  rogue=%d" % [
 		totals.Runs, totals.Duration / runs, totals.CohesionSum / maxi(totals.CohesionRuns, 1),
 		totals.PreStormSum / maxi(totals.PreStormRuns, 1), totals.OrbA, totals.OrbB, totals.OrbNone, totals.OrbNotUp,
 		totals.BeforeStorm, totals.Closing, totals.Closed, totals.StormDeaths, totals.StormTicks, totals.StormMaxLost, totals.Rogue])
 	_print_stat_totals()
+	print("HEALER ACCURACY (all runs; MISS = ally-meant casts that did not heal that ally)")
+	for line in HealAudit.lines(heal_audit.total):
+		print("  " + line)
+	var lt: Dictionary = server.lyra.tally
+	if int(lt.Casts) > 0:
+		print("LYRA TEMPO casts=%d on_beat=%d (%.0f%%)  note_bounces=%d  waltz_swaps=%d  finales=%d" % [lt.Casts, lt.OnBeat,
+			100.0 * float(lt.OnBeat) / maxf(float(lt.Casts), 1.0), lt.Bounces, lt.Swaps, lt.Finales])
+	var tt: Dictionary = server.tamamo.tally
+	if int(tt.Clones) > 0 or int(tt.TailsSpent) > 0:
+		print("TAMAMO clones=%d clone_hits=%d fooled=%d/%d rolls  gates_passed=%d  tails_spent=%d  splits=%d  charms=%d  swaps=%d  lanterns=%d" % [
+			tt.Clones, tt.CloneHits, tt.Fooled, tt.FoolRolls, tt.GatesPassed, tt.TailsSpent, tt.Splits, tt.Charms, tt.Swaps, tt.Lanterns])
 	print("RESULT: %s (%d failures)" % ["OK" if failures == 0 else "FAILED", failures])
 	get_tree().quit(failures)
 
@@ -143,6 +162,7 @@ func _run(run_seed: int, difficulty: String, team_a: Array, team_b: Array) -> vo
 	_storm_deaths = 0
 	_last_hit_storm.clear()
 	var rejected_before: int = server.abilities.stats.Rejected
+	heal_audit.begin_run()
 	server.matches.start_all_ai(team_a, team_b, difficulty, 1)
 	var lineup := {"A": [], "B": []}
 	for p in server.matches.match_data.Participants:
@@ -198,7 +218,7 @@ func _run(run_seed: int, difficulty: String, team_a: Array, team_b: Array) -> vo
 	var worst_stuck := 0.0
 	var total_casts := 0
 	var rogue := 0
-	var los := {"Shots": 0, "BlindShots": 0, "WallStops": 0}
+	var los := {"Shots": 0, "BlindShots": 0, "WallStops": 0, "LaneDodges": 0}
 	for d in snapshot:
 		for key in los:
 			los[key] += int(d.get(key, 0))
@@ -218,16 +238,20 @@ func _run(run_seed: int, difficulty: String, team_a: Array, team_b: Array) -> vo
 			problems.append("%s stuck %.1fs" % [d.Champion, d.MaxStuck])
 	var rejected: int = server.abilities.stats.Rejected - rejected_before
 	print("  deaths: %s" % ", ".join(deaths))
-	print("  LOS: shots %d  blind %d  wall stops %d" % [los.Shots, los.BlindShots, los.WallStops])
+	print("  LOS: shots %d  blind %d  wall stops %d  skillshot wind-ups side-stepped %d" % [los.Shots, los.BlindShots, los.WallStops, los.LaneDodges])
 	for key in los:
 		totals[key] += los[key]
 	problems.append_array(_print_stats(data, duration))
+	for heal_line in HealAudit.lines(heal_audit.run):
+		print("  heal " + heal_line)
 	# the centre orb and the storm
 	var claims: Array = data.get("OrbClaims", [])
 	var orb_text := "not up"
 	if not claims.is_empty():
-		var claim: Dictionary = claims[0]
-		orb_text = "%s@%.0fs" % [claim.TeamId if claim.TeamId != "" else "nobody", claim.At]
+		var parts := []
+		for claim in claims:
+			parts.append("%s@%.0fs" % [claim.TeamId if claim.TeamId != "" else "nobody", claim.At])
+		orb_text = ",".join(parts)
 	elif data.get("OrbSpawned", false):
 		orb_text = "unclaimed"
 	var stage := "before_storm"
@@ -292,9 +316,10 @@ func _print_stats(data: Dictionary, duration: float) -> Array:
 				problems.append("%s absurd stats %s" % [p.ChampionId, JSON.stringify(s)])
 		var total: Dictionary = stats.get("Total", {})
 		if not stat_totals.has(p.ChampionId):
-			stat_totals[p.ChampionId] = {"Runs": 0, "Damage": 0.0, "Objective": 0.0, "Healing": 0.0, "Shielding": 0.0, "Protection": 0.0, "Disable": 0.0, "Disables": 0.0}
+			stat_totals[p.ChampionId] = {"Runs": 0, "Seconds": 0.0, "Damage": 0.0, "Objective": 0.0, "Healing": 0.0, "Shielding": 0.0, "Protection": 0.0, "Disable": 0.0, "Disables": 0.0}
 		var sum: Dictionary = stat_totals[p.ChampionId]
 		sum.Runs += 1
+		sum.Seconds += duration
 		for key in total:
 			if sum.has(key):
 				sum[key] += float(total[key])
@@ -312,6 +337,11 @@ func _print_stat_totals() -> void:
 		print("  %-8s %-6s runs %d  dmg %6d  prot %6d (heal %6d + shield %5d)  disables %6.1fs x%d" % [id,
 			str(Defs.champion(id).get("Lane", "")), int(s.Runs), int(s.Damage), int(s.Protection), int(s.Healing),
 			int(s.Shielding), float(s.Disable), int(s.Disables)])
+	for id in ids:
+		var s: Dictionary = stat_totals[id]
+		if str(Defs.champion(id).get("Lane", "")) == "Healer":
+			print("  HEALING %-8s per round %6.0f  per minute %5.0f  (shield per round %4.0f)" % [id, float(s.Healing) / maxi(int(s.Runs), 1),
+				60.0 * float(s.Healing) / maxf(float(s.Seconds), 1.0), float(s.Shielding) / maxi(int(s.Runs), 1)])
 	var checks := []
 	for id in ids:
 		var s: Dictionary = stat_totals[id]
@@ -322,7 +352,7 @@ func _print_stat_totals() -> void:
 	if stat_totals.has("Liora"):
 		checks.append(["Liora shields absorbed damage", float(stat_totals.Liora.Shielding) > 0.0])
 	# the kits with enemy crowd control (Nyx has none in this build: Umbral Hook pulls Nyx, not the target)
-	for id in ["Plutus", "Mammon", "Bront", "Maren", "Vex", "Korrin", "Ostra", "Ariadne", "Oren"]:
+	for id in ["Plutus", "Mammon", "Bront", "Maren", "Vex", "Korrin", "Ostra", "Ariadne", "Oren", "Khepri"]:
 		if stat_totals.has(id):
 			checks.append(["%s disables > 0" % id, float(stat_totals[id].Disable) > 0.0])
 	for check in checks:

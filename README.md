@@ -16,7 +16,20 @@ pantheon_gdrepo/
                               export them, .glb meshes and design notes, one folder per champion
 ```
 
-Script files are named `<Name>.<kind>.lua`, where `kind` is `server` (a Roblox Script), `client` (a LocalScript) or `module` (a ModuleScript). A script that has child scripts becomes a folder with an `init.<kind>.lua` (the Rojo convention).
+Script files use Rojo's naming: `<Name>.server.lua` (a Roblox Script), `<Name>.client.lua` (a LocalScript) or `<Name>.lua` (a ModuleScript). A script that has child scripts becomes a folder with an `init.lua` (or `init.server.lua` / `init.client.lua`).
+
+### Syncing scripts into Studio with Rojo
+
+`roblox/default.project.json` maps `src/` onto the place's script folders: ReplicatedFirst, ReplicatedStorage.Shared, ServerScriptService, ServerStorage and StarterPlayerScripts. Everything else in the place (Remotes, VfxMeshes, Workspace and the maps, Lighting) is left alone and stays edited in Studio.
+
+```
+cd roblox
+rokit install          # installs the Rojo version pinned in rokit.toml
+rojo plugin install    # installs the Rojo plugin into Roblox Studio
+rojo serve             # then open MythArena.rbxl in Studio and press Connect in the Rojo plugin
+```
+
+While connected, edits to `src/` show up in Studio live. Save the place in Studio to keep them in `MythArena.rbxl`.
 
 To regenerate `src/` and `maps/` after changing the place in Studio:
 

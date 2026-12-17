@@ -19,6 +19,9 @@ func _init(owner_server) -> void:
 func push(target, direction: Vector3, distance: float, duration: float, source = null) -> void:
 	if not server.combat.is_alive(target):
 		return
+	if server.state.has(target, "Unstoppable"): # Khepri's Rolling Sun
+		Net.event("Immune", {"Target": target.cid})
+		return
 	var origin: Vector3 = target.global_position
 	var destination := ArenaQuery.resolve_sweep(origin, direction, distance, Config.COMBAT.CharacterRadius)
 	var travel := Geo.flat(destination - origin)

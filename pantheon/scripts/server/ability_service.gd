@@ -189,6 +189,9 @@ func _fire(context: Dictionary) -> void:
 	var caster: Combatant = context.Caster
 	var origin := caster.global_position
 	var definition: Dictionary = context.Definition
+	# cosmetic: clients pose the caster's body for the release / press (client/fx/body_anim.gd)
+	Net.event("AbilityFired", {"Caster": caster.cid, "AbilityId": definition.Id, "ComboStep": context.get("ComboStep", 0),
+		"Direction": context.Direction, "TargetPoint": context.TargetPoint})
 	handlers.handler_for(definition.Targeting).call(context)
 	if definition.has("Recast") and context.Slot != "Forced":
 		_set_recast(context.Peer, caster, context.Slot, origin, definition.Recast.Window, context.get("PlantedRod"))
@@ -295,6 +298,9 @@ func handle_request(peer: int, c: Combatant, slot, aim_point, pick, origin, bot 
 	if definition.has("Storm") and server.rods.owned_by(c).is_empty():
 		_reject(peer, slot, "NoRods", c)
 		return _outcome(false, "NoRods")
+	if definition.has("Tails") and not server.tamamo.can_pay(c, definition): # Tamamo's Nine Tails
+		_reject(peer, slot, "NoTails", c)
+		return _outcome(false, "NoTails")
 	var toggle = definition.get("Toggle")
 	var lit_pick := 0
 	if toggle != null:
@@ -313,7 +319,9 @@ func handle_request(peer: int, c: Combatant, slot, aim_point, pick, origin, bot 
 	var dash = definition.get("Dash")
 	var collides: bool = dash != null and dash.get("Collide") != null and dash.Collide.get("Carry") == null and not dash.get("Teleport", false)
 	var cast_origin = null
-	if not bot and (definition.Targeting == "Cone" or collides) and _finite_vector(origin) \
+	# AimAtCursor (Liora's Tumble): the dash runs from where the client stands toward its cursor, so the roll
+	# goes exactly where the player pointed (not skewed by the server copy trailing behind)
+	if not bot and (definition.Targeting == "Cone" or collides or definition.get("AimAtCursor", false)) and _finite_vector(origin) \
 			and Geo.flat(origin - c.global_position).length() <= _origin_allowance(peer, c):
 		cast_origin = Vector3(origin.x, c.global_position.y, origin.z)
 	var aim := _aim_from(c, aim_point, definition, cast_origin)
@@ -323,6 +331,8 @@ func handle_request(peer: int, c: Combatant, slot, aim_point, pick, origin, bot 
 		server.cooldowns.start(c, slot, definition.Cooldown, peer)
 	if definition.has("Charges"):
 		server.cooldowns.use_charge(c, slot, definition.Charges, peer)
+	if definition.has("Tails"):
+		server.tamamo.spend(c, definition)
 	server.state.remove(c, "Invisible") # acting reveals an invisible combatant
 
 	var context := {
@@ -331,6 +341,8 @@ func handle_request(peer: int, c: Combatant, slot, aim_point, pick, origin, bot 
 		"Origin": cast_origin, "Rewind": server.lag.rewind_for(peer),
 		"Hold": _hold_for(peer, c, slot, definition),
 	}
+	if c.champion_id == "Lyra": # Tempo: judged at the request (LyraService.judge)
+		context.OnBeat = server.lyra.judge(c, peer, bot, definition)
 	var fired := {"Definition": definition, "Direction": aim[0], "AimPoint": aim_point, "TargetPoint": aim[1], "CastTime": float(definition.CastTime)}
 	if definition.CastTime <= 0.0:
 		_fire(context)
@@ -348,6 +360,9 @@ func handle_request(peer: int, c: Combatant, slot, aim_point, pick, origin, bot 
 		"Direction": aim[0], "TargetPoint": aim[1], "ComboStep": step, "Cone": definition.get("Cone", {}),
 	})
 	_mark_wind_up(c, definition, aim[0], aim[1])
+	if slot != "Primary" and definition.Targeting == "DirectionalProjectile" and definition.has("Projectile"):
+		# a skillshot winding up (clients show its cast indicator to everyone): bots may side-step out of its lane
+		server.bot_intel.mark_lane(c, float(definition.Projectile.Radius), float(definition.Projectile.Range), definition.CastTime + 0.05)
 	var pending := {
 		"Slot": slot, "Token": token, "EarliestRelease": Sched.clock() + definition.CastTime - Config.COMBAT.ReleaseEarlyTolerance,
 		"ReleasePoint": null, "Finished": false, "Dash": context.get("DisplacementGranted", false),
@@ -481,6 +496,9 @@ func on_cancel(peer: int, c: Combatant) -> void:
 	if pending.Dash:
 		server.validation.revoke_displacement(c)
 	server.cooldowns.reset(c, pending.Slot, peer)
+	var cancelled := Defs.ability(str(Defs.champion(c.champion_id).get("Abilities", {}).get(pending.Slot, "")))
+	if cancelled.has("Tails"):
+		server.tamamo.refund(c, cancelled) # Nine Tails: a cancelled wind-up gives its tails back
 	Net.event("CastCancelled", {"Target": c.cid, "Slot": pending.Slot})
 
 
@@ -499,6 +517,8 @@ func force_cast(c: Combatant, ability_id: String, aim_point: Vector3) -> void:
 		"AimPoint": aim_point, "TargetPoint": aim[1], "ComboStep": combo[1], "Pick": 0, "Origin": null, "Rewind": 0.0,
 		"Hold": _hold_for(0, c, "Forced", definition),
 	}
+	if c.champion_id == "Lyra":
+		context.OnBeat = server.lyra.judge(c, 0, true, definition)
 	if definition.CastTime <= 0.0:
 		_fire(context)
 		return

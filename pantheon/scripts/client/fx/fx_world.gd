@@ -56,9 +56,12 @@ func combatant(cid) -> Combatant:
 ## Enemies' previews are never drawn: an opponent reads a wind-up from the cast bar, the closing ring at
 ## their feet and their body animation, not from where they are aiming. What the ability creates once it
 ## goes off (zones, strike warnings, leap landings, flask rings) is the effect itself and shows to everyone.
+## A bodiless spectator (Spectate AI) sees every fighter's previews, so both sides' aim reads.
 func sees_cast_preview(caster) -> bool:
 	if client == null or caster == null or not is_instance_valid(caster):
 		return false
+	if client.has_method("is_spectator") and client.is_spectator():
+		return true
 	var me = client.local_body()
 	if me == null or not is_instance_valid(me):
 		return false
@@ -170,7 +173,7 @@ func camera() -> Camera3D:
 
 ## A camera shake of `strength` studs fading over `life` seconds (stronger near the local body).
 func shake(at: Vector3, strength: float, life: float) -> void:
-	var body = client.local_body() if client else null
+	var body = client.focus_body() if client else null
 	if body != null:
 		strength *= clampf(1.0 - Geo.flat(body.global_position - at).length() / 60.0, 0.25, 1.0)
 	if strength >= _shake.Strength * maxf(_shake.Until - Sched.clock(), 0.0) / maxf(_shake.Life, 0.01):

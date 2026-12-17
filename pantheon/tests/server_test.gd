@@ -1,7 +1,7 @@
 extends Node
 ## Headless server test: hosts offline practice, then fires abilities at the dummies through the real
 ## request pipeline and checks the outcomes. Run:
-##   Godot_console.exe --headless --path pantheon res://tests/server_test.tscn
+##   Godot_console.exe --headless --path pantheon res://tests/server_test.tscn [-- --only=balance]
 
 var world: World
 var server: Server
@@ -59,6 +59,26 @@ func _run() -> void:
 	check(world.combatant_list().size() == 10, "9 dummies + player (%d combatants)" % world.combatant_list().size())
 	var target := dummy("Target Dummy")
 	check(target != null, "target dummy present")
+	if OS.get_cmdline_user_args().has("--only=skadi"): # quick iteration: just tests/skadi_checks.gd
+		await SkadiChecks.new(self).run(null, target)
+		print("RESULT: %s (%d failures)" % ["OK" if failures == 0 else "FAILED", failures])
+		get_tree().quit(failures)
+		return
+	if OS.get_cmdline_user_args().has("--only=lyra"): # quick iteration: just tests/lyra_checks.gd
+		await LyraChecks.new(self).run(null, target)
+		print("RESULT: %s (%d failures)" % ["OK" if failures == 0 else "FAILED", failures])
+		get_tree().quit(failures)
+		return
+	if OS.get_cmdline_user_args().has("--only=tamamo"): # quick iteration: just tests/tamamo_checks.gd
+		await TamamoChecks.new(self).run(null, target)
+		print("RESULT: %s (%d failures)" % ["OK" if failures == 0 else "FAILED", failures])
+		get_tree().quit(failures)
+		return
+	if OS.get_cmdline_user_args().has("--only=balance"): # quick iteration: just tests/balance_checks.gd
+		await preload("res://tests/balance_checks.gd").new(self).run(null, target)
+		print("RESULT: %s (%d failures)" % ["OK" if failures == 0 else "FAILED", failures])
+		get_tree().quit(failures)
+		return
 
 	# --- projectile: Vex Starshard at the target dummy from close range
 	me().global_position = target.global_position + Vector3(8, 0, 0)
@@ -131,9 +151,17 @@ func _run() -> void:
 	check(shielded == ally.cid and shielded != me().cid and float(ally.get_attr("Shield", 0.0)) > 0.0,
 		"Sanctuary shielded the ally by the cursor (target %d, ally %d, me %d, ally shield %.0f)" % [shielded, ally.cid, me().cid, float(ally.get_attr("Shield", 0.0))])
 
+	await _heal_forgiveness(ally, target)
 	await _ostra(ally, target)
 	await AriadneChecks.new(self).run(ally, target)
 	await OrenChecks.new(self).run(ally, target)
+	await KhepriChecks.new(self).run(ally, target)
+	await SkadiChecks.new(self).run(ally, target)
+	await LyraChecks.new(self).run(ally, target)
+	await TamamoChecks.new(self).run(ally, target)
+	var sighted := me().global_position # Khepri's checks leave the player in the shooters' sight
+	await preload("res://tests/balance_checks.gd").new(self).run(ally, target)
+	me().global_position = sighted
 
 	# --- dummies fight back: shooters fire ArcaneBolt at the player
 	await wait(2.5)
@@ -142,6 +170,23 @@ func _run() -> void:
 	print("abilities: ", server.abilities.stats)
 	print("RESULT: %s (%d failures)" % ["OK" if failures == 0 else "FAILED", failures])
 	get_tree().quit(failures)
+
+
+## A healing shot (Tide Orb's AllyHitScale) passing 1.2 studs outside the usual contact distance still
+## reaches an ally, while the same pass by an enemy misses; Mending Flask catches an ally just outside its splash.
+func _heal_forgiveness(ally: Combatant, target: Combatant) -> void:
+	var gap: float = Config.COMBAT.HitboxRadius + 0.6 + 1.2
+	var reached := []
+	var on_hit := func(c, _position): reached.append(c)
+	for who in [ally, target]:
+		var origin: Vector3 = who.global_position + Vector3(-12, 0, gap)
+		server.projectiles.fire({"Owner": me(), "AbilityId": "TideOrb", "Origin": origin, "Direction": Vector3(1, 0, 0),
+			"Speed": 55.8, "Radius": 0.6, "Range": 24.0, "Pierce": false, "Affects": "All",
+			"AllyHitScale": float(Config.COMBAT.AllyHitScale), "OnHit": on_hit})
+	await wait(0.6)
+	check(reached.has(ally) and not reached.has(target), "a heal shot 1.2 studs wide reaches the ally but not the enemy (ally %s, enemy %s)" % [reached.has(ally), reached.has(target)])
+	var definition := Defs.ability("TideOrb")
+	check(float(definition.Projectile.Radius) == 0.6 and definition.get("AllyHeal") != null, "Tide Orb keeps its 0.6 hitbox for enemies")
 
 
 func _of(kind: String) -> Array:
@@ -208,7 +253,7 @@ func _ostra(ally: Combatant, target: Combatant) -> void:
 	ally.set_attr("Health", 100.0)
 	events.clear()
 	request("Secondary", ally.global_position)
-	await wait(0.35 + 1.2 + 0.25)
+	await wait(float(Defs.ability("MorningBloom").Bloom.FlightTime) + 1.2 + 0.25)
 	var bloomed := _of("BloomBloomed")
 	check(not bloomed.is_empty() and bloomed[0].Targets.has(ally.cid) and absf(ally.health() - 122.0) < 0.5 and _of("BloomBurst").is_empty(),
 		"Morning Bloom heals the ally for 22 (%.0f)" % ally.health())
@@ -221,7 +266,7 @@ func _ostra(ally: Combatant, target: Combatant) -> void:
 	await wait(0.5)
 	check(_of("BloomBurst").is_empty() and not target.status_active("Rooted") and absf(hp - target.health()) < 0.5,
 		"stepping on the bud does nothing before it blooms")
-	await wait(0.35 + 1.2 - 0.5 + 0.25)
+	await wait(float(Defs.ability("MorningBloom").Bloom.FlightTime) + 1.2 - 0.5 + 0.25)
 	var bursts := _of("BloomBurst")
 	check(not bursts.is_empty() and bursts[0].Targets.has(target.cid) and target.status_active("Rooted") and absf(hp - target.health() - 10.0) < 0.5,
 		"the bloom roots the enemy in it (-%.0f, rooted %s)" % [hp - target.health(), target.status_active("Rooted")])

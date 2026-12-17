@@ -57,7 +57,11 @@ func _recompute_move_speed(c: Combatant) -> void:
 	elif has(c, "Encumbered"):
 		speed *= state.EncumberMultiplier
 	if has(c, "Hasted"):
-		speed *= state.HasteMultiplier
+		var haste: float = state.HasteMultiplier
+		if state.get("HasteFade", false): # Korrin's berserk: back to normal speed by the end
+			haste = lerpf(haste, 1.0, clampf((_now() - state.HasteStart) / maxf(state.HasteEnd - state.HasteStart, 0.01), 0.0, 1.0))
+		speed *= haste
+	speed *= float(state.get("GroundMultiplier", 1.0)) # Skadi on her own ice (SkadiService)
 	if has(c, "Slowed"):
 		speed *= slow_multiplier(c)
 	if has(c, "Snared"):
@@ -116,6 +120,15 @@ func clear_all(c: Combatant) -> void:
 	_recompute_move_speed(c)
 
 
+## Terrain speed factor (Skadi on her own ice: SkadiService sets it every tick). Recomputes only on a change.
+func set_ground_multiplier(c: Combatant, multiplier: float) -> void:
+	var state := _state(c)
+	if absf(float(state.get("GroundMultiplier", 1.0)) - multiplier) < 1e-4:
+		return
+	state.GroundMultiplier = multiplier
+	_recompute_move_speed(c)
+
+
 func set_base_move_speed(c: Combatant, speed: float) -> void:
 	_state(c).BaseMoveSpeed = speed
 	_recompute_move_speed(c)
@@ -156,9 +169,22 @@ func begin_burrow(c: Combatant, duration: float, move_multiplier: float) -> void
 	apply(c, "Burrowed", duration)
 
 
-func begin_haste(c: Combatant, duration: float, multiplier: float) -> void:
-	_state(c).HasteMultiplier = multiplier
+## fade: the haste wears off linearly to normal speed over `duration`, recomputed every 0.1s.
+func begin_haste(c: Combatant, duration: float, multiplier: float, fade := false) -> void:
+	var state := _state(c)
+	state.HasteMultiplier = multiplier
+	state.HasteFade = fade
+	state.HasteStart = _now()
+	state.HasteEnd = _now() + duration
 	apply(c, "Hasted", duration)
+	if fade:
+		var ends: float = state.HasteEnd
+		var tick := func():
+			if not is_instance_valid(c) or not is_same(_states.get(c.cid), state) or state.HasteEnd != ends:
+				return false
+			_recompute_move_speed(c)
+			return _now() < ends
+		server.sched.every(0.1, tick, 0.1)
 
 
 ## Keeps the combatant at `multiplier` speed for `duration` after an ability (Encumber).
@@ -169,19 +195,30 @@ func begin_encumber(c: Combatant, duration: float, multiplier: float) -> void:
 
 ## A Slowed stronger (or weaker) than SLOW_MULTIPLIER for `duration` (Ariadne's threads and stitches): the
 ## strongest one running wins while the combatant is Slowed. The caller applies "Slowed" (CombatService).
-func begin_slow(c: Combatant, duration: float, multiplier: float) -> void:
+## fade: it starts at `multiplier` and recovers linearly to full speed over `duration` (Bront's leap snare);
+## speed is recomputed every 0.1s meanwhile.
+func begin_slow(c: Combatant, duration: float, multiplier: float, fade := false) -> void:
 	var state := _state(c)
 	var now := _now()
 	var slows: Array = state.get("Slows", []).filter(func(s): return s[1] > now)
-	slows.append([multiplier, now + duration])
+	slows.append([multiplier, now + duration, now, fade])
 	state.Slows = slows
 	_recompute_move_speed(c)
+	if fade:
+		var ends := now + duration
+		var tick := func():
+			if not is_instance_valid(c) or not is_same(_states.get(c.cid), state):
+				return false
+			_recompute_move_speed(c)
+			return _now() < ends
+		server.sched.every(0.1, tick, 0.1)
 	server.sched.delay(duration + 0.02, func():
 		if is_instance_valid(c) and _states.has(c.cid):
 			_recompute_move_speed(c))
 
 
-## The speed factor while Slowed: the strongest begin_slow still running, else SLOW_MULTIPLIER.
+## The speed factor while Slowed: the strongest begin_slow still running (a fading one at its current
+## strength), else SLOW_MULTIPLIER.
 func slow_multiplier(c: Combatant) -> float:
 	var state = _states.get(c.cid)
 	var now := _now()
@@ -190,7 +227,10 @@ func slow_multiplier(c: Combatant) -> float:
 	if state != null:
 		for s in state.get("Slows", []):
 			if s[1] > now:
-				custom = minf(custom, s[0])
+				var strength: float = s[0]
+				if s.size() > 3 and s[3]:
+					strength = lerpf(s[0], 1.0, clampf((now - s[2]) / maxf(s[1] - s[2], 0.01), 0.0, 1.0))
+				custom = minf(custom, strength)
 	return custom if custom < INF else m
 
 
@@ -237,7 +277,7 @@ func interrupt(c: Combatant) -> void:
 
 ## Whether the combatant may start the ability now: [ok, reason].
 func can_use(c: Combatant, slot: String, definition: Dictionary) -> Array:
-	for status in ["Preparing", "Stunned", "Petrified", "Gilded", "Casting", "Dashing", "Countering", "Phased", "Burrowed"]:
+	for status in ["Preparing", "Stunned", "Petrified", "Gilded", "Casting", "Dashing", "Countering", "Phased", "Burrowed", "Rolling", "Charmed"]:
 		if has(c, status):
 			return [false, status]
 	if slot != "Primary" and has(c, "Silenced"):

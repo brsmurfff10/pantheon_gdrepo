@@ -1,7 +1,7 @@
 {
 	"VexShard": {
 		"DisplayName": "Starshard",
-		"Description": "Fire a quick shard of starlight. Every third hit on the same enemy within 4s deals 10 bonus damage and roots them for 1s.",
+		"Description": "Fire a quick shard of starlight. Every third hit on the same enemy within 4s deals 10 bonus damage and roots them for 1s. Once that root ends, Starshard can't root them again for 6s (the bonus damage still lands).",
 		"IconText": "◆",
 		"Targeting": "DirectionalProjectile",
 		"Cooldown": 0.55,
@@ -20,12 +20,13 @@
 			"Statuses": [
 				{
 					"Status": "Rooted",
-					"Duration": 1
+					"Duration": 1,
+					"RootImmunity": 6
 				}
 			]
 		},
 		"Projectile": {
-			"Speed": 81,
+			"Speed": 56.7,
 			"Radius": 0.6,
 			"Range": 52,
 			"Pierce": false
@@ -51,7 +52,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 126,
+			"Speed": 88.2,
 			"Radius": 0.45,
 			"Range": 43,
 			"Pierce": true
@@ -67,7 +68,7 @@
 		"IconText": "◎",
 		"Targeting": "DirectionalProjectile",
 		"Cooldown": 10,
-		"CastTime": 0.3,
+		"CastTime": 0.35,
 		"CastMoveSpeedMultiplier": 0.5,
 		"Damage": 6,
 		"Color": [
@@ -76,7 +77,7 @@
 			220
 		],
 		"Projectile": {
-			"Speed": 49.5,
+			"Speed": 34.65,
 			"Radius": 0.95,
 			"Range": 42,
 			"Pierce": false
@@ -382,7 +383,7 @@
 	},
 	"Charge": {
 		"DisplayName": "Charge",
-		"Description": "Brace for a moment, then rush forward. The first enemy in your path takes damage and is driven along with you; slamming them into a wall stuns them for 0.25s.",
+		"Description": "Brace for a moment, then rush up to 26.5 studs forward. The first enemy in your path takes damage and is driven along with you; slamming them into a wall stuns them for 0.75s.",
 		"IconText": "►",
 		"Targeting": "DirectionalDash",
 		"Cooldown": 9,
@@ -394,10 +395,10 @@
 			80
 		],
 		"Dash": {
-			"Distance": 20.4,
+			"Distance": 26.52,
 			"Startup": 0.22,
 			"Telegraph": true,
-			"Duration": 0.34,
+			"Duration": 0.442,
 			"Recovery": 0.15,
 			"Invulnerable": false,
 			"Collide": {
@@ -405,7 +406,7 @@
 				"Carry": {
 					"Distance": 10.8,
 					"Duration": 0.18,
-					"WallStun": 0.25
+					"WallStun": 0.75
 				}
 			}
 		},
@@ -466,7 +467,7 @@
 		"Description": "Hurl your axe. The first enemy hit is snared: their speed drops to nothing and recovers over 1.5s.",
 		"IconText": "◥",
 		"Targeting": "DirectionalProjectile",
-		"Cooldown": 7,
+		"Cooldown": 4,
 		"CastTime": 0.5,
 		"CastMoveSpeedMultiplier": 0.4,
 		"Telegraph": true,
@@ -478,7 +479,7 @@
 			70
 		],
 		"Projectile": {
-			"Speed": 63,
+			"Speed": 44.1,
 			"Radius": 0.7,
 			"Range": 32,
 			"Pierce": false
@@ -516,9 +517,10 @@
 	},
 	"BrontLeap": {
 		"DisplayName": "Mountain Leap",
-		"Description": "Leap toward the cursor, up to 24 studs. Everyone sees where you will land. Enemies under you are pulled in and their casts are interrupted.",
+		"Description": "Hold to aim, release to leap high toward the cursor, up to 24 studs. Everyone sees the landing zone on the ground for the whole leap. Enemies under you are pulled in, their casts are interrupted, and they are snared: slowed by 90%, fading away over 2s.",
 		"IconText": "◐",
 		"Targeting": "TargetedDash",
+		"AimOnHold": true,
 		"Cooldown": 8,
 		"Interruptible": false,
 		"Color": [
@@ -529,13 +531,14 @@
 		"Dash": {
 			"Distance": 24,
 			"Startup": 0.05,
-			"Duration": 0.45,
+			"Duration": 0.9,
 			"Recovery": 0.15,
 			"Invulnerable": false,
 			"Leap": {
-				"Radius": 6.25,
+				"Radius": 7.8125,
 				"Pull": 3,
-				"PullDuration": 0.2
+				"PullDuration": 0.2,
+				"Snare": {"Multiplier": 0.1, "Duration": 2}
 			}
 		},
 		"Id": "BrontLeap",
@@ -644,13 +647,14 @@
 	},
 	"NyxDagger": {
 		"DisplayName": "Umbral Dagger",
-		"Description": "Throw a quick, light dagger.",
+		"Description": "Throw a quick, light dagger for 9 damage. On a hit it bounces to the nearest other enemy within 8 studs in sight (the arena orb included), up to 2 times, never striking the same one twice.",
 		"IconText": "▲",
 		"Targeting": "DirectionalProjectile",
 		"Cooldown": 10,
-		"CastTime": 0.2,
+		"CastTime": 0.3,
 		"CastMoveSpeedMultiplier": 0.7,
-		"Damage": 6,
+		"Damage": 9,
+		"Bounce": {"Count": 2, "Range": 8},
 		"DamageType": "Physical",
 		"Color": [
 			120,
@@ -658,9 +662,9 @@
 			200
 		],
 		"Projectile": {
-			"Speed": 90,
+			"Speed": 50.4,
 			"Radius": 0.5,
-			"Range": 40,
+			"Range": 28,
 			"Pierce": false
 		},
 		"Id": "NyxDagger",
@@ -695,7 +699,7 @@
 	},
 	"Fade": {
 		"DisplayName": "Fade",
-		"Description": "Counter for 2s. When hit, vanish: invisible to enemies for 3s (ends if you use an ability). Melee: reappear behind the attacker and strike. Projectile: also untargetable for 1s and Shadow Shift is refreshed.",
+		"Description": "Counter for 2s. When hit, vanish: invisible to enemies for 3s (ends if you use an ability). Melee: reappear behind the attacker and strike. Projectile: also untargetable for 1s and Shadow Shift is refreshed. Either way, your next attack or ability hit within 4s deals 10 bonus damage.",
 		"IconText": "◌",
 		"Targeting": "Counter",
 		"Cooldown": 8,
@@ -710,6 +714,7 @@
 			"Duration": 2,
 			"MoveSpeedMultiplier": 0.7,
 			"TriggerGrace": 0.2,
+			"Empower": {"Damage": 10, "Duration": 4},
 			"OnMelee": {
 				"Teleport": {
 					"Mode": "Behind",
@@ -746,7 +751,7 @@
 		],
 		"Cooldown": 0.3,
 		"CastTime": 0.12,
-		"Damage": 6,
+		"Damage": 10,
 		"Cone": {
 			"Range": 6,
 			"Angle": 35
@@ -759,7 +764,7 @@
 						"Range": 6,
 						"Angle": 35
 					},
-					"Damage": 6,
+					"Damage": 10,
 					"CastTime": 0.12,
 					"Cooldown": 0.3
 				},
@@ -768,7 +773,7 @@
 						"Range": 6,
 						"Angle": 35
 					},
-					"Damage": 6,
+					"Damage": 10,
 					"CastTime": 0.12,
 					"Cooldown": 0.3
 				},
@@ -777,7 +782,7 @@
 						"Range": 5.5,
 						"Angle": 140
 					},
-					"Damage": 12,
+					"Damage": 13,
 					"CastTime": 0.22,
 					"Cooldown": 0.8
 				}
@@ -789,11 +794,11 @@
 	},
 	"UmbralHook": {
 		"DisplayName": "Umbral Hook",
-		"Description": "Throw a hooked blade. If it hits an enemy, Nyx is pulled to them; if it hits a wall, Nyx is pulled to the wall.",
+		"Description": "Throw a hooked blade. If it hits an enemy, they are rooted for 1s and Nyx is pulled to them; if it hits a wall, Nyx is pulled to the wall.",
 		"IconText": "►",
 		"Targeting": "DirectionalProjectile",
 		"Cooldown": 8,
-		"CastTime": 0.25,
+		"CastTime": 0.35,
 		"CastMoveSpeedMultiplier": 0.5,
 		"Damage": 8,
 		"DamageType": "Physical",
@@ -803,13 +808,14 @@
 			200
 		],
 		"Projectile": {
-			"Speed": 85.5,
+			"Speed": 59.85,
 			"Radius": 0.6,
 			"Range": 34,
 			"Pierce": false
 		},
 		"Hook": {
-			"PullSpeed": 70
+			"PullSpeed": 70,
+			"Root": 1
 		},
 		"Id": "UmbralHook",
 		"Interruptible": true,
@@ -831,7 +837,7 @@
 			220
 		],
 		"Projectile": {
-			"Speed": 67.5,
+			"Speed": 47.25,
 			"Radius": 0.5,
 			"Range": 30,
 			"Pierce": false,
@@ -933,7 +939,7 @@
 			90
 		],
 		"Projectile": {
-			"Speed": 72,
+			"Speed": 50.4,
 			"Radius": 0.55,
 			"Range": 42,
 			"Pierce": false
@@ -951,7 +957,7 @@
 	},
 	"MendingFlask": {
 		"DisplayName": "Mending Flask",
-		"Description": "Throw a healing flask at the target area. It splashes on landing and heals the one ally nearest its centre (including you) for 25. Holds 3 flasks, refilling one every 2s. You stand still while throwing.",
+		"Description": "Throw a healing flask at the target area. It splashes on landing and heals the one ally nearest its centre (including you) for 15, catching an ally up to 5.5 studs out. Holds 3 flasks, refilling one every 2s. You stand still while throwing.",
 		"IconText": "◉",
 		"Targeting": "GroundArea",
 		"Cooldown": 0.25,
@@ -974,7 +980,8 @@
 		},
 		"Splash": {
 			"FlightTime": 0.1,
-			"Heal": 25
+			"Heal": 15,
+			"CatchRadius": 5.5
 		},
 		"Id": "MendingFlask",
 		"Damage": 0,
@@ -982,7 +989,7 @@
 	},
 	"PurifyingFlash": {
 		"DisplayName": "Purifying Flash",
-		"Description": "Instantly lob a flash that, 0.1s later, bursts in white light at the target area, removing every debuff (stun, root, snare, slow, silence, poison, petrify, marks) from allies inside, including you.",
+		"Description": "Instantly lob a flash that, 0.1s later, bursts in white light at the target area, removing every debuff (stun, root, snare, slow, silence, poison, petrify, and marks such as Vex's Starshard charges) from allies inside, including you.",
 		"IconText": "◇",
 		"Targeting": "GroundArea",
 		"Cooldown": 12,
@@ -1022,7 +1029,7 @@
 			185
 		],
 		"Projectile": {
-			"Speed": 58.5,
+			"Speed": 40.95,
 			"Radius": 0.8,
 			"Range": 30,
 			"Pierce": false
@@ -1041,9 +1048,10 @@
 	},
 	"Tumble": {
 		"DisplayName": "Tumble",
-		"Description": "Roll toward the cursor, invulnerable while rolling. Afterwards you move 20% faster for 2s.",
+		"Description": "Roll toward the cursor (whichever way you are moving), invulnerable while rolling. Afterwards you move 20% faster for 2s.",
 		"IconText": "◑",
 		"Targeting": "DirectionalDash",
+		"AimAtCursor": true,
 		"Cooldown": 15,
 		"Interruptible": false,
 		"Color": [
@@ -1071,7 +1079,7 @@
 	},
 	"Sanctuary": {
 		"DisplayName": "Sanctuary",
-		"Description": "Wrap the ally nearest your cursor (or yourself) within 30 studs in a 50 shield for 4s.",
+		"Description": "Wrap the ally nearest your cursor (or yourself), however far away, in a 50 shield for 4s.",
 		"IconText": "◎",
 		"Targeting": "SelfBuff",
 		"Cooldown": 14,
@@ -1083,8 +1091,7 @@
 		],
 		"AllyShield": {
 			"Amount": 50,
-			"Duration": 4,
-			"Range": 30
+			"Duration": 4
 		},
 		"Id": "Sanctuary",
 		"CastTime": 0,
@@ -1158,7 +1165,7 @@
 	},
 	"SearingHaymaker": {
 		"DisplayName": "Searing Haymaker",
-		"Description": "Rise into the air for 0.5s, invulnerable, while you swing the impact circle in front of you with your aim, then come down and slam a burning fist into it: 14 damage and a 0.5s stun to enemies within 4 studs of its centre, 5 studs in front of you. Scorched enemies take 10 bonus damage, using up the Scorch.",
+		"Description": "Rise into the air for 0.5s, invulnerable, while you swing the impact circle in front of you with your aim, then come down and slam a burning fist into it: 20 damage and a 0.5s stun to enemies within 4.8 studs of its centre, 5 studs in front of you. Scorched enemies take 10 bonus damage, using up the Scorch.",
 		"IconText": "◥",
 		"Targeting": "GroundArea",
 		"Cooldown": 6,
@@ -1171,7 +1178,7 @@
 		},
 		"Range": 5,
 		"FixedRange": true,
-		"Damage": 14,
+		"Damage": 20,
 		"DamageType": "Physical",
 		"Color": [
 			255,
@@ -1179,8 +1186,8 @@
 			40
 		],
 		"Area": {
-			"Radius": 4,
-			"StrikeRadius": 4,
+			"Radius": 4.8,
+			"StrikeRadius": 4.8,
 			"Warning": 0
 		},
 		"OnHit": {
@@ -1199,7 +1206,7 @@
 	},
 	"KindlingGuard": {
 		"DisplayName": "Kindling Guard",
-		"Description": "Counter for 2s, blocking melee and projectile hits. When hit, the attacker takes 6 damage, is Scorched for 3s and stunned for 0.4s; if they are within 16 studs you also lunge to them.",
+		"Description": "Counter for 2s, blocking melee and projectile hits. When hit, the attacker takes 6 damage, is Scorched for 3s and stunned for 0.4s; if they are within 16 studs you also lunge to them. You then go Berserk for 3s: 50% faster, fading back to normal speed, and taking 15% less damage.",
 		"IconText": "◎",
 		"Targeting": "Counter",
 		"Cooldown": 10,
@@ -1214,6 +1221,7 @@
 			"Duration": 2,
 			"MoveSpeedMultiplier": 0.3,
 			"TriggerGrace": 0.2,
+			"Berserk": {"Haste": 1.5, "Duration": 3, "DamageReduction": 0.15},
 			"OnMelee": {
 				"Teleport": {
 					"Mode": "Front",
@@ -1263,7 +1271,7 @@
 		"IconText": "►",
 		"Targeting": "DirectionalProjectile",
 		"Cooldown": 9,
-		"CastTime": 0.25,
+		"CastTime": 0.35,
 		"CastMoveSpeedMultiplier": 0.4,
 		"Telegraph": true,
 		"Damage": 8,
@@ -1274,7 +1282,7 @@
 			50
 		],
 		"Projectile": {
-			"Speed": 67.5,
+			"Speed": 47.25,
 			"Radius": 0.6,
 			"Range": 24,
 			"Pierce": false
@@ -1329,7 +1337,7 @@
 	},
 	"BlazeRush": {
 		"DisplayName": "Blaze Rush",
-		"Description": "Brace for 0.5s, aiming freely, then charge up to 49.5 studs toward the cursor in a streak of fire, stopping at the first enemy in your path, knocking them back 3 studs and stunning them for 0.4s. Your next Ember Jab within 1.5s of the charge skips straight to the uppercut.",
+		"Description": "Brace for 0.5s, aiming freely, then charge up to 49.5 studs toward the cursor in a streak of fire, stopping at the first enemy in your path: 10 damage if they were right in front of you, rising to 30 at the charge's full length, knocking them back 3 studs and stunning them for 0.4s. Your next Ember Jab within 1.5s of the charge skips straight to the uppercut.",
 		"IconText": "◤",
 		"Targeting": "DirectionalDash",
 		"Cooldown": 7,
@@ -1349,7 +1357,8 @@
 			"Recovery": 0.06,
 			"Invulnerable": false,
 			"Collide": {
-				"Damage": 0,
+				"Damage": 10,
+				"DamageRamp": {"Min": 10, "Max": 30},
 				"Stun": 0.4,
 				"KnockbackDistance": 3,
 				"KnockbackDuration": 0.15
@@ -1378,7 +1387,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 64.35,
+			"Speed": 45.045,
 			"Radius": 0.45,
 			"Range": 38,
 			"Pierce": false
@@ -1419,7 +1428,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 81,
+			"Speed": 56.7,
 			"Radius": 0.7,
 			"Range": 30,
 			"Pierce": false
@@ -1429,7 +1438,7 @@
 			"Spread": 56,
 			"Range": 9,
 			"Damage": 6,
-			"Speed": 72,
+			"Speed": 50.4,
 			"Radius": 0.5
 		},
 		"DetonatesRods": {
@@ -1490,7 +1499,7 @@
 			"Radius": 1.5
 		},
 		"Rod": {
-			"FlightTime": 0.4
+			"FlightTime": 0.571
 		},
 		"Id": "PylonToss",
 		"Damage": 0,
@@ -1554,7 +1563,7 @@
 	},
 	"TideOrb": {
 		"DisplayName": "Tide Orb",
-		"Description": "Fire a bubble of water, one every 0.5s. It heals the first ally it reaches for 10, or deals 6 damage to the first enemy. Either way, you heal 2. Hold to keep firing. You move 20% slower while firing, and for a moment after each shot.",
+		"Description": "Fire a bubble of water, one every 0.5s. It heals the first ally it reaches for 10 (it is wide to allies: it heals anyone it passes close by), or deals 6 damage to the first enemy. Either way, you heal 2. Hold to keep firing. You move 20% slower while firing, and for a moment after each shot.",
 		"IconText": "●",
 		"Targeting": "DirectionalProjectile",
 		"Cooldown": 0.5,
@@ -1574,7 +1583,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 55.8,
+			"Speed": 39.06,
 			"Radius": 0.6,
 			"Range": 34,
 			"Pierce": false
@@ -1782,7 +1791,7 @@
 			"Options": 3
 		},
 		"Gamble": {
-			"FlightTime": 0.411,
+			"FlightTime": 0.587,
 			"Explosion": {
 				"Damage": 16,
 				"Ignite": {
@@ -1885,7 +1894,7 @@
 		},
 		"AimOnHold": true,
 		"OilPool": {
-			"FlightTime": 0.578,
+			"FlightTime": 0.826,
 			"Duration": 5,
 			"OilDuration": 3,
 			"TickInterval": 0.2
@@ -1938,7 +1947,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 76.5,
+			"Speed": 53.55,
 			"Radius": 0.6,
 			"Range": 50,
 			"Pierce": false
@@ -2028,7 +2037,7 @@
 			255
 		],
 		"Projectile": {
-			"Speed": 35.1,
+			"Speed": 24.57,
 			"Radius": 0.45,
 			"Range": 24,
 			"Pierce": false
@@ -2225,7 +2234,7 @@
 			"Radius": 5
 		},
 		"Bloom": {
-			"FlightTime": 0.35,
+			"FlightTime": 0.5,
 			"Delay": 1.2,
 			"Heal": 22,
 			"RootDuration": 1.5
@@ -2384,7 +2393,7 @@
 			]
 		},
 		"Projectile": {
-			"Speed": 84,
+			"Speed": 58.8,
 			"Radius": 0.55,
 			"Range": 48,
 			"Pierce": false
@@ -2413,7 +2422,7 @@
 			"Radius": 1.5
 		},
 		"Spindle": {
-			"FlightTime": 0.3,
+			"FlightTime": 0.429,
 			"Duration": 12,
 			"Max": 3,
 			"Link": 18,
@@ -2456,7 +2465,7 @@
 		"IconText": "►",
 		"Targeting": "DirectionalProjectile",
 		"Cooldown": 14,
-		"CastTime": 0.15,
+		"CastTime": 0.35,
 		"CastMoveSpeedMultiplier": 0.5,
 		"Damage": 0,
 		"Color": [
@@ -2465,7 +2474,7 @@
 			70
 		],
 		"Projectile": {
-			"Speed": 76,
+			"Speed": 53.2,
 			"Radius": 0.7,
 			"Range": 22,
 			"Pierce": false
@@ -2753,5 +2762,753 @@
 		"Damage": 0,
 		"DamageType": "Magic",
 		"Affects": "Enemies"
+	},
+	"ScarabMaul": {
+		"DisplayName": "Scarab Maul",
+		"Description": "Melee combo: a heavy sweep of the maul for 12, then an overhead slam for 16 that cracks the ground and knocks the enemy back 2 studs. Slow swings: you move slower while attacking. Resets if you pause.",
+		"IconText": "▼",
+		"Targeting": "Cone",
+		"CastMoveSpeedMultiplier": 0.5,
+		"Cooldown": 0.7,
+		"CastTime": 0.3,
+		"Damage": 12,
+		"Cone": {
+			"Range": 7.5,
+			"Angle": 90
+		},
+		"Interruptible": true,
+		"Combo": {
+			"Window": 1.3,
+			"Steps": [
+				{
+					"Cone": {
+						"Range": 7.5,
+						"Angle": 90
+					},
+					"Damage": 12,
+					"CastTime": 0.3,
+					"Cooldown": 0.7
+				},
+				{
+					"Cone": {
+						"Range": 8,
+						"Angle": 70
+					},
+					"Damage": 16,
+					"CastTime": 0.42,
+					"Cooldown": 1.1,
+					"OnHit": {
+						"Knockback": {
+							"Distance": 2,
+							"Duration": 0.15
+						}
+					}
+				}
+			]
+		},
+		"Id": "ScarabMaul",
+		"Affects": "Enemies",
+		"Color": [
+			232,
+			192,
+			120
+		],
+		"DamageType": "Physical"
+	},
+	"Sandwall": {
+		"DisplayName": "Sandwall",
+		"Description": "Slam the maul down and raise a curved wall of sandstone 8 studs wide at the cursor, up to 18 studs away, square to your aim, for 3s. Nothing walks, dashes or shoots through it, from either side. Enemies standing where it rises are knocked up for 0.5s.",
+		"IconText": "▤",
+		"Targeting": "Barrier",
+		"Cooldown": 12,
+		"CastTime": 0.1,
+		"CastMoveSpeedMultiplier": 0.3,
+		"Range": 18,
+		"DamageType": "Magic",
+		"Barrier": {
+			"Sandwall": {
+				"Length": 8,
+				"Radius": 6,
+				"Segments": 6,
+				"Height": 4.5,
+				"Thickness": 1.2,
+				"Knockup": 0.5
+			},
+			"Duration": 3
+		},
+		"Id": "Sandwall",
+		"Interruptible": false,
+		"Affects": "Enemies",
+		"Color": [
+			232,
+			192,
+			120
+		],
+		"Damage": 0
+	},
+	"DuneShell": {
+		"DisplayName": "Dune Shell",
+		"Description": "Clamp a bronze scarab carapace shut around you for 3s: you take 40% less damage, and allies within 8 studs are coated in sand armour and take 20% less.",
+		"IconText": "◒",
+		"Targeting": "SelfBuff",
+		"Cooldown": 14,
+		"DamageType": "Magic",
+		"Affects": "Allies",
+		"DuneShell": {
+			"Duration": 3,
+			"Reduction": 0.4,
+			"AllyReduction": 0.2,
+			"Radius": 8
+		},
+		"Id": "DuneShell",
+		"Interruptible": false,
+		"Color": [
+			232,
+			192,
+			120
+		],
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0
+	},
+	"Sinkhole": {
+		"DisplayName": "Sinkhole",
+		"Description": "Crack the ground at the cursor, up to 20 studs away. After 0.6s it caves into a sinkhole 5 studs round for 2s: enemies in it are dragged toward the centre, slowed by 50% and take 10 damage a second.",
+		"IconText": "◉",
+		"Targeting": "GroundArea",
+		"Cooldown": 13,
+		"CastTime": 0.15,
+		"CastMoveSpeedMultiplier": 0.4,
+		"Range": 20,
+		"DamageType": "Magic",
+		"Area": {
+			"Radius": 5
+		},
+		"Sinkhole": {
+			"Delay": 0.6,
+			"Duration": 2,
+			"Radius": 5,
+			"DamagePerSecond": 10,
+			"Slow": 0.5,
+			"Pull": 4
+		},
+		"Id": "Sinkhole",
+		"Interruptible": false,
+		"Affects": "Enemies",
+		"Color": [
+			232,
+			192,
+			120
+		],
+		"Damage": 0
+	},
+	"RollingSun": {
+		"DisplayName": "Rolling Sun",
+		"Description": "Curl into a blazing bronze sun-scarab and roll for 2.5s (about 20 studs), steering toward the cursor. You are unstoppable while rolling. Enemies you run over take 20, are knocked aside and are stunned for 0.75s (once each per roll).",
+		"IconText": "☀",
+		"Targeting": "SelfBuff",
+		"Cooldown": 40,
+		"RollingSun": {
+			"Duration": 2.5,
+			"Speed": 8,
+			"TurnRate": 2.6,
+			"Radius": 2.2,
+			"Damage": 20,
+			"Stun": 0.75,
+			"Knock": 4,
+			"KnockDuration": 0.25
+		},
+		"Id": "RollingSun",
+		"Interruptible": false,
+		"Affects": "Enemies",
+		"Color": [
+			232,
+			192,
+			120
+		],
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Physical"
+	},
+	"SandSurge": {
+		"DisplayName": "Sand Surge",
+		"Description": "Ride a surging wave of sand 8 studs forward. The first enemy it meets is pinned on the crest and carried 5 studs along with you.",
+		"IconText": "▶",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 11,
+		"Dash": {
+			"Distance": 8,
+			"Startup": 0.03,
+			"Duration": 0.27,
+			"Recovery": 0.1,
+			"Invulnerable": false,
+			"Collide": {
+				"Damage": 0,
+				"Carry": {
+					"Distance": 5,
+					"Duration": 0.2
+				}
+			}
+		},
+		"Id": "SandSurge",
+		"Interruptible": false,
+		"Affects": "Enemies",
+		"Color": [
+			232,
+			192,
+			120
+		],
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Physical"
+	},
+	"FrostJavelin": {
+		"DisplayName": "Frost Javelin",
+		"Description": "Hurl a glacier-crystal javelin for 8. Hold to charge it for up to 1s: frost creeps over the shaft and it hits harder (up to 16), flies 50% further and, fully charged, pierces everyone in its path. You move slower while charging. Every hit adds a Chill stack.",
+		"IconText": "➶",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 0.6,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 8,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": false,
+		"Color": [
+			120,
+			210,
+			250
+		],
+		"Chill": 1,
+		"Projectile": {
+			"Speed": 56,
+			"Radius": 0.6,
+			"Range": 44,
+			"Pierce": false
+		},
+		"Javelin": {
+			"ChargeTime": 1.0,
+			"ChargedDamage": 16,
+			"ChargedRange": 66,
+			"ChargedSpeed": 64,
+			"ChargeMoveMultiplier": 0.6,
+			"MaxHold": 5
+		},
+		"Id": "FrostJavelin"
+	},
+	"GlacialShard": {
+		"DisplayName": "Glacial Shard",
+		"Description": "Lob a shard of glacier ice up to 22 studs. It shatters where it lands: enemies within 4 studs take 10 and gain a Chill stack, and the ground freezes into an ice patch for 4s. Enemies on your ice slide; you skate faster on it.",
+		"IconText": "◈",
+		"Targeting": "GroundArea",
+		"Cooldown": 6,
+		"CastTime": 0.12,
+		"CastMoveSpeedMultiplier": 0.6,
+		"Range": 22,
+		"Damage": 10,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": true,
+		"Color": [
+			120,
+			210,
+			250
+		],
+		"Chill": 1,
+		"Area": {
+			"Radius": 4,
+			"Warning": 0.55
+		},
+		"GlacialShard": {
+			"FlightTime": 0.55,
+			"PatchRadius": 4,
+			"PatchDuration": 4
+		},
+		"Id": "GlacialShard"
+	},
+	"FrostSentinel": {
+		"DisplayName": "Frost Sentinel",
+		"Description": "Call a crystalline ice owl to the cursor, up to 15 studs away, for 6s. Every 0.75s it pecks the nearest enemy it can see within 14 studs for 5 and a Chill stack. The owl has 30 health and can be shattered.",
+		"IconText": "♆",
+		"Targeting": "GroundArea",
+		"Cooldown": 14,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Range": 15,
+		"Damage": 5,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": false,
+		"Color": [
+			120,
+			210,
+			250
+		],
+		"Chill": 1,
+		"Sentinel": {
+			"Duration": 6,
+			"Health": 30,
+			"Reach": 14,
+			"Interval": 0.75,
+			"FlightTime": 0.4
+		},
+		"Id": "FrostSentinel"
+	},
+	"AvalancheStep": {
+		"DisplayName": "Avalanche Step",
+		"Description": "Skate 8 studs directly away from the cursor, leaving a trail of ice for 3s. Your next Frost Javelin within 2s is instantly fully charged.",
+		"IconText": "◀",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 10,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": false,
+		"Color": [
+			120,
+			210,
+			250
+		],
+		"Dash": {
+			"Distance": 8,
+			"Startup": 0.03,
+			"Duration": 0.25,
+			"Recovery": 0.08,
+			"Invulnerable": false,
+			"Away": true
+		},
+		"Avalanche": {
+			"TrailDuration": 3,
+			"TrailRadius": 2,
+			"PrimeWindow": 2
+		},
+		"Id": "AvalancheStep"
+	},
+	"Fimbulwinter": {
+		"DisplayName": "Fimbulwinter",
+		"Description": "Raise your javelin and call the endless winter: after a 1s channel (rooted; a stun breaks it) a blizzard 14 studs across rages at the cursor, up to 22 studs away, for 4s. Enemies inside take 8 and gain a Chill stack every second. The blizzard's ground is ice.",
+		"IconText": "❄",
+		"Targeting": "GroundArea",
+		"Cooldown": 50,
+		"CastTime": 1.0,
+		"CastMoveSpeedMultiplier": 0,
+		"Range": 22,
+		"Damage": 8,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": true,
+		"Color": [
+			120,
+			210,
+			250
+		],
+		"Area": {
+			"Radius": 7,
+			"Warning": 0
+		},
+		"Blizzard": {
+			"Duration": 4,
+			"Radius": 7,
+			"Tick": 1,
+			"DamagePerTick": 8,
+			"ChillPerTick": 1
+		},
+		"Id": "Fimbulwinter"
+	},
+	"Glide": {
+		"DisplayName": "Glide",
+		"Description": "Skate 10 studs toward the cursor. Starting on ice you glide 16 studs and the cooldown refreshes once: one free glide within 3s.",
+		"IconText": "▶",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 9,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": false,
+		"Color": [
+			120,
+			210,
+			250
+		],
+		"Dash": {
+			"Distance": 10,
+			"Startup": 0.03,
+			"Duration": 0.22,
+			"Recovery": 0.06,
+			"Invulnerable": false
+		},
+		"Glide": {
+			"IceDistance": 16,
+			"IceDuration": 0.3,
+			"RefreshWindow": 3
+		},
+		"Id": "Glide"
+	},
+	"NoteShot": {
+		"DisplayName": "Note Shot",
+		"Description": "Loose a neon music note: 7 damage to the first enemy it strikes. The note then rings on to the ally nearest the hit within 12 studs (never you) and heals them for 6. A note that strikes no one simply fades.",
+		"IconText": "♪",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 0.55,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 7,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": false,
+		"Color": [
+			255,
+			60,
+			190
+		],
+		"Projectile": {
+			"Speed": 46,
+			"Radius": 0.6,
+			"Range": 34,
+			"Pierce": false
+		},
+		"NoteBounce": {
+			"Range": 12,
+			"Heal": 6,
+			"Speed": 40
+		},
+		"Id": "NoteShot"
+	},
+	"Chorus": {
+		"DisplayName": "Chorus",
+		"Description": "Sing for 3s while you keep moving. You and every ally within 9 studs of you heal 5 a second.",
+		"IconText": "♫",
+		"Targeting": "SelfBuff",
+		"Cooldown": 10,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Allies",
+		"Interruptible": false,
+		"Color": [
+			255,
+			60,
+			190
+		],
+		"Chorus": {
+			"Duration": 3,
+			"Radius": 9,
+			"HealPerSecond": 5,
+			"Tick": 0.5
+		},
+		"Id": "Chorus"
+	},
+	"Crescendo": {
+		"DisplayName": "Crescendo",
+		"Description": "Lift the ally nearest the cursor within 25 studs (or yourself): for 3s they move 25% faster and deal 15% more damage.",
+		"IconText": "↗",
+		"Targeting": "SelfBuff",
+		"Cooldown": 12,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Range": 25,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Allies",
+		"Interruptible": false,
+		"Color": [
+			80,
+			235,
+			255
+		],
+		"Crescendo": {
+			"Range": 25,
+			"Duration": 3,
+			"Speed": 1.25,
+			"Damage": 1.15
+		},
+		"Id": "Crescendo"
+	},
+	"Discord": {
+		"DisplayName": "Discord",
+		"Description": "After a 0.2s cast, strike a jarring chord across a 10-stud cone in front of you. Enemies take 8 and are slowed by 30% for 1.5s.",
+		"IconText": "◥",
+		"Targeting": "Cone",
+		"Cooldown": 9,
+		"CastTime": 0.2,
+		"CastMoveSpeedMultiplier": 0.5,
+		"Damage": 8,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": true,
+		"Color": [
+			255,
+			60,
+			190
+		],
+		"Cone": {
+			"Range": 10,
+			"Angle": 70
+		},
+		"Discord": {
+			"Slow": 0.7,
+			"Duration": 1.5
+		},
+		"Id": "Discord"
+	},
+	"GrandFinale": {
+		"DisplayName": "Grand Finale",
+		"Description": "Raise your lyre for a 1.5s channel (rooted; a stun breaks it), then let the finale ring out 15 studs around you. Allies heal 40 and gain a 30 shield for 4s; enemies are blown back 4 studs.",
+		"IconText": "★",
+		"Targeting": "SelfBuff",
+		"Cooldown": 50,
+		"CastTime": 1.5,
+		"CastMoveSpeedMultiplier": 0,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Allies",
+		"Interruptible": true,
+		"Color": [
+			255,
+			60,
+			190
+		],
+		"Finale": {
+			"Radius": 15,
+			"Heal": 40,
+			"Shield": 30,
+			"ShieldDuration": 4,
+			"Knockback": {
+				"Distance": 4,
+				"Duration": 0.3
+			}
+		},
+		"Id": "GrandFinale"
+	},
+	"Waltz": {
+		"DisplayName": "Waltz",
+		"Description": "Twirl into a waltz. If an ally is within 15 studs of the cursor and 20 of you, you swap places with them, even out of roots and traps. Otherwise you dance 7 studs toward the cursor.",
+		"IconText": "⇄",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 11,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": false,
+		"Color": [
+			80,
+			235,
+			255
+		],
+		"Dash": {
+			"Distance": 7,
+			"Startup": 0.05,
+			"Duration": 0.2,
+			"Recovery": 0.05,
+			"Invulnerable": false
+		},
+		"Waltz": {
+			"CursorReach": 15,
+			"Range": 20,
+			"SwapStartup": 0.18
+		},
+		"Id": "Waltz"
+	},
+	"FoxfireWisp": {
+		"DisplayName": "Foxfire Wisp",
+		"Description": "Flick a blue foxfire wisp for 8 that curls toward your cursor, launching a little to alternating sides. Every third wisp splits on the first enemy it hits into three small flames (3 each). While you have 6 or more tails, wisps pierce.",
+		"IconText": "❀",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 0.5,
+		"CastTime": 0.12,
+		"CastMoveSpeedMultiplier": 0.7,
+		"Damage": 8,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": false,
+		"Color": [
+			90,
+			170,
+			255
+		],
+		"Projectile": {
+			"Speed": 50,
+			"Radius": 0.6,
+			"Range": 40,
+			"Pierce": false
+		},
+		"Wisp": {
+			"LaunchAngle": 12,
+			"TurnRate": 70,
+			"Stop": 2,
+			"SplitEvery": 3,
+			"CounterReset": 3,
+			"Split": {
+				"Count": 3,
+				"Spread": 80,
+				"Damage": 3,
+				"Speed": 44,
+				"Radius": 0.45,
+				"Range": 9
+			}
+		},
+		"Id": "FoxfireWisp"
+	},
+	"KitsuneBi": {
+		"DisplayName": "Kitsune-bi",
+		"Description": "Hang three foxfire lanterns in a triangle at the target point (2 tails). After 0.6s each lantern looses a bolt at the nearest enemy within 16 studs that it can see, 12 damage each; a lantern with no one in reach fizzles.",
+		"IconText": "∴",
+		"Targeting": "GroundArea",
+		"Cooldown": 10,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Range": 16,
+		"Damage": 12,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": false,
+		"Color": [
+			90,
+			170,
+			255
+		],
+		"Tails": 2,
+		"Lanterns": {
+			"Radius": 3,
+			"Delay": 0.6,
+			"Reach": 16,
+			"Speed": 55,
+			"BoltRadius": 0.6
+		},
+		"Id": "KitsuneBi"
+	},
+	"MirrorFox": {
+		"DisplayName": "Mirror Fox",
+		"Description": "Split off a perfect copy of yourself (2 tails). It runs up to 14 studs toward your cursor, then moves as you move and casts a half-strength wisp every time you do. It vanishes after 2 enemy hits or 4s. Enemies see a second Tamamo.",
+		"IconText": "⚇",
+		"Targeting": "SelfBuff",
+		"Cooldown": 14,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": false,
+		"Color": [
+			245,
+			238,
+			225
+		],
+		"Tails": 2,
+		"MirrorFox": {
+			"Duration": 4,
+			"Hits": 2,
+			"Run": 14,
+			"DamageScale": 0.5,
+			"Side": 1.5
+		},
+		"Id": "MirrorFox"
+	},
+	"FoxMaskCharm": {
+		"DisplayName": "Fox Mask Charm",
+		"Description": "Spin a paper fox mask forward (1 tail). The first enemy hit takes 6 and is Charmed for 1s: it can't use abilities and walks helplessly toward you. Its next hit within 3s after that deals 30% less.",
+		"IconText": "❂",
+		"Targeting": "DirectionalProjectile",
+		"Cooldown": 10,
+		"CastTime": 0.35,
+		"CastMoveSpeedMultiplier": 0.5,
+		"Damage": 6,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": true,
+		"Color": [
+			215,
+			40,
+			30
+		],
+		"Tails": 1,
+		"Projectile": {
+			"Speed": 42,
+			"Radius": 0.8,
+			"Range": 30,
+			"Pierce": false
+		},
+		"Charm": {
+			"Duration": 1.0,
+			"Walk": 0.35,
+			"Weaken": 0.3,
+			"Window": 3,
+			"Gap": 3
+		},
+		"Id": "FoxMaskCharm"
+	},
+	"ShrineGates": {
+		"DisplayName": "Hundred Shrine Gates",
+		"Description": "Raise a 30-stud corridor of seven vermilion torii gates ahead of you for 5s (5 tails). Enemies inside take 6 every 0.5s. Every gate you run through gives back a tail and a burst of speed.",
+		"IconText": "⛩",
+		"Targeting": "SelfBuff",
+		"Cooldown": 50,
+		"CastTime": 0.3,
+		"CastMoveSpeedMultiplier": 0.3,
+		"Range": 30,
+		"Damage": 6,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": true,
+		"Color": [
+			215,
+			40,
+			30
+		],
+		"Tails": 5,
+		"Gates": {
+			"Length": 30,
+			"Width": 7,
+			"Count": 7,
+			"First": 3,
+			"Duration": 5,
+			"Tick": 0.5,
+			"DamagePerTick": 6,
+			"Rise": 0.06,
+			"Haste": {
+				"Multiplier": 1.3,
+				"Duration": 1.2
+			}
+		},
+		"Id": "ShrineGates"
+	},
+	"SwapStep": {
+		"DisplayName": "Swap Step",
+		"Description": "Hop 9 studs toward the cursor (1 tail). While your Mirror Fox lives, you and the copy trade places instead, and it keeps running.",
+		"IconText": "⇆",
+		"Targeting": "DirectionalDash",
+		"Cooldown": 7,
+		"CastTime": 0,
+		"CastMoveSpeedMultiplier": 1,
+		"Damage": 0,
+		"DamageType": "Magic",
+		"Affects": "Enemies",
+		"Interruptible": false,
+		"Color": [
+			90,
+			170,
+			255
+		],
+		"Tails": 1,
+		"Dash": {
+			"Distance": 9,
+			"Startup": 0.03,
+			"Duration": 0.15,
+			"Recovery": 0.05,
+			"Invulnerable": false
+		},
+		"SwapStep": {
+			"SwapStartup": 0.1
+		},
+		"Id": "SwapStep"
 	}
 }

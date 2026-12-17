@@ -4,8 +4,10 @@ extends Node3D
 ## (port of HealthBarController). Colour encodes relationship to the local player: self, ally or enemy.
 ## Invisible enemies are hidden entirely (bar and ring), as is anyone in Phase Shift's smoke; dead ones show nothing.
 
-const STATUS_LABELS := ["Petrified", "Gilded", "Stunned", "Silenced", "Rooted", "Countering", "Phased", "Burrowed",
-	"Invulnerable", "Invisible", "Crystallizing", "Burning", "Oiled", "Slowed", "Snared", "Poisoned", "Scorched", "Hasted"]
+const STATUS_LABELS := ["Petrified", "Gilded", "Frozen", "Stunned", "Charmed", "Silenced", "Rooted", "Countering", "Phased", "Burrowed",
+	"Invulnerable", "Invisible", "Crystallizing", "Burning", "Oiled", "Slowed", "Snared", "Poisoned", "Scorched", "Hasted",
+	"Empowered", "RootImmune", "Berserk"]
+const STATUS_TEXT := {"RootImmune": "ROOT IMMUNE", "Empowered": "EMPOWERED"}
 const SELF_COLOR := Color8(110, 230, 120)
 const ALLY_COLOR := Color8(90, 170, 255)
 const ENEMY_COLOR := Color8(240, 80, 70)
@@ -38,14 +40,13 @@ func _relation_color(c: Combatant) -> Color:
 		return SELF_COLOR
 	if c.get_attr("Objective", false) == true:
 		return NEUTRAL_COLOR
-	var my_team: String = me.team if me else "A"
+	var my_team: String = me.team if me else "A" # a spectator sees team A as blue, B as red
 	return ALLY_COLOR if c.team == my_team else ENEMY_COLOR
 
 
 func _shown(c: Combatant) -> bool:
-	var me: Combatant = client.local_body()
-	var my_team: String = me.team if me else "A"
-	return not c.is_dead() and not c.status_active("Phased") and not (c.status_active("Invisible") and c.team != my_team)
+	var my_team: String = client.view_team()
+	return not c.is_dead() and not c.status_active("Phased") and not (c.status_active("Invisible") and my_team != "" and c.team != my_team)
 
 
 func _process(_dt: float) -> void:
@@ -106,7 +107,7 @@ func _draw_bars() -> void:
 		var labels := []
 		for status in STATUS_LABELS:
 			if c.status_active(status):
-				labels.append("SHIELD UP" if status == "Countering" and c.get_attr("CounterHold", false) else status.to_upper())
+				labels.append("SHIELD UP" if status == "Countering" and c.get_attr("CounterHold", false) else STATUS_TEXT.get(status, status.to_upper()))
 			if labels.size() >= 2:
 				break
 		if not labels.is_empty():

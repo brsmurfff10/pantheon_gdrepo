@@ -121,8 +121,8 @@ func on_event(_kind: String, _data: Dictionary) -> void:
 
 func _process(_dt: float) -> void:
 	var body: Combatant = client.local_body()
-	_group.visible = body != null
-	if body == null:
+	_group.visible = body != null and not client.spectate.active()
+	if not _group.visible:
 		return
 	var cast: Array = client.abilities.get_cast()
 	var cast_definition := Defs.ability(cast[0]) if cast[0] != "" else {}

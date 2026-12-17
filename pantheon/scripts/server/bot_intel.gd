@@ -6,6 +6,9 @@ extends RefCounted
 ## players warn bots here too, so bots dodge what a player could see coming, and nothing more.
 
 var _dangers: Array = [] # [{Id, Position, Radius, EndsAt (Sched.clock()), TeamId}]
+# Skillshot lanes being wound up (every player sees the wind-up's cast indicator): they run from the caster along its live
+# facing, so they are read from the caster each time. [{Id, Caster, HalfWidth, Length, StartedAt, EndsAt, TeamId}]
+var _lanes: Array = []
 var _next_id := 0
 
 
@@ -24,6 +27,25 @@ func mark(caster, position: Vector3, radius: float, duration: float) -> void:
 	})
 
 
+## Marks the lane of a skillshot being wound up by `caster`: `half_width` either side of its aim, `length` long,
+## until it releases (`duration`).
+func mark_lane(caster, half_width: float, length: float, duration: float) -> void:
+	if duration <= 0.0 or not is_instance_valid(caster):
+		return
+	_next_id += 1
+	var now := Sched.clock()
+	_lanes.append({"Id": _next_id, "Caster": caster, "HalfWidth": half_width, "Length": length, "StartedAt": now,
+		"EndsAt": now + duration, "TeamId": caster.team})
+
+
+## The skillshot lanes still winding up.
+func lanes() -> Array:
+	var now := Sched.clock()
+	if not _lanes.is_empty():
+		_lanes = _lanes.filter(func(l): return l.EndsAt > now and is_instance_valid(l.Caster))
+	return _lanes
+
+
 ## The warned areas still pending.
 func dangers() -> Array:
 	var now := Sched.clock()
@@ -34,3 +56,4 @@ func dangers() -> Array:
 
 func clear() -> void:
 	_dangers.clear()
+	_lanes.clear()

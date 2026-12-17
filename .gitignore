@@ -1,0 +1,7 @@
+# build noise
+__pycache__/
+*.pyc
+*.log
+*.blend1
+# staging copies of vfx/Roblox packs for Studio import
+vfx/Roblox/ImportNow/

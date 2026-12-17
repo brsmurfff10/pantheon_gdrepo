@@ -304,6 +304,8 @@ func _shoulder(c: Combatant) -> Node3D:
 func _arm(c, pose: String, seconds: float) -> void:
 	if not _valid(c):
 		return
+	if BodyAnim.drives(c):
+		return # the shared body animation plays the kit's keyed arm (scripts/client/fx/body_anim.gd)
 	var a: Dictionary = _arms.get(c.cid, {"Now": 0.0})
 	a.Theta = ARM.get(pose, -1.7)
 	a.Until = _now() + seconds

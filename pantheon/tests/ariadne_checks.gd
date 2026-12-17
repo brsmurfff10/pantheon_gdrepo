@@ -123,10 +123,10 @@ func run(ally: Combatant, target: Combatant) -> void:
 	disables_before = stats.Disable
 	t.events.clear()
 	t.request("E", heavy.global_position)
-	await t.wait(0.5)
+	await t.wait(0.6) # the 0.35s wind-up + the flight
 	t.check(_of("ReelHooked").size() == 1 and int(_of("ReelHooked")[0].Target) == heavy.cid and _of("ReelPulled").is_empty(),
 		"the Reel hooks the first enemy hit (not pulled yet)")
-	await t.wait(0.9)
+	await t.wait(1.1)
 	var after := Geo.flat(o.global_position - heavy.global_position).length()
 	t.check(_of("ReelPulled").size() == 1 and before - after >= 5.0 and before - after <= 6.5,
 		"after 0.8s it reels them in (%.1f -> %.1f studs)" % [before, after])

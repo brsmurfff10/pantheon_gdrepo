@@ -148,8 +148,17 @@ func _apply_mark(context: Dictionary, target: Combatant) -> void:
 		if float(mark.Damage) > 0.0:
 			_combat().apply_damage(target, mark.Damage, caster, definition.Id, definition.DamageType)
 		for effect in mark.get("Statuses", []):
+			# RootImmunity: a mark root (Vex's Starshard) leaves the target RootImmune to mark roots for that
+			# long after it ends (other roots still land)
+			var root_immunity := float(effect.get("RootImmunity", 0.0))
+			if root_immunity > 0.0 and _state().has(target, "RootImmune"):
+				Net.event("Immune", {"Target": target.cid})
+				continue
+			var landed := _combat().apply_status(caster, target, effect.Status, effect.Duration)
+			if landed and root_immunity > 0.0:
+				_state().apply(target, "RootImmune", float(effect.Duration) + root_immunity)
 			# Multiplier: a Slowed of its own strength (Ariadne's stitch)
-			if _combat().apply_status(caster, target, effect.Status, effect.Duration) and effect.has("Multiplier") and effect.Status == "Slowed":
+			if landed and effect.has("Multiplier") and effect.Status == "Slowed":
 				_state().begin_slow(target, effect.Duration, effect.Multiplier)
 		return
 	by_target[target.cid] = {"Count": count, "LastAt": now}
@@ -174,12 +183,20 @@ func _hit(context: Dictionary, target: Combatant, amount = null, delivery := "",
 		return true
 	var definition: Dictionary = context.Definition
 	var damage: float = amount if amount != null else definition.Damage
+	# Empowered (Nyx after her Fade counter): the next damaging hit on an enemy deals the bonus, once
+	if damage > 0.0 and _state().has(context.Caster, "Empowered") and _combat().can_affect(context.Caster, target, "Enemies"):
+		damage += float(context.Caster.get_attr("EmpowerBonus", 0.0))
+		_state().remove(context.Caster, "Empowered")
+		context.Caster.set_attr("EmpowerBonus", null)
+		Net.event("EmpowerUsed", {"Caster": context.Caster.cid, "Target": target.cid, "AbilityId": definition.Id})
 	if damage > 0.0:
 		_combat().apply_damage(target, damage, context.Caster, definition.Id, definition.DamageType)
 	_apply_on_hit(definition, context.Caster, target)
 	_apply_mark(context, target)
 	if definition.get("InkStroke", false):
 		server.oren.add_stroke(context.Caster, target)
+	if int(definition.get("Chill", 0)) > 0 and _combat().can_affect(context.Caster, target, "Enemies"):
+		server.skadi.add_chill(context.Caster, target, int(definition.Chill))
 	return false
 
 
@@ -238,9 +255,31 @@ func _pull_caster(context: Dictionary, anchor: Vector3, stop_short: float) -> vo
 	Net.event("HookPull", {"Caster": caster.cid, "AbilityId": context.Definition.Id, "Anchor": anchor, "Duration": duration})
 
 
+## Where a bouncing projectile (Bounce) goes next from `from`: the nearest living, visible enemy of the caster
+## (the arena orb included) within `range_` studs and in sight, not in `exclude`; null if none.
+func bounce_target(caster: Combatant, from: Vector3, exclude: Array, range_: float) -> Combatant:
+	var combat := _combat()
+	var height := Vector3(0, Config.ARENA.FloorY + Config.COMBAT.ProjectileHeight, 0)
+	var best: Combatant = null
+	var best_distance := range_ + Config.COMBAT.HitboxRadius * 0.5
+	for c in combat.combatants():
+		if exclude.has(c) or not c.alive or not combat.can_affect(caster, c, "Enemies") or _underground(c):
+			continue
+		if _state().has(c, "Invisible") or _state().has(c, "Phased"):
+			continue
+		var distance := Geo.flat(c.global_position - from).length()
+		if distance > best_distance:
+			continue
+		if ArenaQuery.is_blocked(Geo.flat(from) + height, Geo.flat(c.global_position) + height):
+			continue
+		best = c
+		best_distance = distance
+	return best
+
+
 ## Fires one projectile of the context's definition. A counter that reflects it fires a copy from the
 ## counterer, owned by them. origin defaults to the caster; ignore lists combatants it passes through.
-func _fire_projectile(context: Dictionary, direction: Vector3, origin = null, ignore := [], style := "") -> void:
+func _fire_projectile(context: Dictionary, direction: Vector3, origin = null, ignore := [], style := "", range_override := -1.0) -> void:
 	var definition: Dictionary = context.Definition
 	var projectile: Dictionary = definition.Projectile
 	var caster: Combatant = context.Caster
@@ -285,6 +324,25 @@ func _fire_projectile(context: Dictionary, direction: Vector3, origin = null, ig
 			for i in range(count):
 				var angle := base - spread / 2.0 + spread * i / maxf(count - 1, 1)
 				_fire_projectile(fork_context, Geo.from_angle(angle), position, [hooked.C], "Fork")
+	elif definition.has("Bounce"):
+		# Bounce = {Count, Range}: from a hit, a fresh dagger flies on to the nearest other enemy within Range
+		# in sight (the arena orb counts), at most Count times, never at one already struck
+		on_end = func(position: Vector3, reason: String):
+			if reason != "Hit" or not is_instance_valid(hooked.C) or not _combat().is_alive(caster):
+				return
+			var bounce: Dictionary = definition.Bounce
+			var struck: Array = context.get("Bounced", []).duplicate()
+			struck.append(hooked.C)
+			if struck.size() > int(bounce.Count):
+				return
+			var next = bounce_target(caster, hooked.C.global_position, struck, float(bounce.Range))
+			if next == null:
+				return
+			var to := Geo.flat(next.global_position - position)
+			var bounce_context := context.duplicate(false)
+			bounce_context.Bounced = struck
+			_fire_projectile(bounce_context, Geo.flat_unit(to, direction), position, struck, "Bounce",
+				to.length() + Config.COMBAT.HitboxRadius + 1.5)
 	elif definition.has("Reel"):
 		on_end = func(_position: Vector3, reason: String):
 			if reason == "Hit" and _combat().is_alive(hooked.C):
@@ -292,6 +350,8 @@ func _fire_projectile(context: Dictionary, direction: Vector3, origin = null, ig
 	elif definition.has("Hook"):
 		on_end = func(position: Vector3, reason: String):
 			if reason == "Hit" and _combat().is_alive(hooked.C):
+				if definition.Hook.has("Root"):
+					_combat().apply_status(caster, hooked.C, "Rooted", float(definition.Hook.Root))
 				var stop: float = Config.COMBAT.HitboxRadius + Config.COMBAT.CharacterRadius + 0.3
 				_pull_caster(context, hooked.C.global_position, stop)
 			elif reason == "Wall":
@@ -309,9 +369,12 @@ func _fire_projectile(context: Dictionary, direction: Vector3, origin = null, ig
 	server.projectiles.fire({
 		"Owner": caster, "AbilityId": definition.Id,
 		"Origin": origin if origin != null else caster.global_position,
-		"Direction": direction, "Speed": projectile.Speed, "Radius": projectile.Radius, "Range": projectile.Range,
+		"Direction": direction, "Speed": projectile.Speed, "Radius": projectile.Radius,
+		"Range": range_override if range_override > 0.0 else projectile.Range,
 		"Pierce": projectile.get("Pierce", false), "Affects": definition.Affects,
 		"Obstacle": obstacle, "Ignore": ignore, "Style": style, "OnEnd": on_end, "OnHit": on_hit,
+		# a healing shot is forgiving to allies (enemies keep the plain hitbox)
+		"AllyHitScale": float(Config.COMBAT.AllyHitScale) if definition.get("AllyHeal") != null else 1.0,
 	})
 
 
@@ -338,6 +401,18 @@ func _channel_shots(context: Dictionary, channel: Dictionary) -> void:
 ## One projectile, or an evenly spaced fan of Count across Spread degrees; a Channel fires one after another.
 func directional_projectile(context: Dictionary) -> void:
 	var definition: Dictionary = context.Definition
+	if definition.has("Javelin"):
+		server.skadi.javelin(context)
+		return
+	if definition.has("NoteBounce"):
+		server.lyra.note_shot(context)
+		return
+	if definition.has("Wisp"):
+		server.tamamo.wisp(context)
+		return
+	if definition.has("Charm"):
+		server.tamamo.charm_shot(context)
+		return
 	if definition.has("Channel"):
 		_channel_shots(context, definition.Channel)
 		return
@@ -370,7 +445,7 @@ func _in_cone(origin: Vector3, direction: Vector3, shape: Dictionary, position: 
 
 ## Enemies in the cone. Each target is tested where the caster's client saw it (context.Rewind ago),
 ## then where it is now; its statuses are judged as they are now.
-func _strike_cone(context: Dictionary, origin: Vector3, direction: Vector3, shape: Dictionary) -> void:
+func _strike_cone(context: Dictionary, origin: Vector3, direction: Vector3, shape: Dictionary) -> Array:
 	var definition: Dictionary = context.Definition
 	var struck := []
 	var healed := []
@@ -388,9 +463,13 @@ func _strike_cone(context: Dictionary, origin: Vector3, direction: Vector3, shap
 		"Range": shape.Range, "Angle": shape.Angle, "ComboStep": context.get("ComboStep", 0),
 		"Hits": _cids(struck), "Healed": _cids(healed),
 	})
+	return struck
 
 
 func cone(context: Dictionary) -> void:
+	if context.Definition.has("Discord"):
+		server.lyra.discord(context)
+		return
 	var origin = context.get("Origin")
 	_strike_cone(context, origin if origin != null else context.Caster.global_position, context.Direction, context.Definition.Cone)
 
@@ -401,11 +480,22 @@ func cone(context: Dictionary) -> void:
 ## wall-clamped endpoint, marks the caster Dashing and authorises the movement. A colliding dash without
 ## Carry sweeps its path every frame, meeting enemies where the caster's client saw them.
 func execute_dash(context: Dictionary) -> void:
+	var caster: Combatant = context.Caster
+	var origin: Vector3 = context.Origin if context.get("Origin") != null else caster.global_position
+	# Tamamo's Swap Step: with her Mirror Fox alive, she and the clone trade places (TamamoService); else the dash
+	if context.Definition.has("SwapStep") and server.tamamo.swap_step(context, origin):
+		return
+	# Lyra's Waltz: a swap with the ally by the cursor (LyraService); with no partner, the plain dash below
+	if context.Definition.has("Waltz") and server.lyra.waltz(context, origin):
+		return
+	# Skadi: Avalanche Step goes away from the cursor; a Glide from ice goes further (SkadiLogic, as DashCtl does)
+	context.Definition = SkadiLogic.dash_definition(context.Definition, caster, origin)
+	context.Direction = SkadiLogic.dash_direction(context.Definition, context.Direction)
+	if context.Definition.Dash.get("Away", false):
+		context.AimPoint = origin + context.Direction * float(context.Definition.Dash.Distance)
 	var definition: Dictionary = context.Definition
 	var dash: Dictionary = definition.Dash
-	var caster: Combatant = context.Caster
 	var combat := _combat()
-	var origin: Vector3 = context.Origin if context.get("Origin") != null else caster.global_position
 	var rewind: float = context.get("Rewind", 0.0)
 	var seen_at := func(c: Combatant) -> Vector3:
 		return server.lag.position_at(c, rewind) if rewind > 0.0 else c.global_position
@@ -463,6 +553,10 @@ func execute_dash(context: Dictionary) -> void:
 					var offset := Geo.flat(destination - c.global_position)
 					if offset.length() <= reach and not _state().has(c, "Invulnerable"):
 						_state().interrupt(c)
+						# Snare = {Multiplier, Duration}: slowed to Multiplier, fading back to full speed
+						var snare = leap.get("Snare")
+						if snare is Dictionary and combat.apply_status(caster, c, "Slowed", float(snare.Duration)):
+							_state().begin_slow(c, float(snare.Duration), float(snare.Multiplier), true)
 						var room: float = offset.length() - (Config.COMBAT.HitboxRadius + Config.COMBAT.CharacterRadius)
 						var pull := minf(leap.Pull, room)
 						if pull > 0.3:
@@ -482,6 +576,10 @@ func execute_dash(context: Dictionary) -> void:
 		server.oren.lunge(context, origin, destination, duration)
 	if definition.has("InkPool"):
 		server.oren.pool(context, origin)
+	if definition.has("Avalanche"):
+		server.skadi.avalanche(context, origin, destination, duration)
+	if definition.has("Glide"):
+		server.skadi.glide(context, definition.get("OnIce", false) == true)
 
 	if collide != null and collided != null and carried != null:
 		_carry(context, collide, collided, carried, origin, destination, duration)
@@ -529,6 +627,17 @@ func _carry(context: Dictionary, collide: Dictionary, collided: Combatant, carri
 					_combat().apply_status(caster, collided, "Stunned", carry.WallStun)))
 
 
+## A sweeping dash's damage after `travelled` studs: Collide.DamageRamp = {Min, Max} rises linearly from Min
+## (struck at once) to Max (at the dash's full Distance); else Collide.Damage.
+static func sweep_damage(definition: Dictionary, travelled: float) -> float:
+	var collide: Dictionary = definition.Dash.Collide
+	var ramp = collide.get("DamageRamp")
+	if not (ramp is Dictionary):
+		return float(collide.get("Damage", 0.0))
+	var t := clampf(travelled / maxf(float(definition.Dash.Distance), 0.01), 0.0, 1.0)
+	return roundf(lerpf(float(ramp.Min), float(ramp.Max), t))
+
+
 ## Sweep: each frame the dash's own path advances and the stretch covered is tested against enemies where
 ## the caster's client saw them (else where they are now), as DashController does there. The first one
 ## met is struck; the caster's client stops itself there.
@@ -556,7 +665,11 @@ func _sweep(context: Dictionary, collide: Dictionary, origin: Vector3, destinati
 			var victim = found[0]
 			if victim == null:
 				return true
-			if _hit(context, victim, collide.Damage, CombatTypes.MELEE):
+			var damage: float = collide.Damage
+			var ramp = collide.get("DamageRamp")
+			if ramp is Dictionary:
+				damage = sweep_damage(definition, Geo.flat(from - origin).length() + float(found[1]))
+			if _hit(context, victim, damage, CombatTypes.MELEE):
 				return false # countered
 			Net.event("DashCollided", {"Caster": caster.cid, "Target": victim.cid, "AbilityId": definition.Id})
 			if collide.get("Stun", 0) > 0:
@@ -584,19 +697,23 @@ func _throw_splash(context: Dictionary) -> void:
 		if not _combat().is_alive(caster):
 			return
 		var reach: float = radius + Config.COMBAT.HitboxRadius * 0.5
+		# Heal catches the nearest ally within CatchRadius (a little wider than the splash drawn), so a moving ally is not lost
+		var catch_reach: float = float(splash.get("CatchRadius", radius)) + Config.COMBAT.HitboxRadius * 0.5 if splash.has("Heal") else reach
 		var inside := []
 		for c in _combat().combatants():
-			if c.alive and _combat().can_affect(caster, c, "Allies"):
+			if c.alive and _combat().can_affect(caster, c, "Allies") and c.get_attr("Objective", false) != true:
 				var distance := Geo.flat(c.global_position - center).length()
-				if distance <= reach:
+				if distance <= maxf(reach, catch_reach):
 					inside.append({"C": c, "Distance": distance})
 		inside.sort_custom(func(a, b): return a.Distance < b.Distance)
 		var affected := []
-		if splash.has("Heal") and not inside.is_empty():
+		if splash.has("Heal") and not inside.is_empty() and inside[0].Distance <= catch_reach:
 			_combat().heal(caster, inside[0].C, splash.Heal)
 			affected.append(inside[0].C)
 		if splash.get("Cleanse"):
 			for entry in inside:
+				if entry.Distance > reach:
+					continue
 				var removed := _combat().cleanse(entry.C)
 				if _clear_marks(entry.C):
 					removed.append("Marks")
@@ -759,6 +876,21 @@ func ground_area(context: Dictionary) -> void:
 	if definition.has("Spindle"):
 		server.ariadne.plant(context)
 		return
+	if definition.has("Sinkhole"):
+		server.khepri.sinkhole(context)
+		return
+	if definition.has("GlacialShard"):
+		server.skadi.shard(context)
+		return
+	if definition.has("Sentinel"):
+		server.skadi.sentinel(context)
+		return
+	if definition.has("Blizzard"):
+		server.skadi.blizzard(context)
+		return
+	if definition.has("Lanterns"):
+		server.tamamo.lanterns(context)
+		return
 	var caster: Combatant = context.Caster
 	var throw = definition.get("Rod")
 	if throw != null:
@@ -879,15 +1011,37 @@ func self_buff(context: Dictionary) -> void:
 	if definition.has("Sunrise"):
 		server.ostra.sunrise(context)
 		return
+	if definition.has("DuneShell"):
+		server.khepri.shell(context)
+		return
+	if definition.has("RollingSun"):
+		server.khepri.roll(context)
+		return
+	if definition.has("Chorus"):
+		server.lyra.chorus(context)
+		return
+	if definition.has("Crescendo"):
+		server.lyra.crescendo(context)
+		return
+	if definition.has("Finale"):
+		server.lyra.finale(context)
+		return
+	if definition.has("MirrorFox"):
+		server.tamamo.mirror_fox(context)
+		return
+	if definition.has("Gates"):
+		server.tamamo.gates(context)
+		return
 	var self_shield = definition.get("SelfShield")
 	if self_shield != null:
 		combat.add_shield(caster, self_shield.Amount, self_shield.Duration)
 		Net.event("SelfShield", {"Caster": caster.cid, "AbilityId": definition.Id, "Duration": self_shield.Duration})
 		return
-	# AllyShield: the ally (or the caster) within Range of the caster standing nearest the aim point
+	# AllyShield: the ally (or the caster) standing nearest the aim point, within Range of the caster if it
+	# has one (Sanctuary has none: any distance)
 	var ally_shield = definition.get("AllyShield")
 	if ally_shield != null:
-		var target := ally_shield_target(caster, context.get("AimPoint", caster.global_position), ally_shield.Range)
+		var target := ally_shield_target(caster, context.get("AimPoint", caster.global_position), float(ally_shield.get("Range", INF)))
 		combat.add_shield(target, ally_shield.Amount, ally_shield.Duration, caster)
 		Net.event("SelfShield", {"Caster": caster.cid, "Target": target.cid, "AbilityId": definition.Id, "Duration": ally_shield.Duration})
 		return
@@ -1031,6 +1185,9 @@ func barrier(context: Dictionary) -> void:
 	var caster: Combatant = context.Caster
 	if wall_def.has("Ring"):
 		_raise_ring(context, wall_def)
+		return
+	if wall_def.has("Sandwall"):
+		server.khepri.sandwall(context)
 		return
 	if wall_def.has("Radius"):
 		var centre: Vector3 = context.TargetPoint

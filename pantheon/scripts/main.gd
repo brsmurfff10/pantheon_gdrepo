@@ -39,6 +39,7 @@ func _ready() -> void:
 	menu.leave_pressed.connect(_leave)
 	menu.champion_picked.connect(func(id): Net.request("SelectChampion", [id]))
 	menu.vs_ai_pressed.connect(_start_vs_ai)
+	menu.spectate_ai_pressed.connect(_start_spectate)
 	menu.extra_capture = client.match_hud.results_visible
 	client.scoreboard.suppressed = func(): return menu._menu_root.visible or menu._picker.visible or menu.settings.visible
 	client.match_hud.leave_requested.connect(func(): Net.request("LeaveMatch"))
@@ -102,6 +103,20 @@ func _start_vs_ai(champion_id: String, difficulty: String) -> void:
 	menu.difficulty = difficulty
 	Net.request("SelectChampion", [champion_id])
 	Net.request("PlayVsAI", [champion_id, difficulty])
+	menu.show_match()
+	client.hud.visible = true
+
+
+## Spectate AI: offline, an all-AI 3v3 the player watches without a body (MatchService.start_spectate).
+func _start_spectate(difficulty: String) -> void:
+	if not _ensure_server("Practice"):
+		return
+	if Net.networked() and not Net.is_server():
+		menu.set_status("Spectate AI runs offline; restart to watch it.")
+		return
+	menu.difficulty = difficulty
+	client.local_cid = 0
+	Net.request("SpectateAI", [difficulty])
 	menu.show_match()
 	client.hud.visible = true
 

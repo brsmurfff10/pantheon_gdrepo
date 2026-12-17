@@ -75,7 +75,20 @@ func start_all_ai(team_a: Array, team_b: Array, difficulty: String, rounds_to_wi
 	return true
 
 
-func _begin(humans: Array, preset: Dictionary, team_size: int, difficulty: String, rounds_to_win: int) -> void:
+## Spectate AI: an all-AI 3v3 (each side one random champion per lane, at `difficulty`) watched by `peer`, who
+## has no body (MatchState's Spectators lists them; the client follows a fighter). False if a match is running.
+func start_spectate(peer: int, difficulty: String, rounds_to_win := -1) -> bool:
+	if match_data != null:
+		return false
+	_begin([], {"A": [], "B": []}, int(Config.BOTS.VsAITeamSize), difficulty, rounds_to_win, [peer])
+	return true
+
+
+func is_spectator(peer: int) -> bool:
+	return match_data != null and match_data.Spectators.has(peer)
+
+
+func _begin(humans: Array, preset: Dictionary, team_size: int, difficulty: String, rounds_to_win: int, spectators: Array = []) -> void:
 	if not Config.BOTS.Difficulties.has(difficulty):
 		difficulty = Config.BOTS.DefaultDifficulty
 	var participants := []
@@ -108,6 +121,7 @@ func _begin(humans: Array, preset: Dictionary, team_size: int, difficulty: Strin
 		"Participants": participants, "TeamSize": team_size, "Difficulty": difficulty, "Round": 0,
 		"Score": {"A": 0, "B": 0}, "Orbs": {"A": 0, "B": 0}, "OrbClaims": [], "OrbSpawned": false, "RoundsToWin": rounds_to_win if rounds_to_win > 0 else int(Config.MATCH.RoundsToWin),
 		"Winner": "", "LastRoundWinner": "", "RoundStartedAt": 0.0, "StartedAt": Net.now(), "RoundDurations": [],
+		"Spectators": spectators.duplicate(),
 	}
 	var this_match: Dictionary = match_data
 	server.sched.every(STATS_INTERVAL, func():
@@ -316,6 +330,12 @@ func close(notify := true) -> void:
 
 ## Plays the same line-up again (the results screen's PLAY AGAIN), new bots and all.
 func rematch(peer: int) -> void:
+	if is_spectator(peer) and phase == "MatchEnd":
+		var level: String = match_data.Difficulty
+		var to_win: int = match_data.RoundsToWin
+		close(false)
+		start_spectate(peer, level, to_win) # fresh random line-ups
+		return
 	var p = participant_of_peer(peer)
 	if p == null or phase != "MatchEnd":
 		return
@@ -326,9 +346,9 @@ func rematch(peer: int) -> void:
 	start_vs_ai(peer, champion_id, difficulty, rounds)
 
 
-## The player leaves: the match is abandoned (bots alone don't play on).
+## The player (or the spectator) leaves: the match is abandoned (bots alone don't play on).
 func leave(peer: int) -> void:
-	if participant_of_peer(peer) != null:
+	if participant_of_peer(peer) != null or is_spectator(peer):
 		close()
 
 
@@ -403,7 +423,7 @@ func _state_data() -> Dictionary:
 		"Orbs": match_data.Orbs.duplicate(), "RoundStartedAt": match_data.RoundStartedAt,
 		"Storm": events.storm.duplicate() if phase == "Fighting" else {},
 		"OrbSpawnsAt": events.orb_spawns_at if phase == "Fighting" and not events.storm.is_empty() else 0.0,
-		"OrbCid": orb.cid if orb != null else 0,
+		"OrbCid": orb.cid if orb != null else 0, "Spectators": match_data.Spectators.duplicate(),
 	}
 
 
@@ -416,7 +436,7 @@ func stats_data() -> Dictionary:
 	for p in match_data.Participants:
 		roster.append({"Name": p.Name, "TeamId": p.TeamId, "Slot": p.Slot, "ChampionId": p.ChampionId, "IsBot": p.IsBot,
 			"Peer": p.Peer, "Alive": p.Alive, "Stats": participant_stats(p)})
-	return {"Mode": "VsAI", "Round": match_data.Round, "Phase": phase, "Participants": roster}
+	return {"Mode": "VsAI", "Round": match_data.Round, "Phase": phase, "Participants": roster, "Spectators": match_data.Spectators.duplicate()}
 
 
 func _broadcast() -> void:

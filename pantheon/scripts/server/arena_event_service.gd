@@ -6,7 +6,8 @@ extends RefCounted
 ##     attr Objective) appears over the arena centre. Every ability can hit it like an enemy; it never moves,
 ##     takes no wounds and cannot be petrified. Whoever lands the killing blow (or else the last hit) wins it
 ##     for their team: each living member gets OrbMaxHealth of lost MaxHealth back
-##     (CombatService.restore_max_health), then OrbHeal health.
+##     (CombatService.restore_max_health), then OrbHeal health. OrbRespawnTime after it breaks, a fresh orb
+##     appears again, for as long as the round runs.
 ##   The storm: StormStartTime after FIGHT the safe circle closes in on the centre over StormCloseTime and
 ##     stays at StormEndRadius. A round fighter continuously outside it for StormDelay takes a tick, then one
 ##     every StormTickInterval while it stays out (stepping back in resets the timer). A tick deals
@@ -24,7 +25,7 @@ var server
 var storm: Dictionary = {} # StartsAt, ClosedAt, StartRadius, EndRadius, Centre; {} with no round running
 var orb_spawns_at := 0.0 # Net.now()
 var orb: Combatant = null
-var orb_spawned := false # this round
+var orb_spawned := false # this round (the first orb has appeared)
 var claimed_listeners: Array = [] # Callable(team_id: String) ("" if nobody could be credited)
 var changed_listeners: Array = [] # Callable(): the orb appeared or went (the match state changed)
 
@@ -142,6 +143,11 @@ func _on_died(c, killer) -> void:
 			_remove_orb()
 			for fn in changed_listeners:
 				fn.call())
+	# the next orb
+	orb_spawns_at = Net.now() + float(s.OrbRespawnTime)
+	server.sched.delay(float(s.OrbRespawnTime), func():
+		if _token == token and orb == null:
+			_spawn_orb())
 
 
 ## Every physics frame (Server): keeps the orb in place and burns everyone outside the storm.

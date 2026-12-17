@@ -29,6 +29,8 @@ var toggles: Dictionary = {} # slot -> {StartedAt (0 until confirmed), Interval}
 var aiming_slot := "" # an AimOnHold key being held
 var combos: Dictionary = {} # ability id -> {Step, LastAt, PrimedUntil}
 var primary_held := false
+var charging_slot := "" # a hold-to-charge key being held (Skadi's Frost Javelin: Javelin abilities)
+var charge_started_at := 0.0
 
 
 func _init(owner_client) -> void:
@@ -79,7 +81,7 @@ func get_block_reason(slot: String) -> String:
 	var definition := slot_definition(slot)
 	if body == null or definition.is_empty():
 		return ""
-	for status in ["Preparing", "Stunned", "Petrified", "Gilded"]:
+	for status in ["Preparing", "Stunned", "Petrified", "Gilded", "Charmed"]:
 		if body.status_active(status):
 			return status
 	if slot != "Primary" and body.status_active("Silenced"):
@@ -89,6 +91,9 @@ func get_block_reason(slot: String) -> String:
 			return "Rooted"
 		if body.status_active("Planted"):
 			return "Planted"
+	# Tamamo's Nine Tails: not enough tails (attr Tails) -- not predicted, the server would refuse it
+	if not TamamoLogic.can_pay(body, definition):
+		return "NoTails"
 	return ""
 
 
@@ -261,8 +266,10 @@ func _process(_dt: float) -> void:
 	_update_release()
 	if primary_held and (Keybinds.input_blocked or not Keybinds.is_pressed("Primary")):
 		primary_held = false # released while a menu had the input
-	if primary_held and client.local_body() != null:
+	if primary_held and client.local_body() != null and not slot_definition("Primary").has("Javelin"):
 		try_cast("Primary")
+	if charging_slot != "" and (Keybinds.input_blocked or not Keybinds.is_pressed(Keybinds.SLOT_ACTIONS.get(charging_slot, ""))):
+		_release_key(charging_slot) # released while a menu had the input
 
 
 ## The ability slot an input action casts, or "".
@@ -274,7 +281,7 @@ func _slot_for_action(action: String) -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if client.local_body() == null:
+	if client.local_body() == null or client.spectate.active():
 		return
 	if not (event is InputEventKey or event is InputEventMouseButton):
 		return
@@ -301,6 +308,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _press(slot: String) -> void:
 	var definition := slot_definition(slot)
+	# hold to charge: the press starts the charge on the server (ChargeStart), the release fires (AbilityRequest)
+	if definition.has("Javelin"):
+		var body: Combatant = client.local_body()
+		if body != null and charging_slot == "" and ready_at.get(slot, 0.0) <= now() and get_block_reason(slot) == "" 				and cast_ends_at <= now() and not client.dash.is_active():
+			charging_slot = slot
+			charge_started_at = now()
+			Net.request("ChargeStart", [slot])
+		return
 	if definition.get("AimOnHold") and recast_ends_at.get(slot, 0.0) <= now():
 		if ready_at.get(slot, 0.0) <= now() and get_block_reason(slot) == "":
 			aiming_slot = slot
@@ -309,6 +324,10 @@ func _press(slot: String) -> void:
 
 
 func _release_key(slot: String) -> void:
+	if charging_slot == slot:
+		charging_slot = ""
+		try_cast(slot)
+		return
 	if aiming_slot == slot:
 		aiming_slot = ""
 		try_cast(slot)
