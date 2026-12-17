@@ -1,6 +1,18 @@
--- Main menu: the first screen after loading. MATCHMAKING (not built yet), PRACTICE (champion pick,
--- then the practice range) and SETTINGS, over a slow orbit of the arena. While practising it shrinks
--- to a bar at the top with CHAMPION (swap and respawn) and LEAVE (back to the menu).
+-- Main menu: the first screen after loading. MATCHMAKING (not built yet), VS AI (champion pick with an
+-- Easy / Normal / Hard AI difficulty, then a 3v3 with two AI teammates against an AI team; or SPECTATE AI,
+-- an all-AI 3v3 to watch), PRACTICE (champion pick, then the practice range) and SETTINGS, over a cinematic
+-- flythrough of a Trials dungeon (MenuBackdrop; the old arena orbit when no dungeon kit is imported). While practising it shrinks to a bar at the top with CHAMPION (swap and respawn) and
+-- LEAVE (back to the menu); in a VS AI match MatchHudController takes over, and the menu comes back (with
+-- a fade) when the match closes. Server notices ("the arena is busy") show as a toast.
+-- TRIALS opens the co-op roguelite's party screen (Controllers/Trials/TrialsController); the menu column
+-- hides while it is up, and the whole menu (with its camera) while a Trials run is on.
+-- PLAY (the big button on top) is the fast way in: a solo Trials run with AI allies at once, as the champion
+-- picked last (or the default), through the same TrialAction path as the party screen (CreateParty,
+-- SetChampion, StartRun). The champion button beside it opens the picker in "Trials" mode first.
+-- ADVENTURE is Pantheon Online (Controllers/Online/HeroSetup, wave 2): with a hero it enters the world at once, else it
+-- opens the first-time "Choose your Vessel" screen (its subtitle names the hero: "Your hero: <Name> · Lv N"). The menu
+-- column hides while that screen is up, and the whole menu while the player is in the world (attribute InWorld), where
+-- the top bar's LEAVE sends LeaveWorld. (The wave-1 CharacterSelect is used only if HeroSetup is missing.)
 -- It stands in for the lobby screen (LobbyController is suppressed) and sets the local player
 -- attribute MenuReady so the loading screen knows it can lift.
 
@@ -18,14 +30,22 @@ local MatchController = require(script.Parent.MatchController)
 local LobbyController = require(script.Parent.LobbyController)
 local MenuController = require(script.Parent.MenuController)
 local CameraController = require(script.Parent.CameraController)
+local MenuBackdrop = require(script.Parent.MenuBackdrop)
 
-local Theme = UiKit.Theme
+-- The title screen wears Pantheon Online's dark-and-gold (OnlineUi) rather than the arena-era purple.
+local Theme = table.clone(UiKit.Theme)
+Theme.Accent = Color3.fromRGB(240, 196, 92)
+Theme.Panel = Color3.fromRGB(16, 13, 10)
+Theme.PanelLight = Color3.fromRGB(34, 27, 20)
+Theme.PanelStroke = Color3.fromRGB(122, 94, 52)
+Theme.Subtext = Color3.fromRGB(206, 190, 160)
 local MainMenuController = {}
 
 local player = Players.LocalPlayer
 local SLOT_ORDER = { "Primary", "Secondary", "Q", "E", "R", "Space" }
 local SLOT_KEYS = { Primary = "LMB", Secondary = "RMB", Q = "Q", E = "E", R = "R", Space = "SPC" }
 local CARD_SIZE = Vector2.new(150, 172)
+local QUICK_ALLIES = 2 -- AI allies in a PLAY run (a party holds 4 with the bots)
 local FAST = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local FADE = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 
@@ -40,13 +60,104 @@ local toast: TextLabel
 local cards: { [string]: { Frame: TextButton, Stroke: UIStroke } } = {}
 local busy = false -- a transition is running
 local toastToken = 0
+local pickerMode = "Practice" -- or "VsAI"
+local difficulty = Config.Bots.DefaultDifficulty
+local pickerPanel: Frame
+local pickerTitle: TextLabel
+local pickerHint: TextLabel
+local pickerGridHeight = 0
+local difficultyRow: Frame
+local difficultyButtons: { [string]: TextButton } = {}
+local spectateButton: TextButton
+local lastNoticeAt = 0 -- os.clock() of the last server notice (a refused start ends its fade early)
+local menuShown: boolean? = nil -- the menu's last visibility (the camera override follows its changes)
+local playSubtitle: TextLabel? = nil
+local playMonogram: TextLabel? = nil
+local playPortrait: ImageLabel? = nil
+local playMedallionStroke: UIStroke? = nil
+local menuColumn: Frame? = nil
+local menuButtons: Frame? = nil
+local menuWasVisible = false
 
 local function practicing(): boolean
 	return player:GetAttribute("Practicing") == true
 end
 
+-- Trials (co-op roguelite): loaded lazily and guarded, so the menu works without it.
+local trialsController: any = nil
+local function trials(): any
+	if trialsController == nil then
+		local folder = script.Parent:FindFirstChild("Trials")
+		local module = folder and folder:FindFirstChild("TrialsController")
+		if module then
+			local ok, result = pcall(require, module)
+			trialsController = if ok and type(result) == "table" then result else false
+		end
+	end
+	return trialsController or nil
+end
+
+-- "Party" (its party screen is up, over the menu backdrop), "Run" (in a run) or nil.
+local function trialsMode(): string?
+	local t = trials()
+	if t and type(t.GetMode) == "function" then
+		return t.GetMode()
+	end
+	return nil
+end
+
+-- The Trials remotes (created by the server at start; looked up lazily so the menu never waits on them).
+local function trialRemote(name: string): RemoteEvent?
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local remote = remotes and remotes:FindFirstChild(name)
+	return if remote and remote:IsA("RemoteEvent") then remote else nil
+end
+
+-- Pantheon Online (ONLINE.md): loaded lazily and guarded like Trials, so the menu works without it.
+local onlineModules: { [string]: any } = {}
+local function online(name: string): any
+	if onlineModules[name] == nil then
+		local folder = script.Parent:FindFirstChild("Online")
+		local module = folder and folder:FindFirstChild(name)
+		local ok, result = false, nil
+		if module then
+			ok, result = pcall(require, module)
+		end
+		onlineModules[name] = if ok and type(result) == "table" then result else false
+	end
+	return onlineModules[name] or nil
+end
+
+local function inWorld(): boolean
+	return player:GetAttribute("InWorld") == true
+end
+
+local function adventureOpen(): boolean
+	for _, name in { "HeroSetup", "CharacterSelect" } do
+		local screen = online(name)
+		if screen ~= nil and type(screen.IsOpen) == "function" and screen.IsOpen() then
+			return true
+		end
+	end
+	return false
+end
+
+-- The Online hero from the latest Profile ({ Hero = {Name, ChampionId, Level} }; wave-1 profiles: Characters[1]).
+local function onlineHero(): any
+	local client = online("OnlineClient")
+	local profile = client and type(client.Get) == "function" and client.Get("Profile")
+	if type(profile) ~= "table" then
+		return nil
+	end
+	if type(profile.Hero) == "table" then
+		return profile.Hero
+	end
+	local list = profile.Characters
+	return if type(list) == "table" and type(list[1]) == "table" then list[1] else nil
+end
+
 local function inMenu(): boolean
-	return not practicing() and not MatchController.IsInMatch()
+	return not practicing() and not inWorld() and not MatchController.IsInMatch() and not MatchController.InVsMatch() and trialsMode() ~= "Run"
 end
 
 local function selectedChampion(): string
@@ -121,15 +232,95 @@ local function characterIn(region): boolean
 	return root ~= nil and Geometry.IsInsideArena(root.Position, region)
 end
 
+-- The menu backdrop's camera while the menu is up (a flythrough of a Trials dungeon, MenuBackdrop, or the arena
+-- orbit when no dungeon kit is imported); otherwise the game's (or SpectateController's).
+local worldBackdrop: any = nil
+local function getWorldBackdrop(): any
+	if worldBackdrop == nil then
+		worldBackdrop = online("WorldBackdrop") or false
+	end
+	return worldBackdrop or nil
+end
+
+function MainMenuController.RefreshCamera()
+	local wb = getWorldBackdrop()
+	if inMenu() and wb and wb.Available() then
+		MenuBackdrop.Hide()
+		wb.Show()
+		CameraController.SetOverride(wb.Shot)
+		return
+	end
+	if wb then
+		wb.Hide()
+	end
+	if inMenu() and MenuBackdrop.Available() then
+		MenuBackdrop.Show()
+		CameraController.SetOverride(MenuBackdrop.Shot)
+	else
+		MenuBackdrop.Hide()
+		CameraController.SetOverride(if inMenu() then menuShot else nil)
+	end
+end
+
+-- The column slides in and its buttons follow one after another, each time the menu comes up.
+local ENTRANCE = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local function playEntrance()
+	local column, buttons = menuColumn, menuButtons
+	if not column or not buttons then
+		return
+	end
+	column.Position = UDim2.new(0, 24, 0.5, 0)
+	TweenService:Create(column, ENTRANCE, { Position = UDim2.new(0, 72, 0.5, 0) }):Play()
+	local holders = {}
+	for _, holder in buttons:GetChildren() do
+		if holder:IsA("GuiObject") then
+			table.insert(holders, holder)
+		end
+	end
+	table.sort(holders, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i, holder in holders do
+		for _, child in holder:GetChildren() do
+			if child:IsA("GuiButton") then
+				local home = child:GetAttribute("HomePosition")
+				if typeof(home) ~= "UDim2" then
+					home = child.Position
+					child:SetAttribute("HomePosition", home)
+				end
+				child.Position = home - UDim2.fromOffset(60, 0)
+				TweenService:Create(child, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, 0.08 + i * 0.05), { Position = home }):Play()
+			end
+		end
+	end
+end
+
 local function refresh()
 	local menu = inMenu()
-	menuRoot.Visible = menu
-	practiceBar.Visible = practicing() and not MatchController.IsInMatch()
+	menuRoot.Visible = menu and trialsMode() == nil and not adventureOpen()
+	if menuRoot.Visible and not menuWasVisible then
+		playEntrance()
+	end
+	menuWasVisible = menuRoot.Visible
+	practiceBar.Visible = (practicing() or inWorld()) and not MatchController.IsInMatch() and not MatchController.InVsMatch()
+	-- in the world the same bar names the mode, and its LEAVE goes back to the menu (LeaveWorld)
+	local world = inWorld() and not practicing()
+	practiceBar:SetAttribute("World", world)
+	local barTitle, barSub, barChampion = practiceBar:FindFirstChild("Title"), practiceBar:FindFirstChild("Subtitle"), practiceBar:FindFirstChild("Champion")
+	if barTitle and barSub and barChampion then
+		barTitle.Text = if world then "ADVENTURE" else "PRACTICE RANGE"
+		barSub.Text = if world then "I inventory  ·  K abilities  ·  L quests  ·  M map  ·  F talk  ·  Z pick up" else "Shooters fire at you  ·  Brawlers attack your allies"
+		barChampion.Visible = not world
+	end
 	if not menu and not practicing() then
 		picker.Visible = false
 	end
 	MenuController.SetButtonVisible(not menu)
-	CameraController.SetOverride(if menu then menuShot else nil)
+	-- only on a change, so a spectating camera (SpectateController's override) is not cleared by every update
+	if menu ~= menuShown then
+		menuShown = menu
+		MainMenuController.RefreshCamera()
+	end
 end
 
 local function refreshPicker()
@@ -149,10 +340,29 @@ local function refreshPicker()
 		end
 	end
 	pickerDetail.Text = string.format("<b>%s</b>  ·  %s\n%s", champion.DisplayName, champion.Role, table.concat(parts, "     "))
-	pickerConfirm.Text = if practicing() then "DONE" else "START PRACTICE"
+	local vsAI = pickerMode == "VsAI" and not practicing()
+	local trialsPick = pickerMode == "Trials" and not practicing()
+	pickerConfirm.Text = if practicing() then "DONE" elseif vsAI then "PLAY VS AI" elseif trialsPick then "PLAY TRIALS" else "START PRACTICE"
+	pickerTitle.Text = if vsAI then "VS AI  ·  CHOOSE YOUR CHAMPION" elseif trialsPick then "TRIALS  ·  CHOOSE YOUR CHAMPION" else "CHOOSE YOUR CHAMPION"
+	pickerHint.Text = if vsAI
+		then "3v3: you and two AI teammates against an AI team. The AI fills the lanes you don't."
+		elseif trialsPick then string.format("A run with %d AI allies: clear the rooms, pick Aspects, beat the warden.", QUICK_ALLIES)
+		else "You can swap champions any time in the practice range."
+	difficultyRow.Visible = vsAI
+	spectateButton.Visible = vsAI
+	pickerPanel.Size = UDim2.fromOffset(pickerPanel.Size.X.Offset, pickerGridHeight + (if vsAI then 276 else 206))
+	for level, button in difficultyButtons do
+		local on = level == difficulty
+		button.BackgroundColor3 = if on then Theme.Accent else Theme.PanelLight
+		button.TextColor3 = if on then Color3.fromRGB(16, 12, 30) else Theme.Text
+	end
 end
 
-local function openPicker()
+-- The champion picker; mode "Practice", "VsAI" or "Trials" (nil keeps the last one).
+local function openPicker(mode: string?)
+	if mode then
+		pickerMode = mode
+	end
 	picker.Visible = true
 	refreshPicker()
 end
@@ -166,8 +376,98 @@ local function enterPractice()
 	end)
 end
 
+local function playVsAI()
+	picker.Visible = false
+	local championId = selectedChampion()
+	local sentAt = os.clock()
+	transition(function()
+		MatchController.Send("PlayVsAI", { ChampionId = championId, Difficulty = difficulty })
+	end, function()
+		return (MatchController.InVsMatch() and characterIn(Config.Arena)) or lastNoticeAt >= sentAt
+	end)
+end
+
+local function spectateAI()
+	picker.Visible = false
+	local sentAt = os.clock()
+	transition(function()
+		MatchController.Send("SpectateAI", difficulty)
+	end, function()
+		return MatchController.IsSpectating() or lastNoticeAt >= sentAt
+	end)
+end
+
+-- PLAY: straight into a solo Trials run with AI allies, the way the party screen starts one (TRIALS.md protocol):
+-- CreateParty (reuses our own one-person party, or leaves a bigger one), SetChampion, StartRun as its host. One
+-- remote keeps the order. Arrives when TrialsController sees the run's first RunState; a refusal comes back as a
+-- TrialEvent "Notice", which ends the fade early (see the listener in Start).
+local function quickPlay()
+	picker.Visible = false
+	local remote = trialRemote("TrialAction")
+	if not remote then
+		showToast("The Trials aren't ready on this server yet. Try again in a moment.", Theme.Warning)
+		return
+	end
+	local championId = selectedChampion()
+	local sentAt = os.clock()
+	transition(function()
+		remote:FireServer("CreateParty")
+		remote:FireServer("SetChampion", championId)
+		remote:FireServer("StartRun", { AllyBots = QUICK_ALLIES })
+	end, function()
+		return trialsMode() == "Run" or lastNoticeAt >= sentAt
+	end)
+end
+
+local function refreshPlayButton()
+	local hero = onlineHero()
+	local champion = ChampionDefinitions[(hero and hero.ChampionId) or selectedChampion()]
+	if not champion then
+		return
+	end
+	if playSubtitle then
+		if hero then
+			local name = if typeof(hero.Name) == "string" and hero.Name ~= "" then hero.Name else player.DisplayName
+			playSubtitle.Text = string.format("%s  ·  Level %d  ·  %s Vessel", name, tonumber(hero.Level) or 1, champion.DisplayName)
+		else
+			playSubtitle.Text = "Awaken your hero"
+		end
+	end
+	local appearance = champion.Appearance
+	if playMonogram and appearance then
+		playMonogram.Text = appearance.Monogram or ""
+		playMonogram.TextColor3 = appearance.Accent or Theme.Text
+	end
+	if playPortrait then
+		-- the painted champion portrait (Shared/Icons "Champion") replaces the monogram when there is one
+		local ok, url = pcall(function()
+			return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Icons")).Get("Champion", champion.Id)
+		end)
+		local has = ok and type(url) == "string" and url ~= ""
+		playPortrait.Image = if has then url else ""
+		playPortrait.Visible = has
+		if playMonogram then
+			playMonogram.Visible = not has
+		end
+	end
+	if playMedallionStroke and appearance then
+		playMedallionStroke.Color = appearance.Accent or Theme.Accent
+	end
+end
+
 local function leavePractice()
 	picker.Visible = false
+	if inWorld() and not practicing() then
+		local onlineClient = online("OnlineClient")
+		transition(function()
+			if onlineClient and type(onlineClient.Send) == "function" then
+				onlineClient.Send("LeaveWorld")
+			end
+		end, function()
+			return not inWorld()
+		end)
+		return
+	end
 	transition(function()
 		MatchController.Send("LeavePractice")
 	end, function()
@@ -247,6 +547,134 @@ local function menuButton(order: number, title: string, subtitle: string, primar
 	return button
 end
 
+-- PLAY: the big first button (a solo Trials run at once), with the champion it will use beside it.
+local function buildPlayButton(order: number, parent: Instance)
+	local holder = UiKit.Create("Frame", {
+		Name = "Play",
+		Size = UDim2.fromOffset(400, 96),
+		BackgroundTransparency = 1,
+		LayoutOrder = order,
+		Parent = parent,
+	})
+	local ink = Color3.fromRGB(16, 12, 30)
+	local button: TextButton = UiKit.Create("TextButton", {
+		Size = UDim2.new(1, -108, 1, 0),
+		BackgroundColor3 = Theme.Accent,
+		AutoButtonColor = false,
+		Text = "",
+		Parent = holder,
+	}, { UiKit.Corner(8) })
+	local stroke = UiKit.Stroke(Color3.new(1, 1, 1), 0)
+	stroke.Parent = button
+	UiKit.Label({
+		Position = UDim2.fromOffset(24, 8),
+		Size = UDim2.new(1, -70, 0, 50),
+		Text = "PLAY",
+		Font = Enum.Font.GothamBlack,
+		TextSize = 46,
+		TextColor3 = ink,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = button,
+	})
+	playSubtitle = UiKit.Label({
+		Position = UDim2.fromOffset(24, 60),
+		Size = UDim2.new(1, -60, 0, 20),
+		Text = "Trials",
+		Font = Enum.Font.GothamBold,
+		TextSize = 14,
+		TextColor3 = Color3.fromRGB(78, 52, 16),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = button,
+	})
+	local arrow = UiKit.Label({
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -18, 0.5, 0),
+		Size = UDim2.fromOffset(40, 50),
+		Text = "»",
+		Font = Enum.Font.GothamBlack,
+		TextSize = 44,
+		TextColor3 = ink,
+		Parent = button,
+	})
+	button.MouseEnter:Connect(function()
+		TweenService:Create(stroke, FAST, { Thickness = 3 }):Play()
+		TweenService:Create(arrow, FAST, { Position = UDim2.new(1, -10, 0.5, 0) }):Play()
+	end)
+	button.MouseLeave:Connect(function()
+		TweenService:Create(stroke, FAST, { Thickness = 0 }):Play()
+		TweenService:Create(arrow, FAST, { Position = UDim2.new(1, -18, 0.5, 0) }):Play()
+	end)
+	local function adventure()
+		if busy then
+			return
+		end
+		local setup = online("HeroSetup")
+		if setup and type(setup.Adventure) == "function" then
+			setup.Adventure()
+			refresh()
+		else
+			showToast("The world isn't available right now.", Theme.Warning)
+		end
+	end
+	button.Activated:Connect(adventure)
+
+	-- the champion PLAY will use; opens the picker (its confirm then plays)
+	local champ: TextButton = UiKit.Create("TextButton", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromOffset(98, 96),
+		BackgroundColor3 = Theme.Panel,
+		BackgroundTransparency = 0.15,
+		AutoButtonColor = false,
+		Text = "",
+		Parent = holder,
+	}, { UiKit.Corner(8), UiKit.Stroke(Theme.PanelStroke, 2) })
+	local medallion = UiKit.Create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 12),
+		Size = UDim2.fromOffset(48, 48),
+		BackgroundColor3 = Theme.PanelLight,
+		Parent = champ,
+	}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	playMedallionStroke = UiKit.Stroke(Theme.Accent, 3)
+	playMedallionStroke.Parent = medallion
+	playMonogram = UiKit.Label({
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		Font = Enum.Font.GothamBlack,
+		TextSize = 24,
+		Parent = medallion,
+	})
+	playPortrait = UiKit.Create("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.94, 0.94),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Crop,
+		Visible = false,
+		Parent = medallion,
+	}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	UiKit.Label({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.new(1, -8, 0, 16),
+		Text = "HERO",
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextColor3 = Theme.Subtext,
+		Parent = champ,
+	})
+	champ.MouseEnter:Connect(function()
+		TweenService:Create(medallion, FAST, { Size = UDim2.fromOffset(54, 54) }):Play()
+	end)
+	champ.MouseLeave:Connect(function()
+		TweenService:Create(medallion, FAST, { Size = UDim2.fromOffset(48, 48) }):Play()
+	end)
+	champ.Activated:Connect(adventure)
+	refreshPlayButton()
+end
+
 local function buildMenu()
 	menuRoot = UiKit.Create("Frame", {
 		Name = "Menu",
@@ -271,9 +699,10 @@ local function buildMenu()
 	})
 
 	local column = UiKit.Create("Frame", {
+		Name = "Column",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 72, 0.5, 0),
-		Size = UDim2.fromOffset(440, 560),
+		Size = UDim2.fromOffset(440, 878),
 		BackgroundTransparency = 1,
 		Parent = menuRoot,
 	})
@@ -281,7 +710,7 @@ local function buildMenu()
 
 	UiKit.Label({
 		Size = UDim2.new(1, 0, 0, 18),
-		Text = "PRE-ALPHA  ·  TEST BUILD",
+		Text = "AN ACTION RPG OF THE GODS",
 		Font = Enum.Font.GothamBold,
 		TextSize = 14,
 		TextColor3 = Theme.Accent,
@@ -291,16 +720,17 @@ local function buildMenu()
 	UiKit.Label({
 		Position = UDim2.fromOffset(-4, 16),
 		Size = UDim2.new(1, 0, 0, 92),
-		Text = "MYTH",
+		Text = "",
 		Font = Enum.Font.GothamBlack,
 		TextSize = 96,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = column,
 	})
 	local arena = UiKit.Label({
-		Position = UDim2.fromOffset(-2, 96),
-		Size = UDim2.new(1, 0, 0, 70),
-		Text = "ARENA",
+		Position = UDim2.fromOffset(-2, 60),
+		Size = UDim2.new(1, 0, 0, 100),
+		Text = "PANTHEON",
+		TextScaled = true,
 		Font = Enum.Font.GothamBlack,
 		TextSize = 72,
 		TextColor3 = Theme.Accent,
@@ -318,7 +748,7 @@ local function buildMenu()
 	UiKit.Label({
 		Position = UDim2.fromOffset(0, 188),
 		Size = UDim2.new(1, 0, 0, 20),
-		Text = "Gods, demons and legends. One arena.",
+		Text = "One hero. Every god's power. Forge your legend.",
 		Font = Enum.Font.GothamMedium,
 		TextSize = 17,
 		TextColor3 = Theme.Subtext,
@@ -328,42 +758,28 @@ local function buildMenu()
 
 	local buttons = UiKit.Create("Frame", {
 		Position = UDim2.fromOffset(0, 240),
-		Size = UDim2.new(1, 0, 0, 260),
+		Size = UDim2.new(1, 0, 0, 618),
 		BackgroundTransparency = 1,
 		Parent = column,
 	}, {
 		UiKit.Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 14) }),
 	})
 
-	local matchmaking: TextButton
-	matchmaking = menuButton(1, "MATCHMAKING", "Ranked 2v2 against other players", false, buttons, function()
-		showToast("Matchmaking isn't ready yet. Try Practice in the meantime!", Theme.Warning)
-		-- A little shake: the button is there but locked.
-		local base = matchmaking.Position
-		for _, dx in { 8, -8, 5, -3, 0 } do
-			TweenService:Create(matchmaking, TweenInfo.new(0.04), { Position = base + UDim2.fromOffset(dx, 0) }):Play()
-			task.wait(0.04)
-		end
-	end)
-	matchmaking.BackgroundTransparency = 0.35
-	local soon = UiKit.Create("Frame", {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -16, 0.5, 0),
-		Size = UDim2.fromOffset(64, 24),
-		BackgroundColor3 = Theme.Warning,
-		Parent = matchmaking,
-	}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-	UiKit.Label({
-		Size = UDim2.fromScale(1, 1),
-		Text = "SOON",
-		Font = Enum.Font.GothamBlack,
-		TextSize = 13,
-		TextColor3 = Color3.fromRGB(30, 20, 6),
-		Parent = soon,
-	})
+	menuColumn = column
+	menuButtons = buttons
+	buildPlayButton(0, buttons)
 
-	menuButton(2, "PRACTICE", "Try any champion against training dummies", true, buttons, openPicker)
-	menuButton(3, "SETTINGS", "Keybinds", false, buttons, function()
+	-- Pantheon Online is the game: PLAY (above) enters the world with your hero or awakens one. The arena-era modes
+	-- (quick Trials, TRIALS, VS AI, PRACTICE, MATCHMAKING) are no longer on the title screen; their code stays.
+	local onlineClient = online("OnlineClient")
+	if onlineClient and onlineClient.Changed then
+		onlineClient.Changed:Connect(function(kind: string)
+			if kind == "Profile" or kind == "Character" or kind == "LevelUp" then
+				refreshPlayButton()
+			end
+		end)
+	end
+	menuButton(6, "SETTINGS", "Keybinds, audio, graphics and more", false, buttons, function()
 		MenuController.OpenSettings()
 	end)
 
@@ -445,6 +861,10 @@ local function buildCard(champion, order: number, parent: Instance)
 		TextColor3 = Theme.Subtext,
 		Parent = card,
 	})
+	pcall(function() -- champion mastery level badge (Controllers/Trials/MasteryUi); opens the mastery panel
+		local trialsFolder = script.Parent:FindFirstChild("Trials")
+		require((trialsFolder :: Instance):FindFirstChild("MasteryUi") :: ModuleScript).Badge(card, champion.Id)
+	end)
 	card.MouseEnter:Connect(function()
 		TweenService:Create(medallion, FAST, { Size = UDim2.fromOffset(62, 62) }):Play()
 	end)
@@ -471,7 +891,8 @@ local function buildPicker()
 		Parent = screen,
 	})
 	local champions = playableChampions()
-	local columns = math.min(#champions, 4)
+	-- Wide rather than tall (screens are landscape): about three rows, at least four columns.
+	local columns = math.min(#champions, math.max(4, math.ceil(#champions / 3)))
 	local rows = math.ceil(#champions / columns)
 	local gridWidth = columns * CARD_SIZE.X + (columns - 1) * 14
 	local gridHeight = rows * CARD_SIZE.Y + (rows - 1) * 14
@@ -481,8 +902,10 @@ local function buildPicker()
 		Size = UDim2.fromOffset(gridWidth + 48, gridHeight + 206),
 		Parent = picker,
 	})
+	pickerPanel = panel
+	pickerGridHeight = gridHeight
 	UiKit.AutoScale(panel, 820)
-	UiKit.Label({
+	pickerTitle = UiKit.Label({
 		Position = UDim2.fromOffset(24, 18),
 		Size = UDim2.new(1, -48, 0, 30),
 		Text = "CHOOSE YOUR CHAMPION",
@@ -491,7 +914,7 @@ local function buildPicker()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = panel,
 	})
-	UiKit.Label({
+	pickerHint = UiKit.Label({
 		Position = UDim2.fromOffset(24, 50),
 		Size = UDim2.new(1, -48, 0, 16),
 		Text = "You can swap champions any time in the practice range.",
@@ -535,10 +958,65 @@ local function buildPicker()
 		TextSize = 20,
 		Parent = panel,
 	}, function()
-		if practicing() then
+		if busy then
+			return
+		elseif practicing() then
 			picker.Visible = false
+		elseif pickerMode == "VsAI" then
+			playVsAI()
+		elseif pickerMode == "Trials" then
+			quickPlay()
 		else
 			enterPractice()
+		end
+	end)
+
+	-- VS AI only: the AI difficulty (left) and SPECTATE AI (right), in a row over the buttons.
+	local levels = Config.Bots.DifficultyOrder
+	local levelWidth, gap = 84, 6
+	difficultyRow = UiKit.Create("Frame", {
+		Position = UDim2.fromOffset(24, gridHeight + 140),
+		Size = UDim2.fromOffset(#levels * levelWidth + (#levels - 1) * gap, 60),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = panel,
+	})
+	UiKit.Label({
+		Size = UDim2.new(1, 0, 0, 14),
+		Text = "AI DIFFICULTY",
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		TextColor3 = Theme.Subtext,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = difficultyRow,
+	})
+	for index, level in levels do
+		difficultyButtons[level] = UiKit.Button({
+			Position = UDim2.fromOffset((index - 1) * (levelWidth + gap), 18),
+			Size = UDim2.fromOffset(levelWidth, 40),
+			Text = string.upper(level),
+			TextSize = 14,
+			BackgroundColor3 = Theme.PanelLight,
+			TextColor3 = Theme.Text,
+			Parent = difficultyRow,
+		}, function()
+			difficulty = level
+			refreshPicker()
+		end)
+	end
+	spectateButton = UiKit.Button({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -24, 0, gridHeight + 158),
+		Size = UDim2.fromOffset(170, 40),
+		Text = "SPECTATE AI",
+		TextSize = 16,
+		BackgroundColor3 = Theme.PanelLight,
+		TextColor3 = Theme.Text,
+		Visible = false,
+		Parent = panel,
+	}, function()
+		if not busy and not practicing() then
+			spectateAI()
 		end
 	end)
 	UiKit.Button({
@@ -566,6 +1044,7 @@ local function buildPracticeBar()
 	})
 	UiKit.AutoScale(practiceBar, 820)
 	UiKit.Label({
+		Name = "Title",
 		Position = UDim2.fromOffset(18, 9),
 		Size = UDim2.fromOffset(300, 22),
 		Text = "PRACTICE RANGE",
@@ -576,6 +1055,7 @@ local function buildPracticeBar()
 		Parent = practiceBar,
 	})
 	UiKit.Label({
+		Name = "Subtitle",
 		Position = UDim2.fromOffset(18, 31),
 		Size = UDim2.fromOffset(300, 16),
 		Text = "Shooters fire at you  ·  Brawlers attack your allies",
@@ -586,6 +1066,7 @@ local function buildPracticeBar()
 		Parent = practiceBar,
 	})
 	UiKit.Button({
+		Name = "Champion",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -112, 0.5, 0),
 		Size = UDim2.fromOffset(120, 38),
@@ -654,12 +1135,57 @@ function MainMenuController.Start()
 
 	LobbyController.SetSuppressed(true)
 	player:GetAttributeChangedSignal("Practicing"):Connect(refresh)
+	-- Pantheon Online: the world hides the menu; the character select hides its column
+	player:GetAttributeChangedSignal("InWorld"):Connect(refresh)
+	for _, name in { "HeroSetup", "CharacterSelect" } do
+		local screen = online(name)
+		if screen and screen.VisibilityChanged then
+			screen.VisibilityChanged:Connect(refresh)
+		end
+	end
 	player:GetAttributeChangedSignal("ChampionId"):Connect(function()
+		refreshPlayButton()
 		if picker.Visible then
 			refreshPicker()
 		end
 	end)
+	-- Trials notices (a refused PLAY / START, "X isn't ready"): shown here, since nothing else draws them, and they
+	-- end a PLAY fade early. Not during a run, where TrialsController owns the screen.
+	task.spawn(function()
+		local remotes = ReplicatedStorage:WaitForChild("Remotes", 30)
+		local event = remotes and remotes:WaitForChild("TrialEvent", 30)
+		if not (event and event:IsA("RemoteEvent")) then
+			return
+		end
+		event.OnClientEvent:Connect(function(kind, data)
+			if kind ~= "Notice" then
+				return
+			end
+			lastNoticeAt = os.clock()
+			local text = type(data) == "table" and data.Text
+			if typeof(text) == "string" and text ~= "" and trialsMode() ~= "Run" then
+				showToast(text, Theme.Warning)
+			end
+		end)
+	end)
 	MatchController.StateChanged:Connect(refresh)
+	MatchController.VsStateChanged:Connect(refresh)
+	local t = trials()
+	if t and t.ModeChanged then
+		t.ModeChanged:Connect(refresh)
+	end
+	MatchController.VsClosed:Connect(function()
+		-- back to the menu through black, as the match's players are sent to the lobby
+		transition(refresh, function()
+			return not MatchController.InVsMatch()
+		end)
+	end)
+	MatchController.Notice:Connect(function(text: string)
+		lastNoticeAt = os.clock()
+		if text ~= "" then
+			showToast(text, Theme.Warning)
+		end
+	end)
 	refresh()
 	player:SetAttribute("MenuReady", true)
 end

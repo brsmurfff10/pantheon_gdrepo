@@ -1,0 +1,39 @@
+{
+  "ZoneId": "Outskirts",
+  "Width": 1024,
+  "Height": 496,
+  "Scale": 0.45550239234449763,
+  "OffsetX": 293.3588516746412,
+  "OffsetY": 247.8086124401914,
+  "Bounds": {
+    "MinX": -565.0,
+    "MaxX": 1525.0,
+    "MinZ": -465.0,
+    "MaxZ": 465.0
+  },
+  "MapRect": {
+    "X": 36,
+    "Y": 36,
+    "W": 952,
+    "H": 424
+  },
+  "Region": {
+    "CenterX": 480.0,
+    "CenterZ": 0.0,
+    "HalfSizeX": 990.0,
+    "HalfSizeZ": 410.0
+  },
+  "Border": 36,
+  "Cartouche": {
+    "X": 672,
+    "Y": 378,
+    "W": 300,
+    "H": 66
+  },
+  "Compass": {
+    "X": 120,
+    "Y": 120,
+    "R": 58
+  },
+  "Image": "Outskirts.png"
+}

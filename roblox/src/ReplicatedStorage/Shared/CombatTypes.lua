@@ -21,6 +21,8 @@ CombatTypes.Targeting = table.freeze({
 	Counter = "Counter",
 	-- A wall raised in front of the caster that stops enemy projectiles; see AbilityDefinitions Barrier.
 	Barrier = "Barrier",
+	-- A held, aimed beam (Ostra's Lifeline): handled by the champion's service, not the generic handlers.
+	Beam = "Beam",
 })
 
 -- How a hit was delivered. Counters react to Melee and Projectile hits; area strikes and zones
@@ -89,6 +91,20 @@ CombatTypes.Status = table.freeze({
 	-- Crystal climbing the body (Plutus' Shatterquake): turned to crystal (Petrified) when it runs out,
 	-- unless it is cleansed first.
 	Crystallizing = "Crystallizing",
+	-- Rolling (Khepri's Rolling Sun): no other abilities while it lasts. Self-imposed, not crowd control.
+	Rolling = "Rolling",
+	-- Unstoppable (Khepri's Rolling Sun): crowd control and forced movement are refused.
+	Unstoppable = "Unstoppable",
+	-- Frozen solid (Skadi): cannot move, turn or act. Crowd control.
+	Frozen = "Frozen",
+	-- Briefly immune to mark roots after one (AbilityDefinitions OnHit RootImmunity, e.g. Vex's Starshard).
+	RootImmune = "RootImmune",
+	-- The next damaging hit on an enemy deals bonus damage, once (Nyx after her Fade counter). Not crowd control.
+	Empowered = "Empowered",
+	-- Charmed (Tamamo's Fox Mask Charm): walked toward the charmer, no abilities. Crowd control; interrupts casts.
+	Charmed = "Charmed",
+	-- Berserk (counter reaction): a fading speed burst and damage reduction (attribute BerserkReduction).
+	Berserk = "Berserk",
 })
 
 -- Statuses that cancel an in-progress cast when applied.
@@ -96,6 +112,7 @@ CombatTypes.InterruptingStatus = table.freeze({
 	Stunned = true,
 	Silenced = true,
 	Petrified = true,
+	Charmed = true,
 })
 
 -- Hostile statuses (debuffs): Invulnerable blocks them and a cleanse removes them.
@@ -111,6 +128,8 @@ CombatTypes.CrowdControl = table.freeze({
 	Oiled = true,
 	Burning = true,
 	Crystallizing = true,
+	Frozen = true,
+	Charmed = true,
 })
 
 CombatTypes.DamageType = table.freeze({

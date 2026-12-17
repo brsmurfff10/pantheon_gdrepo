@@ -1,0 +1,830 @@
+{
+ "kit": {
+  "floor_0": 50,
+  "floor_1": 90,
+  "floor_2": 94,
+  "floor_3": 304,
+  "floor_wood": 90,
+  "floor_gravel": 32,
+  "floor_moss": 104,
+  "floor_big_2x2": 780,
+  "floor_big_4x4": 2296,
+  "leaves_0": 160,
+  "leaves_2": 260,
+  "stones_0": 140,
+  "wall_0": 404,
+  "wall_1": 496,
+  "wall_2": 726,
+  "wall_3": 590,
+  "wall_corner_0": 842,
+  "wall_thin_0": 798,
+  "wall_end_0": 1280,
+  "wall_cap_0": 10,
+  "wall_low_0": 362,
+  "wall_low_1": 444,
+  "arch_2": 614,
+  "arch_2_lo": 456,
+  "gate_bars_2": 432,
+  "arch_3": 614,
+  "arch_3_lo": 456,
+  "gate_bars_3": 636,
+  "gate_slab_3": 2140,
+  "pillar_0": 200,
+  "pillar_1": 300,
+  "pillar_2": 124,
+  "flame_0": 108,
+  "flame_1": 108,
+  "onibi_0": 132,
+  "lantern_paper_0": 128,
+  "brazier_0": 192,
+  "brazier_1": 252,
+  "brazier_2": 128,
+  "torch_0": 48,
+  "statue_komainu": 297,
+  "jizo_0": 387,
+  "grave_0": 326,
+  "taru_0": 296,
+  "bell_0": 262,
+  "maple_0": 406,
+  "rubble_0": 212,
+  "rubble_1": 204,
+  "urn_0": 352,
+  "urn_1": 130,
+  "rock_shimenawa": 216,
+  "torii_0": 220,
+  "pit_4x4": 969,
+  "fork_plinth": 100,
+  "boss_dais": 1332,
+  "shrine_0": 320,
+  "fountain_0": 290,
+  "shop_stall_0": 1088,
+  "entrance_0": 470
+ },
+ "layouts": {
+  "Yomi_A": {
+   "pieces": 3860,
+   "cols": 334,
+   "floors": 56,
+   "gates": 19,
+   "lights": 167,
+   "nav": [
+    55,
+    57
+   ],
+   "warn": [],
+   "counts": {
+    "wall_low_0": 240,
+    "wall_1": 168,
+    "wall_0": 267,
+    "wall_2": 90,
+    "wall_cap_0": 36,
+    "wall_low_1": 33,
+    "wall_corner_0": 39,
+    "wall_3": 22,
+    "wall_thin_0": 2,
+    "floor_big_4x4": 3,
+    "pit_4x4": 1,
+    "floor_big_2x2": 2,
+    "floor_wood": 603,
+    "floor_moss": 65,
+    "floor_gravel": 254,
+    "floor_0": 713,
+    "floor_1": 478,
+    "floor_2": 199,
+    "floor_3": 16,
+    "entrance_0": 1,
+    "brazier_1": 4,
+    "flame_0": 4,
+    "statue_komainu": 8,
+    "rock_shimenawa": 4,
+    "jizo_0": 5,
+    "pillar_0": 14,
+    "taru_0": 3,
+    "urn_0": 7,
+    "rubble_0": 3,
+    "brazier_2": 10,
+    "onibi_0": 10,
+    "urn_1": 7,
+    "pillar_1": 7,
+    "maple_0": 6,
+    "brazier_0": 17,
+    "flame_1": 17,
+    "pillar_2": 2,
+    "grave_0": 5,
+    "rubble_1": 1,
+    "bell_0": 1,
+    "boss_dais": 1,
+    "arch_3": 20,
+    "arch_3_lo": 8,
+    "fork_plinth": 4,
+    "torii_0": 17,
+    "torch_0": 136,
+    "lantern_paper_0": 136,
+    "leaves_2": 94,
+    "leaves_0": 65,
+    "stones_0": 12
+   },
+   "rooms": [
+    [
+     "R0",
+     "Start",
+     [
+      "C1"
+     ]
+    ],
+    [
+     "R1",
+     "Combat",
+     [
+      "C2"
+     ]
+    ],
+    [
+     "F1",
+     "Fork",
+     [
+      "C3",
+      "C4"
+     ]
+    ],
+    [
+     "R2a",
+     "Combat",
+     [
+      "C5"
+     ]
+    ],
+    [
+     "R2b",
+     "Combat",
+     [
+      "C6"
+     ]
+    ],
+    [
+     "R3",
+     "Choice",
+     [
+      "C7"
+     ]
+    ],
+    [
+     "R4",
+     "Combat",
+     [
+      "C8"
+     ]
+    ],
+    [
+     "R5",
+     "Elite",
+     [
+      "C9"
+     ]
+    ],
+    [
+     "F2",
+     "Fork",
+     [
+      "C10",
+      "C11"
+     ]
+    ],
+    [
+     "R6a",
+     "Combat",
+     [
+      "C12"
+     ]
+    ],
+    [
+     "R6b",
+     "Combat",
+     [
+      "C13"
+     ]
+    ],
+    [
+     "R7",
+     "Choice",
+     [
+      "C14"
+     ]
+    ],
+    [
+     "Boss",
+     "Boss",
+     []
+    ],
+    [
+     "C1",
+     "Corridor",
+     [
+      "R1"
+     ]
+    ],
+    [
+     "C2",
+     "Corridor",
+     [
+      "F1"
+     ]
+    ],
+    [
+     "C3",
+     "Corridor",
+     [
+      "R2a"
+     ]
+    ],
+    [
+     "C4",
+     "Corridor",
+     [
+      "R2b"
+     ]
+    ],
+    [
+     "C5",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C6",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C7",
+     "Corridor",
+     [
+      "R4"
+     ]
+    ],
+    [
+     "C8",
+     "Corridor",
+     [
+      "R5"
+     ]
+    ],
+    [
+     "C9",
+     "Corridor",
+     [
+      "F2"
+     ]
+    ],
+    [
+     "C10",
+     "Corridor",
+     [
+      "R6a"
+     ]
+    ],
+    [
+     "C11",
+     "Corridor",
+     [
+      "R6b"
+     ]
+    ],
+    [
+     "C12",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C13",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C14",
+     "Corridor",
+     [
+      "Boss"
+     ]
+    ]
+   ]
+  },
+  "Yomi_B": {
+   "pieces": 3414,
+   "cols": 278,
+   "floors": 49,
+   "gates": 19,
+   "lights": 134,
+   "nav": [
+    52,
+    54
+   ],
+   "warn": [],
+   "counts": {
+    "wall_low_0": 192,
+    "wall_1": 142,
+    "wall_0": 230,
+    "wall_2": 77,
+    "wall_cap_0": 27,
+    "wall_3": 17,
+    "wall_low_1": 33,
+    "wall_corner_0": 31,
+    "wall_thin_0": 7,
+    "wall_end_0": 1,
+    "floor_big_2x2": 3,
+    "pit_4x4": 1,
+    "floor_big_4x4": 2,
+    "floor_0": 676,
+    "floor_1": 374,
+    "floor_2": 189,
+    "floor_wood": 571,
+    "floor_3": 13,
+    "floor_gravel": 245,
+    "floor_moss": 66,
+    "entrance_0": 1,
+    "brazier_1": 4,
+    "flame_0": 4,
+    "maple_0": 8,
+    "jizo_0": 4,
+    "pillar_0": 9,
+    "statue_komainu": 6,
+    "taru_0": 3,
+    "urn_0": 7,
+    "rubble_0": 4,
+    "brazier_2": 10,
+    "onibi_0": 10,
+    "pillar_1": 12,
+    "urn_1": 6,
+    "bell_0": 3,
+    "brazier_0": 14,
+    "flame_1": 14,
+    "rock_shimenawa": 3,
+    "pillar_2": 2,
+    "grave_0": 2,
+    "rubble_1": 1,
+    "boss_dais": 1,
+    "arch_3": 18,
+    "arch_3_lo": 10,
+    "fork_plinth": 4,
+    "torii_0": 7,
+    "torch_0": 106,
+    "lantern_paper_0": 106,
+    "leaves_2": 68,
+    "stones_0": 14,
+    "leaves_0": 56
+   },
+   "rooms": [
+    [
+     "R0",
+     "Start",
+     [
+      "C1"
+     ]
+    ],
+    [
+     "R1",
+     "Combat",
+     [
+      "C2"
+     ]
+    ],
+    [
+     "F1",
+     "Fork",
+     [
+      "C3",
+      "C4"
+     ]
+    ],
+    [
+     "R2a",
+     "Combat",
+     [
+      "C6"
+     ]
+    ],
+    [
+     "R2b",
+     "Combat",
+     [
+      "C5"
+     ]
+    ],
+    [
+     "R3",
+     "Choice",
+     [
+      "C7"
+     ]
+    ],
+    [
+     "R4",
+     "Combat",
+     [
+      "C8"
+     ]
+    ],
+    [
+     "R5",
+     "Elite",
+     [
+      "C9"
+     ]
+    ],
+    [
+     "F2",
+     "Fork",
+     [
+      "C10",
+      "C11"
+     ]
+    ],
+    [
+     "R6a",
+     "Combat",
+     [
+      "C12"
+     ]
+    ],
+    [
+     "R6b",
+     "Combat",
+     [
+      "C13"
+     ]
+    ],
+    [
+     "R7",
+     "Choice",
+     [
+      "C14"
+     ]
+    ],
+    [
+     "Boss",
+     "Boss",
+     []
+    ],
+    [
+     "C1",
+     "Corridor",
+     [
+      "R1"
+     ]
+    ],
+    [
+     "C2",
+     "Corridor",
+     [
+      "F1"
+     ]
+    ],
+    [
+     "C3",
+     "Corridor",
+     [
+      "R2a"
+     ]
+    ],
+    [
+     "C4",
+     "Corridor",
+     [
+      "R2b"
+     ]
+    ],
+    [
+     "C5",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C6",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C7",
+     "Corridor",
+     [
+      "R4"
+     ]
+    ],
+    [
+     "C8",
+     "Corridor",
+     [
+      "R5"
+     ]
+    ],
+    [
+     "C9",
+     "Corridor",
+     [
+      "F2"
+     ]
+    ],
+    [
+     "C10",
+     "Corridor",
+     [
+      "R6a"
+     ]
+    ],
+    [
+     "C11",
+     "Corridor",
+     [
+      "R6b"
+     ]
+    ],
+    [
+     "C12",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C13",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C14",
+     "Corridor",
+     [
+      "Boss"
+     ]
+    ]
+   ]
+  },
+  "Yomi_C": {
+   "pieces": 3716,
+   "cols": 302,
+   "floors": 47,
+   "gates": 19,
+   "lights": 150,
+   "nav": [
+    51,
+    53
+   ],
+   "warn": [],
+   "counts": {
+    "wall_low_0": 228,
+    "wall_1": 139,
+    "wall_0": 276,
+    "wall_cap_0": 30,
+    "wall_2": 91,
+    "wall_corner_0": 32,
+    "wall_3": 25,
+    "wall_low_1": 31,
+    "floor_big_4x4": 3,
+    "pit_4x4": 1,
+    "floor_big_2x2": 1,
+    "floor_wood": 422,
+    "floor_moss": 68,
+    "floor_gravel": 258,
+    "floor_0": 774,
+    "floor_1": 496,
+    "floor_2": 251,
+    "floor_3": 26,
+    "entrance_0": 1,
+    "brazier_1": 4,
+    "flame_0": 4,
+    "maple_0": 10,
+    "statue_komainu": 5,
+    "pillar_0": 16,
+    "taru_0": 2,
+    "rubble_0": 9,
+    "rock_shimenawa": 3,
+    "pillar_1": 3,
+    "jizo_0": 4,
+    "bell_0": 1,
+    "urn_0": 6,
+    "brazier_0": 13,
+    "flame_1": 13,
+    "urn_1": 7,
+    "pillar_2": 3,
+    "rubble_1": 1,
+    "grave_0": 3,
+    "brazier_2": 10,
+    "onibi_0": 10,
+    "boss_dais": 1,
+    "arch_3": 20,
+    "fork_plinth": 4,
+    "arch_3_lo": 8,
+    "torii_0": 15,
+    "torch_0": 123,
+    "lantern_paper_0": 123,
+    "leaves_2": 73,
+    "leaves_0": 58,
+    "stones_0": 11
+   },
+   "rooms": [
+    [
+     "R0",
+     "Start",
+     [
+      "C1"
+     ]
+    ],
+    [
+     "R1",
+     "Combat",
+     [
+      "C2"
+     ]
+    ],
+    [
+     "F1",
+     "Fork",
+     [
+      "C3",
+      "C4"
+     ]
+    ],
+    [
+     "R2a",
+     "Combat",
+     [
+      "C5"
+     ]
+    ],
+    [
+     "R2b",
+     "Combat",
+     [
+      "C6"
+     ]
+    ],
+    [
+     "R3",
+     "Choice",
+     [
+      "C7"
+     ]
+    ],
+    [
+     "R4",
+     "Combat",
+     [
+      "C8"
+     ]
+    ],
+    [
+     "R5",
+     "Elite",
+     [
+      "C9"
+     ]
+    ],
+    [
+     "F2",
+     "Fork",
+     [
+      "C10",
+      "C11"
+     ]
+    ],
+    [
+     "R6a",
+     "Combat",
+     [
+      "C12"
+     ]
+    ],
+    [
+     "R6b",
+     "Combat",
+     [
+      "C13"
+     ]
+    ],
+    [
+     "R7",
+     "Choice",
+     [
+      "C14"
+     ]
+    ],
+    [
+     "Boss",
+     "Boss",
+     []
+    ],
+    [
+     "C1",
+     "Corridor",
+     [
+      "R1"
+     ]
+    ],
+    [
+     "C2",
+     "Corridor",
+     [
+      "F1"
+     ]
+    ],
+    [
+     "C3",
+     "Corridor",
+     [
+      "R2a"
+     ]
+    ],
+    [
+     "C4",
+     "Corridor",
+     [
+      "R2b"
+     ]
+    ],
+    [
+     "C5",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C6",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C7",
+     "Corridor",
+     [
+      "R4"
+     ]
+    ],
+    [
+     "C8",
+     "Corridor",
+     [
+      "R5"
+     ]
+    ],
+    [
+     "C9",
+     "Corridor",
+     [
+      "F2"
+     ]
+    ],
+    [
+     "C10",
+     "Corridor",
+     [
+      "R6a"
+     ]
+    ],
+    [
+     "C11",
+     "Corridor",
+     [
+      "R6b"
+     ]
+    ],
+    [
+     "C12",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C13",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C14",
+     "Corridor",
+     [
+      "Boss"
+     ]
+    ]
+   ]
+  }
+ }
+}

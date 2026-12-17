@@ -38,13 +38,13 @@ function PracticeService.Enter(player: Player)
 	player:LoadCharacter()
 end
 
--- Back to the lobby.
-function PracticeService.Leave(player: Player)
+-- Back to the lobby. `respawn` false skips the lobby character (MatchService's VS AI loads its own).
+function PracticeService.Leave(player: Player, respawn: boolean?)
 	if not practicing[player] then
 		return
 	end
 	release(player)
-	if player.Parent then
+	if player.Parent and respawn ~= false then
 		player:LoadCharacter()
 	end
 end

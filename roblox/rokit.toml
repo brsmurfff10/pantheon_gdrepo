@@ -1,0 +1,3 @@
+# Toolchain for the Roblox build. Run `rokit install` in this folder to get these tools.
+[tools]
+rojo = "rojo-rbx/rojo@7.7.1"

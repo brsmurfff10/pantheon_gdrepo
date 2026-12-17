@@ -56,6 +56,12 @@ local function react(model: Model, attacker: Model, definition, reaction, info: 
 	end
 	local toAttacker = planarDirection(self.Root.Position, enemy.Root.Position, flat(self.Root.CFrame.LookVector))
 
+	if reaction.Riposte then
+		-- Oren: dash to an attacker in range and cut them (OrenService)
+		local OrenService = require(script.Parent.Champions.OrenService) :: any
+		OrenService.Riposte(model, attacker, definition, reaction.Riposte)
+		return
+	end
 	if reaction.Reflect and info.Reflect then
 		info.Reflect(model, toAttacker)
 	end
@@ -72,7 +78,7 @@ local function react(model: Model, attacker: Model, definition, reaction, info: 
 		CombatService.ApplyStatus(model, attacker, effect.Status, effect.Duration)
 	end
 	if reaction.Knockback and CombatService.IsAlive(attacker) and not CharacterStateService.Has(attacker, Status.Invulnerable) then
-		ForcedMovementService.Push(attacker, toAttacker, reaction.Knockback.Distance, reaction.Knockback.Duration)
+		ForcedMovementService.Push(attacker, toAttacker, reaction.Knockback.Distance, reaction.Knockback.Duration, nil, model)
 	end
 	if reaction.SelfShield then
 		CombatService.AddShield(model, reaction.SelfShield.Amount, reaction.SelfShield.Duration)
@@ -200,6 +206,28 @@ function CounterService.TryCounter(target: Model, attacker: Model, delivery: str
 		return true
 	end
 	stance.Triggered = true
+	-- Empower = { Damage, Duration }: the counterer's next damaging hit on an enemy within Duration deals
+	-- Damage more (AbilityHandlers' hit uses it up); the reaction's own strike does not count.
+	local empower = counter.Empower
+	if type(empower) == "table" then
+		target:SetAttribute("EmpowerBonus", empower.Damage)
+		CharacterStateService.Apply(target, Status.Empowered, empower.Duration)
+		CombatEvent:FireAllClients("Empowered", {
+			Target = target,
+			AbilityId = definition.Id,
+			Duration = empower.Duration,
+			Damage = empower.Damage,
+		})
+	end
+	-- Berserk = { Haste, Duration, DamageReduction }: a speed burst that fades back to normal over Duration,
+	-- and damage taken is cut by DamageReduction while it lasts (CombatService.ApplyDamage).
+	local berserk = counter.Berserk
+	if type(berserk) == "table" then
+		target:SetAttribute("BerserkReduction", berserk.DamageReduction)
+		CharacterStateService.BeginHaste(target, berserk.Duration, berserk.Haste, true)
+		CharacterStateService.Apply(target, Status.Berserk, berserk.Duration)
+		CombatEvent:FireAllClients("Berserk", { Target = target, AbilityId = definition.Id, Duration = berserk.Duration })
+	end
 
 	local reaction = if delivery == CombatTypes.Delivery.Projectile
 		then definition.Counter.OnProjectile

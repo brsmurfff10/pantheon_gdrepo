@@ -1204,7 +1204,8 @@ end
 
 -- ======================================================================= casts (wind-ups)
 
-export type Cast = { Parts: { Instance }, Update: (number, BasePart, Vector3) -> () }
+-- Preview: Eruption's reach ring, a cast preview EffectsController hides from enemies.
+export type Cast = { Parts: { Instance }, Update: (number, BasePart, Vector3) -> (), Preview: { Instance }? }
 
 
 
@@ -1439,6 +1440,7 @@ local function eruptionCast(radius: number, floorY: number): Cast
 	local glow = light(carrier, FIRE, 16, 0)
 
 	local parts: { Instance } = { carrier, reach }
+	local preview: { Instance } = { reach }
 
 	for _, crack in cracks do
 
@@ -1459,6 +1461,8 @@ local function eruptionCast(radius: number, floorY: number): Cast
 	return {
 
 		Parts = parts,
+
+		Preview = preview,
 
 		Update = function(progress: number, root: BasePart, facing: Vector3)
 

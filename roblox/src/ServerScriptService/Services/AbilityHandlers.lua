@@ -1,6 +1,11 @@
 -- One execution function per targeting type. AbilityService has already validated ownership,
 -- state, cooldown and aim before a handler runs; handlers only resolve the effect.
 -- AbilityService refuses to start if any defined ability uses a targeting type missing here.
+--
+-- Champion-specific abilities (the definition carries the champion's own key: Bloom, Javelin, Seal, ...)
+-- are handed to their champion service in Services/Champions, required lazily where needed. Shared helpers
+-- the champion services reuse are exposed on the returned table under non-targeting names: Hit,
+-- StrikeCone, FireProjectile, AllyShieldTarget, BounceTarget, SweepDamage, ClearMarks.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -21,6 +26,47 @@ local CombatEvent = ReplicatedStorage.Remotes.CombatEvent
 local T = CombatTypes.Targeting
 local Delivery = CombatTypes.Delivery
 
+-- Champion services (Services/Champions/<Champ>Service), required when first needed so the core services
+-- load without them.
+local function champion(name: string): any
+	return require((script.Parent :: any).Champions[name .. "Service"]) :: any
+end
+
+-- Trials boons (Services/Trials/BoonService), when that service exists: whether the caster holds a champion
+-- ability boon, and its number. Always false / `default` outside a Trials run, so nothing changes elsewhere.
+local boonModule: any = nil
+local function boons(): any
+	if boonModule == nil then
+		local trials = script.Parent:FindFirstChild("Trials")
+		local module = trials and trials:FindFirstChild("BoonService")
+		boonModule = if module then require(module) else false
+	end
+	return boonModule
+end
+local function hasBoon(model: Model?, id: string): boolean
+	local module = boons()
+	return module ~= false and module.Has(model, id)
+end
+local function boonValue(model: Model?, id: string, default: number): number
+	local module = boons()
+	return if module ~= false then module.Value(model, id, default) else default
+end
+-- Tells clients a champion ability boon just did its thing (TrialEvent "BoonFx", drawn by Controllers/Trials/BoonFx).
+local function boonFx(id: string, kind: string, source: Model, position: Vector3, targets: { Model }?, extra: { [string]: any }?)
+	local module = boons()
+	if module ~= false and type(module.Fx) == "function" then
+		pcall(module.Fx, id, kind, source, position, targets, extra)
+	end
+end
+
+-- The AI bots' danger map (BotIntel), when that service exists: an area about to be hit, so bots can dodge.
+local function markDanger(caster: Model, position: Vector3, radius: number, duration: number)
+	local module = script.Parent:FindFirstChild("BotIntel")
+	if module then
+		(require(module) :: any).Mark(caster, position, radius, duration)
+	end
+end
+
 export type CastContext = {
 	Caster: Model,
 	Root: BasePart,
@@ -39,6 +85,8 @@ export type CastContext = {
 	-- EndOnRecast effects: Hold(duration, finish) keeps it up until it runs out or the slot is pressed again,
 	-- then calls finish(reason) and starts the cooldown (see AbilityService).
 	Hold: (duration: number, finish: (reason: string) -> ()) -> (),
+	OnBeat: any?, -- Lyra's casts: LyraService.Judge's verdict on the request's timing (see AbilityService)
+	Bounced: { Model }?, -- a Bounce projectile's chain: who it has already struck
 }
 
 local function flat(v: Vector3): Vector3
@@ -74,7 +122,7 @@ local function pullTarget(definition, caster: Model, target: Model)
 	end
 	local duration = distance / pull.Speed
 	-- Driven by the caster's own client, so on their screen the pull starts the moment the hook lands.
-	ForcedMovementService.Push(target, offset.Unit, distance, duration, from.Player)
+	ForcedMovementService.Push(target, offset.Unit, distance, duration, from.Player, caster)
 	CombatEvent:FireAllClients("TargetPulled", {
 		Caster = caster,
 		Target = target,
@@ -93,7 +141,7 @@ local function knockBack(definition, caster: Model, target: Model)
 	end
 	local away = flat(victim.Root.Position - from.Root.Position)
 	local direction = if away.Magnitude > 0.05 then away.Unit else flat(from.Root.CFrame.LookVector).Unit
-	ForcedMovementService.Push(target, direction, knockback.Distance, knockback.Duration, from.Player)
+	ForcedMovementService.Push(target, direction, knockback.Distance, knockback.Duration, from.Player, caster)
 end
 
 local function applyOnHit(definition, caster: Model, target: Model)
@@ -183,7 +231,22 @@ local function applyMark(context: CastContext, target: Model)
 	local now = os.clock()
 	local entry = byTarget[target]
 	local count = if entry and now - entry.LastAt <= mark.Window then entry.Count + 1 else 1
-	if count >= mark.Stacks then
+	-- Trials boon Binding Stars: Starshard's mark procs a hit sooner, for extra damage
+	local quick = definition.Id == "VexShard" and hasBoon(context.Caster, "VexStarRoot")
+	if count >= (if quick then math.max(mark.Stacks - 1, 1) else mark.Stacks) then
+		if quick then
+			CombatService.ApplyDamage({
+				Target = target,
+				Source = context.Caster,
+				Amount = boonValue(context.Caster, "VexStarRoot", 0),
+				AbilityId = definition.Id,
+				DamageType = definition.DamageType,
+			})
+			local victim = CombatService.Get(target)
+			if victim then
+				boonFx("VexStarRoot", "QuickMark", context.Caster, victim.Root.Position, { target })
+			end
+		end
 		byTarget[target] = nil
 		CombatEvent:FireAllClients("MarkStacks", {
 			Target = target,
@@ -192,15 +255,31 @@ local function applyMark(context: CastContext, target: Model)
 			Stacks = 0,
 			Proc = true,
 		})
-		CombatService.ApplyDamage({
-			Target = target,
-			Source = context.Caster,
-			Amount = mark.Damage,
-			AbilityId = definition.Id,
-			DamageType = definition.DamageType,
-		})
+		if (mark.Damage or 0) > 0 then
+			CombatService.ApplyDamage({
+				Target = target,
+				Source = context.Caster,
+				Amount = mark.Damage,
+				AbilityId = definition.Id,
+				DamageType = definition.DamageType,
+			})
+		end
 		for _, effect in mark.Statuses or {} do
-			CombatService.ApplyStatus(context.Caster, target, effect.Status, effect.Duration)
+			-- RootImmunity: a mark root (Vex's Starshard) leaves the target RootImmune to mark roots for that
+			-- long after it ends (other roots still land)
+			local rootImmunity = effect.RootImmunity or 0
+			if rootImmunity > 0 and CharacterStateService.Has(target, CombatTypes.Status.RootImmune) then
+				CombatEvent:FireAllClients("Immune", { Target = target })
+				continue
+			end
+			local landed = CombatService.ApplyStatus(context.Caster, target, effect.Status, effect.Duration)
+			if landed and rootImmunity > 0 then
+				CharacterStateService.Apply(target, CombatTypes.Status.RootImmune, effect.Duration + rootImmunity)
+			end
+			-- Multiplier: a Slowed of its own strength (Ariadne's stitch)
+			if landed and effect.Multiplier and effect.Status == CombatTypes.Status.Slowed then
+				CharacterStateService.BeginSlow(target, effect.Duration, effect.Multiplier)
+			end
 		end
 		return
 	end
@@ -234,17 +313,31 @@ local function hit(context: CastContext, target: Model, amount: number?, deliver
 	end
 	local definition = context.Definition
 	local damage = amount or definition.Damage
+	local caster = context.Caster
+	-- Empowered (Nyx after her Fade counter): the next damaging hit on an enemy deals the bonus, once
+	if damage > 0 and CharacterStateService.Has(caster, CombatTypes.Status.Empowered) and CombatService.CanAffect(caster, target, "Enemies") then
+		damage += caster:GetAttribute("EmpowerBonus") or 0
+		CharacterStateService.Remove(caster, CombatTypes.Status.Empowered)
+		caster:SetAttribute("EmpowerBonus", nil)
+		CombatEvent:FireAllClients("EmpowerUsed", { Caster = caster, Target = target, AbilityId = definition.Id })
+	end
 	if damage > 0 then
 		CombatService.ApplyDamage({
 			Target = target,
-			Source = context.Caster,
+			Source = caster,
 			Amount = damage,
 			AbilityId = definition.Id,
 			DamageType = definition.DamageType,
 		})
 	end
-	applyOnHit(definition, context.Caster, target)
+	applyOnHit(definition, caster, target)
 	applyMark(context, target)
+	if definition.InkStroke then
+		champion("Oren").AddStroke(caster, target)
+	end
+	if (definition.Chill or 0) > 0 and CombatService.CanAffect(caster, target, "Enemies") then
+		champion("Skadi").AddChill(caster, target, definition.Chill)
+	end
 	return false
 end
 
@@ -265,7 +358,7 @@ local function resolveArea(context: CastContext, center: Vector3, radius: number
 	local struck: { Model } = {}
 	for model, combatant in CombatService.GetCombatants() do
 		if combatant.Alive and not underground(model) and CombatService.CanAffect(context.Caster, model, context.Definition.Affects) then
-			if flat(combatant.Root.Position - center).Magnitude <= reach then
+			if flat(combatant.Root.Position - center).Magnitude <= reach + CombatService.HitboxBonus(model) then
 				table.insert(struck, model)
 				hit(context, model, amount)
 			end
@@ -284,7 +377,7 @@ local function detonateRod(context: CastContext, rod: RodService.Rod, blast, sky
 	local reach = blast.Radius + Config.Combat.HitboxRadius * 0.5
 	local struck: { Model } = {}
 	for model, combatant in CombatService.GetCombatants() do
-		if combatant.Alive and CombatService.CanAffect(context.Caster, model, "Enemies") and flat(combatant.Root.Position - rod.Position).Magnitude <= reach then
+		if combatant.Alive and CombatService.CanAffect(context.Caster, model, "Enemies") and flat(combatant.Root.Position - rod.Position).Magnitude <= reach + CombatService.HitboxBonus(model) then
 			if (blast.Damage or 0) > 0 then
 				CombatService.ApplyDamage({
 					Target = model,
@@ -311,7 +404,7 @@ local function detonateRod(context: CastContext, rod: RodService.Rod, blast, sky
 	})
 end
 
-local Handlers: { [string]: (CastContext) -> () } = {}
+local Handlers: { [string]: any } = {}
 
 -- Fires one projectile of the context's definition from its caster. A counter that reflects it
 -- fires a copy from the counterer, owned by them, which can itself be countered.
@@ -335,8 +428,36 @@ local function pullCaster(context: CastContext, anchor: Vector3, stopShort: numb
 	})
 end
 
--- origin defaults to the caster; ignore lists combatants it passes through; style is shown to clients.
-local function fireProjectile(context: CastContext, direction: Vector3, origin: Vector3?, ignore: { Model }?, style: string?)
+-- Where a bouncing projectile (Bounce) goes next from `from`: the nearest living, visible enemy of the
+-- caster (the arena orb included) within `range` studs and in sight, not in `exclude`; nil if none.
+local function bounceTarget(caster: Model, from: Vector3, exclude: { Model }, range: number): Model?
+	local height = Vector3.new(0, Config.Arena.FloorY + Config.Combat.ProjectileHeight, 0)
+	local best: Model? = nil
+	local bestDistance = range + Config.Combat.HitboxRadius * 0.5
+	for model, combatant in CombatService.GetCombatants() do
+		if table.find(exclude, model) or not combatant.Alive or not CombatService.CanAffect(caster, model, "Enemies") or underground(model) then
+			continue
+		end
+		if CharacterStateService.Has(model, CombatTypes.Status.Invisible) or CharacterStateService.Has(model, CombatTypes.Status.Phased) then
+			continue
+		end
+		local distance = flat(combatant.Root.Position - from).Magnitude - CombatService.HitboxBonus(model)
+		if distance > bestDistance then
+			continue
+		end
+		if ArenaQuery.IsBlocked(flat(from) + height, flat(combatant.Root.Position) + height) then
+			continue
+		end
+		best = model
+		bestDistance = distance
+	end
+	return best
+end
+
+-- origin defaults to the caster; ignore lists combatants it passes through; style is shown to clients;
+-- rangeOverride replaces the projectile's Range (a bounce flies only as far as its next target).
+local function fireProjectile(context: CastContext, direction: Vector3, origin: Vector3?, ignore: { Model }?, style: string?, rangeOverride: number?)
+	local caster = context.Caster
 	local definition = context.Definition
 	local projectile = definition.Projectile
 	local hooked: Model? = nil -- the combatant a hook latched onto (or a forking bolt struck)
@@ -376,12 +497,14 @@ local function fireProjectile(context: CastContext, direction: Vector3, origin: 
 		Direction = direction,
 		Speed = projectile.Speed,
 		Radius = projectile.Radius,
-		Range = projectile.Range,
+		Range = if rangeOverride and rangeOverride > 0 then rangeOverride else projectile.Range,
 		Pierce = projectile.Pierce,
 		Affects = definition.Affects,
 		Obstacle = obstacle,
 		Ignore = ignore,
 		Style = style,
+		-- a healing shot is forgiving to allies (enemies keep the plain hitbox)
+		AllyHitScale = if definition.AllyHeal then Config.Combat.AllyHitScale else 1,
 		OnHit = function(target)
 			local countered = false
 			if not healsAlly(context, target) then
@@ -420,12 +543,69 @@ local function fireProjectile(context: CastContext, direction: Vector3, origin: 
 					fireProjectile(forkContext, Vector3.new(math.cos(angle), 0, math.sin(angle)), position, { hooked :: Model }, "Fork")
 				end
 			end
+		elseif definition.Bounce
+			-- Bounce = { Count, Range }: from a hit, a fresh dagger flies on to the nearest other enemy within
+			-- Range in sight (the arena orb counts), at most Count times, never at one already struck.
+			then function(position: Vector3, reason: string)
+				local struckModel = hooked
+				local struckCombatant = struckModel and CombatService.Get(struckModel)
+				if reason ~= "Hit" or not struckModel or not struckCombatant or not CombatService.IsAlive(caster) then
+					return
+				end
+				local bounce = definition.Bounce
+				local struck = table.clone((context :: any).Bounced or {})
+				table.insert(struck, struckModel)
+				if #struck > bounce.Count then
+					return
+				end
+				local nextTarget = bounceTarget(caster, struckCombatant.Root.Position, struck, bounce.Range)
+				local nextCombatant = nextTarget and CombatService.Get(nextTarget)
+				if not nextCombatant then
+					return
+				end
+				local to = flat(nextCombatant.Root.Position - position)
+				if definition.Id == "AxeThrow" then
+					boonFx("BrontRicochet", "Ricochet", caster, position, { nextTarget :: Model }, { To = nextCombatant.Root.Position })
+				end
+				local bounceContext = table.clone(context) :: any
+				bounceContext.Bounced = struck
+				local heading = if to.Magnitude > 0.01 then to.Unit else direction
+				fireProjectile(bounceContext, heading, position, struck, "Bounce", to.Magnitude + Config.Combat.HitboxRadius + 1.5)
+			end
+		elseif definition.Reel
+			then function(_position: Vector3, reason: string)
+				if reason == "Hit" and hooked and CombatService.IsAlive(hooked) then
+					champion("Ariadne").ReelHooked(context, hooked)
+				end
+			end
+		elseif (context :: any).ReturnBolt
+			-- Trials boon Returning Bolt: at the end of its flight the bolt flies back the way it came
+			then function(position: Vector3, reason: string)
+				if reason == "Hit" or not CombatService.IsAlive(caster) then
+					return
+				end
+				local start = origin or context.Root.Position
+				local travelled = flat(position - start).Magnitude
+				if travelled < 2 then
+					return
+				end
+				boonFx("VexReturningBolt", "Return", caster, position, nil, { Direction = -direction })
+				local back = table.clone(context) :: any
+				back.ReturnBolt = nil
+				back.Definition = setmetatable({
+					Damage = definition.Damage * (context :: any).ReturnBolt,
+				}, { __index = definition })
+				fireProjectile(back, -direction, position, nil, "Return", travelled)
+			end
 		elseif definition.Hook
 			then function(position: Vector3, reason: string)
 				if reason == "Hit" and hooked then
 					local target = CombatService.Get(hooked)
 					if target and target.Alive then
-						local reach = Config.Combat.HitboxRadius + Config.Combat.CharacterRadius + 0.3
+						if definition.Hook.Root then
+							CombatService.ApplyStatus(caster, hooked, CombatTypes.Status.Rooted, definition.Hook.Root)
+						end
+						local reach = Config.Combat.HitboxRadius + Config.Combat.CharacterRadius + 0.3 + CombatService.HitboxBonus(hooked)
 						pullCaster(context, target.Root.Position, reach)
 					end
 				elseif reason == "Wall" then
@@ -469,6 +649,23 @@ end
 -- One projectile, or an evenly spaced fan of Count projectiles across Spread degrees.
 -- Each projectile in a fan tracks its own hits. A Channel fires its shots one after another instead.
 Handlers[T.DirectionalProjectile] = function(context)
+	local definition = context.Definition
+	if definition.Javelin then
+		champion("Skadi").Javelin(context)
+		return
+	end
+	if definition.NoteBounce then
+		champion("Lyra").NoteShot(context)
+		return
+	end
+	if definition.Wisp then
+		champion("Tamamo").Wisp(context)
+		return
+	end
+	if definition.Charm then
+		champion("Tamamo").CharmShot(context)
+		return
+	end
 	if context.Definition.Channel then
 		channelShots(context, context.Definition.Channel)
 		return
@@ -477,6 +674,30 @@ Handlers[T.DirectionalProjectile] = function(context)
 	local count = projectile.Count or 1
 	local spread = math.rad(projectile.Spread or 0)
 	local baseAngle = math.atan2(context.Direction.Z, context.Direction.X)
+	-- Trials champion boons (guarded: outside a run none is ever held)
+	local id = context.Definition.Id
+	if id == "VexShard" and hasBoon(context.Caster, "VexSplitShard") then
+		-- Starburst: two weaker side shards fan out beside the main one
+		local side = table.clone(context)
+		side.Definition = setmetatable({
+			Damage = definition.Damage * boonValue(context.Caster, "VexSplitShard", 0.5),
+			Mark = false,
+		}, { __index = definition })
+		for _, offset in { -1, 1 } do
+			local angle = baseAngle + math.rad(14) * offset
+			fireProjectile(side, Vector3.new(math.cos(angle), 0, math.sin(angle)), nil, nil, "Side")
+		end
+		boonFx("VexSplitShard", "Starburst", context.Caster, context.Root.Position, nil, { Direction = context.Direction })
+	elseif id == "PiercingBolt" and hasBoon(context.Caster, "VexReturningBolt") then
+		context = table.clone(context);
+		(context :: any).ReturnBolt = boonValue(context.Caster, "VexReturningBolt", 0.6)
+	elseif id == "AxeThrow" and hasBoon(context.Caster, "BrontRicochet") then
+		-- Ricochet Axe: the axe bounces on to more enemies (fireProjectile's Bounce)
+		context = table.clone(context)
+		context.Definition = setmetatable({
+			Bounce = { Count = math.floor(boonValue(context.Caster, "BrontRicochet", 1)), Range = 14 },
+		}, { __index = definition })
+	end
 	for i = 1, count do
 		local angle = if count > 1 then baseAngle - spread / 2 + spread * (i - 1) / (count - 1) else baseAngle
 		fireProjectile(context, Vector3.new(math.cos(angle), 0, math.sin(angle)))
@@ -486,16 +707,18 @@ end
 -- Whether a target standing at `position` is in the cone: within cone.Range and cone.Angle of `origin`
 -- with line of sight. Targets whose hitbox overlaps the cone edge count, and anything inside the
 -- caster's own hitbox is always in.
-local function inCone(origin: Vector3, direction: Vector3, cone, position: Vector3): boolean
+-- `bonus` (CombatService.HitboxBonus) widens a big target's body (Trials mobs); 0 leaves the test unchanged.
+local function inCone(origin: Vector3, direction: Vector3, cone, position: Vector3, bonus: number?): boolean
 	local hitbox = Config.Combat.HitboxRadius
+	local extra = bonus or 0
 	local offset = flat(position - origin)
 	local distance = offset.Magnitude
-	if distance > cone.Range + hitbox * 0.5 then
+	if distance > cone.Range + hitbox * 0.5 + extra then
 		return false
 	end
-	local inside = distance <= hitbox
+	local inside = distance <= hitbox + extra
 	if not inside then
-		local edgeSlack = math.asin(math.min(hitbox * 0.6 / distance, 1))
+		local edgeSlack = math.asin(math.min((hitbox * 0.6 + extra) / distance, 1))
 		local angle = math.acos(math.clamp(offset.Unit:Dot(direction), -1, 1))
 		inside = angle <= math.rad(cone.Angle / 2) + edgeSlack
 	end
@@ -504,7 +727,8 @@ end
 
 -- Enemies in the cone in front of `origin` along `direction`. Each target is tested where the caster's
 -- client saw it (context.Rewind seconds ago), then where it is now; its statuses are judged as they are now.
-local function strikeCone(context: CastContext, origin: Vector3, direction: Vector3, cone)
+-- Returns the combatants struck (not countered, not healed).
+local function strikeCone(context: CastContext, origin: Vector3, direction: Vector3, cone): { Model }
 	local definition = context.Definition
 	local struck: { Model } = {}
 	local healed: { Model } = {}
@@ -513,7 +737,8 @@ local function strikeCone(context: CastContext, origin: Vector3, direction: Vect
 	for model, combatant in CombatService.GetCombatants() do
 		if combatant.Alive and model ~= context.Caster and not underground(model) and CombatService.CanAffect(context.Caster, model, definition.Affects) then
 			local seen = if rewind > 0 then LagCompensation.PositionAt(model, rewind) else nil
-			if (seen and inCone(origin, direction, cone, seen)) or inCone(origin, direction, cone, combatant.Root.Position) then
+			local bonus = CombatService.HitboxBonus(model)
+			if (seen and inCone(origin, direction, cone, seen, bonus)) or inCone(origin, direction, cone, combatant.Root.Position, bonus) then
 				if healsAlly(context, model) then
 					table.insert(healed, model)
 				elseif not hit(context, model, nil, Delivery.Melee) then
@@ -534,10 +759,33 @@ local function strikeCone(context: CastContext, origin: Vector3, direction: Vect
 		Hits = struck, -- combatants actually struck (not countered), for impact effects
 		Healed = healed, -- allies healed instead (AllyHeal)
 	})
+	return struck
 end
 
 Handlers[T.Cone] = function(context)
+	if context.Definition.Discord then
+		champion("Lyra").Discord(context)
+		return
+	end
 	strikeCone(context, context.Origin or context.Root.Position, context.Direction, context.Definition.Cone)
+	-- Trials boon Rending Wave: Cleaving Axe's heavy backswing also sends a shockwave forward
+	if context.Definition.Id == "BrontCleaves" and context.ComboStep == 2 and hasBoon(context.Caster, "BrontCleaveWave") then
+		local wave = table.clone(context)
+		wave.Definition = setmetatable({
+			Damage = boonValue(context.Caster, "BrontCleaveWave", 9),
+			Projectile = { Speed = 48, Radius = 1.6, Range = 18, Pierce = true },
+			OnHit = false,
+			Mark = false,
+			Combo = false,
+		}, { __index = context.Definition })
+		fireProjectile(wave, context.Direction, nil, nil, "Wave")
+		boonFx("BrontCleaveWave", "CleaveWave", context.Caster, context.Root.Position, nil, {
+			Direction = context.Direction,
+			Speed = 48,
+			Range = 18,
+			StartTime = workspace:GetServerTimeNow(),
+		})
+	end
 end
 
 -- The owning client predicts the dash motion immediately (DashController). The server resolves the
@@ -545,11 +793,62 @@ end
 -- Used for both DirectionalDash and TargetedDash; ArenaQuery.ResolveDash handles the difference.
 local DASH_HIT_SLACK = 0.4 -- studs added to a colliding dash's reach on the server (rewind is not exact)
 
+-- A sweeping dash's damage after `travelled` studs: Collide.DamageRamp = { Min, Max } rises linearly from
+-- Min (struck at once) to Max (at the dash's full Distance); else Collide.Damage.
+local function sweepDamage(definition, travelled: number): number
+	local collide = definition.Dash.Collide
+	local ramp = collide.DamageRamp
+	if type(ramp) ~= "table" then
+		return collide.Damage or 0
+	end
+	local t = math.clamp(travelled / math.max(definition.Dash.Distance, 0.01), 0, 1)
+	return math.round(ramp.Min + (ramp.Max - ramp.Min) * t)
+end
+
+-- A combatant without a client (an AI bot or a dummy) dashing: the server drives its body along the dash,
+-- as a player's own client does for them.
+local function moveNpcDash(context: CastContext, origin: Vector3, destination: Vector3, dash, duration: number)
+	task.delay(dash.Startup, function()
+		local combatant = CombatService.Get(context.Caster)
+		if not combatant or not combatant.Alive then
+			return
+		end
+		local root = combatant.Root
+		if dash.Teleport then
+			context.Caster:PivotTo(CFrame.new(destination.X, root.Position.Y, destination.Z) * root.CFrame.Rotation)
+			return
+		end
+		local travel = flat(destination - origin)
+		if travel.Magnitude > 0.2 then
+			ForcedMovementService.Push(context.Caster, travel.Unit, travel.Magnitude, math.max(duration, 0.01))
+		end
+	end)
+end
+
 local function executeDash(context: CastContext)
-	local dash = context.Definition.Dash
+	local caster = context.Caster
 	-- A colliding dash runs from where the caster's client stood (context.Origin, if plausible) and meets
 	-- enemies where that client saw them (context.Rewind ago), as its own prediction did.
 	local origin = context.Origin or context.Root.Position
+	-- Tamamo's Swap Step: with her Mirror Fox alive, she and the clone trade places (TamamoService); else the dash
+	if context.Definition.SwapStep and champion("Tamamo").SwapStep(context, origin) then
+		return
+	end
+	-- Lyra's Waltz: a swap with the ally by the cursor (LyraService); with no partner, the plain dash below
+	if context.Definition.Waltz and champion("Lyra").Waltz(context, origin) then
+		return
+	end
+	-- Skadi: a Glide from ice goes further (SkadiLogic, as the client's DashController does); Avalanche Step
+	-- (Dash.Away) goes away from the cursor.
+	if context.Definition.Glide then
+		local SkadiLogic = require(ReplicatedStorage.Shared.Champions.SkadiLogic) :: any
+		context.Definition = SkadiLogic.DashDefinition(context.Definition, caster, origin)
+	end
+	if context.Definition.Dash.Away then
+		context.Direction = -context.Direction
+		context.AimPoint = origin + context.Direction * context.Definition.Dash.Distance
+	end
+	local dash = context.Definition.Dash
 	local rewind = context.Rewind or 0
 	local function seenAt(model: Model, root: BasePart): Vector3
 		return (if rewind > 0 then LagCompensation.PositionAt(model, rewind) else nil) or root.Position
@@ -558,7 +857,9 @@ local function executeDash(context: CastContext)
 	-- that move into or out of the way; it is resolved up front only to the walls.
 	local sweeping = dash.Collide ~= nil and not dash.Collide.Carry and not dash.Teleport
 	local destination, collided, carried
-	if sweeping then
+	if dash.Swing then
+		destination = champion("Ariadne").Swing(context, origin)
+	elseif sweeping then
 		destination = ArenaQuery.ResolveDash(context.Definition, origin, context.Direction, context.AimPoint, Config.Combat.CharacterRadius)
 	else
 		destination, collided, carried = ArenaQuery.ResolveCollidingDash(
@@ -599,6 +900,9 @@ local function executeDash(context: CastContext)
 	if not context.DisplacementGranted then
 		MovementValidationService.GrantDisplacement(context.Caster, (destination - origin).Magnitude + 3, total + 1)
 	end
+	if not context.Player then
+		moveNpcDash(context, origin, destination, dash, duration)
+	end
 
 	CombatEvent:FireAllClients("Dash", {
 		Caster = context.Caster,
@@ -620,6 +924,7 @@ local function executeDash(context: CastContext)
 			Radius = leap.Radius,
 			Duration = landAfter,
 		})
+		markDanger(caster, destination, leap.Radius, landAfter + 0.1)
 		task.delay(landAfter, function()
 			if not CombatService.IsAlive(context.Caster) then
 				return
@@ -628,18 +933,36 @@ local function executeDash(context: CastContext)
 			-- leap, so its replicated position still trails the landing point at this moment.
 			local landing = destination
 			local reach = leap.Radius + Config.Combat.HitboxRadius * 0.5
+			-- Trials boon Earthquake: the landing also deals damage (applied after the sweep below)
+			local quake = if context.Definition.Id == "BrontLeap" and hasBoon(caster, "BrontQuakeLeap") then boonValue(caster, "BrontQuakeLeap", 16) else 0
+			local quaked: { Model } = {}
 			for model, combatant in CombatService.GetCombatants() do
 				if combatant.Alive and CombatService.CanAffect(context.Caster, model, "Enemies") then
 					local offset = flat(landing - combatant.Root.Position)
-					if offset.Magnitude <= reach and not CharacterStateService.Has(model, CombatTypes.Status.Invulnerable) then
+					local bonus = CombatService.HitboxBonus(model)
+					if offset.Magnitude <= reach + bonus and not CharacterStateService.Has(model, CombatTypes.Status.Invulnerable) then
 						CharacterStateService.Interrupt(model)
-						local room = offset.Magnitude - (Config.Combat.HitboxRadius + Config.Combat.CharacterRadius)
+						-- Snare = { Multiplier, Duration }: slowed to Multiplier, fading back to full speed
+						local snare = leap.Snare
+						if type(snare) == "table" and CombatService.ApplyStatus(caster, model, CombatTypes.Status.Slowed, snare.Duration) then
+							CharacterStateService.BeginSlow(model, snare.Duration, snare.Multiplier, true)
+						end
+						local room = offset.Magnitude - (Config.Combat.HitboxRadius + Config.Combat.CharacterRadius + bonus)
 						local pull = math.min(leap.Pull, room)
 						if pull > 0.3 then
-							ForcedMovementService.Push(model, offset.Unit, pull, leap.PullDuration)
+							ForcedMovementService.Push(model, offset.Unit, pull, leap.PullDuration, nil, caster)
+						end
+						if quake > 0 then
+							table.insert(quaked, model)
 						end
 					end
 				end
+			end
+			for _, model in quaked do
+				hit(context, model, quake)
+			end
+			if quake > 0 then
+				boonFx("BrontQuakeLeap", "Quake", caster, landing, quaked, { Radius = leap.Radius })
 			end
 			CombatEvent:FireAllClients("LeapLanded", {
 				Caster = context.Caster,
@@ -658,6 +981,23 @@ local function executeDash(context: CastContext)
 				strikeCone(context, destination, context.Direction, cleave)
 			end
 		end)
+	end
+
+	local definition = context.Definition
+	if definition.PassAllies then
+		champion("Ostra").Sunstep(context, origin, destination, duration)
+	end
+	if definition.PassEnemies then
+		champion("Oren").Lunge(context, origin, destination, duration)
+	end
+	if definition.InkPool then
+		champion("Oren").Pool(context, origin)
+	end
+	if definition.Avalanche then
+		champion("Skadi").Avalanche(context, origin, destination, duration)
+	end
+	if definition.Glide then
+		champion("Skadi").Glide(context, definition.OnIce == true)
 	end
 
 	-- Collision resolves the moment the caster reaches the enemy, and only if the enemy is still
@@ -706,7 +1046,7 @@ local function executeDash(context: CastContext)
 			local offset = flat(target.Root.Position - origin)
 			local along = offset:Dot(context.Direction)
 			local side = (offset - context.Direction * along).Magnitude
-			if side > Config.Combat.HitboxRadius + Config.Combat.CharacterRadius + 1 or along < -1 then
+			if side > Config.Combat.HitboxRadius + Config.Combat.CharacterRadius + 1 + CombatService.HitboxBonus(collided) or along < -1 then
 				return
 			end
 			if hit(context, collided, collide.Damage, Delivery.Melee) then
@@ -717,7 +1057,9 @@ local function executeDash(context: CastContext)
 			end
 			local carryTime = carried.Travel / speed
 			if not lent then
-				ForcedMovementService.Push(collided, context.Direction, carried.Travel, carryTime)
+				ForcedMovementService.Push(collided, context.Direction, carried.Travel, carryTime, nil, caster)
+			else
+				CombatService.RecordDisable(caster, collided, carryTime)
 			end
 			if carried.Travel < carry.Distance - 0.5 and carry.WallStun then
 				task.delay(carryTime, function()
@@ -749,11 +1091,18 @@ local function executeDash(context: CastContext)
 				end
 				local reached = math.min((os.clock() - started) / math.max(duration, 0.01), 1) * length
 				local from = origin + context.Direction * covered
-				local victim = ArenaQuery.FirstCombatantOnPath(from, context.Direction, reached - covered, reach, isEnemy, seenAt)
-					or ArenaQuery.FirstCombatantOnPath(from, context.Direction, reached - covered, reach, isEnemy)
+				local victim, along = ArenaQuery.FirstCombatantOnPath(from, context.Direction, reached - covered, reach, isEnemy, seenAt)
+				if not victim then
+					victim, along = ArenaQuery.FirstCombatantOnPath(from, context.Direction, reached - covered, reach, isEnemy)
+				end
 				covered = reached
 				if victim then
-					if hit(context, victim, collide.Damage, Delivery.Melee) then
+					local damage = collide.Damage
+					if type(collide.DamageRamp) == "table" then
+						-- DamageRamp: by how far the dash had come when it met them
+						damage = sweepDamage(context.Definition, flat(from - origin).Magnitude + (along or 0))
+					end
+					if hit(context, victim, damage, Delivery.Melee) then
 						return -- countered
 					end
 					CombatEvent:FireAllClients("DashCollided", { Caster = context.Caster, Target = victim, AbilityId = context.Definition.Id })
@@ -763,7 +1112,11 @@ local function executeDash(context: CastContext)
 					local knockback = collide.KnockbackDistance
 					if knockback and not CharacterStateService.Has(victim, CombatTypes.Status.Invulnerable) then
 						-- lent to the caster's client (DrivePush), so on their screen it starts at once
-						ForcedMovementService.Push(victim, context.Direction, knockback, collide.KnockbackDuration, context.Player)
+						ForcedMovementService.Push(victim, context.Direction, knockback, collide.KnockbackDuration, context.Player, caster)
+					end
+					-- a bot's dash stops at the contact, as a player's client stops its own
+					if not context.Player then
+						ForcedMovementService.Stop(caster)
 					end
 					return
 				end
@@ -798,11 +1151,14 @@ local function throwSplash(context: CastContext)
 			return
 		end
 		local reach = radius + Config.Combat.HitboxRadius * 0.5
+		-- Heal catches the nearest ally within CatchRadius (a little wider than the splash drawn), so a
+		-- moving ally is not lost
+		local catchReach = if splash.Heal then (splash.CatchRadius or radius) + Config.Combat.HitboxRadius * 0.5 else reach
 		local inside: { { Model: Model, Distance: number } } = {}
 		for model, combatant in CombatService.GetCombatants() do
-			if combatant.Alive and CombatService.CanAffect(context.Caster, model, "Allies") then
+			if combatant.Alive and CombatService.CanAffect(context.Caster, model, "Allies") and model:GetAttribute("Objective") ~= true then
 				local distance = flat(combatant.Root.Position - center).Magnitude
-				if distance <= reach then
+				if distance <= math.max(reach, catchReach) then
 					table.insert(inside, { Model = model, Distance = distance })
 				end
 			end
@@ -811,12 +1167,15 @@ local function throwSplash(context: CastContext)
 			return a.Distance < b.Distance
 		end)
 		local affected: { Model } = {}
-		if splash.Heal and inside[1] then
+		if splash.Heal and inside[1] and inside[1].Distance <= catchReach then
 			CombatService.Heal(context.Caster, inside[1].Model, splash.Heal)
 			table.insert(affected, inside[1].Model)
 		end
 		if splash.Cleanse then
 			for _, entry in inside do
+				if entry.Distance > reach then
+					continue
+				end
 				local removed = CombatService.Cleanse(entry.Model)
 				if clearMarks(entry.Model) then
 					table.insert(removed, "Marks")
@@ -855,6 +1214,7 @@ local function openWhirlpool(context: CastContext)
 		Radius = radius,
 		Gather = pool.Gather,
 	})
+	markDanger(context.Caster, centre, radius, pool.Gather + 0.1)
 	task.delay(pool.Gather, function()
 		if not CombatService.IsAlive(context.Caster) then
 			CombatEvent:FireAllClients("WhirlpoolBurst", { AbilityId = definition.Id, Position = centre, Radius = radius, Targets = {}, Fizzled = true })
@@ -865,7 +1225,7 @@ local function openWhirlpool(context: CastContext)
 		for model, combatant in CombatService.GetCombatants() do
 			if combatant.Alive and CombatService.CanAffect(context.Caster, model, "Enemies") then
 				local offset = flat(centre - combatant.Root.Position)
-				if offset.Magnitude <= reach then
+				if offset.Magnitude <= reach + CombatService.HitboxBonus(model) then
 					table.insert(inside, { Model = model, Offset = offset })
 				end
 			end
@@ -880,7 +1240,7 @@ local function openWhirlpool(context: CastContext)
 				local stopShort = if i == 1 then 0 else Config.Combat.CharacterRadius * 2 + 0.2
 				local travel = entry.Offset.Magnitude - stopShort
 				if travel > 0.3 then
-					ForcedMovementService.Push(entry.Model, entry.Offset.Unit, travel, pool.PullDuration, context.Player)
+					ForcedMovementService.Push(entry.Model, entry.Offset.Unit, travel, pool.PullDuration, context.Player, context.Caster)
 				end
 			end
 		end
@@ -930,7 +1290,7 @@ local function throwGamble(context: CastContext)
 		local reach = radius + Config.Combat.HitboxRadius * 0.5
 		local struck: { Model } = {}
 		for model, combatant in CombatService.GetCombatants() do
-			if combatant.Alive and CombatService.CanAffect(context.Caster, model, "Enemies") and flat(combatant.Root.Position - center).Magnitude <= reach then
+			if combatant.Alive and CombatService.CanAffect(context.Caster, model, "Enemies") and flat(combatant.Root.Position - center).Magnitude <= reach + CombatService.HitboxBonus(model) then
 				table.insert(struck, model)
 				hit(context, model, effect.Damage or 0)
 				if effect.Poison then
@@ -1068,6 +1428,34 @@ Handlers[T.GroundArea] = function(context)
 		openWhirlpool(context)
 		return
 	end
+	if definition.Bloom then
+		champion("Ostra").ThrowBloom(context)
+		return
+	end
+	if definition.Spindle then
+		champion("Ariadne").Plant(context)
+		return
+	end
+	if definition.Sinkhole then
+		champion("Khepri").Sinkhole(context)
+		return
+	end
+	if definition.GlacialShard then
+		champion("Skadi").Shard(context)
+		return
+	end
+	if definition.Sentinel then
+		champion("Skadi").Sentinel(context)
+		return
+	end
+	if definition.Blizzard then
+		champion("Skadi").Blizzard(context)
+		return
+	end
+	if definition.Lanterns then
+		champion("Tamamo").Lanterns(context)
+		return
+	end
 	-- Rod = { FlightTime }: a lightning rod thrown to the target point, planted where it lands.
 	local throw = definition.Rod
 	if throw then
@@ -1128,6 +1516,7 @@ Handlers[T.GroundArea] = function(context)
 				Radius = area.StrikeRadius,
 				Duration = area.Warning,
 			})
+			markDanger(context.Caster, position, area.StrikeRadius, area.Warning + 0.1)
 			task.delay(area.Warning, function()
 				if not CombatService.IsAlive(context.Caster) then
 					return
@@ -1165,6 +1554,9 @@ local function runZone(context: CastContext, center: Vector3)
 		Duration = zone.Duration,
 		Follow = zone.Follow == true,
 	})
+	if not zone.Follow and ((definition.Damage or 0) > 0 or definition.OnHit) then
+		markDanger(context.Caster, center, zone.Radius, zone.Duration)
+	end
 
 	task.spawn(function()
 		local elapsed = 0
@@ -1192,6 +1584,48 @@ local function runZone(context: CastContext, center: Vector3)
 	end)
 end
 
+-- Who an AllyShield cast at `aimPoint` lands on: the living ally (never the arena orb) within `range` of
+-- the caster standing nearest the aim point, or the caster when they are nearest.
+local function allyShieldTarget(caster: Model, aimPoint: Vector3, range: number): Model
+	local self = CombatService.Get(caster)
+	if not self then
+		return caster
+	end
+	local best = caster
+	local bestDistance = flat(self.Root.Position - aimPoint).Magnitude
+	for model, combatant in CombatService.GetCombatants() do
+		if model == caster or not combatant.Alive or model:GetAttribute("Objective") == true or not CombatService.CanAffect(caster, model, "Allies") then
+			continue
+		end
+		if flat(combatant.Root.Position - self.Root.Position).Magnitude > range then
+			continue
+		end
+		local distance = flat(combatant.Root.Position - aimPoint).Magnitude
+		if distance < bestDistance then
+			best = model
+			bestDistance = distance
+		end
+	end
+	return best
+end
+
+-- SelfBuff abilities that belong to a champion service, by the definition key that marks them.
+local SELF_BUFF_CHAMPIONS: { { Key: string, Service: string, Method: string } } = {
+	{ Key = "Snap", Service = "Ariadne", Method = "Snap" },
+	{ Key = "Labyrinth", Service = "Ariadne", Method = "Labyrinth" },
+	{ Key = "Link", Service = "Ostra", Method = "Link" },
+	{ Key = "Seal", Service = "Oren", Method = "Seal" },
+	{ Key = "Final", Service = "Oren", Method = "Final" },
+	{ Key = "Sunrise", Service = "Ostra", Method = "Sunrise" },
+	{ Key = "DuneShell", Service = "Khepri", Method = "Shell" },
+	{ Key = "RollingSun", Service = "Khepri", Method = "Roll" },
+	{ Key = "Chorus", Service = "Lyra", Method = "Chorus" },
+	{ Key = "Crescendo", Service = "Lyra", Method = "Crescendo" },
+	{ Key = "Finale", Service = "Lyra", Method = "Finale" },
+	{ Key = "MirrorFox", Service = "Tamamo", Method = "MirrorFox" },
+	{ Key = "Gates", Service = "Tamamo", Method = "Gates" },
+}
+
 -- Phase: the caster dissolves into smoke. Invulnerable and Phased last the same time; the client
 -- hides the body and draws the smoke from the Status_Phased attribute.
 Handlers[T.SelfBuff] = function(context)
@@ -1205,6 +1639,12 @@ Handlers[T.SelfBuff] = function(context)
 		end
 		return
 	end
+	for _, entry in SELF_BUFF_CHAMPIONS do
+		if context.Definition[entry.Key] then
+			champion(entry.Service)[entry.Method](context)
+			return
+		end
+	end
 	local selfShield = context.Definition.SelfShield
 	if selfShield then
 		CombatService.AddShield(context.Caster, selfShield.Amount, selfShield.Duration)
@@ -1212,6 +1652,20 @@ Handlers[T.SelfBuff] = function(context)
 			Caster = context.Caster,
 			AbilityId = context.Definition.Id,
 			Duration = selfShield.Duration,
+		})
+		return
+	end
+	-- AllyShield: the ally (or the caster) standing nearest the aim point, within Range of the caster if it
+	-- has one (Sanctuary has none: any distance)
+	local allyShield = context.Definition.AllyShield
+	if allyShield then
+		local target = allyShieldTarget(context.Caster, context.AimPoint or context.Root.Position, allyShield.Range or math.huge)
+		CombatService.AddShield(target, allyShield.Amount, allyShield.Duration, context.Caster)
+		CombatEvent:FireAllClients("SelfShield", {
+			Caster = context.Caster,
+			Target = target,
+			AbilityId = context.Definition.Id,
+			Duration = allyShield.Duration,
 		})
 		return
 	end
@@ -1223,7 +1677,7 @@ Handlers[T.SelfBuff] = function(context)
 			if combatant.Alive and CombatService.CanAffect(context.Caster, model, "Allies")
 				and flat(combatant.Root.Position - centre).Magnitude <= teamShield.Radius
 			then
-				CombatService.AddShield(model, teamShield.Amount, teamShield.Duration)
+				CombatService.AddShield(model, teamShield.Amount, teamShield.Duration, context.Caster)
 				table.insert(shielded, model)
 			end
 		end
@@ -1259,14 +1713,14 @@ Handlers[T.SelfBuff] = function(context)
 			local reach = statue.Radius + Config.Combat.HitboxRadius * 0.5
 			local struck: { Model } = {}
 			for model, combatant in CombatService.GetCombatants() do
-				if combatant.Alive and CombatService.CanAffect(caster, model, "Enemies") and flat(combatant.Root.Position - centre).Magnitude <= reach then
+				if combatant.Alive and CombatService.CanAffect(caster, model, "Enemies") and flat(combatant.Root.Position - centre).Magnitude <= reach + CombatService.HitboxBonus(model) then
 					table.insert(struck, model)
 					hit(context, model, statue.Damage)
 					local push = statue.Knockback
 					if push and CombatService.IsAlive(model) and not CharacterStateService.Has(model, CombatTypes.Status.Invulnerable) then
 						local away = flat(combatant.Root.Position - centre)
 						local direction = if away.Magnitude > 0.05 then away.Unit else flat(context.Root.CFrame.LookVector).Unit
-						ForcedMovementService.Push(model, direction, push.Distance, push.Duration, context.Player)
+						ForcedMovementService.Push(model, direction, push.Distance, push.Duration, context.Player, caster)
 					end
 				end
 			end
@@ -1338,6 +1792,7 @@ Handlers[T.SelfBuff] = function(context)
 				Radius = burrow.Radius,
 				Duration = pause,
 			})
+			markDanger(caster, context.Root.Position, burrow.Radius, pause + 0.1)
 			task.delay(pause, surface, reason)
 		end)
 		return
@@ -1374,7 +1829,7 @@ local function raiseRing(context: CastContext, barrier)
 			local out = if distance > 0.05 then offset.Unit else Vector3.xAxis
 			local inward = distance < ring.Radius
 			local goal = if inward then ring.Radius - band - 0.1 else ring.Radius + band + 0.1
-			ForcedMovementService.Push(model, if inward then -out else out, math.abs(goal - distance), 0.12)
+			ForcedMovementService.Push(model, if inward then -out else out, math.abs(goal - distance), 0.12, nil, context.Caster)
 		end
 	end
 	local wall = Instance.new("Model")
@@ -1425,6 +1880,10 @@ Handlers[T.Barrier] = function(context)
 	local barrier = context.Definition.Barrier
 	if barrier.Ring then
 		raiseRing(context, barrier)
+		return
+	end
+	if barrier.Sandwall then
+		champion("Khepri").Sandwall(context)
 		return
 	end
 	if barrier.Radius then
@@ -1494,5 +1953,20 @@ Handlers[T.SelfArea] = function(context)
 		Cleansed = washed,
 	})
 end
+
+-- Beam (Ostra's Lifeline): a held, aimed beam run entirely by her service.
+Handlers[T.Beam] = function(context)
+	champion("Ostra").Beam(context)
+end
+
+-- Shared helpers for the champion services (not targeting types; AbilityService looks up handlers only by
+-- definition.Targeting).
+Handlers.Hit = hit
+Handlers.StrikeCone = strikeCone
+Handlers.FireProjectile = fireProjectile
+Handlers.AllyShieldTarget = allyShieldTarget
+Handlers.BounceTarget = bounceTarget
+Handlers.SweepDamage = sweepDamage
+Handlers.ClearMarks = clearMarks
 
 return Handlers

@@ -424,7 +424,8 @@ function VexFx.Pierce(position: Vector3, direction: Vector3)
 end
 
 -- ======================================================================= casts
-export type Cast = { Parts: { Instance }, Update: (progress: number, root: BasePart, facing: Vector3) -> () }
+-- Preview: the floor lane, a cast preview EffectsController hides from enemies.
+export type Cast = { Parts: { Instance }, Update: (progress: number, root: BasePart, facing: Vector3) -> (), Preview: { Instance }? }
 
 local function gatherEmitter(parent: Instance, color: Color3, rate: number): ParticleEmitter
 	return emitter(parent, {
@@ -494,6 +495,7 @@ function VexFx.NewCast(kind: string, floorY: number, length: number): Cast
 	end
 	return {
 		Parts = parts,
+		Preview = if lane and laneFill then { lane, laneFill } else {},
 		Update = function(progress: number, root: BasePart, facing: Vector3)
 			local hand = root.Position + facing * 1.4 + Vector3.new(0, 0.4, 0)
 			gather.CFrame = CFrame.new(hand)

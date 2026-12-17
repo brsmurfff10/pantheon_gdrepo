@@ -9,7 +9,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local ArenaQuery = require(ReplicatedStorage.Shared.Util.ArenaQuery)
+local CombatTypes = require(ReplicatedStorage.Shared.CombatTypes)
 local CombatService = require(script.Parent.CombatService)
+local CharacterStateService = require(script.Parent.CharacterStateService)
 local MovementValidationService = require(script.Parent.MovementValidationService)
 
 local CombatEvent = ReplicatedStorage.Remotes.CombatEvent
@@ -19,10 +21,16 @@ local ForcedMovementService = {}
 local tokens: { [Model]: number } = {}
 
 -- Pushes `target` along a planar unit `direction` by up to `distance` studs (wall-clamped) over
--- `duration` seconds. A newer push on the same target supersedes an older one.
-function ForcedMovementService.Push(target: Model, direction: Vector3, distance: number, duration: number, driver: Player?)
+-- `duration` seconds. A newer push on the same target supersedes an older one. `source` (the combatant
+-- behind a knockback, pull or carry; nil credits nobody) is credited with a disable for the scoreboard.
+function ForcedMovementService.Push(target: Model, direction: Vector3, distance: number, duration: number, driver: Player?, source: Model?)
 	local combatant = CombatService.Get(target)
 	if not combatant or not combatant.Alive then
+		return
+	end
+	if CharacterStateService.Has(target, CombatTypes.Status.Unstoppable) then
+		-- Khepri's Rolling Sun
+		CombatEvent:FireAllClients("Immune", { Target = target })
 		return
 	end
 	local root = combatant.Root
@@ -31,6 +39,9 @@ function ForcedMovementService.Push(target: Model, direction: Vector3, distance:
 	local travel = Vector3.new(destination.X - origin.X, 0, destination.Z - origin.Z)
 	if travel.Magnitude < 0.2 then
 		return
+	end
+	if source then
+		CombatService.RecordDisable(source, target, duration)
 	end
 
 	local token = (tokens[target] or 0) + 1
@@ -93,6 +104,28 @@ function ForcedMovementService.Push(target: Model, direction: Vector3, distance:
 		end
 		MovementValidationService.Resync(target)
 	end)
+end
+
+-- Ends any server-driven movement of `target` at once (an AI bot's dash stopping at the enemy it met).
+-- Pushes lent to a client (DrivePush) are left to that client.
+function ForcedMovementService.Stop(target: Model)
+	local combatant = CombatService.Get(target)
+	if not combatant then
+		return
+	end
+	local root = combatant.Root
+	local stopped = false
+	for _, child in root:GetChildren() do
+		if child.Name == "KnockbackVelocity" or child.Name == "KnockbackAttachment" then
+			child:Destroy()
+			stopped = true
+		end
+	end
+	if stopped then
+		tokens[target] = nil
+		root.AssemblyLinearVelocity = Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
+		MovementValidationService.Resync(target)
+	end
 end
 
 return ForcedMovementService

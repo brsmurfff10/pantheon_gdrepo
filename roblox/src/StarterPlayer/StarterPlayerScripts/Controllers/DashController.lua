@@ -27,6 +27,26 @@ DashController.Collided = Signal.new()
 
 local player = Players.LocalPlayer
 local active = false
+
+-- Champion shared logic (Shared/Champions/<Name>Logic, written by the champion ports), or nil until it
+-- exists or if it fails to load. Successful loads are cached.
+local logicCache: { [string]: any } = {}
+local function championLogic(name: string): any
+	if logicCache[name] then
+		return logicCache[name]
+	end
+	local folder = Shared:FindFirstChild("Champions")
+	local module = folder and folder:FindFirstChild(name)
+	if not module or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module)
+	if ok then
+		logicCache[name] = result
+		return result
+	end
+	return nil
+end
 local token = 0
 
 local function isStunnedOrDead(character: Model): boolean
@@ -91,11 +111,40 @@ function DashController.Execute(definition, direction: Vector3, aimPoint: Vector
 	if not character or not root then
 		return
 	end
-	local dash = definition.Dash
 	local origin = root.Position
+	-- Lyra's Waltz: with an ally by the cursor it is a swap the server performs (a teleport after the twirl),
+	-- so nothing is predicted; with no partner it is the plain dash below (the server agrees).
+	if definition.Waltz then
+		local LyraLogic = championLogic("LyraLogic")
+		if LyraLogic and LyraLogic.WaltzPartner and LyraLogic.WaltzPartner(character, origin, aimPoint, definition) ~= nil then
+			return
+		end
+	end
+	-- Tamamo's Swap Step with her Mirror Fox alive: the server swaps them, nothing predicted.
+	if definition.SwapStep then
+		local TamamoLogic = championLogic("TamamoLogic")
+		if TamamoLogic and TamamoLogic.LiveClone and TamamoLogic.LiveClone(character) ~= nil then
+			return
+		end
+	end
+	-- Skadi: a Glide from ice goes further, Avalanche Step goes away from the cursor (the server resolves
+	-- the same).
+	local SkadiLogic = if definition.Glide then championLogic("SkadiLogic") else nil
+	if SkadiLogic and SkadiLogic.DashDefinition then
+		definition = SkadiLogic.DashDefinition(definition, character, origin)
+	end
+	if definition.Dash.Away then
+		direction = -direction
+		aimPoint = origin + direction * definition.Dash.Distance
+	end
+	local dash = definition.Dash
 	local sweeping = dash.Collide ~= nil and not dash.Collide.Carry and not dash.Teleport
 	local destination, collided, carried
-	if sweeping then
+	local AriadneLogic = if dash.Swing then championLogic("AriadneLogic") else nil
+	if AriadneLogic and AriadneLogic.Swing then
+		-- Ariadne's thread swing: the arc's end, resolved the way the server does
+		destination = AriadneLogic.Swing(character, definition, origin, direction, aimPoint).Destination
+	elseif sweeping then
 		destination = ArenaQuery.ResolveDash(definition, origin, direction, aimPoint, Config.Combat.CharacterRadius)
 	else
 		destination, collided, carried = ArenaQuery.ResolveCollidingDash(

@@ -167,12 +167,16 @@ local function build()
 
 	-- Champion select + ready (bottom centre).
 	local champions = playableChampions()
-	local selectWidth = #champions * CARD_WIDTH + (#champions - 1) * 12 + 28
+	-- A grid of up to 8 cards per row (the roster no longer fits one row on any screen).
+	local columns = math.min(#champions, 8)
+	local rows = math.ceil(#champions / columns)
+	local selectWidth = columns * CARD_WIDTH + (columns - 1) * 12 + 28
+	local gridHeight = rows * CARD_HEIGHT + (rows - 1) * 12
 	local select = UiKit.Panel({
 		Name = "ChampionSelect",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -18),
-		Size = UDim2.fromOffset(selectWidth, CARD_HEIGHT + 150),
+		Size = UDim2.fromOffset(selectWidth, gridHeight + 150),
 		Parent = screen,
 	})
 	UiKit.AutoScale(select, 820)
@@ -187,14 +191,16 @@ local function build()
 	})
 	local row = UiKit.Create("Frame", {
 		Position = UDim2.fromOffset(14, 38),
-		Size = UDim2.new(1, -28, 0, CARD_HEIGHT),
+		Size = UDim2.new(1, -28, 0, gridHeight),
 		BackgroundTransparency = 1,
 		Parent = select,
 	}, {
-		UiKit.Create("UIListLayout", {
+		UiKit.Create("UIGridLayout", {
+			CellSize = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT),
+			CellPadding = UDim2.fromOffset(12, 12),
 			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			SortOrder = Enum.SortOrder.LayoutOrder,
-			Padding = UDim.new(0, 12),
 		}),
 	})
 	for index, champion in champions do
@@ -202,7 +208,7 @@ local function build()
 	end
 
 	statusLabel = UiKit.Label({
-		Position = UDim2.fromOffset(14, CARD_HEIGHT + 48),
+		Position = UDim2.fromOffset(14, gridHeight + 48),
 		Size = UDim2.new(1, -28, 0, 20),
 		TextSize = 15,
 		TextColor3 = Theme.Warning,
@@ -210,7 +216,7 @@ local function build()
 	})
 	readyButton = UiKit.Button({
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, CARD_HEIGHT + 74),
+		Position = UDim2.new(0.5, 0, 0, gridHeight + 74),
 		Size = UDim2.fromOffset(240, 46),
 		Text = "READY",
 		TextSize = 22,

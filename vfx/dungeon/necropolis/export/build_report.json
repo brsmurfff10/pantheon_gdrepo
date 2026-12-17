@@ -1,0 +1,790 @@
+{
+ "kit": {
+  "floor_0": 50,
+  "floor_1": 80,
+  "floor_2": 166,
+  "floor_3": 408,
+  "floor_big_2x2": 1240,
+  "floor_big_4x4": 2898,
+  "sand_0": 168,
+  "sand_1": 356,
+  "sand_2": 190,
+  "wall_0": 638,
+  "wall_1": 1098,
+  "wall_2": 658,
+  "wall_3": 710,
+  "wall_corner_0": 1340,
+  "wall_thin_0": 1286,
+  "wall_end_0": 2032,
+  "wall_cap_0": 10,
+  "wall_low_0": 634,
+  "wall_low_1": 794,
+  "arch_2": 1056,
+  "arch_2_lo": 504,
+  "gate_bars_2": 428,
+  "arch_3": 1120,
+  "arch_3_lo": 528,
+  "gate_bars_3": 652,
+  "gate_slab_3": 1148,
+  "pillar_0": 288,
+  "pillar_1": 928,
+  "pillar_2": 194,
+  "flame_0": 108,
+  "flame_1": 108,
+  "brazier_0": 186,
+  "brazier_1": 180,
+  "torch_0": 76,
+  "sarcophagus_0": 246,
+  "sarcophagus_1": 268,
+  "statue_jackal": 264,
+  "statue_sphinx": 440,
+  "obelisk_0": 1412,
+  "rubble_0": 428,
+  "rubble_1": 404,
+  "urn_0": 440,
+  "urn_1": 156,
+  "fork_plinth": 60,
+  "boss_dais": 990,
+  "shrine_0": 542,
+  "fountain_0": 346,
+  "shop_stall_0": 858,
+  "entrance_0": 286,
+  "pit_4x4": 418
+ },
+ "layouts": {
+  "Necropolis_A": {
+   "pieces": 4216,
+   "cols": 355,
+   "floors": 77,
+   "gates": 19,
+   "lights": 184,
+   "nav": [
+    70,
+    72
+   ],
+   "warn": [],
+   "counts": {
+    "wall_low_0": 327,
+    "wall_0": 302,
+    "wall_1": 180,
+    "wall_2": 117,
+    "wall_cap_0": 49,
+    "wall_low_1": 48,
+    "wall_3": 36,
+    "wall_corner_0": 50,
+    "floor_big_4x4": 4,
+    "floor_big_2x2": 6,
+    "pit_4x4": 1,
+    "floor_0": 1125,
+    "floor_2": 272,
+    "floor_1": 1010,
+    "floor_3": 48,
+    "entrance_0": 1,
+    "brazier_1": 6,
+    "flame_0": 28,
+    "obelisk_0": 11,
+    "urn_0": 13,
+    "statue_jackal": 12,
+    "urn_1": 9,
+    "pillar_0": 22,
+    "rubble_0": 11,
+    "pillar_1": 8,
+    "pillar_2": 2,
+    "sarcophagus_1": 4,
+    "statue_sphinx": 7,
+    "sarcophagus_0": 4,
+    "rubble_1": 1,
+    "boss_dais": 1,
+    "brazier_0": 22,
+    "arch_3": 22,
+    "arch_3_lo": 6,
+    "fork_plinth": 4,
+    "torch_0": 156,
+    "flame_1": 156,
+    "sand_2": 111,
+    "sand_0": 24
+   },
+   "rooms": [
+    [
+     "R0",
+     "Start",
+     [
+      "C1"
+     ]
+    ],
+    [
+     "R1",
+     "Combat",
+     [
+      "C2"
+     ]
+    ],
+    [
+     "F1",
+     "Fork",
+     [
+      "C3",
+      "C4"
+     ]
+    ],
+    [
+     "R2a",
+     "Combat",
+     [
+      "C5"
+     ]
+    ],
+    [
+     "R2b",
+     "Combat",
+     [
+      "C6"
+     ]
+    ],
+    [
+     "R3",
+     "Choice",
+     [
+      "C7"
+     ]
+    ],
+    [
+     "R4",
+     "Combat",
+     [
+      "C8"
+     ]
+    ],
+    [
+     "R5",
+     "Elite",
+     [
+      "C9"
+     ]
+    ],
+    [
+     "F2",
+     "Fork",
+     [
+      "C10",
+      "C11"
+     ]
+    ],
+    [
+     "R6a",
+     "Combat",
+     [
+      "C12"
+     ]
+    ],
+    [
+     "R6b",
+     "Combat",
+     [
+      "C13"
+     ]
+    ],
+    [
+     "R7",
+     "Choice",
+     [
+      "C14"
+     ]
+    ],
+    [
+     "Boss",
+     "Boss",
+     []
+    ],
+    [
+     "C1",
+     "Corridor",
+     [
+      "R1"
+     ]
+    ],
+    [
+     "C2",
+     "Corridor",
+     [
+      "F1"
+     ]
+    ],
+    [
+     "C3",
+     "Corridor",
+     [
+      "R2a"
+     ]
+    ],
+    [
+     "C4",
+     "Corridor",
+     [
+      "R2b"
+     ]
+    ],
+    [
+     "C5",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C6",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C7",
+     "Corridor",
+     [
+      "R4"
+     ]
+    ],
+    [
+     "C8",
+     "Corridor",
+     [
+      "R5"
+     ]
+    ],
+    [
+     "C9",
+     "Corridor",
+     [
+      "F2"
+     ]
+    ],
+    [
+     "C10",
+     "Corridor",
+     [
+      "R6a"
+     ]
+    ],
+    [
+     "C11",
+     "Corridor",
+     [
+      "R6b"
+     ]
+    ],
+    [
+     "C12",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C13",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C14",
+     "Corridor",
+     [
+      "Boss"
+     ]
+    ]
+   ]
+  },
+  "Necropolis_B": {
+   "pieces": 3906,
+   "cols": 315,
+   "floors": 65,
+   "gates": 19,
+   "lights": 178,
+   "nav": [
+    60,
+    62
+   ],
+   "warn": [],
+   "counts": {
+    "wall_low_0": 265,
+    "wall_2": 98,
+    "wall_0": 249,
+    "wall_1": 191,
+    "wall_cap_0": 43,
+    "wall_3": 24,
+    "wall_low_1": 43,
+    "wall_corner_0": 45,
+    "pit_4x4": 1,
+    "floor_big_4x4": 3,
+    "floor_big_2x2": 4,
+    "floor_0": 1128,
+    "floor_1": 943,
+    "floor_2": 232,
+    "floor_3": 47,
+    "entrance_0": 1,
+    "brazier_1": 6,
+    "flame_0": 28,
+    "obelisk_0": 6,
+    "urn_0": 11,
+    "pillar_0": 17,
+    "pillar_2": 2,
+    "sarcophagus_1": 2,
+    "urn_1": 9,
+    "rubble_0": 5,
+    "statue_jackal": 7,
+    "pillar_1": 10,
+    "statue_sphinx": 6,
+    "sarcophagus_0": 4,
+    "rubble_1": 2,
+    "boss_dais": 1,
+    "brazier_0": 22,
+    "arch_3": 24,
+    "arch_3_lo": 4,
+    "fork_plinth": 4,
+    "torch_0": 150,
+    "flame_1": 150,
+    "sand_2": 80,
+    "sand_0": 39
+   },
+   "rooms": [
+    [
+     "R0",
+     "Start",
+     [
+      "C1"
+     ]
+    ],
+    [
+     "R1",
+     "Combat",
+     [
+      "C2"
+     ]
+    ],
+    [
+     "F1",
+     "Fork",
+     [
+      "C3",
+      "C4"
+     ]
+    ],
+    [
+     "R2a",
+     "Combat",
+     [
+      "C5"
+     ]
+    ],
+    [
+     "R2b",
+     "Combat",
+     [
+      "C6"
+     ]
+    ],
+    [
+     "R3",
+     "Choice",
+     [
+      "C7"
+     ]
+    ],
+    [
+     "R4",
+     "Combat",
+     [
+      "C8"
+     ]
+    ],
+    [
+     "R5",
+     "Elite",
+     [
+      "C9"
+     ]
+    ],
+    [
+     "F2",
+     "Fork",
+     [
+      "C10",
+      "C11"
+     ]
+    ],
+    [
+     "R6a",
+     "Combat",
+     [
+      "C12"
+     ]
+    ],
+    [
+     "R6b",
+     "Combat",
+     [
+      "C13"
+     ]
+    ],
+    [
+     "R7",
+     "Choice",
+     [
+      "C14"
+     ]
+    ],
+    [
+     "Boss",
+     "Boss",
+     []
+    ],
+    [
+     "C1",
+     "Corridor",
+     [
+      "R1"
+     ]
+    ],
+    [
+     "C2",
+     "Corridor",
+     [
+      "F1"
+     ]
+    ],
+    [
+     "C3",
+     "Corridor",
+     [
+      "R2a"
+     ]
+    ],
+    [
+     "C4",
+     "Corridor",
+     [
+      "R2b"
+     ]
+    ],
+    [
+     "C5",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C6",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C7",
+     "Corridor",
+     [
+      "R4"
+     ]
+    ],
+    [
+     "C8",
+     "Corridor",
+     [
+      "R5"
+     ]
+    ],
+    [
+     "C9",
+     "Corridor",
+     [
+      "F2"
+     ]
+    ],
+    [
+     "C10",
+     "Corridor",
+     [
+      "R6a"
+     ]
+    ],
+    [
+     "C11",
+     "Corridor",
+     [
+      "R6b"
+     ]
+    ],
+    [
+     "C12",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C13",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C14",
+     "Corridor",
+     [
+      "Boss"
+     ]
+    ]
+   ]
+  },
+  "Necropolis_C": {
+   "pieces": 3832,
+   "cols": 303,
+   "floors": 69,
+   "gates": 19,
+   "lights": 166,
+   "nav": [
+    65,
+    67
+   ],
+   "warn": [],
+   "counts": {
+    "wall_low_0": 245,
+    "wall_1": 142,
+    "wall_0": 302,
+    "wall_cap_0": 37,
+    "wall_2": 112,
+    "wall_3": 19,
+    "wall_low_1": 30,
+    "wall_corner_0": 37,
+    "wall_end_0": 1,
+    "wall_thin_0": 4,
+    "floor_big_4x4": 4,
+    "pit_4x4": 1,
+    "floor_big_2x2": 4,
+    "floor_1": 933,
+    "floor_0": 1085,
+    "floor_2": 243,
+    "floor_3": 62,
+    "entrance_0": 1,
+    "brazier_1": 6,
+    "flame_0": 31,
+    "obelisk_0": 8,
+    "pillar_0": 14,
+    "sarcophagus_1": 2,
+    "urn_0": 9,
+    "rubble_0": 8,
+    "statue_jackal": 10,
+    "urn_1": 8,
+    "pillar_1": 9,
+    "sarcophagus_0": 4,
+    "statue_sphinx": 2,
+    "pillar_2": 2,
+    "rubble_1": 1,
+    "boss_dais": 1,
+    "brazier_0": 25,
+    "arch_3": 18,
+    "arch_3_lo": 10,
+    "fork_plinth": 4,
+    "torch_0": 135,
+    "flame_1": 135,
+    "sand_2": 95,
+    "sand_0": 33
+   },
+   "rooms": [
+    [
+     "R0",
+     "Start",
+     [
+      "C1"
+     ]
+    ],
+    [
+     "R1",
+     "Combat",
+     [
+      "C2"
+     ]
+    ],
+    [
+     "F1",
+     "Fork",
+     [
+      "C3",
+      "C4"
+     ]
+    ],
+    [
+     "R2a",
+     "Combat",
+     [
+      "C5"
+     ]
+    ],
+    [
+     "R2b",
+     "Combat",
+     [
+      "C6"
+     ]
+    ],
+    [
+     "R3",
+     "Choice",
+     [
+      "C7"
+     ]
+    ],
+    [
+     "R4",
+     "Combat",
+     [
+      "C8"
+     ]
+    ],
+    [
+     "R5",
+     "Elite",
+     [
+      "C9"
+     ]
+    ],
+    [
+     "F2",
+     "Fork",
+     [
+      "C10",
+      "C11"
+     ]
+    ],
+    [
+     "R6a",
+     "Combat",
+     [
+      "C12"
+     ]
+    ],
+    [
+     "R6b",
+     "Combat",
+     [
+      "C13"
+     ]
+    ],
+    [
+     "R7",
+     "Choice",
+     [
+      "C14"
+     ]
+    ],
+    [
+     "Boss",
+     "Boss",
+     []
+    ],
+    [
+     "C1",
+     "Corridor",
+     [
+      "R1"
+     ]
+    ],
+    [
+     "C2",
+     "Corridor",
+     [
+      "F1"
+     ]
+    ],
+    [
+     "C3",
+     "Corridor",
+     [
+      "R2a"
+     ]
+    ],
+    [
+     "C4",
+     "Corridor",
+     [
+      "R2b"
+     ]
+    ],
+    [
+     "C5",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C6",
+     "Corridor",
+     [
+      "R3"
+     ]
+    ],
+    [
+     "C7",
+     "Corridor",
+     [
+      "R4"
+     ]
+    ],
+    [
+     "C8",
+     "Corridor",
+     [
+      "R5"
+     ]
+    ],
+    [
+     "C9",
+     "Corridor",
+     [
+      "F2"
+     ]
+    ],
+    [
+     "C10",
+     "Corridor",
+     [
+      "R6a"
+     ]
+    ],
+    [
+     "C11",
+     "Corridor",
+     [
+      "R6b"
+     ]
+    ],
+    [
+     "C12",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C13",
+     "Corridor",
+     [
+      "R7"
+     ]
+    ],
+    [
+     "C14",
+     "Corridor",
+     [
+      "Boss"
+     ]
+    ]
+   ]
+  }
+ }
+}

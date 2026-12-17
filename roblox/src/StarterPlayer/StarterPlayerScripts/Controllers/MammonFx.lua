@@ -1766,8 +1766,12 @@ local function pyreCast(root: BasePart, duration: number, radius: number)
 			return facingCamera(hand), 1.1 + 0.4 * t, Vector3.new(1, h, 1)
 		end, 0.2)
 	end
-	-- the blast's ring filling out on the floor
+	-- the blast's ring filling out on the floor: a cast preview, so only for his own team
 	local ringPart = mesh("Ring", neon(K.Flame[2]), 0.55, NEON)
+	local EffectsController = require(script.Parent.EffectsController) -- lazily: it requires this module
+	if not EffectsController.SeesCastPreview(root.Parent) then
+		ringPart.LocalTransparencyModifier = 1
+	end
 	run({ ringPart }, duration, function(t)
 		local r = 0.5 + (radius - 0.5) * t
 		return CFrame.new(ground(root.Position, 0.06)), ringUnit(), Vector3.new(r, 0.5, r)

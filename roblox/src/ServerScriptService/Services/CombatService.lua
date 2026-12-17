@@ -24,11 +24,49 @@ export type Combatant = {
 	TeamId: string,
 	ChampionId: string,
 	Alive: boolean,
+	-- Damage lowers MaxHealth (see CombatService.Register and Config.Combat.WoundGrace).
+	Wounds: boolean,
 }
 
 local CombatService = {}
 CombatService.Died = Signal.new() -- (model, killer: Model?)
 CombatService.Damaged = Signal.new() -- (target, amount, source: Model?, abilityId: string?)
+
+-- Hook arrays (the Godot build's listener lists); champion services table.insert into them from Start().
+-- DiedListeners: (victim, killer?), called just before the Died signal fires.
+CombatService.DiedListeners = {} :: { (Model, Model?) -> () }
+-- DamagedListeners: (target, amount, source?, abilityId?), called just before the Damaged signal fires.
+CombatService.DamagedListeners = {} :: { (Model, number, Model?, string?) -> () }
+-- Scoreboard stats (MatchService / TrainingService tally them): (source, stat, amount, target?).
+-- stat is one of "Damage" (effective damage to an enemy fighter: shield absorbed plus health lost, no
+-- overkill), "Objective" (the same against the centre orb), "Healing" (health restored, no overheal),
+-- "Shielding" (damage a shield this source granted absorbed, whoever wore it), "Disable" (seconds of
+-- crowd control newly applied to an enemy: Disables statuses and forced movement) and "Disables" (1 per
+-- fresh application).
+CombatService.StatListeners = {} :: { (Model, string, number, Model?) -> () }
+-- (target, amount, source?, abilityId?) -> number: may change the damage a hit deals before shields take
+-- it (Ostra's Dawnlink takes a share of it; Second Sunrise records it). Run in order.
+CombatService.DamageFilters = {} :: { (Model, number, Model?, string?) -> number }
+-- (target, source?) -> boolean: a blow that would kill the target leaves it at 1 health instead when any
+-- returns true (Ostra's Second Sunrise).
+CombatService.LethalGuards = {} :: { (Model, Model?) -> boolean }
+-- A DamageFilter sets this true to mark the hit it is filtering as a critical strike (Pantheon Online gear crits,
+-- GearStatService); that hit's "Damage" event then carries Crit = true. Reset around every hit, so it stays false
+-- (and the event unchanged) when nothing sets it.
+CombatService.HitCrit = false
+
+-- The crowd control the scoreboard counts (DoTs and the Oiled / Scorched / Crystallizing marks are left
+-- out: their damage counts as damage, and Crystallizing counts once it petrifies).
+CombatService.Disables = table.freeze({
+	Stunned = true,
+	Rooted = true,
+	Snared = true,
+	Slowed = true,
+	Silenced = true,
+	Petrified = true,
+	Frozen = true,
+	Charmed = true,
+})
 
 local combatants: { [Model]: Combatant } = {}
 
@@ -44,6 +82,65 @@ local dots: { [string]: { [Model]: Dot } } = {
 	[CombatTypes.Status.Poisoned] = {},
 	[CombatTypes.Status.Burning] = {},
 }
+
+-- Who granted each shield a combatant wears (for the scoreboard's Shielding), oldest first. A petrify's
+-- stone shell is not in here (it is consumed first and credits nobody).
+export type ShieldLayer = { Source: Model, Amount: number }
+local shields: { [Model]: { ShieldLayer } } = {}
+
+local function stat(source: Model?, statName: string, amount: number, target: Model?)
+	if amount <= 0 or source == nil or combatants[source] == nil then
+		return
+	end
+	if target ~= nil and target:GetAttribute("Decoy") ~= nil then
+		return -- Tamamo's Mirror Fox is not a fighter: nothing done to it (or for it) counts
+	end
+	for _, fn in CombatService.StatListeners do
+		fn(source, statName, amount, target)
+	end
+end
+
+-- Credits `source` with damage it took in an ally's place (Dawnlink): Shielding on the scoreboard.
+function CombatService.RecordProtection(source: Model?, amount: number, target: Model?)
+	stat(source, "Shielding", amount, target)
+end
+
+-- Forced movement and statuses: credits `source` with `seconds` of crowd control on an enemy `target`
+-- (counted as one disable when `fresh`, default true).
+function CombatService.RecordDisable(source: Model?, target: Model?, seconds: number, fresh: boolean?)
+	if source == nil or target == nil or source == target then
+		return
+	end
+	local a, b = combatants[source], combatants[target]
+	if not a or not b or a.TeamId == b.TeamId then
+		return
+	end
+	if target:GetAttribute("Objective") == true or target:GetAttribute("Summon") == true or target:GetAttribute("Decoy") ~= nil then
+		return
+	end
+	stat(source, "Disable", seconds, target)
+	if fresh ~= false then
+		stat(source, "Disables", 1, target)
+	end
+end
+
+-- Spends `absorbed` shield from the target's granted shields, oldest first, crediting each granter.
+local function consumeShields(target: Model, absorbed: number)
+	local layers = shields[target]
+	if not layers then
+		return
+	end
+	while absorbed > 0 and #layers > 0 do
+		local layer = layers[1]
+		local take = math.min(layer.Amount, absorbed)
+		layer.Amount -= take
+		absorbed -= take
+		stat(layer.Source, "Shielding", take, target)
+		if layer.Amount <= 0.001 then
+			table.remove(layers, 1)
+		end
+	end
+end
 
 local function clearDots(model: Model)
 	for _, active in dots do
@@ -64,7 +161,13 @@ local function endPetrify(model: Model, reason: string)
 	CombatEvent:FireAllClients("PetrifyEnded", { Target = model, Reason = reason })
 end
 
-function CombatService.Register(model: Model, info: { TeamId: string, ChampionId: string, MaxHealth: number, Player: Player? }): Combatant
+-- Wounds (info.Wounds): health lost more than Config.Combat.WoundGrace below MaxHealth lowers MaxHealth by
+-- the same amount (MaxHealth never drops below Health + WoundGrace), so heals cannot bring it all back. On
+-- for every player and AI fighter; training dummies are exempt.
+function CombatService.Register(
+	model: Model,
+	info: { TeamId: string, ChampionId: string, MaxHealth: number, Player: Player?, Wounds: boolean? }
+): Combatant
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	local root = model:FindFirstChild("HumanoidRootPart")
 	assert(humanoid and root and root:IsA("BasePart"), `{model.Name} is missing Humanoid or HumanoidRootPart`)
@@ -77,6 +180,7 @@ function CombatService.Register(model: Model, info: { TeamId: string, ChampionId
 		TeamId = info.TeamId,
 		ChampionId = info.ChampionId,
 		Alive = true,
+		Wounds = info.Wounds == true,
 	}
 	combatants[model] = combatant
 
@@ -84,9 +188,22 @@ function CombatService.Register(model: Model, info: { TeamId: string, ChampionId
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	model:SetAttribute("TeamId", info.TeamId)
 	model:SetAttribute("ChampionId", info.ChampionId)
+	model:SetAttribute("BaseMaxHealth", info.MaxHealth)
 	model:SetAttribute("MaxHealth", info.MaxHealth)
 	model:SetAttribute("Health", info.MaxHealth)
 	model:SetAttribute("Shield", 0)
+	model:SetAttribute("Dead", nil)
+	shields[model] = nil
+	if info.ChampionId == "Lyra" and model:GetAttribute("TempoStart") == nil then
+		-- her beat's phase, from this body's first spawn (LyraLogic)
+		model:SetAttribute("TempoStart", workspace:GetServerTimeNow())
+	end
+	if info.ChampionId == "Tamamo" then
+		-- Nine Tails: every life starts full (TamamoService)
+		local championLogic = ReplicatedStorage.Shared:FindFirstChild("Champions")
+		local tamamoLogic = championLogic and championLogic:FindFirstChild("TamamoLogic")
+		model:SetAttribute("Tails", if tamamoLogic then (require(tamamoLogic) :: any).MaxTails() else 9)
+	end
 	CollectionService:AddTag(model, COMBATANT_TAG)
 
 	-- Deaths not routed through the pipeline (e.g. humanoid destroyed) still resolve cleanly.
@@ -97,6 +214,7 @@ function CombatService.Register(model: Model, info: { TeamId: string, ChampionId
 	end)
 	model.Destroying:Connect(function()
 		combatants[model] = nil
+		shields[model] = nil
 	end)
 	return combatant
 end
@@ -107,6 +225,17 @@ end
 
 function CombatService.GetCombatants(): { [Model]: Combatant }
 	return combatants
+end
+
+-- Extra studs of reach for hit tests against `model`: how much wider its body is than the default hitbox
+-- (attribute HitboxRadius, set by Trials' MobService on big mobs and bosses). 0 for every champion, bot,
+-- summon and dummy, so add it to any `reach` without changing PvP.
+function CombatService.HitboxBonus(model: Model?): number
+	local radius = if model then model:GetAttribute("HitboxRadius") else nil
+	if type(radius) ~= "number" then
+		return 0
+	end
+	return math.max(radius - Config.Combat.HitboxRadius, 0)
 end
 
 function CombatService.IsAlive(model: Model): boolean
@@ -157,22 +286,52 @@ function CombatService.ApplyDamage(request: DamageRequest): number
 		return 0
 	end
 
+	local source = request.Source
 	local amount = math.max(request.Amount, 0)
+	if CharacterStateService.Has(model, CombatTypes.Status.Berserk) then
+		amount *= 1 - (model:GetAttribute("BerserkReduction") or 0)
+	end
+	CombatService.HitCrit = false
+	for _, filter in CombatService.DamageFilters do
+		amount = math.max(filter(model, amount, source, request.AbilityId), 0)
+	end
+	local crit = CombatService.HitCrit == true
+	CombatService.HitCrit = false
 	local shield = model:GetAttribute("Shield") or 0
 	local absorbed = math.min(shield, amount)
 	if absorbed > 0 then
 		model:SetAttribute("Shield", shield - absorbed)
 	end
 	local stone = petrified[model]
+	local grantedAbsorbed = absorbed
 	if stone and absorbed > 0 then
+		grantedAbsorbed = math.max(absorbed - stone.Shell, 0)
 		stone.Shell -= absorbed
 		if stone.Shell <= 0 then
 			stone.Shell = 0
 			endPetrify(model, "Broken")
 		end
 	end
-	local health = math.max((model:GetAttribute("Health") or 0) - (amount - absorbed), 0)
+	if grantedAbsorbed > 0 then
+		consumeShields(model, grantedAbsorbed)
+	end
+	local healthBefore = model:GetAttribute("Health") or 0
+	local health = math.max(healthBefore - (amount - absorbed), 0)
+	if health <= 0 then
+		for _, guard in CombatService.LethalGuards do
+			if guard(model, source) then
+				health = math.min(1, healthBefore)
+				break
+			end
+		end
+	end
 	model:SetAttribute("Health", health)
+	if target.Wounds and health > 0 then
+		local cap = math.ceil(health + Config.Combat.WoundGrace)
+		if cap < (model:GetAttribute("MaxHealth") or cap) then
+			model:SetAttribute("MaxHealth", cap)
+		end
+	end
 
 	CombatEvent:FireAllClients("Damage", {
 		Target = model,
@@ -180,8 +339,17 @@ function CombatService.ApplyDamage(request: DamageRequest): number
 		Amount = amount,
 		Absorbed = absorbed,
 		AbilityId = request.AbilityId,
+		Crit = if crit then true else nil,
 	})
-	CombatService.Damaged:Fire(model, amount, request.Source, request.AbilityId)
+	for _, fn in CombatService.DamagedListeners do
+		fn(model, amount, source, request.AbilityId)
+	end
+	CombatService.Damaged:Fire(model, amount, source, request.AbilityId)
+	if source ~= model and model:GetAttribute("Summon") ~= true then
+		-- a summon (Skadi's owl) is not a fighter: no Damage stat
+		local dealt = absorbed + math.min(amount - absorbed, healthBefore)
+		stat(source, if model:GetAttribute("Objective") == true then "Objective" else "Damage", dealt, model)
+	end
 
 	if health <= 0 then
 		CombatService.Kill(model, request.Source)
@@ -202,21 +370,56 @@ function CombatService.Heal(source: Model?, targetModel: Model, amount: number):
 	end
 	targetModel:SetAttribute("Health", health + healed)
 	CombatEvent:FireAllClients("Heal", { Target = targetModel, Source = source, Amount = healed })
+	stat(source, "Healing", healed, targetModel)
 	return healed
 end
 
--- Adds a shield that absorbs damage; any unspent portion of this shield is removed after duration.
-function CombatService.AddShield(targetModel: Model, amount: number, duration: number)
+-- Gives back up to `amount` of the MaxHealth lost to wounds (never above BaseMaxHealth). Returns how much
+-- was restored.
+function CombatService.RestoreMaxHealth(targetModel: Model, amount: number): number
 	if not CombatService.IsAlive(targetModel) then
-		return
+		return 0
+	end
+	local maxHealth = targetModel:GetAttribute("MaxHealth") or 0
+	local base = targetModel:GetAttribute("BaseMaxHealth") or maxHealth
+	local restored = math.clamp(amount, 0, math.max(base - maxHealth, 0))
+	if restored > 0 then
+		targetModel:SetAttribute("MaxHealth", maxHealth + restored)
+	end
+	return restored
+end
+
+-- Adds a shield granted by `source` (the wearer if nil: a self shield) that absorbs damage; any unspent
+-- portion of this shield is removed after duration. Damage it absorbs counts as the granter's Shielding
+-- (scoreboard). Returns the layer ({ Source, Amount }: Amount drops as it absorbs), or nil if the target
+-- is dead (Khepri's Sand Armour tracks it).
+function CombatService.AddShield(targetModel: Model, amount: number, duration: number, source: Model?): ShieldLayer?
+	if not CombatService.IsAlive(targetModel) then
+		return nil
 	end
 	targetModel:SetAttribute("Shield", (targetModel:GetAttribute("Shield") or 0) + amount)
+	local layers = shields[targetModel]
+	if not layers then
+		layers = {}
+		shields[targetModel] = layers
+	end
+	local layer: ShieldLayer = {
+		Source = if source and combatants[source] then source else targetModel,
+		Amount = amount,
+	}
+	table.insert(layers, layer)
 	task.delay(duration, function()
+		local current = shields[targetModel]
+		local index = current and table.find(current, layer)
+		if current and index then
+			table.remove(current, index)
+		end
 		if CombatService.IsAlive(targetModel) then
-			local current = targetModel:GetAttribute("Shield") or 0
-			targetModel:SetAttribute("Shield", math.max(current - amount, 0))
+			local shieldNow = targetModel:GetAttribute("Shield") or 0
+			targetModel:SetAttribute("Shield", math.max(shieldNow - amount, 0))
 		end
 	end)
+	return layer
 end
 
 -- Damage over time shown as `status`: `damage` every second for `ticks` seconds. Re-applying
@@ -275,6 +478,9 @@ end
 -- of `shell` shield. Damage that breaks the shell ends the petrify early; any shell left when it
 -- ends is removed. Returns false if the target was immune.
 function CombatService.Petrify(source: Model?, targetModel: Model, duration: number, shell: number): boolean
+	if targetModel:GetAttribute("Objective") == true then
+		return false -- the centre orb: a stone shell would only be extra health
+	end
 	if petrified[targetModel] then
 		endPetrify(targetModel, "Replaced")
 	end
@@ -320,9 +526,23 @@ function CombatService.ApplyStatus(source: Model?, targetModel: Model, status: s
 	if not CombatService.IsAlive(targetModel) or not sourceCanAct(source) then
 		return false
 	end
-	if CombatTypes.CrowdControl[status] and CharacterStateService.Has(targetModel, CombatTypes.Status.Invulnerable) then
+	if CombatTypes.CrowdControl[status]
+		and (CharacterStateService.Has(targetModel, CombatTypes.Status.Invulnerable)
+			or CharacterStateService.Has(targetModel, CombatTypes.Status.Unstoppable))
+	then
 		CombatEvent:FireAllClients("Immune", { Target = targetModel })
 		return false
+	end
+	if CombatService.Disables[status] and source ~= nil then
+		-- only the time this adds counts (re-applying a longer-running status adds nothing)
+		local wasActive = CharacterStateService.Has(targetModel, status)
+		local endsBefore = targetModel:GetAttribute("Status_" .. status)
+		local t = workspace:GetServerTimeNow()
+		local start = if wasActive and typeof(endsBefore) == "number" then math.max(t, endsBefore) else t
+		local gained = t + duration - start
+		if gained > 0.01 then
+			CombatService.RecordDisable(source, targetModel, gained, not wasActive)
+		end
 	end
 	CharacterStateService.Apply(targetModel, status, duration)
 	if CombatTypes.CrowdControl[status] then
@@ -338,6 +558,7 @@ function CombatService.Kill(model: Model, killer: Model?)
 	end
 	combatant.Alive = false
 	petrified[model] = nil
+	shields[model] = nil
 	clearDots(model)
 	model:SetAttribute("Health", 0)
 	model:SetAttribute("Shield", 0)
@@ -347,6 +568,9 @@ function CombatService.Kill(model: Model, killer: Model?)
 	combatant.Humanoid.Health = 0
 
 	CombatEvent:FireAllClients("Death", { Target = model, Killer = killer, Position = combatant.Root.Position })
+	for _, fn in CombatService.DiedListeners do
+		fn(model, killer)
+	end
 	CombatService.Died:Fire(model, killer)
 end
 

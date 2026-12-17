@@ -1,0 +1,42 @@
+{
+ "attack": {
+  "id": "mob_hrimthurs_attack",
+  "start": 1,
+  "frames": 64,
+  "anchor": [
+   5.0,
+   0.0,
+   10.0
+  ],
+  "axis": [
+   0.8192,
+   0.0,
+   0.5736
+  ],
+  "reach": 3.161,
+  "target": [
+   7.5896,
+   0.0,
+   11.8133
+  ],
+  "points": []
+ },
+ "death": {
+  "id": "mob_hrimthurs_death",
+  "start": 1,
+  "frames": 90,
+  "anchor": [
+   16.0,
+   0.0,
+   10.0
+  ],
+  "axis": [
+   0.8192,
+   0.0,
+   0.5736
+  ],
+  "reach": 0.0,
+  "target": null,
+  "points": []
+ }
+}

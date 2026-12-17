@@ -1,0 +1,150 @@
+{
+ "report": {
+  "clips": {
+   "idle": {
+    "frames": 73,
+    "len": 2.4,
+    "drift": 0.0,
+    "wander": 0.008,
+    "drift_fixed": false
+   },
+   "walk": {
+    "frames": 97,
+    "len": 3.2,
+    "drift": 0.0,
+    "wander": 0.058,
+    "drift_fixed": false
+   },
+   "run": {
+    "frames": 25,
+    "len": 0.8,
+    "drift": 0.0,
+    "wander": 0.026,
+    "drift_fixed": false
+   },
+   "attack": {
+    "frames": 62,
+    "len": 2.033,
+    "drift": 0.0,
+    "wander": 0.472,
+    "drift_fixed": false,
+    "impact_frame": 19,
+    "impact": 0.6
+   },
+   "death": {
+    "frames": 90,
+    "len": 2.967,
+    "drift": 0.181,
+    "wander": 0.181,
+    "drift_fixed": false,
+    "death_end_h": 0.583,
+    "death_min_h": 0.583,
+    "death_rises_at_end": false
+   },
+   "slam": {
+    "frames": 58,
+    "len": 1.9,
+    "drift": 0.0,
+    "wander": 0.389,
+    "drift_fixed": false
+   },
+   "quake": {
+    "frames": 91,
+    "len": 3.0,
+    "drift": 0.0,
+    "wander": 0.373,
+    "drift_fixed": false
+   },
+   "summon": {
+    "frames": 49,
+    "len": 1.6,
+    "drift": 0.0,
+    "wander": 0.113,
+    "drift_fixed": false
+   },
+   "rampage": {
+    "frames": 107,
+    "len": 3.533,
+    "drift": 0.0,
+    "wander": 0.53,
+    "drift_fixed": false
+   },
+   "roar": {
+    "frames": 55,
+    "len": 1.8,
+    "drift": 0.0,
+    "wander": 0.19,
+    "drift_fixed": false
+   },
+   "hit": {
+    "frames": 13,
+    "len": 0.4,
+    "drift": 0.0,
+    "wander": 0.229,
+    "drift_fixed": false
+   },
+   "spawn": {
+    "frames": 25,
+    "len": 0.8,
+    "drift": 0.26,
+    "wander": 0.261,
+    "drift_fixed": false
+   }
+  },
+  "height": 2.929,
+  "width": 1.851,
+  "foot_y": -0.045,
+  "parts_merged": true,
+  "keyed_parts": []
+ },
+ "rig_props": {
+  "idle": {
+   "dim": 0.0,
+   "boost": 0.0
+  },
+  "walk": {
+   "dim": 0.0,
+   "boost": 0.0
+  },
+  "run": {
+   "dim": 0.0,
+   "boost": 0.0
+  },
+  "attack": {
+   "dim": 0.0,
+   "boost": 0.0
+  },
+  "death": {
+   "dim": 0.0,
+   "boost": 0.0
+  },
+  "slam": {
+   "dim": 0.0,
+   "boost": 0.0
+  },
+  "quake": {
+   "dim": 0.0,
+   "boost": 0.0
+  },
+  "summon": {
+   "dim": 0.0,
+   "boost": 0.0
+  },
+  "rampage": {
+   "dim": 0.0,
+   "boost": 0.0
+  },
+  "roar": {
+   "dim": 0.0,
+   "boost": 0.0
+  },
+  "hit": {
+   "dim": 0.0,
+   "boost": 0.0
+  },
+  "spawn": {
+   "dim": 0.0,
+   "boost": 0.0
+  }
+ }
+}

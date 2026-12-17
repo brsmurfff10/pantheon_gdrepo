@@ -187,7 +187,7 @@ def main():
     shared = os.path.join(src, "ReplicatedStorage", "Shared")
     os.makedirs(out, exist_ok=True)
 
-    text = open(os.path.join(shared, "AbilityDefinitions.module.lua"), encoding="utf-8").read()
+    text = open(os.path.join(shared, "AbilityDefinitions.lua"), encoding="utf-8").read()
     defaults = parse(table_after(text, "local DEFAULTS ="))
     definitions = parse(table_after(text, "local definitions ="), {"barrageStrikes": barrage_strikes})
     for ability_id, definition in definitions.items():
@@ -195,7 +195,7 @@ def main():
         for key, value in defaults.items():
             definition.setdefault(key, value)
 
-    text = open(os.path.join(shared, "ChampionDefinitions.module.lua"), encoding="utf-8").read()
+    text = open(os.path.join(shared, "ChampionDefinitions.lua"), encoding="utf-8").read()
     champions = parse(table_after(text, "local champions ="))
     for champion_id, champion in champions.items():
         champion["Id"] = champion_id

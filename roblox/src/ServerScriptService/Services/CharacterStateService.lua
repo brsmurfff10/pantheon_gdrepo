@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CombatTypes = require(ReplicatedStorage.Shared.CombatTypes)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 
 local Status = CombatTypes.Status
@@ -27,10 +28,17 @@ type State = {
 	PhaseMoveMultiplier: number,
 	BurrowMoveMultiplier: number,
 	HasteMultiplier: number,
+	HasteFade: boolean,
+	HasteStart: number,
+	HasteEnd: number,
+	GroundMultiplier: number,
+	-- Custom slows (BeginSlow): { Multiplier, EndsAt, StartedAt, Fade }
+	Slows: { { Multiplier: number, EndsAt: number, StartedAt: number, Fade: boolean } },
 	EncumberMultiplier: number,
 	SnareStart: number,
 	SnareDuration: number,
 	BaseMoveSpeed: number,
+	MountMultiplier: number, -- Pantheon Online mounts (Online/MountService); 1 when on foot
 }
 
 local states: { [Model]: State } = {}
@@ -51,10 +59,16 @@ local function getState(model: Model): State
 			PhaseMoveMultiplier = 1,
 			BurrowMoveMultiplier = 1,
 			HasteMultiplier = 1,
+			HasteFade = false,
+			HasteStart = 0,
+			HasteEnd = 0,
+			GroundMultiplier = 1,
+			Slows = {},
 			EncumberMultiplier = 1,
 			SnareStart = 0,
 			SnareDuration = 1,
 			BaseMoveSpeed = 0,
+			MountMultiplier = 1,
 		}
 		states[model] = state
 		model.Destroying:Connect(function()
@@ -64,9 +78,30 @@ local function getState(model: Model): State
 	return state
 end
 
+-- The speed factor while Slowed: the strongest BeginSlow still running (a fading one at its current
+-- strength), else SLOW_MULTIPLIER.
+function CharacterStateService.SlowMultiplier(model: Model): number
+	local state = states[model]
+	local t = now()
+	local custom = math.huge
+	if state then
+		for _, slow in state.Slows do
+			if slow.EndsAt > t then
+				local strength = slow.Multiplier
+				if slow.Fade then
+					local alpha = math.clamp((t - slow.StartedAt) / math.max(slow.EndsAt - slow.StartedAt, 0.01), 0, 1)
+					strength = slow.Multiplier + (1 - slow.Multiplier) * alpha
+				end
+				custom = math.min(custom, strength)
+			end
+		end
+	end
+	return if custom < math.huge then custom else SLOW_MULTIPLIER
+end
+
 local function recomputeMoveSpeed(model: Model)
 	local state = getState(model)
-	local speed = state.BaseMoveSpeed
+	local speed = state.BaseMoveSpeed * Config.Movement.SpeedScale
 	if CharacterStateService.Has(model, Status.Stunned)
 		or CharacterStateService.Has(model, Status.Rooted)
 		or CharacterStateService.Has(model, Status.Petrified)
@@ -87,10 +122,18 @@ local function recomputeMoveSpeed(model: Model)
 		speed *= state.EncumberMultiplier
 	end
 	if CharacterStateService.Has(model, Status.Hasted) then
-		speed *= state.HasteMultiplier
+		local haste = state.HasteMultiplier
+		if state.HasteFade then
+			-- Korrin's berserk: back to normal speed by the end
+			local alpha = math.clamp((now() - state.HasteStart) / math.max(state.HasteEnd - state.HasteStart, 0.01), 0, 1)
+			haste = haste + (1 - haste) * alpha
+		end
+		speed *= haste
 	end
+	speed *= state.GroundMultiplier -- Skadi on her own ice (SkadiService)
+	speed *= state.MountMultiplier -- riding a Pantheon Online mount (MountService)
 	if CharacterStateService.Has(model, Status.Slowed) then
-		speed *= SLOW_MULTIPLIER
+		speed *= CharacterStateService.SlowMultiplier(model)
 	end
 	if CharacterStateService.Has(model, Status.Snared) then
 		speed *= math.clamp((now() - state.SnareStart) / state.SnareDuration, 0, 1)
@@ -158,6 +201,28 @@ function CharacterStateService.ClearAll(model: Model)
 	recomputeMoveSpeed(model)
 end
 
+-- Terrain speed factor (Skadi on her own ice: SkadiService sets it every tick). Recomputes only on a change.
+function CharacterStateService.SetGroundMultiplier(model: Model, multiplier: number)
+	local state = getState(model)
+	if math.abs(state.GroundMultiplier - multiplier) < 1e-4 then
+		return
+	end
+	state.GroundMultiplier = multiplier
+	recomputeMoveSpeed(model)
+end
+
+-- Riding speed factor (Pantheon Online MountService: 1 + the mount's speed bonus while mounted, 1 on foot). It goes
+-- into the MoveSpeed attribute like every other factor, so MovementValidationService allows it (and its
+-- SpeedDropGrace covers the dismount).
+function CharacterStateService.SetMountMultiplier(model: Model, multiplier: number)
+	local state = getState(model)
+	if math.abs(state.MountMultiplier - multiplier) < 1e-4 then
+		return
+	end
+	state.MountMultiplier = multiplier
+	recomputeMoveSpeed(model)
+end
+
 function CharacterStateService.SetBaseMoveSpeed(model: Model, speed: number)
 	getState(model).BaseMoveSpeed = speed
 	recomputeMoveSpeed(model)
@@ -205,10 +270,68 @@ function CharacterStateService.BeginBurrow(model: Model, duration: number, moveM
 	CharacterStateService.Apply(model, Status.Burrowed, duration)
 end
 
--- Speeds the combatant up by `multiplier` for `duration` seconds.
-function CharacterStateService.BeginHaste(model: Model, duration: number, multiplier: number)
-	getState(model).HasteMultiplier = multiplier
+-- Speeds the combatant up by `multiplier` for `duration` seconds. fade: the haste wears off linearly to
+-- normal speed over `duration`, recomputed every 0.1s.
+function CharacterStateService.BeginHaste(model: Model, duration: number, multiplier: number, fade: boolean?)
+	local state = getState(model)
+	state.HasteMultiplier = multiplier
+	state.HasteFade = fade == true
+	state.HasteStart = now()
+	state.HasteEnd = now() + duration
 	CharacterStateService.Apply(model, Status.Hasted, duration)
+	if fade then
+		local ends = state.HasteEnd
+		task.spawn(function()
+			while true do
+				task.wait(0.1)
+				if states[model] ~= state or state.HasteEnd ~= ends then
+					return
+				end
+				recomputeMoveSpeed(model)
+				if now() >= ends then
+					return
+				end
+			end
+		end)
+	end
+end
+
+-- A Slowed stronger (or weaker) than SLOW_MULTIPLIER for `duration` (Ariadne's threads and stitches): the
+-- strongest one running wins while the combatant is Slowed. The caller applies Status.Slowed (through
+-- CombatService.ApplyStatus). fade: it starts at `multiplier` and recovers linearly to full speed over
+-- `duration` (Bront's leap snare); speed is recomputed every 0.1s meanwhile.
+function CharacterStateService.BeginSlow(model: Model, duration: number, multiplier: number, fade: boolean?)
+	local state = getState(model)
+	local t = now()
+	local kept = {}
+	for _, slow in state.Slows do
+		if slow.EndsAt > t then
+			table.insert(kept, slow)
+		end
+	end
+	table.insert(kept, { Multiplier = multiplier, EndsAt = t + duration, StartedAt = t, Fade = fade == true })
+	state.Slows = kept
+	recomputeMoveSpeed(model)
+	if fade then
+		local ends = t + duration
+		task.spawn(function()
+			while true do
+				task.wait(0.1)
+				if states[model] ~= state then
+					return
+				end
+				recomputeMoveSpeed(model)
+				if now() >= ends then
+					return
+				end
+			end
+		end)
+	end
+	task.delay(duration + 0.02, function()
+		if states[model] == state then
+			recomputeMoveSpeed(model)
+		end
+	end)
 end
 
 -- Keeps the combatant at `multiplier` speed for `duration` seconds after an ability (Encumber), so a
@@ -290,6 +413,12 @@ function CharacterStateService.CanUse(model: Model, slot: string, definition): (
 	end
 	if CharacterStateService.Has(model, Status.Burrowed) then
 		return false, "Burrowed"
+	end
+	if CharacterStateService.Has(model, Status.Rolling) then
+		return false, "Rolling"
+	end
+	if CharacterStateService.Has(model, Status.Charmed) then
+		return false, "Charmed"
 	end
 	if slot ~= "Primary" and CharacterStateService.Has(model, Status.Silenced) then
 		return false, "Silenced"

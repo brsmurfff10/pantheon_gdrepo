@@ -12,6 +12,22 @@
 -- lobby for the next one. Team size comes from Config.Match.Mode, so 1v1/3v3 need no code changes.
 -- In Studio, empty slots are filled with target bots (Config.Debug.FillMatchWithBots).
 -- Lobby players can also enter practice (PracticeService); a practising player cannot ready up.
+--
+-- VS AI (the Godot build's match_service.gd), a second mode on the same arena, started from the main menu:
+-- an unranked match, Config.Bots.VsAITeamSize a side: the player (team A) and AI bots (BotService) in every
+-- other slot, each team one Melee, one Ranged and one Healer (the player's champion covers its own lane), no
+-- champion twice on a team. Every fighter takes wounds. It starts at once (no lobby or countdown) and runs
+-- PreRound -> Fighting (no round timer: ArenaEventService's centre orb appears OrbSpawnTime in and its storm
+-- closes from StormStartTime; Config.Bots.RoundSafetyLimit is a backstop) -> RoundEnd -> ... -> MatchEnd
+-- (results, PLAY AGAIN or MAIN MENU), then the player goes back to the lobby / main menu. Spectate AI runs
+-- the same flow all-AI (one random champion per lane a side) for a player with no body. Only one match
+-- (ranked or VS AI) holds the arena at a time; ranked waits for a VS AI match to finish and vice versa.
+-- Per round every VS AI participant's scoreboard stats (CombatService.StatListeners: Damage, Objective,
+-- Healing, Shielding, Disable, Disables) are kept; they ride on "MatchState" and, once a second, "MatchStats".
+-- VS AI events go only to the match's player and spectators (MatchEvent):
+--   "MatchState" (see vsStateData), "MatchStats" (see vsStatsData), "MatchClosed" {}, "Notice" { Text }.
+-- Lobby actions: PlayVsAI { ChampionId, Difficulty }, SpectateAI difficulty, LeaveMatch, Rematch (shared
+-- with ranked).
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -29,6 +45,8 @@ local RatingService = require(script.Parent.RatingService)
 local TrainingService = require(script.Parent.TrainingService)
 local SpawnService = require(script.Parent.SpawnService)
 local PracticeService = require(script.Parent.PracticeService)
+local ArenaEventService = require(script.Parent.ArenaEventService)
+local SummonService = require(script.Parent.SummonService)
 
 local Remotes = ReplicatedStorage.Remotes
 local MatchEvent = Remotes.MatchEvent
@@ -85,6 +103,8 @@ local phase = Phase.Lobby
 local phaseEndsAt = 0
 local phaseToken = 0
 local actionBuckets: { [Player]: { Tokens: number, Last: number } } = {}
+-- The VS AI / Spectate AI match while one runs (see the VS AI section).
+local vs: any = nil
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -169,6 +189,7 @@ local function snapshot()
 		Required = humansRequired(),
 		Lobby = lobbyList,
 		Match = matchView,
+		ArenaBusy = vs ~= nil, -- a VS AI match holds the arena; ranked starts once it ends
 	}
 end
 
@@ -210,7 +231,8 @@ end
 local function readyPlayers(): { Player }
 	local ready = {}
 	for player, entry in lobby do
-		if entry.Ready and not participantOf(player) then
+		-- InTrial: in a Trials run (TrialService); InWorld: in the Online world (WorldService). Never drafted meanwhile.
+		if entry.Ready and not participantOf(player) and not player:GetAttribute("InTrial") and not player:GetAttribute("InWorld") then
 			table.insert(ready, player)
 		end
 	end
@@ -223,7 +245,7 @@ end
 local startMatch: () -> ()
 
 local function evaluateLobby()
-	local enough = #readyPlayers() >= humansRequired()
+	local enough = #readyPlayers() >= humansRequired() and vs == nil
 	if phase == Phase.Lobby and enough then
 		setPhase(Phase.Starting, settings.StartCountdown, startMatch)
 	elseif phase == Phase.Starting and not enough then
@@ -462,7 +484,7 @@ end
 
 startMatch = function()
 	local ready = readyPlayers()
-	if #ready < humansRequired() then
+	if #ready < humansRequired() or vs ~= nil then
 		setPhase(Phase.Lobby)
 		return
 	end
@@ -527,6 +549,743 @@ startMatch = function()
 end
 
 ----------------------------------------------------------------------------------------------------
+-- VS AI and Spectate AI (the Godot build's match_service.gd)
+----------------------------------------------------------------------------------------------------
+
+local LANES = { "Melee", "Ranged", "Healer" }
+-- One round's (or the match's) scoreboard figures for a participant.
+local STAT_KEYS = { "Damage", "Objective", "Healing", "Shielding", "Disable", "Disables" }
+local STATS_INTERVAL = 1 -- seconds between MatchStats broadcasts
+local BUSY_NOTICE = "The arena is busy. Try again when the current match ends."
+
+type VsParticipant = {
+	Player: Player?,
+	UserId: number?,
+	Name: string,
+	TeamId: string,
+	Slot: number,
+	ChampionId: string,
+	IsBot: boolean,
+	Difficulty: string,
+	Model: Model?,
+	Alive: boolean,
+	Damage: number,
+	Kills: number,
+	Rounds: { { [string]: number } },
+}
+
+local vsPhase = "None"
+local vsEndsAt = 0
+local vsGeneration = 0 -- bumped on every phase change, so stale timers do nothing
+local vsRandom = Random.new()
+
+-- The centre orb and the closing storm (tests can turn them off).
+MatchService.ArenaEventsEnabled = true
+
+-- BotService / BotIntel are optional: required on first use (the bots port may land after this file).
+local function botService(): any
+	local module = script.Parent:FindFirstChild("BotService")
+	return if module then require(module) :: any else nil
+end
+
+local function botIntel(): any
+	local module = script.Parent:FindFirstChild("BotIntel")
+	return if module then require(module) :: any else nil
+end
+
+local function vsParticipantOf(player: Player): VsParticipant?
+	if not vs then
+		return nil
+	end
+	for _, p in vs.Participants do
+		if p.Player == player and not p.IsBot then
+			return p
+		end
+	end
+	return nil
+end
+
+local function vsParticipantOfModel(model: Model?): VsParticipant?
+	if not vs or model == nil then
+		return nil
+	end
+	for _, p in vs.Participants do
+		if p.Model == model then
+			return p
+		end
+	end
+	return nil
+end
+
+local function isSpectator(player: Player): boolean
+	return vs ~= nil and table.find(vs.Spectators, player) ~= nil
+end
+
+-- Everyone who hears this match's events: its human participants and its spectators.
+local function vsAudience(): { Player }
+	local list = {}
+	if vs then
+		for _, p in vs.Participants do
+			if p.Player and p.Player.Parent then
+				table.insert(list, p.Player)
+			end
+		end
+		for _, player in vs.Spectators do
+			if player.Parent and not table.find(list, player) then
+				table.insert(list, player)
+			end
+		end
+	end
+	return list
+end
+
+local function vsSend(kind: string, data: any)
+	for _, player in vsAudience() do
+		MatchEvent:FireClient(player, kind, data)
+	end
+end
+
+local function blankStats(): { [string]: number }
+	local stats = {}
+	for _, key in STAT_KEYS do
+		stats[key] = 0
+	end
+	return stats
+end
+
+-- A stats table rounded for the wire (Disable to a tenth of a second, the rest whole), with Protection
+-- (Healing + Shielding) added.
+local function roundedStats(stats: { [string]: number }): { [string]: number }
+	local out = {}
+	for _, key in STAT_KEYS do
+		local value = stats[key] or 0
+		out[key] = if key == "Disable" then math.round(value * 10) / 10 else math.round(value)
+	end
+	out.Protection = out.Healing + out.Shielding
+	return out
+end
+
+-- A participant's scoreboard: { Rounds = { per-round stats }, Total = stats }.
+local function participantStats(p: VsParticipant)
+	local rounds = {}
+	local total = blankStats()
+	for _, roundStats in p.Rounds do
+		table.insert(rounds, roundedStats(roundStats))
+		for _, key in STAT_KEYS do
+			total[key] += roundStats[key] or 0
+		end
+	end
+	return { Rounds = rounds, Total = roundedStats(total) }
+end
+
+local function spectatorIds(): { number }
+	local ids = {}
+	if vs then
+		for _, player in vs.Spectators do
+			table.insert(ids, player.UserId)
+		end
+	end
+	return ids
+end
+
+-- The whole match for its clients ("MatchState").
+local function vsStateData()
+	local current = vs
+	local orb = ArenaEventService.LiveOrb()
+	local storm = ArenaEventService.Storm
+	local roster = {}
+	for _, p in current.Participants do
+		table.insert(roster, {
+			Name = p.Name,
+			TeamId = p.TeamId,
+			Slot = p.Slot,
+			ChampionId = p.ChampionId,
+			IsBot = p.IsBot,
+			UserId = p.UserId,
+			Model = p.Model,
+			Alive = p.Alive,
+			Damage = math.round(p.Damage),
+			Kills = p.Kills,
+			Stats = participantStats(p),
+		})
+	end
+	return {
+		Mode = "VsAI",
+		Phase = vsPhase,
+		EndsAt = vsEndsAt,
+		Round = current.Round,
+		Score = table.clone(current.Score),
+		RoundsToWin = current.RoundsToWin,
+		Winner = current.Winner,
+		LastRoundWinner = current.LastRoundWinner,
+		Difficulty = current.Difficulty,
+		TeamSize = current.TeamSize,
+		Participants = roster,
+		Orbs = table.clone(current.Orbs),
+		RoundStartedAt = current.RoundStartedAt,
+		Storm = if vsPhase == "Fighting" and storm then storm else nil,
+		OrbSpawnsAt = if vsPhase == "Fighting" and storm then ArenaEventService.OrbSpawnsAt else 0,
+		Orb = orb,
+		Spectators = spectatorIds(),
+	}
+end
+
+-- The scoreboard alone (the once-a-second "MatchStats"): the round, the phase and each participant's identity
+-- and stats, in roster order.
+local function vsStatsData()
+	local current = vs
+	if not current then
+		return {}
+	end
+	local roster = {}
+	for _, p in current.Participants do
+		table.insert(roster, {
+			Name = p.Name,
+			TeamId = p.TeamId,
+			Slot = p.Slot,
+			ChampionId = p.ChampionId,
+			IsBot = p.IsBot,
+			UserId = p.UserId,
+			Alive = p.Alive,
+			Stats = participantStats(p),
+		})
+	end
+	return { Mode = "VsAI", Round = current.Round, Phase = vsPhase, Participants = roster, Spectators = spectatorIds() }
+end
+
+local function vsBroadcast()
+	if vs then
+		vsSend("MatchState", vsStateData())
+	end
+end
+
+local function setVsPhase(newPhase: string, duration: number, onExpire: (() -> ())?)
+	vsGeneration += 1
+	vsPhase = newPhase
+	vsEndsAt = if duration > 0 then now() + duration else 0
+	if onExpire and duration > 0 then
+		local generation = vsGeneration
+		task.delay(duration, function()
+			if generation == vsGeneration then
+				onExpire()
+			end
+		end)
+	end
+	vsBroadcast()
+end
+
+local function vsFreezeAllLiving(duration: number)
+	if not vs then
+		return
+	end
+	for _, p in vs.Participants do
+		if p.Model and CombatService.IsAlive(p.Model) then
+			freeze(p.Model, duration, 0)
+		end
+	end
+end
+
+-- The round's fighters, for the storm and the orb's reward.
+local function vsRoundCombatants(): { Model }
+	local list = {}
+	if vs then
+		for _, p in vs.Participants do
+			if p.Model and p.Model.Parent then
+				table.insert(list, p.Model)
+			end
+		end
+	end
+	return list
+end
+
+local function clearVsArena()
+	ArenaEventService.StopRound()
+	ProjectileService.CancelAll()
+	local intel = botIntel()
+	if intel and type(intel.Clear) == "function" then
+		intel.Clear()
+	end
+	if not vs then
+		return
+	end
+	local bots = botService()
+	for _, p in vs.Participants do
+		local model = p.Model
+		if model and p.IsBot then
+			if bots and type(bots.Remove) == "function" then
+				bots.Remove(model)
+			end
+			SummonService.Despawn(model)
+		end
+		-- a player's body stays until the next round's LoadCharacter (or the lobby) replaces it
+		p.Model = nil
+	end
+end
+
+-- A champion for `lane` not already `taken` on the team (BotService.PickChampion when the bots are in).
+local function pickChampion(lane: string, taken: { [string]: boolean }): string
+	local bots = botService()
+	if bots and type(bots.PickChampion) == "function" then
+		return bots.PickChampion(lane, taken)
+	end
+	local pool = Config.Bots.Lanes[lane] or Config.Bots.Lanes.Melee
+	local free = {}
+	for _, id in pool do
+		if not taken[id] and ChampionDefinitions[id] then
+			table.insert(free, id)
+		end
+	end
+	local from = if #free > 0 then free else pool
+	return from[vsRandom:NextInteger(1, #from)]
+end
+
+-- A bot's body at its spawn, driven by BotService; without BotService (not ported yet) a standing figure in
+-- the champion's look, so the match flow can still be played through.
+local function spawnVsBot(p: VsParticipant, position: Vector3, facing: Vector3): Model
+	local bots = botService()
+	if bots and type(bots.Spawn) == "function" then
+		return bots.Spawn(p.Name, p.TeamId, p.ChampionId, p.Difficulty, position, facing)
+	end
+	local model = SummonService.Spawn({
+		Name = p.Name,
+		TeamId = p.TeamId,
+		ChampionId = p.ChampionId,
+		Position = position,
+		Facing = facing,
+		Wounds = true,
+		Figure = true,
+	})
+	model:SetAttribute("IsBot", true)
+	return model
+end
+
+-- Takes a spectator's body away (they watch from the camera alone) and keeps the arena streamed in for them.
+local function removeBody(player: Player)
+	local character = player.Character
+	player.Character = nil
+	if character then
+		SummonService.Despawn(character)
+	end
+	local events = workspace:FindFirstChild("ArenaEvents")
+	local dais = events and events:FindFirstChild("OrbDais")
+	if dais then
+		player.ReplicationFocus = dais :: BasePart
+	end
+end
+
+local vsEndRound: (winner: string) -> ()
+local vsClose: (notify: boolean, toLobby: boolean) -> ()
+
+-- A round still going long after the storm has closed (a backstop; the storm normally forces the end):
+-- more remaining health (as a fraction of the team's total) wins; equal is a draw.
+local function onVsSafetyLimit()
+	if not vs then
+		return
+	end
+	local totals = { A = 0, B = 0 }
+	for _, p in vs.Participants do
+		local model = p.Model
+		if p.Alive and model then
+			local maxHealth = math.max(model:GetAttribute("MaxHealth") or 1, 1)
+			totals[p.TeamId] += (model:GetAttribute("Health") or 0) / maxHealth
+		end
+	end
+	if math.abs(totals.A - totals.B) < 1e-3 then
+		vsEndRound("")
+	else
+		vsEndRound(if totals.A > totals.B then "A" else "B")
+	end
+end
+
+local function vsBeginFight()
+	if not vs then
+		return
+	end
+	vs.RoundStartedAt = now()
+	if MatchService.ArenaEventsEnabled then
+		ArenaEventService.StartRound(vs.RoundStartedAt, vsRoundCombatants, vsAudience)
+	end
+	setVsPhase("Fighting", Config.Bots.RoundSafetyLimit, onVsSafetyLimit)
+end
+
+local function vsStartRound()
+	local current = vs
+	if not current then
+		return
+	end
+	clearVsArena()
+	current.Round += 1
+	current.LastRoundWinner = ""
+	current.OrbSpawned = false
+	setVsPhase("PreRound", settings.PreRoundDuration, vsBeginFight)
+	for _, p in current.Participants do
+		p.Alive = true
+		table.insert(p.Rounds, blankStats())
+		local spawnCFrame = SpawnService.GetSpawnCFrame(p.TeamId, p.Slot, 0)
+		if p.IsBot then
+			local model = spawnVsBot(p, spawnCFrame.Position, spawnCFrame.LookVector)
+			p.Model = model
+			freeze(model, settings.PreRoundDuration, settings.SpawnProtection)
+		else
+			local player = p.Player :: Player
+			TeamService.Set(player, p.TeamId, p.Slot)
+			player:SetAttribute("ChampionId", p.ChampionId)
+			-- LoadCharacter yields; MatchCharacterReady records the body and applies the freeze.
+			task.spawn(function()
+				if player.Parent then
+					player:LoadCharacter()
+				end
+			end)
+		end
+	end
+	vsBroadcast()
+end
+
+local function vsCheckRoundEnd()
+	if not vs or vsPhase ~= "Fighting" then
+		return
+	end
+	local alive = { A = 0, B = 0 }
+	for _, p in vs.Participants do
+		if p.Alive then
+			alive[p.TeamId] += 1
+		end
+	end
+	if alive.A == 0 and alive.B == 0 then
+		vsEndRound("")
+	elseif alive.A == 0 then
+		vsEndRound("B")
+	elseif alive.B == 0 then
+		vsEndRound("A")
+	end
+end
+
+local function vsEndMatch(winner: string)
+	local current = vs
+	if not current then
+		return
+	end
+	current.Winner = winner
+	ProjectileService.CancelAll()
+	vsFreezeAllLiving(settings.ResultsDuration + 1)
+	setVsPhase("MatchEnd", settings.ResultsDuration, function()
+		vsClose(true, true)
+	end)
+end
+
+vsEndRound = function(winner: string)
+	local current = vs
+	if not current then
+		return
+	end
+	current.LastRoundWinner = if winner ~= "" then winner else "Draw"
+	table.insert(current.RoundDurations, now() - current.RoundStartedAt)
+	if winner ~= "" then
+		current.Score[winner] += 1
+	end
+	ArenaEventService.StopRound()
+	ProjectileService.CancelAll()
+	vsFreezeAllLiving(settings.RoundEndDuration + 1)
+	if winner ~= "" and current.Score[winner] >= current.RoundsToWin then
+		setVsPhase("RoundEnd", settings.RoundEndDuration, function()
+			vsEndMatch(winner)
+		end)
+	else
+		setVsPhase("RoundEnd", settings.RoundEndDuration, vsStartRound)
+	end
+end
+
+-- humans: { { Player, ChampionId, TeamId } }; preset: champion ids per team for the bot slots (missing slots
+-- get lane picks); spectators: players watching without a body.
+local function vsBegin(humans: { any }, preset: { [string]: { string } }, teamSize: number, difficulty: string, roundsToWin: number?, spectators: { Player }?)
+	if not Config.Bots.Difficulties[difficulty] then
+		difficulty = Config.Bots.DefaultDifficulty
+	end
+	local participants: { VsParticipant } = {}
+	local slots = { A = 0, B = 0 }
+	local function add(player: Player?, name: string, teamId: string, championId: string, isBot: boolean)
+		slots[teamId] += 1
+		table.insert(participants, {
+			Player = player,
+			UserId = if player then player.UserId else nil,
+			Name = name,
+			TeamId = teamId,
+			Slot = slots[teamId],
+			ChampionId = championId,
+			IsBot = isBot,
+			Difficulty = difficulty,
+			Model = nil,
+			Alive = true,
+			Damage = 0,
+			Kills = 0,
+			Rounds = {},
+		})
+	end
+	for _, human in humans do
+		add(human.Player, human.Player.DisplayName, human.TeamId, human.ChampionId, false)
+	end
+	for _, teamId in TEAM_IDS do
+		local covered, taken = {}, {}
+		for _, p in participants do
+			if p.TeamId == teamId then
+				local champion = ChampionDefinitions[p.ChampionId]
+				covered[champion and champion.Lane or ""] = true
+				taken[p.ChampionId] = true
+			end
+		end
+		local lanes = {}
+		for _, lane in LANES do
+			if not covered[lane] then
+				table.insert(lanes, lane)
+			end
+		end
+		local picks = table.clone(preset[teamId] or {})
+		while slots[teamId] < teamSize do
+			local championId: string
+			if #picks > 0 then
+				championId = table.remove(picks, 1) :: string
+				local champion = ChampionDefinitions[championId]
+				local at = table.find(lanes, champion and champion.Lane or "")
+				if at then
+					table.remove(lanes, at)
+				end
+			else
+				local lane = if #lanes > 0 then table.remove(lanes, 1) :: string else LANES[vsRandom:NextInteger(1, #LANES)]
+				championId = pickChampion(lane, taken)
+			end
+			taken[championId] = true
+			local champion = ChampionDefinitions[championId]
+			add(nil, `{if champion then champion.DisplayName else championId} (AI)`, teamId, championId, true)
+		end
+	end
+	local this = {
+		Participants = participants,
+		TeamSize = teamSize,
+		Difficulty = difficulty,
+		Round = 0,
+		Score = { A = 0, B = 0 },
+		Orbs = { A = 0, B = 0 },
+		OrbClaims = {},
+		OrbSpawned = false,
+		RoundsToWin = if roundsToWin and roundsToWin > 0 then roundsToWin else settings.RoundsToWin,
+		Winner = "",
+		LastRoundWinner = "",
+		RoundStartedAt = 0,
+		StartedAt = now(),
+		RoundDurations = {},
+		Spectators = table.clone(spectators or {}),
+	}
+	vs = this
+	for _, player in this.Spectators do
+		TeamService.Clear(player)
+		removeBody(player)
+	end
+	task.spawn(function()
+		while vs == this do
+			task.wait(STATS_INTERVAL)
+			if vs ~= this then
+				return
+			end
+			vsSend("MatchStats", vsStatsData())
+		end
+	end)
+	vsStartRound()
+	broadcast() -- the lobby snapshot's ArenaBusy
+end
+
+local function arenaFree(): boolean
+	return vs == nil and match == nil and phase == Phase.Lobby
+end
+
+-- VS AI for one player: their champion on team A, bots everywhere else. False if the arena is busy.
+function MatchService.StartVsAI(player: Player, championId: string, difficulty: string, roundsToWin: number?): boolean
+	if not arenaFree() then
+		return false
+	end
+	vsBegin({ { Player = player, ChampionId = championId, TeamId = "A" } }, { A = {}, B = {} }, Config.Bots.VsAITeamSize, difficulty, roundsToWin)
+	return true
+end
+
+-- Spectate AI: an all-AI match (each side one random champion per lane, at `difficulty`) watched by `player`,
+-- who has no body (MatchState.Spectators lists them; the client follows a fighter). False if the arena is busy.
+function MatchService.StartSpectate(player: Player, difficulty: string, roundsToWin: number?): boolean
+	if not arenaFree() then
+		return false
+	end
+	vsBegin({}, { A = {}, B = {} }, Config.Bots.VsAITeamSize, difficulty, roundsToWin, { player })
+	return true
+end
+
+-- An all-AI match nobody watches (tests): `teamA` / `teamB` are champion ids (missing slots get lane picks).
+function MatchService.StartAllAI(teamA: { string }, teamB: { string }, difficulty: string, roundsToWin: number?): boolean
+	if not arenaFree() then
+		return false
+	end
+	vsBegin({}, { A = teamA, B = teamB }, Config.Bots.VsAITeamSize, difficulty, roundsToWin or 1)
+	return true
+end
+
+-- Clears the arena and ends the match (the results timer, a leave, or a rematch). Its players hear
+-- "MatchClosed" unless `notify` is false (a rematch follows at once); `toLobby` sends them back to the lobby
+-- (a fresh lobby character, the main menu over it).
+vsClose = function(notify: boolean, toLobby: boolean)
+	if not vs then
+		return
+	end
+	local audience = vsAudience()
+	clearVsArena()
+	vs = nil
+	vsGeneration += 1
+	vsPhase = "None"
+	vsEndsAt = 0
+	for _, player in audience do
+		TeamService.Clear(player)
+		player.ReplicationFocus = nil
+		if notify then
+			MatchEvent:FireClient(player, "MatchClosed", {})
+		end
+		if toLobby then
+			sendToLobby(player)
+		end
+	end
+	evaluateLobby()
+end
+
+-- Plays the same line-up again (the results screen's PLAY AGAIN / WATCH AGAIN), new bots and all.
+local function vsRematch(player: Player)
+	if not vs or vsPhase ~= "MatchEnd" then
+		return
+	end
+	local difficulty, toWin = vs.Difficulty, vs.RoundsToWin
+	if isSpectator(player) then
+		vsClose(false, false)
+		if not MatchService.StartSpectate(player, difficulty, toWin) then -- fresh random line-ups
+			MatchEvent:FireClient(player, "MatchClosed", {})
+			MatchEvent:FireClient(player, "Notice", { Text = BUSY_NOTICE })
+			sendToLobby(player)
+		end
+		return
+	end
+	local p = vsParticipantOf(player)
+	if not p then
+		return
+	end
+	local championId = p.ChampionId
+	vsClose(false, false)
+	if not MatchService.StartVsAI(player, championId, difficulty, toWin) then
+		-- a ranked match took the arena in between: back to the menu
+		MatchEvent:FireClient(player, "MatchClosed", {})
+		MatchEvent:FireClient(player, "Notice", { Text = BUSY_NOTICE })
+		sendToLobby(player)
+	end
+end
+
+-- The player (or the spectator) leaves: the match is abandoned (bots alone don't play on).
+local function vsLeave(player: Player, toLobby: boolean)
+	if vsParticipantOf(player) or isSpectator(player) then
+		vsClose(true, toLobby)
+	end
+end
+
+-- Testing (the ArenaSkip debug command): jumps the running round's clock forward by `seconds`; the storm
+-- follows and an orb due by then is spawned afresh.
+function MatchService.DebugSkipRoundClock(seconds: number)
+	if not vs or vsPhase ~= "Fighting" or not MatchService.ArenaEventsEnabled then
+		return
+	end
+	vs.RoundStartedAt -= seconds
+	ArenaEventService.StartRound(vs.RoundStartedAt, vsRoundCombatants, vsAudience)
+	vsBroadcast()
+end
+
+-- Scoreboard stats (CombatService.StatListeners) for this round of the participant behind `source`.
+-- Damage is effective damage to enemy fighters (the centre orb counts separately as Objective).
+local function onVsStat(source: Model, stat: string, amount: number, _target: Model?)
+	local p = vsParticipantOfModel(source)
+	if not p or #p.Rounds == 0 then
+		return
+	end
+	local roundStats = p.Rounds[#p.Rounds]
+	roundStats[stat] = (roundStats[stat] or 0) + amount
+	if stat == "Damage" then
+		p.Damage += amount
+	end
+end
+
+local function onVsDied(model: Model, killer: Model?)
+	local p = vsParticipantOfModel(model)
+	if not p or not p.Alive then
+		return
+	end
+	p.Alive = false
+	local k = vsParticipantOfModel(killer)
+	if k and k ~= p then
+		k.Kills += 1
+	end
+	vsBroadcast()
+	-- deferred so simultaneous deaths in the same frame resolve as a draw
+	task.defer(vsCheckRoundEnd)
+end
+
+-- The centre orb was destroyed: its team's tally (the reward itself is ArenaEventService's).
+local function onOrbClaimed(teamId: string)
+	if not vs or vsPhase ~= "Fighting" then
+		return
+	end
+	if vs.Orbs[teamId] then
+		vs.Orbs[teamId] += 1
+	end
+	table.insert(vs.OrbClaims, { TeamId = teamId, Round = vs.Round, At = now() - vs.RoundStartedAt })
+	vsBroadcast()
+end
+
+-- The orb appeared or went.
+local function onArenaChanged()
+	if not vs then
+		return
+	end
+	if ArenaEventService.LiveOrb() then
+		vs.OrbSpawned = true
+	end
+	vsBroadcast()
+end
+
+-- The match so far (tests): the MatchState plus round durations, orb claims and the elapsed time.
+function MatchService.GetVsResult()
+	if not vs then
+		return {}
+	end
+	local data = vsStateData()
+	data.RoundDurations = table.clone(vs.RoundDurations)
+	data.OrbClaims = table.clone(vs.OrbClaims)
+	data.OrbSpawned = vs.OrbSpawned
+	data.Duration = now() - vs.StartedAt
+	return data
+end
+
+function MatchService.IsVsActive(): boolean
+	return vs ~= nil
+end
+
+function MatchService.GetVsPhase(): string
+	return vsPhase
+end
+
+-- Whether `player` is in a ranked match or a VS AI / Spectate AI match (TrialService won't start a run for them).
+function MatchService.IsPlayerBusy(player: Player): boolean
+	return participantOf(player) ~= nil or vsParticipantOf(player) ~= nil or isSpectator(player)
+end
+
+-- Drops a player's lobby readiness (TrialService, as they start a run).
+function MatchService.ClearReady(player: Player)
+	local entry = lobby[player]
+	if entry and entry.Ready then
+		entry.Ready = false
+		evaluateLobby()
+	end
+end
+
+----------------------------------------------------------------------------------------------------
 -- Player actions
 ----------------------------------------------------------------------------------------------------
 
@@ -570,11 +1329,15 @@ local function onLobbyAction(player: Player, action: any, value: any)
 	if not takeActionToken(player) or typeof(action) ~= "string" then
 		return
 	end
+	if player:GetAttribute("InTrial") or player:GetAttribute("InWorld") then
+		return -- in a Trials run / the Online world: TrialService / WorldService own their body until they leave it
+	end
 	local participant = participantOf(player)
+	local inVs = vsParticipantOf(player) ~= nil or isSpectator(player)
 
 	if action == "SelectChampion" then
 		local champion = typeof(value) == "string" and ChampionDefinitions[value]
-		if not champion or not champion.Playable or (participant and ACTIVE_PHASES[phase]) then
+		if not champion or not champion.Playable or (participant and ACTIVE_PHASES[phase]) or inVs then
 			return
 		end
 		player:SetAttribute("ChampionId", value)
@@ -586,19 +1349,24 @@ local function onLobbyAction(player: Player, action: any, value: any)
 		broadcast()
 	elseif action == "SetReady" then
 		local entry = lobby[player]
-		if typeof(value) ~= "boolean" or not entry or participant or PracticeService.IsPracticing(player) then
+		if typeof(value) ~= "boolean" or not entry or participant or inVs or PracticeService.IsPracticing(player) then
 			return
 		end
 		entry.Ready = value
 		entry.ReadyAt = os.clock()
 		evaluateLobby()
 	elseif action == "Rematch" then
-		if match and phase == Phase.MatchEnd and participant then
+		if inVs then
+			vsRematch(player)
+		elseif match and phase == Phase.MatchEnd and participant then
 			match.RematchVotes[player] = true
 			checkRematch()
 		end
 	elseif action == "EnterPractice" then
 		local entry = lobby[player]
+		if inVs then
+			vsLeave(player, false)
+		end
 		if entry and not participant then
 			entry.Ready = false
 			PracticeService.Enter(player)
@@ -606,8 +1374,46 @@ local function onLobbyAction(player: Player, action: any, value: any)
 		end
 	elseif action == "LeavePractice" then
 		PracticeService.Leave(player)
+	elseif action == "PlayVsAI" then
+		-- value: { ChampionId, Difficulty } (a bare champion id also works)
+		local championId = if typeof(value) == "table" then value.ChampionId elseif typeof(value) == "string" then value else championOf(player)
+		local difficulty = if typeof(value) == "table" and typeof(value.Difficulty) == "string" then value.Difficulty else Config.Bots.DefaultDifficulty
+		local champion = typeof(championId) == "string" and ChampionDefinitions[championId]
+		if not champion or not champion.Playable or participant or inVs then
+			return
+		end
+		if not arenaFree() then
+			MatchEvent:FireClient(player, "Notice", { Text = BUSY_NOTICE })
+			return
+		end
+		local entry = lobby[player]
+		if entry then
+			entry.Ready = false
+		end
+		player:SetAttribute("ChampionId", championId)
+		PracticeService.Leave(player, false)
+		MatchService.StartVsAI(player, championId, difficulty)
+	elseif action == "SpectateAI" then
+		-- value: the AI difficulty
+		if participant or inVs then
+			return
+		end
+		if not arenaFree() then
+			MatchEvent:FireClient(player, "Notice", { Text = BUSY_NOTICE })
+			return
+		end
+		local entry = lobby[player]
+		if entry then
+			entry.Ready = false
+		end
+		PracticeService.Leave(player, false)
+		MatchService.StartSpectate(player, if typeof(value) == "string" then value else Config.Bots.DefaultDifficulty)
+	elseif action == "LeaveMatch" then
+		vsLeave(player, true)
 	elseif action == "ReturnToLobby" then
-		if match and phase == Phase.MatchEnd and participant then
+		if inVs then
+			vsLeave(player, true)
+		elseif match and phase == Phase.MatchEnd and participant then
 			participant.Left = true
 			match.RematchVotes[player] = nil
 			sendToLobby(player)
@@ -625,6 +1431,9 @@ end
 local function onPlayerRemoving(player: Player)
 	lobby[player] = nil
 	actionBuckets[player] = nil
+	if vsParticipantOf(player) or isSpectator(player) then
+		vsClose(false, false)
+	end
 	local participant = participantOf(player)
 	if participant and match then
 		participant.Connected = false
@@ -656,6 +1465,15 @@ end
 
 function MatchService.Start()
 	CharacterService.MatchCharacterReady:Connect(function(player, character)
+		local vsParticipant = vsParticipantOf(player)
+		if vsParticipant then
+			vsParticipant.Model = character
+			if vsPhase == "PreRound" then
+				freeze(character, math.max(vsEndsAt - now(), 0), settings.SpawnProtection)
+			end
+			vsBroadcast()
+			return
+		end
 		local participant = participantOf(player)
 		if not participant then
 			return
@@ -667,7 +1485,8 @@ function MatchService.Start()
 		broadcast()
 	end)
 
-	CombatService.Died:Connect(function(model)
+	CombatService.Died:Connect(function(model, killer)
+		onVsDied(model, killer)
 		if not match then
 			return
 		end
@@ -681,6 +1500,10 @@ function MatchService.Start()
 			end
 		end
 	end)
+
+	table.insert(CombatService.StatListeners, onVsStat)
+	table.insert(ArenaEventService.ClaimedListeners, onOrbClaimed)
+	table.insert(ArenaEventService.ChangedListeners, onArenaChanged)
 
 	LobbyAction.OnServerEvent:Connect(onLobbyAction)
 	Players.PlayerAdded:Connect(onPlayerAdded)
@@ -705,17 +1528,59 @@ function MatchService.Start()
 	end)
 	-- Kills every living member of a team (round-loss testing).
 	TrainingService.RegisterDebugCommand("KillTeam", function(teamId: string)
-		if not match then
+		local current = match or vs
+		if not current then
 			return "no match"
 		end
 		local killed = 0
-		for _, participant in match.Participants do
+		for _, participant in current.Participants do
 			if participant.TeamId == teamId and participant.Model and CombatService.IsAlive(participant.Model) then
 				CombatService.Kill(participant.Model, nil)
 				killed += 1
 			end
 		end
 		return killed
+	end)
+
+	-- VS AI testing: starts a VS AI match for a player (default: the first one in the server).
+	local function findPlayer(name: string?): Player?
+		if typeof(name) == "string" and name ~= "" then
+			return Players:FindFirstChild(name) :: Player?
+		end
+		return Players:GetPlayers()[1]
+	end
+	TrainingService.RegisterDebugCommand("VsAI", function(playerName: string?, championId: string?, difficulty: string?, roundsToWin: number?)
+		local target = findPlayer(playerName)
+		if not target then
+			return "no player"
+		end
+		local id = if typeof(championId) == "string" and ChampionDefinitions[championId] then championId else championOf(target)
+		PracticeService.Leave(target, false)
+		target:SetAttribute("ChampionId", id)
+		return MatchService.StartVsAI(target, id, difficulty or Config.Bots.DefaultDifficulty, roundsToWin)
+	end)
+	TrainingService.RegisterDebugCommand("SpectateAI", function(playerName: string?, difficulty: string?, roundsToWin: number?)
+		local target = findPlayer(playerName)
+		if not target then
+			return "no player"
+		end
+		PracticeService.Leave(target, false)
+		return MatchService.StartSpectate(target, difficulty or Config.Bots.DefaultDifficulty, roundsToWin)
+	end)
+	TrainingService.RegisterDebugCommand("AllAI", function(teamA: { string }?, teamB: { string }?, difficulty: string?, roundsToWin: number?)
+		return MatchService.StartAllAI(teamA or {}, teamB or {}, difficulty or Config.Bots.DefaultDifficulty, roundsToWin)
+	end)
+	TrainingService.RegisterDebugCommand("VsState", function()
+		return MatchService.GetVsResult()
+	end)
+	TrainingService.RegisterDebugCommand("VsClose", function()
+		vsClose(true, true)
+		return true
+	end)
+	-- Jumps the VS AI round clock forward (the storm follows; an orb due by then spawns).
+	TrainingService.RegisterDebugCommand("ArenaSkip", function(seconds: number?)
+		MatchService.DebugSkipRoundClock(seconds or 30)
+		return true
 	end)
 end
 

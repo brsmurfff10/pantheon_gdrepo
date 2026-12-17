@@ -3,6 +3,15 @@
 -- per-frame replication; the server's ProjectileEnded event decides where they actually stop.
 -- Effects are glowing particle sprites (GlowFx); ToonFx only supplies the segmented floor rings used by
 -- telegraphs. Per-champion flavour lives in THEMES.
+--
+-- Champion FX modules: every ModuleScript in Controllers/Champions is loaded at Start (its Start() called if
+-- present) and offered each combat event through Handle(kind, data) -> boolean before the generic effects;
+-- the first to return true claims the event (the generic effect is skipped). Order, as effects.gd: the
+-- CastIndicators read every event first (never claiming), then Bront, Skadi, Lyra, Tamamo, Khepri, then
+-- Mammon and Plutus (Controllers/), then the rest of the folder (Ostra, Ariadne, Oren, ...) by name. A
+-- module that fails to load or errors in Handle is warned about and skipped; it never takes the client down.
+-- Aim previews (lanes, arrows, cones, area outlines, a module's Preview parts) show only to the caster's own
+-- team (SeesCastPreview); cast bars, hand wind-ups and cast indicators show to everyone.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -31,6 +40,8 @@ local MarenFx = require(script.Parent.MarenFx)
 -- generic effects.
 local MammonFx = require(script.Parent.MammonFx)
 local PlutusFx = require(script.Parent.PlutusFx)
+-- Skillshot cast indicators: a charge-up at the caster's hand, shown to everyone.
+local CastIndicators = require(script.Parent.CastIndicators)
 
 -- Vex's projectiles and the VexFx style each uses (casts use the same kinds).
 local VEX_PROJECTILES = { VexShard = "Star", PiercingBolt = "Lance", ArcaneSnare = "Snare" }
@@ -299,6 +310,19 @@ end
 
 local handlers: { [string]: (any) -> () } = {}
 
+-- CombatFeelController draws its own damage/heal numbers and turns these off.
+local damageNumbers = true
+function EffectsController.SetDamageNumbers(on: boolean)
+	damageNumbers = on
+end
+
+-- Champion FX modules (Controllers/Champions), loaded at Start: name -> module, and the two offer lists.
+type ChampionEntry = { Name: string, Module: any }
+local championModules: { [string]: any } = {}
+local championsFirst: { ChampionEntry } = {}
+local championsAfter: { ChampionEntry } = {}
+local championErrors: { [string]: boolean } = {}
+
 -- Where a combatant is aiming, on the floor plane. Our own character's body turns toward the cursor
 -- through a physics constraint and trails it slightly, so our own telegraphs follow the cursor
 -- direction itself (AimController) and track the mouse exactly; anyone else's follow their facing.
@@ -331,6 +355,32 @@ end
 local function addTelegraph(telegraph: Telegraph)
 	table.insert(telegraphs, telegraph)
 	placeTelegraph(telegraph)
+end
+
+-- Whether this client sees `caster`'s cast previews (lanes, arrows, cones, area outlines): our own and our
+-- teammates' casts only. Champion modules call it too.
+function EffectsController.SeesCastPreview(caster: Instance?): boolean
+	local me = player.Character
+	if not caster or not me then
+		return false
+	end
+	return caster == me or (me:GetAttribute("TeamId") ~= nil and caster:GetAttribute("TeamId") == me:GetAttribute("TeamId"))
+end
+
+-- Hides a module cast's piece for good: its parts (whatever transparency the module animates) and any
+-- emitters, lights, beams and trails on it.
+local function hideCastPiece(instance: Instance)
+	local function hide(item: Instance)
+		if item:IsA("BasePart") then
+			item.LocalTransparencyModifier = 1
+		elseif item:IsA("ParticleEmitter") or item:IsA("Light") or item:IsA("Beam") or item:IsA("Trail") then
+			(item :: any).Enabled = false
+		end
+	end
+	hide(instance)
+	for _, item in instance:GetDescendants() do
+		hide(item)
+	end
 end
 
 local function facingLocator(root: BasePart): () -> CFrame
@@ -570,11 +620,13 @@ local aimPreviews: { [string]: Telegraph } = {}
 local function startAimPreview(slot: string, definition)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not root or not definition.Area or aimPreviews[slot] then
+	local leap = definition.Dash and definition.Dash.Leap
+	if not root or not (definition.Area or leap) or aimPreviews[slot] then
 		return
 	end
-	local range = definition.Range or math.huge
-	local radius = definition.Area.Radius
+	-- a ground area at its Range, or a leap's landing circle at its dash distance
+	local range = definition.Range or (definition.Dash and definition.Dash.Distance) or math.huge
+	local radius = if definition.Area then definition.Area.Radius else leap.Radius
 	local marker = disk(Vector3.zero, radius, definition.Color, 0.7, 0)
 	local edge = disk(Vector3.zero, radius, definition.Color, 0.35, 0)
 	local now = os.clock()
@@ -641,6 +693,37 @@ local function selfAreaTelegraph(root: BasePart, definition, radius: number, dur
 	})
 end
 
+-- A telegraph that only runs a module cast ({Parts, Update, Preview?}) over the wind-up. ownHand:
+-- CastIndicators draws this ability's hand charge-up, so only the module's floor preview parts (its Preview
+-- list) are kept. A module's Preview parts are cast previews: hidden from enemies.
+local function moduleCast(root: BasePart, cast, duration: number, ownHand: boolean)
+	local keep: { Instance } = cast.Preview or {}
+	if ownHand then
+		for _, part in cast.Parts do
+			if not table.find(keep, part) then
+				hideCastPiece(part)
+			end
+		end
+	end
+	if not EffectsController.SeesCastPreview(root.Parent) then
+		for _, part in keep do
+			hideCastPiece(part)
+		end
+	end
+	local now = os.clock()
+	addTelegraph({
+		Parts = {},
+		Extras = cast.Parts,
+		Root = root,
+		Locate = facingLocator(root),
+		StartsAt = now,
+		EndsAt = now + duration,
+		Update = function(progress: number)
+			cast.Update(progress, root, flatFacing(root))
+		end,
+	})
+end
+
 function handlers.CastStarted(data)
 	local definition = AbilityDefinitions[data.AbilityId]
 	local caster: Model? = data.Caster
@@ -656,10 +739,12 @@ function handlers.CastStarted(data)
 	local marenKind = if MarenFx.Ready then MAREN_CASTS[data.AbilityId] else nil
 	-- these draw their own hand wind-up
 	local dagger = daggerStyle(data.AbilityId) or vexKind ~= nil or lioraKind ~= nil
+	-- skillshots whose hand charge-up CastIndicators draws skip the generic hand gather (it would stack)
+	local ownHand = CastIndicators.Covers(data.AbilityId)
 	-- Combo swings are too quick and frequent for the full cast indicator; their cone telegraph is
 	-- enough.
 	if not definition.Combo then
-		castIndicator(caster, root, definition, duration, not dagger and korrinKind == nil and thessaKind == nil and marenKind == nil)
+		castIndicator(caster, root, definition, duration, not ownHand and not dagger and korrinKind == nil and thessaKind == nil and marenKind == nil)
 	end
 	if data.Cone then
 		-- This cast's cone (a combo step may differ from the base definition).
@@ -667,100 +752,33 @@ function handlers.CastStarted(data)
 	end
 
 	if thessaKind then
-		local cast = ThessaFx.NewCast(thessaKind)
-		local now = os.clock()
-		addTelegraph({
-			Parts = {},
-			Extras = cast.Parts,
-			Root = root,
-			Locate = facingLocator(root),
-			StartsAt = now,
-			EndsAt = now + duration,
-			Update = function(progress: number)
-				cast.Update(progress, root, flatFacing(root))
-			end,
-		})
+		moduleCast(root, ThessaFx.NewCast(thessaKind), duration, ownHand)
 	end
 	if marenKind then
-		local cast = MarenFx.NewCast(marenKind, Config.Arena.FloorY)
-		local now = os.clock()
-		addTelegraph({
-			Parts = {},
-			Extras = cast.Parts,
-			Root = root,
-			Locate = facingLocator(root),
-			StartsAt = now,
-			EndsAt = now + duration,
-			Update = function(progress: number)
-				cast.Update(progress, root, flatFacing(root))
-			end,
-		})
+		moduleCast(root, MarenFx.NewCast(marenKind, Config.Arena.FloorY), duration, ownHand)
 	end
 	if korrinKind then
-		local cast = KorrinFx.NewCast(korrinKind, definition.Area and definition.Area.Radius, Config.Arena.FloorY)
-		local now = os.clock()
-		addTelegraph({
-			Parts = {},
-			Extras = cast.Parts,
-			Root = root,
-			Locate = facingLocator(root),
-			StartsAt = now,
-			EndsAt = now + duration,
-			Update = function(progress: number)
-				cast.Update(progress, root, flatFacing(root))
-			end,
-		})
+		moduleCast(root, KorrinFx.NewCast(korrinKind, definition.Area and definition.Area.Radius, Config.Arena.FloorY), duration, ownHand)
 	end
 
+	-- Aim previews (lanes, arrows, cones, self-area outlines) only for our own and our teammates' casts;
+	-- the cast indicator above and the module wind-ups' body effects show to everyone.
+	local preview = EffectsController.SeesCastPreview(caster)
 	if vexKind then
 		-- lanes start 1 stud in front of the caster and reach the ability's full range
-		local cast = VexFx.NewCast(vexKind, Config.Arena.FloorY, definition.Projectile.Range - 1)
-		local now = os.clock()
-		addTelegraph({
-			Parts = {},
-			Extras = cast.Parts,
-			Root = root,
-			Locate = facingLocator(root),
-			StartsAt = now,
-			EndsAt = now + duration,
-			Update = function(progress: number)
-				cast.Update(progress, root, flatFacing(root))
-			end,
-		})
+		moduleCast(root, VexFx.NewCast(vexKind, Config.Arena.FloorY, definition.Projectile.Range - 1), duration, ownHand)
 	elseif lioraKind then
-		if definition.Telegraph then
+		if definition.Telegraph and preview then
 			local projectile = definition.Projectile
 			lineTelegraph(root, projectile.Range, projectile.Radius * 2 + 0.6, definition.Color, duration)
 		end
-		local cast = LioraFx.NewCast(lioraKind)
-		local now = os.clock()
-		addTelegraph({
-			Parts = {},
-			Extras = cast.Parts,
-			Root = root,
-			Locate = facingLocator(root),
-			StartsAt = now,
-			EndsAt = now + duration,
-			Update = function(progress: number)
-				cast.Update(progress, root, flatFacing(root))
-			end,
-		})
+		moduleCast(root, LioraFx.NewCast(lioraKind), duration, ownHand)
 	elseif dagger then
 		-- The dagger's own telegraph: floor lane with an advancing fill, glints into the hand, the
 		-- blade forming there.
-		local cast = NyxDaggerFx.NewCast(Config.Arena.FloorY, definition.Projectile.Range - 1)
-		local now = os.clock()
-		addTelegraph({
-			Parts = {},
-			Extras = cast.Parts,
-			Root = root,
-			Locate = facingLocator(root),
-			StartsAt = now,
-			EndsAt = now + duration,
-			Update = function(progress: number)
-				cast.Update(progress, root, flatFacing(root))
-			end,
-		})
+		moduleCast(root, NyxDaggerFx.NewCast(Config.Arena.FloorY, definition.Projectile.Range - 1), duration, ownHand)
+	elseif not preview then
+		return -- an enemy's cast: no lane, arrow, cone or area outline
 	elseif definition.Dash and definition.Telegraph then
 		-- A braced charge: its lane turns with the caster's aim until the charge goes.
 		local width = (Config.Combat.CharacterRadius + Config.Combat.HitboxRadius) * 2
@@ -777,13 +795,13 @@ function handlers.CastStarted(data)
 		coneTelegraph(root, definition, duration)
 	elseif definition.Targeting == "GroundArea" and definition.Area and caster == player.Character then
 		areaPreview(root, definition, duration)
-	elseif definition.Targeting == "Barrier" and definition.Barrier.Radius and caster == player.Character then
+	elseif definition.Targeting == "Barrier" and definition.Barrier and definition.Barrier.Radius and caster == player.Character then
 		-- Riptide Bubble lands at the cursor: show where.
 		areaPreview(root, setmetatable({ Area = { Radius = definition.Barrier.Radius } }, { __index = definition }), duration)
 	elseif definition.Targeting == "SelfArea" and definition.Zone then
 		selfAreaTelegraph(root, definition, definition.Zone.Radius, duration)
 	elseif definition.Targeting == "SelfArea" and definition.CleanseAllies then
-		-- High Tide: everyone sees how far the tide will reach.
+		-- High Tide: the caster's team sees how far the tide will reach.
 		selfAreaTelegraph(root, definition, definition.Area.Radius, duration)
 	end
 end
@@ -1115,10 +1133,12 @@ function handlers.Damage(data)
 	end
 	local isSelf = target == player.Character
 	local dealt = data.Amount - data.Absorbed
-	if dealt > 0 then
-		floatingText(target, tostring(math.round(dealt)), if isSelf then COLORS.DamageTaken else COLORS.DamageDealt, 1)
+	if dealt > 0 and damageNumbers then
+		-- Crit (Pantheon Online gear crits): bigger, with "!"
+		local crit = data.Crit == true
+		floatingText(target, tostring(math.round(dealt)) .. (if crit then "!" else ""), if isSelf then COLORS.DamageTaken else COLORS.DamageDealt, if crit then 1.35 else 1)
 	end
-	if data.Absorbed > 0 then
+	if data.Absorbed > 0 and damageNumbers then
 		floatingText(target, tostring(math.round(data.Absorbed)), COLORS.Absorbed, 0.8)
 	end
 	flash(target, if isSelf then COLORS.DamageTaken else Color3.new(1, 1, 1))
@@ -1134,7 +1154,9 @@ end
 
 function handlers.Heal(data)
 	if data.Target and data.Target.Parent then
-		floatingText(data.Target, "+" .. math.round(data.Amount), COLORS.Heal, 0.9)
+		if damageNumbers then
+			floatingText(data.Target, "+" .. math.round(data.Amount), COLORS.Heal, 0.9)
+		end
 		flash(data.Target, COLORS.Heal)
 	end
 end
@@ -1301,7 +1323,11 @@ end
 
 -- Sanctuary: a shimmering shell around the caster until the shield expires or is used up.
 function handlers.SelfShield(data)
+	-- Sanctuary shields whichever ally is nearest the cursor: the shell follows data.Target (else the caster).
 	local caster: Model? = data.Caster
+	if data.Target and data.Target.Parent and data.Target:FindFirstChild("HumanoidRootPart") then
+		caster = data.Target
+	end
 	local root = caster and caster:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not caster or not root then
 		return
@@ -1563,6 +1589,9 @@ local function dashImpact(abilityId: string?, enemy: Model?, direction: Vector3)
 	end
 	if abilityId == "BlazeRush" and KorrinFx.Ready then
 		KorrinFx.ChargeHit(root, direction)
+	elseif abilityId == "Charge" and championModules.BrontFx then
+		-- BrontFx draws the contact from the server's Damage event
+		return
 	else
 		GlowFx.Impact(root.Position, abilityColor(abilityId), 1, themeFor(abilityId).Smoke)
 	end
@@ -1873,7 +1902,9 @@ function handlers.StatusApplied(data)
 		floatingText(data.Target, string.upper(data.Status), COLORS.Status, 0.85)
 		-- Roots (Arcane Snare): shackles hold the target for the root's duration.
 		local root = data.Target:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if data.Status == "Rooted" and root and VexFx.Ready then
+		-- (Ariadne's roots are her thread binding, drawn by AriadneFx)
+		local sourceChampion = data.Source and data.Source:GetAttribute("ChampionId")
+		if data.Status == "Rooted" and root and VexFx.Ready and sourceChampion ~= "Ariadne" then
 			VexFx.Shackles(root, Config.Arena.FloorY, data.Duration)
 		end
 		-- Korrin's stuns get cartoon stars circling the head.
@@ -1958,7 +1989,7 @@ function handlers.Dash(data)
 	end
 	-- Telegraphed charges: the caster's own client drew the lane on press (DashController.Started).
 	local definition = AbilityDefinitions[data.AbilityId]
-	if data.Caster ~= player.Character then
+	if data.Caster ~= player.Character and EffectsController.SeesCastPreview(data.Caster) then
 		chargeLane(data.Caster, definition, data.From, data.To, data.Startup)
 	end
 
@@ -2011,6 +2042,9 @@ function handlers.Death(data)
 	local position = data.Position
 	if not position then
 		return
+	end
+	if data.Target and data.Target:GetAttribute("Objective") == true then
+		return -- the centre orb: its own break effect (the arena event FX) is the death effect
 	end
 	GlowFx.Nova(floorPoint(position, 0.8), Color3.fromRGB(200, 160, 255), 5, Color3.fromRGB(50, 40, 70))
 end
@@ -2080,6 +2114,95 @@ local function updateProjectiles()
 	end
 end
 
+-- ----------------------------------------------------------------------- champion FX registry
+
+-- Folder modules offered events ahead of Mammon / Plutus, in this order (effects.gd's); the rest of the
+-- folder comes after them, sorted by name.
+local CHAMPIONS_FIRST = { "BrontFx", "SkadiFx", "LyraFx", "TamamoFx", "KhepriFx" }
+
+local function loadChampionModules()
+	local folder = script.Parent:FindFirstChild("Champions")
+	if not folder then
+		return
+	end
+	local found: { ModuleScript } = {}
+	for _, child in folder:GetChildren() do
+		if child:IsA("ModuleScript") then
+			table.insert(found, child)
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.Name < b.Name
+	end)
+	for _, module in found do
+		local ok, result = pcall(require, module)
+		if not ok then
+			warn("[EffectsController] champion FX", module.Name, "failed to load:", result)
+		elseif typeof(result) ~= "table" or typeof(result.Handle) ~= "function" then
+			warn("[EffectsController] champion FX", module.Name, "has no Handle(kind, data); skipped")
+		else
+			if typeof(result.Start) == "function" then
+				local started, err = pcall(result.Start)
+				if not started then
+					warn("[EffectsController] champion FX", module.Name, "Start failed:", err)
+				end
+			end
+			championModules[module.Name] = result
+		end
+	end
+	for _, name in CHAMPIONS_FIRST do
+		local fx = championModules[name]
+		if fx then
+			table.insert(championsFirst, { Name = name, Module = fx })
+		end
+	end
+	for _, module in found do
+		local fx = championModules[module.Name]
+		if fx and not table.find(CHAMPIONS_FIRST, module.Name) then
+			table.insert(championsAfter, { Name = module.Name, Module = fx })
+		end
+	end
+end
+
+-- Offers an event to one champion module; true when it claims it. A module that errors is warned about
+-- (once per event kind) and treated as not claiming, so the generic effect still draws.
+local function offer(entry: ChampionEntry, kind: string, data): boolean
+	local ok, claimed = pcall(entry.Module.Handle, kind, data)
+	if not ok then
+		local key = entry.Name .. "/" .. kind
+		if not championErrors[key] then
+			championErrors[key] = true
+			warn("[EffectsController] champion FX", entry.Name, "errored on", kind, ":", claimed)
+		end
+		return false
+	end
+	return claimed == true
+end
+
+-- Shared helpers for champion modules (they require EffectsController lazily or at load: it has finished
+-- loading by the time Start requires them).
+EffectsController.AbilityColor = function(abilityId: string?): Color3
+	return abilityColor(abilityId)
+end
+EffectsController.FloatingText = function(model: Model, text: string, color: Color3, scale: number)
+	floatingText(model, text, color, scale)
+end
+EffectsController.Flash = function(model: Model, color: Color3)
+	flash(model, color)
+end
+-- The telegraphed-charge lane (Bront's Charge), locked to from -> to, filling over `duration`.
+EffectsController.ChargeLane = function(caster: Model?, definition, from: Vector3, to: Vector3, duration: number)
+	chargeLane(caster, definition, from, to, duration)
+end
+-- Where a combatant is aiming on the floor plane (our own: the cursor direction).
+EffectsController.FlatFacing = function(root: BasePart): Vector3
+	return flatFacing(root)
+end
+-- The folder client effects are parented to.
+function EffectsController.GetFolder(): Folder
+	return effectsFolder
+end
+
 function EffectsController.Start()
 	effectsFolder = Instance.new("Folder")
 	effectsFolder.Name = "ClientEffects"
@@ -2095,15 +2218,32 @@ function EffectsController.Start()
 	MarenFx.Init(effectsFolder)
 	MammonFx.Init(effectsFolder)
 	PlutusFx.Init(effectsFolder)
+	CastIndicators.Start(effectsFolder)
 
 	playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+	loadChampionModules()
 
 	CombatEvent.OnClientEvent:Connect(function(kind: string, data)
+		-- the skillshot cast indicators read casts / releases / interrupts but never claim an event
+		local ok, err = pcall(CastIndicators.OnEvent, kind, data)
+		if not ok then
+			warn("[EffectsController] CastIndicators:", err)
+		end
+		for _, entry in championsFirst do
+			if offer(entry, kind, data) then
+				return
+			end
+		end
 		if MammonFx.Ready and MammonFx.Handle(kind, data) then
 			return
 		end
 		if PlutusFx.Ready and PlutusFx.Handle(kind, data) then
 			return
+		end
+		for _, entry in championsAfter do
+			if offer(entry, kind, data) then
+				return
+			end
 		end
 		local handler = handlers[kind]
 		if handler then

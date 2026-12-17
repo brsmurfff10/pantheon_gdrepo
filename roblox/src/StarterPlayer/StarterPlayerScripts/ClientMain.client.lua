@@ -18,6 +18,9 @@ local LobbyController = require(Controllers:WaitForChild("LobbyController"))
 local MatchHudController = require(Controllers:WaitForChild("MatchHudController"))
 local MenuController = require(Controllers:WaitForChild("MenuController"))
 local MainMenuController = require(Controllers:WaitForChild("MainMenuController"))
+local Scoreboard = require(Controllers:WaitForChild("Scoreboard"))
+local SpectateController = require(Controllers:WaitForChild("SpectateController"))
+local ArenaEventController = require(Controllers:WaitForChild("ArenaEventController"))
 
 -- Abilities use a custom HUD, never the default backpack.
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
@@ -26,19 +29,117 @@ StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 MatchController.Start()
 MovementController.Start()
 AimController.Start()
+do -- wave 4: saved graphics / audio prefs apply before the camera and lighting start
+	local ok, err = pcall(function()
+		require(Controllers:WaitForChild("GraphicsSettings")).Start()
+	end)
+	if not ok then
+		warn(`[ClientMain] GraphicsSettings failed: {err}`)
+	end
+end
 CameraController.Start()
 DashController.Start()
 AbilityController.Start()
 EffectsController.Start()
+-- Champions' Blender toon bodies in place of the avatars (when their meshes are imported)
+require(Controllers:WaitForChild("ToonBody")).Start()
+require(Controllers:WaitForChild("HeroAnimator")).Start()
 HealthBarController.Start()
 HudController.Start()
 LobbyController.Start()
 MatchHudController.Start()
 MenuController.Start()
+-- VS AI: the hold-Tab scoreboard, spectating, and the centre orb / storm look (after EffectsController,
+-- whose Start sets up the ToonFx folder ArenaEventController draws bursts into).
+Scoreboard.Start()
+SpectateController.Start()
+ArenaEventController.Start()
+
+-- Trials (co-op roguelite): its screens, the mob bodies and the floor telegraphs. Each module is built
+-- separately and optional, so a missing or broken one only warns (once) and never stops the client.
+local trialsFolder: Instance? = nil
+local trialsLooked = false
+local function startTrials(name: string)
+	if not trialsLooked then
+		trialsLooked = true
+		trialsFolder = Controllers:FindFirstChild("Trials") or Controllers:WaitForChild("Trials", 5)
+	end
+	local module = trialsFolder and (trialsFolder:FindFirstChild(name) or trialsFolder:WaitForChild(name, 3))
+	if not module or not module:IsA("ModuleScript") then
+		warn(string.format("[Trials] Controllers.Trials.%s not found; skipped", name))
+		return
+	end
+	local ok, result = pcall(require, module)
+	if not ok or type(result) ~= "table" or type((result :: any).Start) ~= "function" then
+		warn(string.format("[Trials] Controllers.Trials.%s failed to load: %s", name, tostring(if ok then "no Start()" else result)))
+		return
+	end
+	local started, err = pcall((result :: any).Start)
+	if not started then
+		warn(string.format("[Trials] Controllers.Trials.%s.Start failed: %s", name, tostring(err)))
+	end
+end
+-- Before the main menu, whose TRIALS card opens its party screen.
+startTrials("TrialsController")
+task.spawn(function()
+	startTrials("MobBody")
+	startTrials("TelegraphController")
+	startTrials("CombatFeelController")
+	startTrials("TutorialController")
+	startTrials("DownedController")
+	startTrials("BoonFx")
+	startTrials("DungeonController")
+end)
+
+-- Pantheon Online (ONLINE.md): world UI, loot, click-to-move. Optional and pcall'd like Trials.
+local onlineFolder: Instance? = Controllers:FindFirstChild("Online")
+local function startOnline(name: string)
+	local module = onlineFolder and onlineFolder:FindFirstChild(name)
+	if not module or not module:IsA("ModuleScript") then
+		return
+	end
+	local ok, result = pcall(require, module)
+	if not ok or type(result) ~= "table" or type((result :: any).Start) ~= "function" then
+		warn(string.format("[Online] Controllers.Online.%s failed to load: %s", name, tostring(if ok then "no Start()" else result)))
+		return
+	end
+	local started, err = pcall((result :: any).Start)
+	if not started then
+		warn(string.format("[Online] Controllers.Online.%s.Start failed: %s", name, tostring(err)))
+	end
+end
+-- OnlineClient first (the others read state through it); before the main menu, whose ADVENTURE card opens
+-- HeroSetup (wave 2; CharacterSelect is the wave-1 screen and is skipped once it's removed). Missing modules are skipped.
+for _, name in { "OnlineClient", "EmoteUi", "IconKit", "WorldHud", "ItemTooltip", "InventoryUi", "LootController", "HeroSetup", "CharacterSelect", "AbilitiesUi", "MapUi", "Minimap", "DialogUi", "QuestUi", "VendorUi", "DungeonPrompt", "WorldEventUi", "Nameplates", "SocialUi", "TradeUi", "MountController", "JournalUi", "ClickToMove", "WorldLighting", "Weather", "AmbientLife", "Occluder", "MobPlates", "RegionBanner", "Environment", "PortalUi" } do
+	startOnline(name)
+end
+
+-- Touch controls for phones/tablets (Studio: workspace attribute DebugMobileControls)
+do
+	local module = Controllers:FindFirstChild("MobileControls")
+	if module then
+		local ok, err = pcall(function()
+			(require(module) :: any).Start()
+		end)
+		if not ok then
+			warn("[MobileControls] " .. tostring(err))
+		end
+	end
+end
+
+-- Sound: optional (no asset ids until the audio is uploaded); a failure must never stop the client.
+local soundOk, soundErr = pcall(function()
+	require(Controllers:WaitForChild("SoundController")).Start()
+end)
+if not soundOk then
+	warn("[SoundController] " .. tostring(soundErr))
+end
+
 -- Last: it drives the lobby screen, menu button and camera started above.
 MainMenuController.Start()
 
--- Studio-only effect test keys (F1-F4); never runs in a live server.
-if RunService:IsStudio() then
+-- Studio-only effect test keys (F1-F4), behind Config.Debug.VfxBench; never runs in a live server.
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
+if RunService:IsStudio() and Config.Debug.VfxBench then
 	require(Controllers:WaitForChild("VfxBench")).Start()
 end

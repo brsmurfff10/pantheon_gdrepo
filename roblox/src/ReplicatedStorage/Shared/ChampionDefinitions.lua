@@ -9,6 +9,7 @@ local champions = {
 	Vex = {
 		DisplayName = "Vex",
 		Role = "Ranged Damage",
+		Lane = "Ranged",
 		MaxHealth = 210,
 		MoveSpeed = 18,
 		Appearance = {
@@ -26,10 +27,10 @@ local champions = {
 			Space = "PhaseShift",
 		},
 	},
-
 	Bront = {
 		DisplayName = "Bront",
 		Role = "Melee Bruiser",
+		Lane = "Melee",
 		MaxHealth = 265,
 		MoveSpeed = 17,
 		Appearance = {
@@ -47,10 +48,10 @@ local champions = {
 			Space = "BrontLeap",
 		},
 	},
-
 	Nyx = {
 		DisplayName = "Nyx",
 		Role = "Mobile Skirmisher",
+		Lane = "Melee",
 		MaxHealth = 200,
 		MoveSpeed = 19.5,
 		Appearance = {
@@ -68,10 +69,10 @@ local champions = {
 			Space = "EvasiveDash",
 		},
 	},
-
 	Liora = {
 		DisplayName = "Liora",
 		Role = "Healer",
+		Lane = "Healer",
 		MaxHealth = 190,
 		MoveSpeed = 18,
 		Appearance = {
@@ -89,10 +90,10 @@ local champions = {
 			Space = "Sanctuary",
 		},
 	},
-
 	Korrin = {
 		DisplayName = "Korrin",
 		Role = "Melee Brawler",
+		Lane = "Melee",
 		MaxHealth = 240,
 		MoveSpeed = 18,
 		Appearance = {
@@ -110,10 +111,10 @@ local champions = {
 			Space = "BlazeRush",
 		},
 	},
-
 	Thessa = {
 		DisplayName = "Thessa",
 		Role = "Ranged Mage",
+		Lane = "Ranged",
 		MaxHealth = 200,
 		MoveSpeed = 18.5,
 		Appearance = {
@@ -131,10 +132,10 @@ local champions = {
 			Space = "StaticStep",
 		},
 	},
-
 	Maren = {
 		DisplayName = "Maren",
 		Role = "Healer",
+		Lane = "Healer",
 		MaxHealth = 195,
 		MoveSpeed = 18,
 		Appearance = {
@@ -152,10 +153,10 @@ local champions = {
 			Space = "Surf",
 		},
 	},
-
 	Mammon = {
 		DisplayName = "Mammon",
 		Role = "Alchemist Brawler",
+		Lane = "Melee",
 		MaxHealth = 225,
 		MoveSpeed = 17.5,
 		Appearance = {
@@ -173,10 +174,10 @@ local champions = {
 			Space = "CoinRush",
 		},
 	},
-
 	Plutus = {
 		DisplayName = "Plutus",
 		Role = "Crystal Warden",
+		Lane = "Melee",
 		MaxHealth = 235,
 		MoveSpeed = 17,
 		Appearance = {
@@ -194,7 +195,80 @@ local champions = {
 			Space = "Burrow",
 		},
 	},
-
+	Ostra = {
+		DisplayName = "Ostra",
+		Title = "the Dawnkeeper",
+		Role = "Healer",
+		Lane = "Healer",
+		MaxHealth = 195,
+		MoveSpeed = 18,
+		Appearance = {
+			Body = Color3.fromRGB(74, 26, 58),
+			Trim = Color3.fromRGB(255, 196, 96),
+			Accent = Color3.fromRGB(255, 214, 140),
+			Monogram = "O",
+		},
+		Abilities = {
+			Primary = "OstraRay",
+			Secondary = "MorningBloom",
+			Q = "Dawnlink",
+			E = "Daybreak",
+			R = "SecondSunrise",
+			Space = "Sunstep",
+		},
+	},
+	Ariadne = {
+		DisplayName = "Ariadne",
+		Title = "the Threadspinner",
+		Role = "Ranged Controller",
+		Lane = "Ranged",
+		MaxHealth = 200,
+		MoveSpeed = 18,
+		Appearance = {
+			Body = Color3.fromRGB(110, 14, 30),
+			Trim = Color3.fromRGB(205, 205, 220),
+			Accent = Color3.fromRGB(235, 60, 80),
+			Monogram = "A",
+		},
+		Abilities = {
+			Primary = "AriadneNeedle",
+			Secondary = "Spindle",
+			Q = "Snap",
+			E = "Reel",
+			R = "Labyrinth",
+			Space = "SilkSwing",
+		},
+	},
+	Oren = {
+		DisplayName = "Oren",
+		Title = "the Inkblade",
+		Role = "Melee Duelist",
+		Lane = "Melee",
+		MaxHealth = 220,
+		MoveSpeed = 18.5,
+		Appearance = {
+			Body = Color3.fromRGB(18, 20, 28),
+			Trim = Color3.fromRGB(240, 232, 214),
+			Accent = Color3.fromRGB(235, 85, 40),
+			Monogram = "O",
+		},
+		Abilities = {
+			Primary = "OrenBrushstroke",
+			Secondary = "Riposte",
+			Q = "InkLunge",
+			E = "Seal",
+			R = "FinalCalligraphy",
+			Space = "InkStep",
+		},
+	},
+	CenterOrb = {
+		DisplayName = "Arcane Orb",
+		Role = "Objective",
+		Playable = false,
+		MaxHealth = 100,
+		MoveSpeed = 0,
+		Abilities = {},
+	},
 	TrainingDummy = {
 		DisplayName = "Training Dummy",
 		Role = "Target",
@@ -203,6 +277,141 @@ local champions = {
 		MoveSpeed = 10,
 		Abilities = {},
 	},
+	Khepri = {
+		DisplayName = "Khepri",
+		Title = "the Dunewarden",
+		Role = "Tank",
+		Lane = "Melee",
+		MaxHealth = 280,
+		MoveSpeed = 16.5,
+		Appearance = {
+			Body = Color3.fromRGB(196, 150, 92),
+			Trim = Color3.fromRGB(150, 70, 30),
+			Accent = Color3.fromRGB(60, 210, 180),
+			Monogram = "K",
+		},
+		Abilities = {
+			Primary = "ScarabMaul",
+			Secondary = "Sandwall",
+			Q = "DuneShell",
+			E = "Sinkhole",
+			R = "RollingSun",
+			Space = "SandSurge",
+		},
+		Passive = {
+			Name = "Sand Armour",
+			Description = "Every 5s without taking damage, sand hardens into a 20 shield of sandstone plates, stacking to 40.",
+			Interval = 5,
+			Amount = 20,
+			Max = 40,
+		},
+	},
+	Skadi = {
+		DisplayName = "Skadi",
+		Title = "the Frostcaller",
+		Role = "Ranged Artillery",
+		Lane = "Ranged",
+		MaxHealth = 195,
+		MoveSpeed = 18,
+		Appearance = {
+			Body = Color3.fromRGB(228, 240, 252),
+			Trim = Color3.fromRGB(22, 42, 96),
+			Accent = Color3.fromRGB(70, 205, 250),
+			Monogram = "S",
+		},
+		Abilities = {
+			Primary = "FrostJavelin",
+			Secondary = "GlacialShard",
+			Q = "FrostSentinel",
+			E = "AvalancheStep",
+			R = "Fimbulwinter",
+			Space = "Glide",
+		},
+		Passive = {
+			Name = "Chill",
+			Description = "Your frost hits add Chill stacks (up to 3, 3s, refreshed by each hit). At 3 the enemy is Frozen solid for 1s, then cannot be Chilled for 4s. Enemies on your ice slide; you skate 25% faster on it.",
+			Chill = { Max = 3, Duration = 3, Freeze = 1, Immune = 4 },
+			Ice = { SelfSpeed = 1.25 },
+		},
+	},
+	SkadiOwl = {
+		DisplayName = "Frost Sentinel",
+		Role = "Summon",
+		Playable = false,
+		MaxHealth = 30,
+		MoveSpeed = 0,
+		Abilities = {},
+	},
+	Lyra = {
+		DisplayName = "Lyra",
+		Title = "the Songweaver",
+		Role = "Support",
+		Lane = "Healer",
+		MaxHealth = 190,
+		MoveSpeed = 18,
+		Appearance = {
+			Body = Color3.fromRGB(255, 46, 170),
+			Trim = Color3.fromRGB(60, 14, 90),
+			Accent = Color3.fromRGB(80, 235, 255),
+			Monogram = "L",
+		},
+		Abilities = {
+			Primary = "NoteShot",
+			Secondary = "Chorus",
+			Q = "Crescendo",
+			E = "Discord",
+			R = "GrandFinale",
+			Space = "Waltz",
+		},
+		Passive = {
+			Name = "Tempo",
+			Description = "Your song keeps a beat every 0.8s, pulsing round your feet. Cast anything within 0.15s of a beat and it lands On Beat: 30% stronger damage, healing, shields and buffs.",
+			Tempo = { Period = 0.8, Window = 0.15, Bonus = 0.3, NetSlack = 0.04, LatencyCap = 0.12 },
+		},
+	},
+	Tamamo = {
+		DisplayName = "Tamamo",
+		Title = "the Foxfire Trickster",
+		Role = "Ranged Assassin",
+		Lane = "Ranged",
+		MaxHealth = 185,
+		MoveSpeed = 18.5,
+		Appearance = {
+			Body = Color3.fromRGB(245, 238, 225),
+			Trim = Color3.fromRGB(215, 40, 30),
+			Accent = Color3.fromRGB(90, 170, 255),
+			Monogram = "T",
+		},
+		Abilities = {
+			Primary = "FoxfireWisp",
+			Secondary = "KitsuneBi",
+			Q = "MirrorFox",
+			E = "FoxMaskCharm",
+			R = "ShrineGates",
+			Space = "SwapStep",
+		},
+		Passive = {
+			Name = "Nine Tails",
+			Description = "You start each life with 9 tails. Your abilities spend tails (shown on each one) and one regrows every 3s. With 6 or more tails your Foxfire Wisps pierce.",
+			NineTails = { Max = 9, Regen = 3, PierceAt = 6 },
+		},
+	},
+	TamamoClone = {
+		DisplayName = "Tamamo",
+		Role = "Decoy",
+		Lane = "Ranged",
+		Playable = false,
+		MaxHealth = 185,
+		MoveSpeed = 18.5,
+		Appearance = {
+			Body = Color3.fromRGB(245, 238, 225),
+			Trim = Color3.fromRGB(215, 40, 30),
+			Accent = Color3.fromRGB(90, 170, 255),
+			Monogram = "T",
+		},
+		Abilities = {},
+	},
+
 }
 
 for id, champion in champions do

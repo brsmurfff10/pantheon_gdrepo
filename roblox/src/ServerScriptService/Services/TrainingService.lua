@@ -23,6 +23,8 @@ local MovementValidationService = require(script.Parent.MovementValidationServic
 local ForcedMovementService = require(script.Parent.ForcedMovementService)
 local LagCompensation = require(script.Parent.LagCompensation)
 
+local CombatEvent = ReplicatedStorage.Remotes.CombatEvent
+
 local CHAMPION_ID = "TrainingDummy"
 
 -- Practice range stations. Position is an offset from Config.Practice.Center, Facing a planar look
@@ -52,6 +54,69 @@ local specByModel: { [Model]: any } = {} -- practice dummies only; match bots ne
 local practiceGeneration = 0 -- bumped on every start/stop so stale respawns and behaviours end
 local practiceActive = false
 local extraCommands: { [string]: (...any) -> any } = {}
+
+-- The practice session's scoreboard per practising player, since the range opened (CombatService
+-- StatListeners); sent to everyone once a second as "PracticeStats", shaped like a match's scoreboard with
+-- a single "round" (the session).
+local STAT_KEYS = { "Damage", "Objective", "Healing", "Shielding", "Disable", "Disables" }
+local sessionStats: { [Player]: { [string]: number } } = {}
+
+local function blankStats(): { [string]: number }
+	local stats = {}
+	for _, key in STAT_KEYS do
+		stats[key] = 0
+	end
+	return stats
+end
+
+-- Rounded for the wire (Disable to a tenth of a second, the rest whole), with Protection = Healing + Shielding.
+local function roundedStats(stats: { [string]: number }): { [string]: number }
+	local out = {}
+	for _, key in STAT_KEYS do
+		local value = stats[key] or 0
+		out[key] = if key == "Disable" then math.round(value * 10) / 10 else math.round(value)
+	end
+	out.Protection = out.Healing + out.Shielding
+	return out
+end
+
+local function onStat(source: Model, stat: string, amount: number, _target: Model?)
+	if not practiceActive then
+		return
+	end
+	local player = Players:GetPlayerFromCharacter(source)
+	if not player or player:GetAttribute("Practicing") ~= true then
+		return
+	end
+	local stats = sessionStats[player]
+	if not stats then
+		stats = blankStats()
+		sessionStats[player] = stats
+	end
+	stats[stat] = (stats[stat] or 0) + amount
+end
+
+-- The session scoreboard: { Mode, Round, Phase, Participants = { { Name, TeamId, Slot, ChampionId, IsBot,
+-- Player, Alive, Stats = { Rounds = { stats }, Total = stats } } } }.
+function TrainingService.GetPracticeStats()
+	local roster = {}
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("Practicing") == true then
+			local stats = roundedStats(sessionStats[player] or blankStats())
+			table.insert(roster, {
+				Name = player.DisplayName,
+				TeamId = "A",
+				Slot = #roster + 1,
+				ChampionId = player:GetAttribute("ChampionId"),
+				IsBot = false,
+				Player = player,
+				Alive = true,
+				Stats = { Rounds = { stats }, Total = table.clone(stats) },
+			})
+		end
+	end
+	return { Mode = "Practice", Round = 1, Phase = "Practice", Participants = roster }
+end
 
 local function getFolder(name: string): Folder
 	local folder = workspace:FindFirstChild(name)
@@ -183,9 +248,20 @@ function TrainingService.StartPractice()
 	end
 	practiceActive = true
 	practiceGeneration += 1
+	table.clear(sessionStats)
 	for _, spec in PRACTICE_SPECS do
 		spawnPracticeDummy(spec)
 	end
+	local generation = practiceGeneration
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			if generation ~= practiceGeneration then
+				return
+			end
+			CombatEvent:FireAllClients("PracticeStats", TrainingService.GetPracticeStats())
+		end
+	end)
 end
 
 -- Removes every practice dummy.
@@ -325,6 +401,11 @@ local function createDebugHook()
 end
 
 function TrainingService.Start()
+	table.insert(CombatService.StatListeners, onStat)
+	Players.PlayerRemoving:Connect(function(player)
+		sessionStats[player] = nil
+	end)
+
 	-- Fallen practice dummies come back at their station.
 	CombatService.Died:Connect(function(model)
 		local spec = specByModel[model]

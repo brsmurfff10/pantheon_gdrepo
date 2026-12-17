@@ -1,6 +1,12 @@
--- Combat HUD: champion portrait, health/shield, active crowd control, cast bar, and the five
--- ability slots with cooldown sweep, countdown, ready flash, rejection flash and tooltips.
--- Built in code from champion/ability data so new champions need no UI work.
+-- Combat HUD, in its minimal form: the six ability slots flush against the bottom edge, each with its
+-- key chip under it, cooldown sweep and countdown, charges, ready / rejection / blocked / recast cues
+-- and a hover tooltip; and the cast bar just above them. Health is shown only on the overhead bars
+-- (HealthBarController). Built in code from champion/ability data so new champions need no UI work.
+-- Loadouts (ONLINE.md "Overhaul: the Godforged"): each slot shows Shared/Loadout's ability for the local character
+-- (its Ability_<Slot> attribute, else the champion kit) and redraws when those attributes change. A slot whose
+-- attribute is "" is locked (an Online hero below its unlock level): a padlock with "Lv N". Icons are painted pictures
+-- through Controllers/Online/IconKit when one exists for the ability, else the old colour tile and glyph. In the world a
+-- rank pip (from Online/AbilitiesUi) sits on each slot and an ABILITIES button (K) opens the ability screen.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -11,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AbilityDefinitions = require(Shared:WaitForChild("AbilityDefinitions"))
+local Loadout = require(Shared:WaitForChild("Loadout"))
 local AbilityController = require(script.Parent.AbilityController)
 
 local HudController = {}
@@ -19,32 +26,41 @@ local player = Players.LocalPlayer
 
 local SLOT_ORDER = { "Primary", "Secondary", "Q", "E", "R", "Space" }
 local KEY_LABELS = { Primary = "LMB", Secondary = "RMB", Q = "Q", E = "E", R = "R", Space = "SPACE" }
-local STATUS_ORDER = { "Petrified", "Gilded", "Stunned", "Silenced", "Rooted", "Countering", "Phased", "Burrowed", "Invulnerable", "Invisible", "Crystallizing", "Burning", "Oiled", "Slowed", "Snared", "Poisoned", "Scorched", "Hasted" }
 
 local THEME = {
 	Panel = Color3.fromRGB(16, 15, 26),
 	PanelStroke = Color3.fromRGB(70, 62, 110),
 	Text = Color3.fromRGB(240, 238, 250),
 	Subtext = Color3.fromRGB(170, 165, 200),
-	Health = Color3.fromRGB(110, 230, 120),
-	HealthLow = Color3.fromRGB(255, 95, 85),
-	Shield = Color3.fromRGB(225, 235, 255),
-	Status = Color3.fromRGB(255, 200, 90),
 	Ready = Color3.fromRGB(255, 255, 255),
 	Rejected = Color3.fromRGB(255, 80, 80),
 	Blocked = Color3.fromRGB(255, 160, 60),
+	Recast = Color3.fromRGB(255, 215, 90),
+	Gold = Color3.fromRGB(240, 196, 92),
+	GoldDeep = Color3.fromRGB(176, 128, 44),
+	Locked = Color3.fromRGB(30, 28, 40),
 }
+
+-- Slot unlock levels for the padlock (Shared/Online/Codex.SlotUnlockLevel when it has them).
+local SLOT_LEVEL_FALLBACK = { Primary = 1, Secondary = 1, Space = 1, Q = 2, E = 4, R = 6 }
 
 local SLOT_SIZE = 58
 local TOOLTIP_WIDTH = 260
 local TOOLTIP_PADDING = 10
 local SLOT_GAP = 8
+local CHIP_HEIGHT = 16
 
 type Slot = {
 	Slot: string,
 	Frame: Frame,
 	Icon: Frame,
+	Picture: ImageLabel,
 	Glyph: TextLabel,
+	Lock: Frame,
+	LockLevel: TextLabel,
+	Rank: Frame,
+	RankLabel: TextLabel,
+	Locked: boolean,
 	Overlay: Frame,
 	Countdown: TextLabel,
 	Charges: TextLabel,
@@ -56,13 +72,6 @@ type Slot = {
 local screen: ScreenGui
 local uiScale: UIScale
 local root: Frame
-local portrait: Frame
-local portraitText: TextLabel
-local nameLabel: TextLabel
-local healthFill: Frame
-local shieldFill: Frame
-local healthText: TextLabel
-local statusLabel: TextLabel
 local castBar: Frame
 local castFill: Frame
 local castLabel: TextLabel
@@ -72,6 +81,102 @@ local tooltipBody: TextLabel
 local tooltipStats: TextLabel
 local slots: { [string]: Slot } = {}
 local loadedChampion: string? = nil
+local loadoutDirty = false -- an Ability_<Slot> attribute of the bound character changed
+local boundCharacter: Model? = nil
+local boundConnection: RBXScriptConnection? = nil
+local abilitiesButton: TextButton? = nil
+
+-- Optional Online modules, lazily required and tolerated missing (parallel builders land in any order).
+local optional: { [string]: any } = {}
+local function optionalModule(key: string, find: () -> Instance?): any
+	local cached = optional[key]
+	if cached ~= nil then
+		return cached or nil
+	end
+	local module = find()
+	if not (module and module:IsA("ModuleScript")) then
+		return nil -- not there yet: look again next time
+	end
+	local ok, result = pcall(require, module)
+	optional[key] = if ok and type(result) == "table" then result else false
+	return optional[key] or nil
+end
+
+local function onlineModule(name: string): any
+	return optionalModule(name, function()
+		local folder = script.Parent:FindFirstChild("Online")
+		return folder and folder:FindFirstChild(name)
+	end)
+end
+
+local function sharedModule(key: string, path: { string }): any
+	return optionalModule(key, function()
+		local node: Instance? = Shared
+		for _, name in path do
+			node = node and node:FindFirstChild(name)
+		end
+		return node
+	end)
+end
+
+local function slotUnlockLevel(slot: string): number
+	local abilitiesUi = onlineModule("AbilitiesUi")
+	if abilitiesUi and type(abilitiesUi.SlotLevel) == "function" then
+		local ok, level = pcall(abilitiesUi.SlotLevel, slot)
+		if ok and tonumber(level) then
+			return tonumber(level) :: number
+		end
+	end
+	local codex = sharedModule("Codex", { "Online", "Codex" })
+	local levels = codex and codex.SlotUnlockLevel
+	if type(levels) == "function" then
+		local ok, level = pcall(levels, slot)
+		if ok and tonumber(level) then
+			return tonumber(level) :: number
+		end
+	elseif type(levels) == "table" and tonumber(levels[slot]) then
+		return tonumber(levels[slot]) :: number
+	end
+	return SLOT_LEVEL_FALLBACK[slot] or 1
+end
+
+-- The painted picture for an ability through IconKit when Shared/Icons has one; false = draw the glyph tile.
+local function setPicture(picture: ImageLabel, abilityId: string): boolean
+	local icons = sharedModule("Icons", { "Icons" })
+	local iconKit = onlineModule("IconKit")
+	local has = false
+	if icons and type(icons.Get) == "function" then
+		local ok, id = pcall(icons.Get, "Ability", abilityId)
+		has = ok and typeof(id) == "string" and id ~= ""
+		if has then
+			if iconKit and type(iconKit.Set) == "function" then
+				pcall(iconKit.Set, picture, "Ability", abilityId)
+			end
+			if picture.Image == "" then
+				picture.Image = id
+			end
+		end
+	end
+	picture.Visible = has
+	if not has then
+		picture.Image = ""
+	end
+	return has
+end
+
+local function rankOf(abilityId: string?): number?
+	if not abilityId or player:GetAttribute("InWorld") ~= true then
+		return nil
+	end
+	local abilitiesUi = onlineModule("AbilitiesUi")
+	if abilitiesUi and type(abilitiesUi.RankOf) == "function" then
+		local ok, rank = pcall(abilitiesUi.RankOf, abilityId)
+		if ok and tonumber(rank) then
+			return tonumber(rank)
+		end
+	end
+	return nil
+end
 
 local function create(className: string, props: { [string]: any }, children: { Instance }?): Instance
 	local instance = Instance.new(className)
@@ -174,10 +279,22 @@ end
 
 local function showTooltip(slot: Slot)
 	local definition = slot.AbilityId and AbilityDefinitions[slot.AbilityId]
+	if slot.Locked then
+		tooltipTitle.Text = string.format("Locked  [%s]", KEY_LABELS[slot.Slot])
+		tooltipBody.Text = string.format("This slot opens at level %d.", slotUnlockLevel(slot.Slot))
+		tooltipStats.Text = ""
+		tooltipBody.Size = UDim2.new(1, 0, 0, 16)
+		tooltipStats.Size = UDim2.new(1, 0, 0, 0)
+		local center = slot.Frame.AbsolutePosition.X + slot.Frame.AbsoluteSize.X / 2 - root.AbsolutePosition.X
+		tooltip.Position = UDim2.new(0, center / uiScale.Scale, 0, if castBar.Visible then -38 else -8)
+		tooltip.Visible = true
+		return
+	end
 	if not definition then
 		return
 	end
-	tooltipTitle.Text = string.format("%s  [%s]", definition.DisplayName, KEY_LABELS[slot.Slot])
+	local rank = rankOf(slot.AbilityId)
+	tooltipTitle.Text = string.format("%s  [%s]%s", definition.DisplayName, KEY_LABELS[slot.Slot], if rank then "  ·  Rank " .. rank else "")
 	tooltipBody.Text = definition.Description
 	local lines = {}
 	local damage = damageText(definition)
@@ -187,7 +304,7 @@ local function showTooltip(slot: Slot)
 	if definition.Splash and definition.Splash.Heal then
 		table.insert(lines, "<b>Heal</b>  " .. num(definition.Splash.Heal))
 	end
-	local shield = definition.SelfShield or definition.TeamShield
+	local shield = definition.SelfShield or definition.TeamShield or definition.AllyShield
 	if shield then
 		table.insert(lines, string.format("<b>Shield</b>  %s for %ss", num(shield.Amount), num(shield.Duration)))
 	end
@@ -209,7 +326,8 @@ local function showTooltip(slot: Slot)
 	tooltipBody.Size = UDim2.new(1, 0, 0, bodyHeight)
 	tooltipStats.Size = UDim2.new(1, 0, 0, math.ceil(#lines * tooltipStats.TextSize * tooltipStats.LineHeight))
 	local center = slot.Frame.AbsolutePosition.X + slot.Frame.AbsoluteSize.X / 2 - root.AbsolutePosition.X
-	tooltip.Position = UDim2.new(0, center / uiScale.Scale, 0, -8)
+	-- above the slots, and above the cast bar while it shows
+	tooltip.Position = UDim2.new(0, center / uiScale.Scale, 0, if castBar.Visible then -38 else -8)
 	tooltip.Visible = true
 end
 
@@ -236,6 +354,16 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(110, 110, 130)),
 		Parent = icon,
 	})
+	-- the painted icon fills the tile when there is one (under the cooldown overlay)
+	local picture = create("ImageLabel", {
+		Name = "Picture",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Crop,
+		Image = "",
+		Visible = false,
+		Parent = icon,
+	}, { corner(6) }) :: ImageLabel
 	local glyph = label({
 		Name = "Glyph",
 		Size = UDim2.fromScale(1, 1),
@@ -288,6 +416,55 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		Parent = frame,
 	})
 
+	-- rank pip (Online heroes): a small gold medal on the top-left corner
+	local rank = create("Frame", {
+		Name = "Rank",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(5, 5),
+		Size = UDim2.fromOffset(18, 18),
+		BackgroundColor3 = THEME.Panel,
+		Visible = false,
+		ZIndex = 5,
+		Parent = frame,
+	}, { create("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(THEME.Gold, 1.5) }) :: Frame
+	local rankLabel = label({
+		Size = UDim2.fromScale(1, 1),
+		Font = Enum.Font.GothamBlack,
+		TextSize = 11,
+		TextColor3 = THEME.Gold,
+		ZIndex = 6,
+		Parent = rank,
+	})
+
+	-- locked slot: a padlock and the level that opens it
+	local lock = create("Frame", {
+		Name = "Lock",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(8, 7, 14),
+		BackgroundTransparency = 0.15,
+		Visible = false,
+		ZIndex = 6,
+		Parent = frame,
+	}, { corner(8) }) :: Frame
+	label({
+		Position = UDim2.fromScale(0, 0.12),
+		Size = UDim2.fromScale(1, 0.46),
+		Text = "🔒",
+		TextScaled = true,
+		TextColor3 = THEME.Subtext,
+		ZIndex = 7,
+		Parent = lock,
+	})
+	local lockLevel = label({
+		Position = UDim2.fromScale(0, 0.58),
+		Size = UDim2.fromScale(1, 0.26),
+		Font = Enum.Font.GothamBlack,
+		TextScaled = true,
+		TextColor3 = THEME.Gold,
+		ZIndex = 7,
+		Parent = lock,
+	})
+
 	local keyChip = create("Frame", {
 		Name = "Key",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -310,7 +487,13 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		Slot = slotName,
 		Frame = frame,
 		Icon = icon,
+		Picture = picture,
 		Glyph = glyph,
+		Lock = lock,
+		LockLevel = lockLevel,
+		Rank = rank,
+		RankLabel = rankLabel,
+		Locked = false,
 		Overlay = overlay,
 		Countdown = countdown,
 		Charges = charges,
@@ -342,92 +525,23 @@ local function build()
 		Parent = player:WaitForChild("PlayerGui"),
 	}) :: ScreenGui
 
-	local width = #SLOT_ORDER * SLOT_SIZE + (#SLOT_ORDER - 1) * SLOT_GAP + 24
+	-- the slots sit flush with the bottom edge, their key chips 2 px off it
+	local width = #SLOT_ORDER * SLOT_SIZE + (#SLOT_ORDER - 1) * SLOT_GAP
 	root = create("Frame", {
 		Name = "Root",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -18),
-		Size = UDim2.fromOffset(math.max(width, 380), 132),
+		Position = UDim2.new(0.5, 0, 1, -(CHIP_HEIGHT / 2 + 2)),
+		Size = UDim2.fromOffset(width, SLOT_SIZE),
 		BackgroundTransparency = 1,
 		Parent = screen,
 	}) :: Frame
 	uiScale = create("UIScale", { Parent = root }) :: UIScale
 
-	-- Health row -----------------------------------------------------------------------------
-	local healthRow = create("Frame", {
-		Name = "HealthRow",
-		Size = UDim2.new(1, 0, 0, 48),
-		BackgroundColor3 = THEME.Panel,
-		BackgroundTransparency = 0.1,
-		Parent = root,
-	}, { corner(10), stroke(THEME.PanelStroke, 2) })
-
-	portrait = create("Frame", {
-		Name = "Portrait",
-		Position = UDim2.fromOffset(6, 4),
-		Size = UDim2.fromOffset(40, 40),
-		Parent = healthRow,
-	}, { create("UICorner", { CornerRadius = UDim.new(1, 0) }), stroke(Color3.new(1, 1, 1), 2) }) :: Frame
-	portraitText = label({
-		Size = UDim2.fromScale(1, 1),
-		Font = Enum.Font.GothamBlack,
-		TextSize = 22,
-		Parent = portrait,
-	})
-
-	nameLabel = label({
-		Position = UDim2.fromOffset(54, 4),
-		Size = UDim2.new(0.5, 0, 0, 14),
-		TextSize = 13,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = healthRow,
-	})
-	statusLabel = label({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 4),
-		Size = UDim2.new(0.5, -20, 0, 14),
-		Font = Enum.Font.GothamBlack,
-		TextSize = 12,
-		TextColor3 = THEME.Status,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = healthRow,
-	})
-
-	local healthBack = create("Frame", {
-		Name = "HealthBack",
-		Position = UDim2.fromOffset(54, 22),
-		Size = UDim2.new(1, -64, 0, 18),
-		BackgroundColor3 = Color3.fromRGB(8, 8, 14),
-		ClipsDescendants = true,
-		Parent = healthRow,
-	}, { corner(5) })
-	healthFill = create("Frame", {
-		Name = "Fill",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = THEME.Health,
-		BorderSizePixel = 0,
-		Parent = healthBack,
-	}, { corner(5) }) :: Frame
-	shieldFill = create("Frame", {
-		Name = "Shield",
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = THEME.Shield,
-		BorderSizePixel = 0,
-		Parent = healthBack,
-	}) :: Frame
-	healthText = label({
-		Size = UDim2.fromScale(1, 1),
-		TextSize = 13,
-		TextStrokeTransparency = 0.3,
-		ZIndex = 2,
-		Parent = healthBack,
-	})
-
 	-- Cast bar ------------------------------------------------------------------------------
 	castBar = create("Frame", {
 		Name = "CastBar",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, -26),
+		Position = UDim2.new(0.5, 0, 0, -24),
 		Size = UDim2.fromOffset(220, 14),
 		BackgroundColor3 = THEME.Panel,
 		Visible = false,
@@ -450,7 +564,7 @@ local function build()
 	local abilityRow = create("Frame", {
 		Name = "Abilities",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -8),
+		Position = UDim2.new(0.5, 0, 1, 0),
 		Size = UDim2.new(1, 0, 0, SLOT_SIZE),
 		BackgroundTransparency = 1,
 		Parent = root,
@@ -522,65 +636,150 @@ local function build()
 		ZIndex = 11,
 		Parent = tooltip,
 	})
+
+	-- ABILITIES (Pantheon Online, in the world only): opens Online/AbilitiesUi, like its K key
+	local button = create("TextButton", {
+		Name = "AbilitiesButton",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(0, -16, 1, 0),
+		Size = UDim2.fromOffset(46, 46),
+		BackgroundColor3 = THEME.Panel,
+		AutoButtonColor = false,
+		Text = "",
+		Visible = false,
+		Parent = root,
+	}, { corner(10) }) :: TextButton
+	local buttonStroke = stroke(THEME.GoldDeep, 2)
+	buttonStroke.Parent = button
+	-- the painted Essence glyph (Shared/Icons), else a Geometric Shapes diamond (Roblox fonts render those; ◆ is tofu)
+	local essenceIcon: string? = nil
+	pcall(function()
+		local Icons = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Icons")) :: any
+		essenceIcon = Icons.Get("Currency", "Essence")
+	end)
+	if essenceIcon then
+		create("ImageLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, -2),
+			Size = UDim2.fromOffset(34, 34),
+			BackgroundTransparency = 1,
+			Image = essenceIcon,
+			Parent = button,
+		})
+	else
+		label({
+			Size = UDim2.new(1, 0, 1, -6),
+			Text = "◆",
+			TextSize = 22,
+			TextColor3 = THEME.Gold,
+			Parent = button,
+		})
+	end
+	local chip = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 1, 0),
+		Size = UDim2.fromOffset(22, 16),
+		BackgroundColor3 = THEME.Panel,
+		ZIndex = 2,
+		Parent = button,
+	}, { corner(4), stroke(THEME.PanelStroke, 1) })
+	label({ Size = UDim2.fromScale(1, 1), Text = "K", TextSize = 11, TextColor3 = THEME.Subtext, ZIndex = 3, Parent = chip })
+	button.MouseEnter:Connect(function()
+		buttonStroke.Color = THEME.Gold
+		tooltipTitle.Text = "Abilities  [K]"
+		tooltipBody.Text = "Your loadout, the Codex, ranks, runes and your Vessel."
+		tooltipBody.Size = UDim2.new(1, 0, 0, 32)
+		tooltipStats.Text = ""
+		tooltipStats.Size = UDim2.new(1, 0, 0, 0)
+		tooltip.Position = UDim2.new(0, -40, 0, -56)
+		tooltip.Visible = true
+	end)
+	button.MouseLeave:Connect(function()
+		buttonStroke.Color = THEME.GoldDeep
+		tooltip.Visible = false
+	end)
+	button.Activated:Connect(function()
+		tooltip.Visible = false
+		local abilitiesUi = onlineModule("AbilitiesUi")
+		if abilitiesUi and type(abilitiesUi.Toggle) == "function" then
+			abilitiesUi.Toggle()
+		end
+	end)
+	abilitiesButton = button
 end
 
-local function loadChampion(champion)
+local function loadChampion(character: Model, champion)
 	loadedChampion = champion and champion.Id
-	local appearance = champion and champion.Appearance
-	portrait.BackgroundColor3 = if appearance then appearance.Trim else THEME.Panel
-	portraitText.Text = if appearance then appearance.Monogram else "?"
-	nameLabel.Text = if champion then string.format("%s  ·  %s", champion.DisplayName, champion.Role) else ""
+	loadoutDirty = false
 	for _, slotName in SLOT_ORDER do
 		local slot = slots[slotName]
-		local abilityId = champion and champion.Abilities[slotName]
+		local locked = character:GetAttribute(Loadout.Attribute(slotName)) == ""
+		local abilityId = if locked or not champion then nil else Loadout.AbilityId(character, slotName, champion.Id)
 		local definition = abilityId and AbilityDefinitions[abilityId]
-		slot.AbilityId = abilityId
-		slot.Frame.Visible = definition ~= nil
-		if definition then
+		slot.AbilityId = if definition then abilityId else nil
+		slot.Locked = locked
+		slot.Frame.Visible = definition ~= nil or locked
+		slot.Lock.Visible = locked
+		if locked then
+			slot.Icon.BackgroundColor3 = THEME.Locked
+			slot.Glyph.Text = ""
+			slot.Picture.Visible = false
+			slot.Overlay.Size = UDim2.fromScale(1, 0)
+			slot.Countdown.Text = ""
+			slot.Charges.Text = ""
+			slot.Rank.Visible = false
+			slot.LockLevel.Text = "Lv " .. slotUnlockLevel(slotName)
+		elseif definition then
 			slot.Icon.BackgroundColor3 = definition.Color
-			slot.Glyph.Text = definition.IconText or string.sub(definition.DisplayName, 1, 1)
+			local pictured = setPicture(slot.Picture, abilityId :: string)
+			slot.Glyph.Text = if pictured then "" else (definition.IconText or string.sub(definition.DisplayName, 1, 1))
 		end
 	end
 end
 
-local function statusText(character: Model, now: number): string
-	for _, status in STATUS_ORDER do
-		local endsAt = character:GetAttribute("Status_" .. status)
-		if typeof(endsAt) == "number" and endsAt > now then
-			local label = if status == "Countering" and character:GetAttribute("CounterHold") then "SHIELD UP" else string.upper(status)
-			return string.format("%s %.1fs", label, endsAt - now)
-		end
+-- Redraw the slots when the character's loadout attributes (or its champion) change.
+local function bindCharacter(character: Model?)
+	if character == boundCharacter then
+		return
 	end
-	return ""
+	if boundConnection then
+		boundConnection:Disconnect()
+		boundConnection = nil
+	end
+	boundCharacter = character
+	loadoutDirty = true
+	if character then
+		boundConnection = character.AttributeChanged:Connect(function(name: string)
+			if name == "ChampionId" or string.sub(name, 1, 8) == "Ability_" then
+				loadoutDirty = true
+			end
+		end)
+	end
 end
 
 local function update()
 	local character, champion = AbilityController.GetLoadout()
-	root.Visible = character ~= nil and champion ~= nil
+	-- Hidden while spectating (after dying in VS AI, or watching an AI match), as in Godot.
+	local spectate = script.Parent:FindFirstChild("SpectateController")
+	local spectating = spectate and (require(spectate) :: any).IsActive()
+	root.Visible = character ~= nil and champion ~= nil and not spectating
+	if spectating then
+		return
+	end
 	if not character or not champion then
 		return
 	end
-	if champion.Id ~= loadedChampion then
-		loadChampion(champion)
+	bindCharacter(character)
+	if champion.Id ~= loadedChampion or loadoutDirty then
+		loadChampion(character, champion)
+	end
+	local world = player:GetAttribute("InWorld") == true
+	if abilitiesButton then
+		abilitiesButton.Visible = world
 	end
 
 	local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
 	uiScale.Scale = math.clamp(viewport.Y / 820, 0.7, 1.25)
-
-	local maxHealth = math.max(character:GetAttribute("MaxHealth") or 1, 1)
-	local health = math.clamp(character:GetAttribute("Health") or 0, 0, maxHealth)
-	local shield = math.max(character:GetAttribute("Shield") or 0, 0)
-	local total = math.max(maxHealth, health + shield)
-	healthFill.Size = UDim2.fromScale(health / total, 1)
-	healthFill.BackgroundColor3 = if health / maxHealth <= 0.3 then THEME.HealthLow else THEME.Health
-	shieldFill.Position = UDim2.fromScale(health / total, 0)
-	shieldFill.Size = UDim2.fromScale(shield / total, 1)
-	healthText.Text = if shield > 0
-		then string.format("%d / %d  (+%d)", math.ceil(health), maxHealth, math.ceil(shield))
-		else string.format("%d / %d", math.ceil(health), maxHealth)
-
-	local now = workspace:GetServerTimeNow()
-	statusLabel.Text = statusText(character, now)
 
 	local castId, progress = AbilityController.GetCast()
 	local castDefinition = castId and AbilityDefinitions[castId]
@@ -611,8 +810,15 @@ local function update()
 			slot.Icon.BackgroundTransparency = if blocked then 0.6 else 0
 			if blocked then
 				slot.Stroke.Color = THEME.Blocked
-			elseif slot.Stroke.Color == THEME.Blocked then
+			elseif AbilityController.IsRecastOpen(slotName) then
+				slot.Stroke.Color = THEME.Recast
+			elseif slot.Stroke.Color == THEME.Blocked or slot.Stroke.Color == THEME.Recast then
 				slot.Stroke.Color = THEME.PanelStroke
+			end
+			local rank = world and rankOf(slot.AbilityId)
+			slot.Rank.Visible = rank ~= nil and rank ~= false
+			if rank then
+				slot.RankLabel.Text = tostring(rank)
 			end
 		end
 	end

@@ -13,6 +13,18 @@
 -- step is sent with the request (the server takes it on a close call at the combo window's edge).
 -- EndOnRecast abilities (Burrow, a Bulwark ring) open a RecastWindow while they last: pressing the slot
 -- again ends them, even while Burrowed. Channels show as a cast for their whole length.
+-- Hold-to-charge abilities (definition.Javelin: Skadi's Frost Javelin) send ChargeStart on the press and
+-- the AbilityRequest on the release; held Primary does not auto-repeat them.
+-- Touch (MobileControls): TouchPress / TouchRelease stand in for a key's press and release. The basic attack
+-- fires on the press and repeats while held, like the mouse button; other abilities aim while the finger is
+-- down and cast on the release (or not, when the drag was cancelled), like AimOnHold keys.
+-- Click-to-move (Online/ClickToMove) claims the left mouse button through SetMouseClaim while the player's
+-- ControlScheme is "Click": a claimed press is not the Primary here (ClickToMove moves, or casts Primary itself
+-- through TryCast at a clicked enemy). Without a claim, input is exactly as before.
+-- Loadouts (ONLINE.md "Overhaul: the Godforged"): the ability in a slot is Shared/Loadout's answer for the local
+-- character (its Ability_<Slot> attribute, else the champion kit), so arena / VS AI / Trials, which never set the
+-- attributes, are unchanged. An Ability_<Slot> attribute that is "" means the slot is still locked by level: nothing
+-- casts from it. SetSuppressed(key, true) (the Online ability screen while it is open) keeps keys from casting.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -22,6 +34,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AbilityDefinitions = require(Shared:WaitForChild("AbilityDefinitions"))
 local ChampionDefinitions = require(Shared:WaitForChild("ChampionDefinitions"))
+local Loadout = require(Shared:WaitForChild("Loadout"))
 local CombatTypes = require(Shared:WaitForChild("CombatTypes"))
 local Keybinds = require(Shared:WaitForChild("Keybinds"))
 local Signal = require(Shared.Util:WaitForChild("Signal"))
@@ -33,6 +46,10 @@ local MenuController = require(script.Parent.MenuController)
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local AbilityRequest = Remotes:WaitForChild("AbilityRequest")
+-- ChargeStart is created by the server port alongside Skadi; looked up lazily so the client never waits on it.
+local function chargeStartRemote(): RemoteEvent?
+	return Remotes:FindFirstChild("ChargeStart") :: RemoteEvent?
+end
 local AbilityRelease = Remotes:WaitForChild("AbilityRelease")
 local CancelCastRemote = Remotes:WaitForChild("CancelCast")
 local CombatEvent = Remotes:WaitForChild("CombatEvent")
@@ -43,12 +60,39 @@ AbilityController.Rejected = Signal.new() -- (slot, reason)
 AbilityController.AimStarted = Signal.new() -- (slot, definition)
 AbilityController.AimEnded = Signal.new() -- (slot)
 
-local KEY_SLOTS: { [Enum.KeyCode]: string } = {
-	[Enum.KeyCode.Q] = "Q",
-	[Enum.KeyCode.E] = "E",
-	[Enum.KeyCode.R] = "R",
-	[Enum.KeyCode.Space] = "Space",
-}
+-- The key slots are rebindable (Shared/Keybinds actions AbilityQ / AbilityE / AbilityR / AbilitySpace).
+local KEY_SLOTS = { "Q", "E", "R", "Space" }
+
+-- The ability slot an input casts, or nil.
+local function slotForInput(input: InputObject): string?
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		return "Primary"
+	elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+		return "Secondary"
+	end
+	if input.UserInputType == Enum.UserInputType.Keyboard then
+		for _, slot in KEY_SLOTS do
+			if Keybinds.Matches(Players.LocalPlayer, Keybinds.SlotActions[slot], input.KeyCode) then
+				return slot
+			end
+		end
+	end
+	return nil
+end
+
+-- Set by ClickToMove: true when it takes this left-button press (Click control scheme).
+local mouseClaim: (() -> boolean)? = nil
+function AbilityController.SetMouseClaim(claim: (() -> boolean)?)
+	mouseClaim = claim
+end
+
+local function mouseClaimed(input: InputObject): boolean
+	if not mouseClaim or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+		return false
+	end
+	local ok, claimed = pcall(mouseClaim :: () -> boolean)
+	return ok and claimed == true
+end
 
 local player = Players.LocalPlayer
 local readyAt: { [string]: number } = {}
@@ -63,9 +107,13 @@ local castSlot: string? = nil -- slot awaiting its release, cleared once sent or
 local castDash: any = nil -- a dash with a CastTime, started locally with its release
 local endLift: (() -> ())? = nil -- lands an Airborne cast's lift early (cancelled)
 local primaryHeld = false
+local chargingSlot: string? = nil -- a hold-to-charge key being held (Javelin abilities)
+local chargeStartedAt = 0
 -- Toggle shuffles of ours: StartedAt (server time) once the server confirms, nil while waiting.
 local toggles: { [string]: { StartedAt: number?, Interval: number } } = {}
 local aimingSlot: string? = nil -- an AimOnHold key being held
+local touchSlot: string? = nil -- an ability held on its touch button, cast on release (MobileControls)
+local touchPreview = false -- whether that hold fired AimStarted (so it owes an AimEnded)
 -- Our own combo position per ability (mirrors AbilityService.comboStep, PrimeCombo included).
 local combos: { [string]: { Step: number, LastAt: number, PrimedUntil: number? } } = {}
 
@@ -95,6 +143,37 @@ function AbilityController.GetLoadout(): (Model?, any)
 	return character, ChampionDefinitions[character:GetAttribute("ChampionId")]
 end
 
+-- Whether the local character's slot is locked (an Online hero below the slot's unlock level: attribute "").
+function AbilityController.IsSlotLocked(slot: string): boolean
+	local character = player.Character
+	return character ~= nil and character:GetAttribute(Loadout.Attribute(slot)) == ""
+end
+
+-- The ability id in the local character's slot (nil when empty or locked).
+function AbilityController.SlotAbilityId(slot: string): string?
+	local character = player.Character
+	if not character or AbilityController.IsSlotLocked(slot) then
+		return nil
+	end
+	return Loadout.AbilityId(character, slot)
+end
+
+-- The definition of the ability in the local character's slot (nil when empty or locked).
+function AbilityController.SlotDefinition(slot: string): any
+	local abilityId = AbilityController.SlotAbilityId(slot)
+	return abilityId and AbilityDefinitions[abilityId]
+end
+
+-- Screens that take the keyboard (the Online ability screen) switch casting off while they are open.
+local suppressed: { [string]: boolean } = {}
+function AbilityController.SetSuppressed(key: string, on: boolean)
+	suppressed[key] = if on then true else nil
+end
+
+local function isSuppressed(): boolean
+	return next(suppressed) ~= nil
+end
+
 -- Ability id, elapsed fraction (0..1) and total duration of the local cast in progress, if any.
 function AbilityController.GetCast(): (string?, number, number)
 	local duration = castEndsAt - castStartedAt
@@ -106,8 +185,8 @@ end
 
 -- Reason the slot cannot be used right now because of crowd control, or nil.
 function AbilityController.GetBlockReason(slot: string): string?
-	local character, champion = AbilityController.GetLoadout()
-	local abilityId = champion and champion.Abilities[slot]
+	local character = player.Character
+	local abilityId = AbilityController.SlotAbilityId(slot)
 	if not character or not abilityId then
 		return nil
 	end
@@ -123,6 +202,9 @@ function AbilityController.GetBlockReason(slot: string): string?
 	if statusActive(character, "Gilded") then
 		return "Gilded"
 	end
+	if statusActive(character, "Charmed") then
+		return "Charmed"
+	end
 	if slot ~= "Primary" and statusActive(character, "Silenced") then
 		return "Silenced"
 	end
@@ -132,13 +214,31 @@ function AbilityController.GetBlockReason(slot: string): string?
 	if CombatTypes.MovementTargeting[AbilityDefinitions[abilityId].Targeting] and statusActive(character, "Planted") then
 		return "Planted"
 	end
+	-- Tamamo's Nine Tails: not enough tails (attr Tails) for an ability that costs some; the server
+	-- would refuse it (TamamoLogic.can_pay)
+	local cost = AbilityDefinitions[abilityId].Tails
+	if typeof(cost) == "number" and cost > 0 then
+		local tails = character:GetAttribute("Tails")
+		-- only a body with Nine Tails (a Tamamo Vessel) pays tails; other Vessels borrowing the ability don't
+		if typeof(tails) == "number" and tails < cost then
+			return "NoTails"
+		end
+	end
 	return nil
 end
 
+-- Whether the slot's recast window is open (the HUD strokes it gold).
+function AbilityController.IsRecastOpen(slot: string): boolean
+	return (recastEndsAt[slot] or 0) > now()
+end
+
+-- The slot being held to charge and when the charge started (nil when none).
+function AbilityController.GetCharge(): (string?, number)
+	return chargingSlot, chargeStartedAt
+end
+
 local function slotDefinition(slot: string)
-	local _, champion = AbilityController.GetLoadout()
-	local abilityId = champion and champion.Abilities[slot]
-	return abilityId and AbilityDefinitions[abilityId]
+	return AbilityController.SlotDefinition(slot)
 end
 
 -- Charged slots: charges available now, the maximum, and seconds until the next one returns (0
@@ -240,8 +340,8 @@ local function lift(root: BasePart, height: number, duration: number)
 end
 
 function AbilityController.TryCast(slot: string): boolean
-	local character, champion = AbilityController.GetLoadout()
-	local abilityId = champion and champion.Abilities[slot]
+	local character = player.Character
+	local abilityId = AbilityController.SlotAbilityId(slot)
 	if not character or not abilityId then
 		return false
 	end
@@ -330,8 +430,8 @@ function AbilityController.TryCast(slot: string): boolean
 	AbilityController.CooldownChanged:Fire(slot)
 	local prime = definition.PrimeCombo
 	if prime then
-		for _, id in champion.Abilities do
-			if AbilityDefinitions[id].Combo then
+		for _, id in Loadout.All(character) do
+			if AbilityDefinitions[id] and AbilityDefinitions[id].Combo then
 				combos[id] = { Step = prime.Step - 1, LastAt = now(), PrimedUntil = now() + prime.Window }
 			end
 		end
@@ -353,8 +453,7 @@ end
 local function onCombatEvent(kind: string, data)
 	if kind == "ToggleStarted" and data.Caster == player.Character then
 		toggles[data.Slot] = { StartedAt = data.StartedAt, Interval = data.Interval }
-		local _, champion = AbilityController.GetLoadout()
-		local definition = champion and AbilityDefinitions[champion.Abilities[data.Slot]]
+		local definition = AbilityController.SlotDefinition(data.Slot)
 		if definition then
 			AbilityController.AimStarted:Fire(data.Slot, definition)
 		end
@@ -376,8 +475,7 @@ local function onCombatEvent(kind: string, data)
 	elseif kind == "RecastWindow" then
 		recastEndsAt[data.Slot] = data.EndsAt
 		AbilityController.CooldownChanged:Fire(data.Slot)
-		local _, champion = AbilityController.GetLoadout()
-		local definition = champion and AbilityDefinitions[champion.Abilities[data.Slot]]
+		local definition = AbilityController.SlotDefinition(data.Slot)
 		if data.EndsAt > 0 and definition and definition.Burrow then
 			-- running out: stop on our own clock rather than when the server's root arrives
 			task.delay(math.max(data.EndsAt - now(), 0), function()
@@ -450,44 +548,132 @@ function AbilityController.CancelCast(): boolean
 	return true
 end
 
+-- Hold-to-charge press (Javelin abilities): starts the charge on the server if the slot could fire now.
+local function startCharge(slot: string)
+	local character = player.Character
+	if character and not chargingSlot and (readyAt[slot] or 0) <= now()
+		and not AbilityController.GetBlockReason(slot) and castEndsAt <= now() and not DashController.IsActive()
+	then
+		chargingSlot = slot
+		chargeStartedAt = now()
+		-- (without the remote yet, the release still fires an uncharged throw)
+		local remote = chargeStartRemote()
+		if remote then
+			remote:FireServer(slot)
+		end
+	end
+end
+
+-- AimOnHold press: aim while held (if it could be cast now), cast on release.
+local function startAimHold(slot: string, definition)
+	local character = player.Character
+	if character and not aimingSlot and (readyAt[slot] or 0) <= now() and not AbilityController.GetBlockReason(slot) then
+		aimingSlot = slot
+		AbilityController.AimStarted:Fire(slot, definition)
+	end
+end
+
+-- Touch press of a slot's button (MobileControls). The caller refreshes the aim first.
+function AbilityController.TouchPress(slot: string)
+	local definition = slotDefinition(slot)
+	if not definition then
+		return
+	end
+	if definition.Javelin then
+		startCharge(slot)
+	elseif definition.AimOnHold then
+		startAimHold(slot, definition)
+	elseif slot == "Primary" then
+		-- fires now and keeps firing while held (the render step below), like the mouse button
+		primaryHeld = true
+		AbilityController.TryCast(slot)
+	else
+		if touchSlot and touchSlot ~= slot and touchPreview then
+			AbilityController.AimEnded:Fire(touchSlot)
+		end
+		touchSlot = slot
+		touchPreview = false
+		-- the floor preview of a ground area or leap while the finger aims (other shapes draw nothing);
+		-- toggles own their preview (ToggleStarted / ToggleEnded)
+		if not definition.Toggle and (readyAt[slot] or 0) <= now() and not AbilityController.GetBlockReason(slot) then
+			touchPreview = true
+			AbilityController.AimStarted:Fire(slot, definition)
+		end
+	end
+end
+
+-- Touch release of a slot's button. `cancelled`: the finger was dragged back to the button's centre, so
+-- nothing is cast (a charge still throws: the server has no way to abandon one).
+function AbilityController.TouchRelease(slot: string, cancelled: boolean?)
+	if slot == chargingSlot then
+		chargingSlot = nil
+		AbilityController.TryCast(slot)
+		return
+	end
+	if slot == aimingSlot then
+		aimingSlot = nil
+		AbilityController.AimEnded:Fire(slot)
+		if not cancelled then
+			AbilityController.TryCast(slot)
+		end
+		return
+	end
+	if slot == "Primary" then
+		primaryHeld = false
+		return
+	end
+	if slot == touchSlot then
+		touchSlot = nil
+		if touchPreview then
+			touchPreview = false
+			AbilityController.AimEnded:Fire(slot)
+		end
+		if not cancelled then
+			AbilityController.TryCast(slot)
+		end
+	end
+end
+
 function AbilityController.Start()
 	UserInputService.InputBegan:Connect(function(input, gameProcessed)
-		if gameProcessed or MenuController.IsCapturingInput(input) then
+		if gameProcessed or MenuController.IsCapturingInput(input) or isSuppressed() then
 			return
 		end
 		if input.KeyCode == Keybinds.Get(player, "CancelCast") then
 			AbilityController.CancelCast()
 			return
 		end
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if mouseClaimed(input) then
+			return
+		end
+		local slot = slotForInput(input)
+		if slot == "Primary" then
 			primaryHeld = true
-			AbilityController.TryCast("Primary")
-			return
 		end
-		if input.UserInputType == Enum.UserInputType.MouseButton2 then
-			AbilityController.TryCast("Secondary")
-			return
-		end
-		local slot = KEY_SLOTS[input.KeyCode]
 		if slot then
 			local definition = slotDefinition(slot)
+			if definition and definition.Javelin then
+				-- hold to charge: the press starts the charge on the server, the release fires
+				startCharge(slot)
+				return
+			end
 			if definition and definition.AimOnHold then
-				-- aim while held (if it could be cast now), cast on release
-				local character = player.Character
-				if character and not aimingSlot and (readyAt[slot] or 0) <= now() and not AbilityController.GetBlockReason(slot) then
-					aimingSlot = slot
-					AbilityController.AimStarted:Fire(slot, definition)
-				end
+				startAimHold(slot, definition)
 				return
 			end
 			AbilityController.TryCast(slot)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		local slot = slotForInput(input)
+		if slot == "Primary" then
 			primaryHeld = false
 		end
-		local slot = KEY_SLOTS[input.KeyCode]
+		if slot and slot == chargingSlot then
+			chargingSlot = nil
+			AbilityController.TryCast(slot)
+			return
+		end
 		if slot and slot == aimingSlot then
 			aimingSlot = nil
 			AbilityController.AimEnded:Fire(slot)
@@ -499,7 +685,12 @@ function AbilityController.Start()
 	-- After ArenaAim so a release uses this frame's cursor point.
 	RunService:BindToRenderStep("ArenaAbilities", Enum.RenderPriority.Camera.Value + 3, function()
 		updateRelease()
-		if primaryHeld then
+		-- a hold-to-charge primary fires on its release, not repeatedly while held
+		local primary = slotDefinition("Primary")
+		if primaryHeld and isSuppressed() then
+			primaryHeld = false
+		end
+		if primaryHeld and not (primary and primary.Javelin) then
 			AbilityController.TryCast("Primary")
 		end
 	end)
@@ -514,6 +705,11 @@ function AbilityController.Start()
 			AbilityController.AimEnded:Fire(aimingSlot)
 			aimingSlot = nil
 		end
+		if touchSlot and touchPreview then
+			AbilityController.AimEnded:Fire(touchSlot)
+		end
+		touchSlot = nil
+		touchPreview = false
 		table.clear(readyAt)
 		table.clear(chargesFullAt)
 		table.clear(recastEndsAt)
@@ -522,6 +718,7 @@ function AbilityController.Start()
 		castSlot = nil
 		castDash = nil
 		primaryHeld = false
+		chargingSlot = nil
 	end)
 end
 

@@ -1,22 +1,51 @@
 --!strict
 -- Spatial queries against solid geometry (the Collision folders of Workspace.Arena, Lobby and Practice,
--- and Workspace.AbilityWalls: walls raised by abilities, which count as geometry while they stand).
+-- the Collision folders of the Trials rooms under Workspace.Trials, and Workspace.AbilityWalls: walls raised by
+-- abilities, which count as geometry while they stand).
 -- Identical on client and server so predicted dashes resolve to the same endpoint.
 
 local CollectionService = game:GetService("CollectionService")
 
 local ArenaQuery = {}
 
+-- Trials rooms are built and torn down at runtime (Services/Trials/RealmBuilder); each room's Collision folder
+-- carries this tag and joins the params while it exists. Only those folders: Workspace.Trials also holds mob
+-- bodies and decor, which must never block a raycast.
+local TRIALS_TAG = "TrialsCollision"
+
 local collisionParams: RaycastParams? = nil
 local terrainParams: RaycastParams? = nil
 
 local function terrainFolders(): { Instance }
-	return {
+	local folders: { Instance } = {
 		workspace:WaitForChild("Arena"):WaitForChild("Collision"),
 		workspace:WaitForChild("Lobby"):WaitForChild("Collision"),
 		workspace:WaitForChild("Practice"):WaitForChild("Collision"),
 	}
+	for _, folder in CollectionService:GetTagged(TRIALS_TAG) do
+		if folder:IsDescendantOf(workspace) then
+			table.insert(folders, folder)
+		end
+	end
+	return folders
 end
+
+-- A Trials room came or went: refresh the cached params in place (callers may hold on to them).
+local function refreshTrials()
+	if collisionParams then
+		local folders = terrainFolders()
+		local walls = workspace:FindFirstChild("AbilityWalls")
+		if walls then
+			table.insert(folders, walls)
+		end
+		collisionParams.FilterDescendantsInstances = folders
+	end
+	if terrainParams then
+		terrainParams.FilterDescendantsInstances = terrainFolders()
+	end
+end
+CollectionService:GetInstanceAddedSignal(TRIALS_TAG):Connect(refreshTrials)
+CollectionService:GetInstanceRemovedSignal(TRIALS_TAG):Connect(refreshTrials)
 
 function ArenaQuery.GetCollisionParams(): RaycastParams
 	if not collisionParams then
@@ -63,6 +92,14 @@ function ArenaQuery.ResolveDash(definition: any, origin: Vector3, direction: Vec
 	return ArenaQuery.ResolveSweep(origin, direction, distance, characterRadius)
 end
 
+-- Extra radius of a body wider than the default hitbox (attribute HitboxRadius: Trials' big mobs and bosses).
+-- 0 for champions, so their dashes collide exactly as before.
+local DEFAULT_HITBOX = 1.68 -- Config.Combat.HitboxRadius (kept in sync; ArenaQuery stays dependency-free)
+local function hitboxBonus(instance: Instance): number
+	local radius = instance:GetAttribute("HitboxRadius")
+	return if type(radius) == "number" then math.max(radius - DEFAULT_HITBOX, 0) else 0
+end
+
 -- First tagged combatant (passing `filter`) whose planar circle of `radius` the path from origin
 -- along direction would touch within `length`. Returns (model, distance) or nil. `positionOf` (optional)
 -- gives where to test each one (the server: where the caster's client saw them).
@@ -80,7 +117,8 @@ function ArenaQuery.FirstCombatantOnPath(
 		if instance:IsA("Model") and root and root:IsA("BasePart") and filter(instance) then
 			local position = if positionOf then positionOf(instance, root) else root.Position
 			local fx, fz = origin.X - position.X, origin.Z - position.Z
-			local c = fx * fx + fz * fz - radius * radius
+			local reach = radius + hitboxBonus(instance)
+			local c = fx * fx + fz * fz - reach * reach
 			local t: number? = nil
 			if c <= 0 then
 				t = 0
@@ -143,6 +181,12 @@ end
 -- any can be cut short by the enemy it hits or a wall.
 function ArenaQuery.DashDuration(definition: any, origin: Vector3, destination: Vector3): number
 	local dash = definition.Dash
+	local swing = dash.Swing
+	if type(swing) == "table" then
+		-- Silk Swing: a zip of varying length at a set speed
+		local length = Vector3.new(destination.X - origin.X, 0, destination.Z - origin.Z).Magnitude
+		return math.max(length / swing.Speed, dash.Duration * 0.5)
+	end
 	if not dash.Collide then
 		return dash.Duration
 	end

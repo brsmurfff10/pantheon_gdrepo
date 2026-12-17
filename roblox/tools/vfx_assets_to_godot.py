@@ -31,7 +31,7 @@ LUA_LIBRARIES = {
     "KorrinFx_": ["vfx/Korrin/KorrinMeshes.lua"],
     "ThessaFx_": ["vfx/Thessa/ThessaMeshes.lua"],
     "NyxFx_": ["vfx/Nyx/dagger3d/NyxDaggerMeshes.lua"],
-    "MarenFx_": [f"roblox/src/StarterPlayer/StarterPlayerScripts/Controllers/MarenMeshes/Part{i}.module.lua" for i in range(1, 6)],
+    "MarenFx_": [f"roblox/src/StarterPlayer/StarterPlayerScripts/Controllers/MarenMeshes/Part{i}.lua" for i in range(1, 6)],
 }
 GLB_LIBRARIES = {
     "MamFx_": ["vfx/MammonToonMeshes.glb"],

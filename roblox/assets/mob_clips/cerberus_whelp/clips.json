@@ -1,0 +1,47 @@
+{
+ "pounce": {
+  "frames": 83,
+  "length_s": 2.733,
+  "impact_s": 0.95,
+  "notes": "Impact = launch, between frames 28 (last/deepest coil) and 29 (first launch frame); t=0.95 s is exactly mid-way. 0-0.53 sinks into a low crouch, heads down snarling; 0.53-0.9 coiled tell (butt wiggle, tail lash; F weaves, C jaw-chatters, P cocks low). 0.97-1.7 stretched lunge in the air, jaws wide, forelegs reaching (C snaps once ~1.4 s). 1.8 lands (compress), 1.83-2.2 skid with paw scrabble, 2.2-2.5 head/body shake, idle by 2.63 (held to end). In place, no root travel: the game moves it 0.95-1.8 s."
+ },
+ "breath": {
+  "frames": 46,
+  "length_s": 1.5,
+  "impact_s": 0.8,
+  "notes": "0-0.57 rears back and inhales (heads fanned up to the sky, chest raised; heads F/P splay out to the sides). Frame 24 = snap: heads low and fanned (F left, C centre, P right), jaws wide; held to ~1.1 s with a shudder; recovers to idle by 1.4 s. Mouths: bones jawF/jawC/jawP (hinged at the back of the mouth)."
+ },
+ "summon": {
+  "frames": 49,
+  "length_s": 1.6,
+  "impact_s": 0.85,
+  "notes": "0.85 s falls between frames 25 and 26; the howl peak is held exactly on frames 25-26. Sits back on the haunches (0.17-0.5), all three heads climb to the sky, jaws open; sustains to ~1.2 s with jaw vibrato; settles to idle by 1.5 s."
+ },
+ "howl": {
+  "frames": 85,
+  "length_s": 2.8,
+  "impact_s": 1.0,
+  "pulses_s": [
+   1.0,
+   1.45,
+   1.9,
+   2.35
+  ],
+  "notes": "0-0.47 braces wide (forepaws step out, hind paws too), 0.47-0.9 heads gather low (inhale); frame 30 heads thrown up into the howl; sustained 1.0-2.4 with heads sweeping across the arc and a chest heave peaking exactly at each ring time (frames 30, 43.5, 57, 70.5); 2.4-2.7 recovers, forepaws step back in; idle at 2.7 (held)."
+ },
+ "roar": {
+  "frames": 55,
+  "length_s": 1.8,
+  "notes": "No impact. 0-0.23 dips; 0.23-0.57 rears up on the hind legs (hips pitched ~45 deg), forepaws up and paddling, all heads roaring skyward; 0.97-1.13 slams the forepaws down (contact frame 34 = 1.13 s, a good moment for a ground-slam cue if wanted), roars at the ground with a shudder; settles to idle by 1.7 s."
+ },
+ "hit": {
+  "frames": 13,
+  "length_s": 0.4,
+  "notes": "Sharp recoil peaking at frame 2 (0.067 s): heads jerk back each its own way, body flinches back and to its left; small rebound, back on idle frame 0 at frame 11 (held)."
+ },
+ "spawn": {
+  "frames": 25,
+  "length_s": 0.8,
+  "notes": "Frame 0: whole body sunk 0.42 m (root bone z, rig units; x3.4 for the boss) below the floor, hunched, forepaws hooked up over the edge; left paw, right paw, heave out (0-0.57), hind paws step up, settles, exactly idle frame 0 from frame 21 to 24. Only the root bone translates vertically; no horizontal travel."
+ }
+}

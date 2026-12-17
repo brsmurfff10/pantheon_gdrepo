@@ -4,7 +4,11 @@
 -- the bar hidden; their position and ring stay visible.
 -- Invisible combatants (Fade) are hidden from enemies entirely: body, bar and ring. Allies and the
 -- combatant themselves see a faint body so they know where it is. Phased combatants (smoke form)
--- hide their body from everyone but keep their bar; EffectsController draws the smoke.
+-- hide their body and bar from everyone, themselves included; EffectsController draws the smoke.
+-- Wounds (MaxHealth below BaseMaxHealth) shrink the whole bar. The centre orb (attr Objective) is
+-- anyone's target: a neutral violet bar set higher, and no ring.
+-- Trials mobs (attr IsMob, team "Mobs", always enemies) get a small red bar; elites add their affix as an
+-- orange name plate; bosses get none (TrialsController draws the boss bar at the top of the screen).
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -15,6 +19,18 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local HighlightController = require(script.Parent.HighlightController)
 
 local HealthBarController = {}
+-- (wave 3, Online/Nameplates) fn(model) -> true hides that combatant's overhead bar (the nameplate draws its own,
+-- e.g. other heroes in the Online world). Call HealthBarController.Refresh() after the answer may have changed.
+HealthBarController.Suppressors = {} :: { (Model) -> boolean }
+local function suppressed(model: Model): boolean
+	for _, fn in HealthBarController.Suppressors do
+		local ok, hide = pcall(fn, model)
+		if ok and hide == true then
+			return true
+		end
+	end
+	return false
+end
 
 local player = Players.LocalPlayer
 local playerGui: PlayerGui
@@ -23,18 +39,26 @@ local BAR_COLORS = {
 	Self = Color3.fromRGB(110, 230, 120),
 	Ally = Color3.fromRGB(80, 180, 255),
 	Enemy = Color3.fromRGB(255, 85, 85),
+	Neutral = Color3.fromRGB(200, 150, 255), -- the centre orb
 }
 local SHIELD_COLOR = Color3.fromRGB(225, 235, 255)
+local ELITE_COLOR = Color3.fromRGB(255, 145, 50)
+local MOB_TEAM = "Mobs"
 -- Highest priority first.
-local STATUS_LABELS = { "Petrified", "Gilded", "Stunned", "Silenced", "Rooted", "Countering", "Phased", "Burrowed", "Invulnerable", "Invisible", "Crystallizing", "Burning", "Oiled", "Slowed", "Snared", "Poisoned", "Scorched", "Hasted" }
+local STATUS_LABELS = { "Petrified", "Gilded", "Frozen", "Stunned", "Charmed", "Silenced", "Rooted", "Countering", "Phased", "Burrowed", "Invulnerable", "Invisible", "Crystallizing", "Burning", "Oiled", "Slowed", "Snared", "Poisoned", "Scorched", "Hasted", "Empowered", "RootImmune", "Berserk" }
+local STATUS_TEXT: { [string]: string } = { RootImmune = "ROOT IMMUNE", Empowered = "EMPOWERED" }
 local INVISIBLE_FRIENDLY_TRANSPARENCY = 0.7
 
 type Bar = {
 	Model: Model,
 	Billboard: BillboardGui,
+	Back: Frame,
 	Fill: Frame,
 	Shield: Frame,
 	Status: TextLabel,
+	Name: TextLabel,
+	Mob: boolean, -- a Trials mob
+	BarHeight: number,
 	Ring: BasePart?,
 	Shrouded: boolean,
 	HideBar: boolean, -- invisible to us: no bar or ring either
@@ -43,11 +67,43 @@ type Bar = {
 }
 local bars: { [Model]: Bar } = {}
 
+local function isObjective(model: Model): boolean
+	return model:GetAttribute("Objective") == true
+end
+
+local function isMob(model: Model): boolean
+	return model:GetAttribute("IsMob") == true or model:GetAttribute("TeamId") == MOB_TEAM
+end
+
+local function isBoss(model: Model): boolean
+	return isMob(model) and model:GetAttribute("Boss") == true
+end
+
+-- The team bars are coloured against: the local character's, else (a bodiless VS AI spectator) the
+-- team the match is seen as.
+local function localTeam(): string?
+	local team = player.Character and player.Character:GetAttribute("TeamId")
+	if team ~= nil then
+		return team
+	end
+	local MatchController = require(script.Parent.MatchController) :: any
+	if MatchController.IsSpectating() then
+		return MatchController.GetVsTeam()
+	end
+	return nil
+end
+
 local function relationColor(model: Model): Color3
 	if model == player.Character then
 		return BAR_COLORS.Self
 	end
-	local myTeam = player.Character and player.Character:GetAttribute("TeamId")
+	if isObjective(model) then
+		return BAR_COLORS.Neutral
+	end
+	if isMob(model) then
+		return BAR_COLORS.Enemy
+	end
+	local myTeam = localTeam()
 	return if myTeam ~= nil and model:GetAttribute("TeamId") == myTeam then BAR_COLORS.Ally else BAR_COLORS.Enemy
 end
 
@@ -58,23 +114,53 @@ local function refresh(bar: Bar)
 	local shield = math.max(model:GetAttribute("Shield") or 0, 0)
 	local total = math.max(maxHealth, health + shield)
 
+	-- wounds (max health lost) shrink the whole bar, from its full width at the base max health
+	local baseMax = math.max(model:GetAttribute("BaseMaxHealth") or maxHealth, maxHealth)
+	local width = maxHealth / baseMax
+	bar.Back.Size = UDim2.new(width, 0, 0, bar.BarHeight)
+	bar.Back.Position = UDim2.new((1 - width) / 2, 0, 0, 16)
+	local boss = bar.Mob and isBoss(model)
+	if bar.Mob then
+		local affix = model:GetAttribute("Elite")
+		local elite = affix ~= nil and affix ~= false and affix ~= ""
+		bar.Name.Text = if elite then string.upper(tostring(affix)) else ""
+		bar.Name.Visible = elite
+	end
+
 	local color = relationColor(model)
 	bar.Fill.Size = UDim2.fromScale(health / total, 1)
 	bar.Fill.BackgroundColor3 = color
 	if bar.Ring then
 		bar.Ring.Color = color
-		bar.Ring.Transparency = if health > 0 and not bar.HideBar then 0.35 else 1
+		bar.Ring.Transparency = if health > 0 and not bar.HideBar and not isObjective(model) and not boss then 0.35 else 1
 	end
 	bar.Shield.Position = UDim2.fromScale(health / total, 0)
 	bar.Shield.Size = UDim2.fromScale(shield / total, 1)
-	bar.Billboard.Enabled = health > 0 and not bar.Shrouded and not bar.HideBar
+	bar.Billboard.Enabled = health > 0 and not bar.Shrouded and not bar.HideBar and not boss and not suppressed(model)
+end
+
+-- Re-applies the bars (one model, or all), e.g. after a Suppressors answer changed.
+function HealthBarController.Refresh(model: Model?)
+	if model then
+		local bar = bars[model]
+		if bar then
+			refresh(bar)
+		end
+		return
+	end
+	for _, bar in bars do
+		refresh(bar)
+	end
 end
 
 local function isEnemy(model: Model): boolean
 	if model == player.Character then
 		return false
 	end
-	local myTeam = player.Character and player.Character:GetAttribute("TeamId")
+	if isMob(model) then
+		return true
+	end
+	local myTeam = localTeam()
 	return myTeam == nil or model:GetAttribute("TeamId") ~= myTeam
 end
 
@@ -110,9 +196,9 @@ local function refreshInvisible(bar: Bar)
 		amount = if enemy then 1 else INVISIBLE_FRIENDLY_TRANSPARENCY
 	end
 	if phased then
-		amount = math.max(amount, if bar.Model == player.Character then INVISIBLE_FRIENDLY_TRANSPARENCY else 1)
+		amount = 1 -- only the smoke shows, to everyone
 	end
-	local hideBar = invisible and enemy
+	local hideBar = (invisible and enemy) or phased
 	if amount ~= bar.Hidden or hideBar ~= bar.HideBar then
 		bar.Hidden = amount
 		bar.HideBar = hideBar
@@ -126,7 +212,7 @@ local function refreshStatus(bar: Bar, now: number)
 	for _, status in STATUS_LABELS do
 		local endsAt = bar.Model:GetAttribute("Status_" .. status)
 		if typeof(endsAt) == "number" and endsAt > now then
-			local label = if status == "Countering" and bar.Model:GetAttribute("CounterHold") then "SHIELD UP" else string.upper(status)
+			local label = if status == "Countering" and bar.Model:GetAttribute("CounterHold") then "SHIELD UP" else STATUS_TEXT[status] or string.upper(status)
 			text = string.format("%s %.1f", label, endsAt - now)
 			break
 		end
@@ -144,7 +230,9 @@ local function createRing(model: Model): BasePart?
 	local ring = Instance.new("Part")
 	ring.Name = "CombatantRing"
 	ring.Shape = Enum.PartType.Cylinder
-	ring.Size = Vector3.new(0.06, Config.Combat.HitboxRadius * 2.6, Config.Combat.HitboxRadius * 2.6)
+	-- mobs carry their own hitbox radius (elites and big mobs are wider)
+	local radius = if isMob(model) then tonumber(model:GetAttribute("HitboxRadius")) or Config.Combat.HitboxRadius else Config.Combat.HitboxRadius
+	ring.Size = Vector3.new(0.06, radius * 2.6, radius * 2.6)
 	ring.Material = Enum.Material.Neon
 	ring.CanCollide = false
 	ring.CanQuery = false
@@ -165,8 +253,15 @@ local function createBar(model: Model)
 	if bars[model] or not model:IsA("Model") then
 		return
 	end
-	local adornee = model:WaitForChild("Head", 5) or model:FindFirstChild("HumanoidRootPart")
-	if not adornee or not model.Parent then
+	local mob = isMob(model)
+	local adornee
+	if mob then
+		-- mob hitboxes may have no Head: use the root, raised over the body
+		adornee = model:FindFirstChild("Head") or model:FindFirstChild("HumanoidRootPart") or model:WaitForChild("HumanoidRootPart", 5)
+	else
+		adornee = model:WaitForChild("Head", 5) or model:FindFirstChild("HumanoidRootPart")
+	end
+	if not adornee or not model.Parent or bars[model] then
 		return
 	end
 
@@ -176,7 +271,18 @@ local function createBar(model: Model)
 	billboard.AlwaysOnTop = true
 	billboard.LightInfluence = 0
 	billboard.Size = UDim2.fromOffset(110, 40)
-	billboard.StudsOffset = Vector3.new(0, 2.6, 0)
+	billboard.StudsOffset = Vector3.new(0, if isObjective(model) then 4.2 else 2.6, 0)
+	if mob then
+		billboard.Size = UDim2.fromOffset(72, 36)
+		billboard.MaxDistance = 250 -- other parties' runs sit far away
+		if adornee.Name ~= "Head" and adornee:IsA("BasePart") then
+			local ok, extents = pcall(function()
+				return model:GetExtentsSize()
+			end)
+			local height = if ok then extents.Y else adornee.Size.Y * 2
+			billboard.StudsOffset = Vector3.new(0, height / 2 + 1.2, 0)
+		end
+	end
 
 	local nameLabel = Instance.new("TextLabel")
 	nameLabel.BackgroundTransparency = 1
@@ -187,6 +293,14 @@ local function createBar(model: Model)
 	nameLabel.TextStrokeTransparency = 0.4
 	local owner = Players:GetPlayerFromCharacter(model)
 	nameLabel.Text = if owner then owner.DisplayName else model.Name
+	if mob then
+		nameLabel.Font = Enum.Font.GothamBlack
+		nameLabel.TextSize = 11
+		nameLabel.TextColor3 = ELITE_COLOR
+		nameLabel.TextStrokeTransparency = 0.2
+		nameLabel.Text = ""
+		nameLabel.Visible = false
+	end
 	nameLabel.Parent = billboard
 
 	local back = Instance.new("Frame")
@@ -221,10 +335,10 @@ local function createBar(model: Model)
 
 	local status = Instance.new("TextLabel")
 	status.BackgroundTransparency = 1
-	status.Position = UDim2.fromOffset(0, 27)
+	status.Position = UDim2.fromOffset(0, if mob then 23 else 27)
 	status.Size = UDim2.new(1, 0, 0, 13)
 	status.Font = Enum.Font.GothamBlack
-	status.TextSize = 12
+	status.TextSize = if mob then 10 else 12
 	status.TextColor3 = Color3.fromRGB(255, 200, 90)
 	status.TextStrokeTransparency = 0.3
 	status.Text = ""
@@ -237,9 +351,13 @@ local function createBar(model: Model)
 	local bar: Bar = {
 		Model = model,
 		Billboard = billboard,
+		Back = back,
 		Fill = fill,
 		Shield = shield,
 		Status = status,
+		Name = nameLabel,
+		Mob = mob,
+		BarHeight = if mob then 6 else 9,
 		Ring = createRing(model),
 		Shrouded = false,
 		HideBar = false,
@@ -247,7 +365,7 @@ local function createBar(model: Model)
 		Connections = {},
 	}
 	bars[model] = bar
-	for _, attribute in { "Health", "MaxHealth", "Shield", "TeamId" } do
+	for _, attribute in { "Health", "MaxHealth", "BaseMaxHealth", "Shield", "TeamId", "Objective", "Elite", "Boss" } do
 		table.insert(bar.Connections, model:GetAttributeChangedSignal(attribute):Connect(function()
 			refresh(bar)
 		end))

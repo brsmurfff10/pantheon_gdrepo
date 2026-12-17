@@ -1,0 +1,55 @@
+// Auto-generated from Blender material "HRT_Ink" by vfx/shared/godot_export.py -- do not edit.
+shader_type spatial;
+render_mode blend_mix, cull_back, depth_draw_always, skip_vertex_transform;
+const vec3 SUN_L = vec3(0.45059, -0.35046, 0.82107);
+const float SUN_E = 3.0000;
+const float AMB_E = 0.0123;
+#include "res://shaders/toon_fx_lib.gdshaderinc"
+uniform float fx_frame = 0.0;
+uniform float fx_opacity = 1.0;
+instance uniform vec3 gen_min : instance_index(0) = vec3(-1.0);
+instance uniform vec3 gen_size : instance_index(1) = vec3(2.0);
+uniform float erode = 0.0;
+uniform float fade = 0.0;
+
+void vertex() {
+	v_obj = blender_dir(VERTEX);
+	v_gen = (v_obj - gen_min) / max(gen_size, vec3(1e-5));
+	b_pos = blender_dir((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
+	b_nrm = normalize(blender_dir((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz));
+	b_obj_loc = blender_dir(MODEL_MATRIX[3].xyz);
+	VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	NORMAL = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec3 b_nrm_view = FRONT_FACING ? NORMAL : -NORMAL;
+	vec3 b_inc = normalize(blender_dir((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz));
+	vec3 b_nrm_obj = b_nrm;
+	float v1 = fbm3(((v_obj) * (3.000000)), 1.500000, 0.500000, 0.000000);
+	float v2 = clamp((0.001000 + ((v1) - (0.300000)) / max((0.700000) - (0.300000), 1e-6) * ((1.000000) - (0.001000))), min(0.001000, 1.000000), max(0.001000, 1.000000));
+	float v3 = (v2) * (0.500000);
+	float v4 = (v_gen.z) * (0.500000);
+	float v5 = (v3) + (v4);
+	float v6 = max(erode, fade);
+	float v7 = (v6) * (1.040000);
+	float v8 = ((v5) > (v7) ? 1.0 : 0.0);
+	vec4 v9 = vec4((vec3(0.010000, 0.012000, 0.025000)) * (1.000000), 1.0);
+	vec4 v10 = mix(vec4(0.0), v9, clamp(v8, 0.0, 1.0));
+	vec4 S = v10;
+	float a = clamp(S.a * fx_opacity, 0.0, 1.0);
+	if (a < 0.004) { discard; }
+	vec3 rad = S.rgb / max(S.a, 1e-4);
+	float peak = max(max(rad.r, rad.g), max(rad.b, 1.0));
+	ALBEDO = rad / peak;          // world-lit part
+	EMISSION = rad - ALBEDO;      // anything brighter than 1 stays self-lit
+	ALPHA = a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+}
+
+
+// Lit by the game world (sun/moon, ambient, shadows) but flat: the toon bands
+// are already in ALBEDO. LIGHT_COLOR carries a PI factor in Godot 4.
+void light() {
+	DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR / PI;
+}

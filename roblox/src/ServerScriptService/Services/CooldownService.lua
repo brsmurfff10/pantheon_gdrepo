@@ -9,6 +9,10 @@ local CombatEvent = ReplicatedStorage.Remotes.CombatEvent
 
 local CooldownService = {}
 
+-- (model, slot, duration) -> duration: may shorten a cooldown as it starts (Trials boons: BoonService). Run in
+-- order; empty outside Trials, so nothing changes there.
+CooldownService.DurationFilters = {} :: { (Model, string, number) -> number }
+
 local readyAt: { [Model]: { [string]: number } } = {}
 local chargesFullAt: { [Model]: { [string]: number } } = {}
 
@@ -38,6 +42,9 @@ function CooldownService.GetReadyAt(model: Model, slot: string): number
 end
 
 function CooldownService.Start(model: Model, slot: string, duration: number, owner: Player?)
+	for _, filter in CooldownService.DurationFilters do
+		duration = math.max(filter(model, slot, duration), 0)
+	end
 	local endsAt = workspace:GetServerTimeNow() + duration
 	slotsFor(model)[slot] = endsAt
 	if owner then

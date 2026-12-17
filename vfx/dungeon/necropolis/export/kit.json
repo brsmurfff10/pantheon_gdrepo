@@ -1,0 +1,1025 @@
+{
+ "floor_0": {
+  "kind": "floor",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 50
+ },
+ "floor_1": {
+  "kind": "floor",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 80
+ },
+ "floor_2": {
+  "kind": "floor",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 166
+ },
+ "floor_3": {
+  "kind": "floor",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 408
+ },
+ "floor_big_2x2": {
+  "kind": "floor",
+  "cells": [
+   2,
+   2
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 1240
+ },
+ "floor_big_4x4": {
+  "kind": "floor",
+  "cells": [
+   4,
+   4
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 2898
+ },
+ "sand_0": {
+  "kind": "overlay",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 168
+ },
+ "sand_1": {
+  "kind": "overlay",
+  "cells": [
+   2,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 356
+ },
+ "sand_2": {
+  "kind": "overlay",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "back (-Y) against a wall",
+  "tris": 190
+ },
+ "wall_0": {
+  "kind": "wall",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 638
+ },
+ "wall_1": {
+  "kind": "wall",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 1098
+ },
+ "wall_2": {
+  "kind": "wall",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 658
+ },
+ "wall_3": {
+  "kind": "wall",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 710
+ },
+ "wall_corner_0": {
+  "kind": "wall",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 1340
+ },
+ "wall_thin_0": {
+  "kind": "wall",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 1286
+ },
+ "wall_end_0": {
+  "kind": "wall",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 2032
+ },
+ "wall_cap_0": {
+  "kind": "wall",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 10
+ },
+ "wall_low_0": {
+  "kind": "wall_low",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 634
+ },
+ "wall_low_1": {
+  "kind": "wall_low",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 794
+ },
+ "arch_2": {
+  "kind": "door",
+  "cells": [
+   2,
+   1
+  ],
+  "col": [
+   [
+    -3.5,
+    -1.75,
+    0,
+    -2.5,
+    1.75,
+    3.9
+   ],
+   [
+    2.5,
+    -1.75,
+    0,
+    3.5,
+    1.75,
+    3.9
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 1056
+ },
+ "arch_2_lo": {
+  "kind": "door",
+  "cells": [
+   2,
+   1
+  ],
+  "col": [
+   [
+    -3.5,
+    -1.75,
+    0,
+    -2.5,
+    1.75,
+    1.8
+   ],
+   [
+    2.5,
+    -1.75,
+    0,
+    3.5,
+    1.75,
+    1.8
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 504
+ },
+ "gate_bars_2": {
+  "kind": "gate",
+  "cells": [
+   2,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 428
+ },
+ "arch_3": {
+  "kind": "door",
+  "cells": [
+   3,
+   1
+  ],
+  "col": [
+   [
+    -5.0,
+    -1.75,
+    0,
+    -4.0,
+    1.75,
+    3.9
+   ],
+   [
+    4.0,
+    -1.75,
+    0,
+    5.0,
+    1.75,
+    3.9
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 1120
+ },
+ "arch_3_lo": {
+  "kind": "door",
+  "cells": [
+   3,
+   1
+  ],
+  "col": [
+   [
+    -5.0,
+    -1.75,
+    0,
+    -4.0,
+    1.75,
+    1.8
+   ],
+   [
+    4.0,
+    -1.75,
+    0,
+    5.0,
+    1.75,
+    1.8
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 528
+ },
+ "gate_bars_3": {
+  "kind": "gate",
+  "cells": [
+   3,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 652
+ },
+ "gate_slab_3": {
+  "kind": "gate",
+  "cells": [
+   3,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 1148
+ },
+ "pillar_0": {
+  "kind": "prop",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.6,
+    -0.6,
+    0,
+    0.6,
+    0.6,
+    4.0
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 288
+ },
+ "pillar_1": {
+  "kind": "prop",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.6,
+    -0.6,
+    0,
+    0.6,
+    0.6,
+    4.0
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 928
+ },
+ "pillar_2": {
+  "kind": "prop",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.6,
+    -0.6,
+    0,
+    0.6,
+    0.6,
+    1.5
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 194
+ },
+ "flame_0": {
+  "kind": "glow",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": true,
+  "note": "",
+  "tris": 108
+ },
+ "flame_1": {
+  "kind": "glow",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": true,
+  "note": "",
+  "tris": 108
+ },
+ "brazier_0": {
+  "kind": "light",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.45,
+    -0.45,
+    0,
+    0.45,
+    0.45,
+    1.3
+   ]
+  ],
+  "lights": [
+   [
+    0,
+    0,
+    1.9,
+    30,
+    [
+     1.0,
+     0.6,
+     0.3
+    ],
+    1.6
+   ]
+  ],
+  "children": [
+   [
+    "flame_0",
+    [
+     0,
+     0,
+     1.18
+    ],
+    1.0
+   ]
+  ],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 186
+ },
+ "brazier_1": {
+  "kind": "light",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.8,
+    -0.8,
+    0,
+    0.8,
+    0.8,
+    1.2
+   ]
+  ],
+  "lights": [
+   [
+    0,
+    0,
+    2.2,
+    40,
+    [
+     1.0,
+     0.6,
+     0.3
+    ],
+    2.0
+   ]
+  ],
+  "children": [
+   [
+    "flame_0",
+    [
+     0,
+     0,
+     1.08
+    ],
+    1.6
+   ]
+  ],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 180
+ },
+ "torch_0": {
+  "kind": "light",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [
+   [
+    0,
+    0.6,
+    2.5,
+    24,
+    [
+     1.0,
+     0.6,
+     0.3
+    ],
+    1.3
+   ]
+  ],
+  "children": [
+   [
+    "flame_1",
+    [
+     0,
+     0.32,
+     2.08
+    ],
+    1.0
+   ]
+  ],
+  "floors": [],
+  "glow": false,
+  "note": "pivot on the floor at a wall face",
+  "tris": 76
+ },
+ "sarcophagus_0": {
+  "kind": "prop",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.75,
+    -1.4,
+    0,
+    0.75,
+    1.4,
+    1.5
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 246
+ },
+ "sarcophagus_1": {
+  "kind": "prop",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.75,
+    -1.4,
+    0,
+    0.75,
+    1.4,
+    1.2
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 268
+ },
+ "statue_jackal": {
+  "kind": "prop",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.6,
+    -1.05,
+    0,
+    0.6,
+    1.05,
+    2.3
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 264
+ },
+ "statue_sphinx": {
+  "kind": "prop",
+  "cells": [
+   1,
+   2
+  ],
+  "col": [
+   [
+    -1.05,
+    -2.55,
+    0,
+    1.05,
+    2.55,
+    3.0
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 440
+ },
+ "obelisk_0": {
+  "kind": "prop",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.65,
+    -0.65,
+    0,
+    0.65,
+    0.65,
+    4.0
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 1412
+ },
+ "rubble_0": {
+  "kind": "prop",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 428
+ },
+ "rubble_1": {
+  "kind": "prop",
+  "cells": [
+   2,
+   1
+  ],
+  "col": [
+   [
+    -3.0,
+    -0.5,
+    0,
+    1.6,
+    0.6,
+    0.9
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 404
+ },
+ "urn_0": {
+  "kind": "prop",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 440
+ },
+ "urn_1": {
+  "kind": "prop",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.45,
+    -0.45,
+    0,
+    0.45,
+    0.45,
+    1.1
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 156
+ },
+ "fork_plinth": {
+  "kind": "marker",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.6,
+    -0.6,
+    0,
+    0.6,
+    0.6,
+    1.3
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "sign marker at (0, 0, 1.6)",
+  "tris": 60
+ },
+ "boss_dais": {
+  "kind": "marker",
+  "cells": [
+   4,
+   4
+  ],
+  "col": [
+   [
+    -1.25,
+    -4.3,
+    0,
+    1.25,
+    -2.6,
+    3.6
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [
+   [
+    -6,
+    -6,
+    6,
+    6,
+    0.2
+   ],
+   [
+    -4.5,
+    -4.5,
+    4.5,
+    4.5,
+    0.4
+   ]
+  ],
+  "glow": false,
+  "note": "",
+  "tris": 990
+ },
+ "shrine_0": {
+  "kind": "marker",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -0.9,
+    -1.15,
+    0,
+    0.9,
+    0.95,
+    2.5
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 542
+ },
+ "fountain_0": {
+  "kind": "marker",
+  "cells": [
+   1,
+   1
+  ],
+  "col": [
+   [
+    -1.65,
+    -1.65,
+    0,
+    1.65,
+    1.65,
+    1.0
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 346
+ },
+ "shop_stall_0": {
+  "kind": "marker",
+  "cells": [
+   2,
+   1
+  ],
+  "col": [
+   [
+    -1.85,
+    -0.95,
+    0,
+    1.85,
+    -0.05,
+    1.0
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 858
+ },
+ "entrance_0": {
+  "kind": "marker",
+  "cells": [
+   2,
+   3
+  ],
+  "col": [
+   [
+    -3.0,
+    -4.5,
+    0,
+    3.0,
+    4.4,
+    4.0
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 286
+ },
+ "pit_4x4": {
+  "kind": "prop",
+  "cells": [
+   4,
+   4
+  ],
+  "col": [
+   [
+    -6.0,
+    -6.0,
+    0,
+    6.0,
+    6.0,
+    2.0
+   ]
+  ],
+  "lights": [],
+  "children": [],
+  "floors": [],
+  "glow": false,
+  "note": "",
+  "tris": 418
+ }
+}

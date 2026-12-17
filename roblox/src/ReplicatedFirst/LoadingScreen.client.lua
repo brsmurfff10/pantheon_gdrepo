@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 
 local MIN_SHOWN = 2.5
 local MENU_TIMEOUT = 20
+local PRELOAD_STALL = 4 -- seconds without a finished mesh before the screen stops waiting on the preload
 local ACCENT = Color3.fromRGB(170, 130, 255)
 local TEXT = Color3.fromRGB(240, 238, 250)
 local SUBTEXT = Color3.fromRGB(170, 165, 200)
@@ -104,7 +105,7 @@ create("TextLabel", {
 	Position = UDim2.fromOffset(0, 186),
 	Size = UDim2.new(1, 0, 0, 64),
 	BackgroundTransparency = 1,
-	Text = "MYTH ARENA",
+	Text = "PANTHEON",
 	Font = Enum.Font.GothamBlack,
 	TextSize = 58,
 	TextColor3 = TEXT,
@@ -181,12 +182,25 @@ if folder then
 end
 if #meshes > 0 then
 	local done = 0
+	local finished = false
+	local lastProgress = os.clock()
 	status.Text = string.format("Summoning effects  0 / %d", #meshes)
-	ContentProvider:PreloadAsync(meshes, function()
-		done += 1
-		status.Text = string.format("Summoning effects  %d / %d", math.min(done, #meshes), #meshes)
-		target = 0.25 + 0.6 * math.min(done / #meshes, 1)
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync(meshes, function()
+				done += 1
+				lastProgress = os.clock()
+				status.Text = string.format("Summoning effects  %d / %d", math.min(done, #meshes), #meshes)
+				target = 0.25 + 0.6 * math.min(done / #meshes, 1)
+			end)
+		end)
+		finished = true
 	end)
+	-- PreloadAsync can hang on a handful of assets (shared mesh ids, a slow fetch): stop waiting once it stalls,
+	-- the rest stream in while the menu is up
+	while not finished and os.clock() - lastProgress < PRELOAD_STALL do
+		task.wait(0.1)
+	end
 end
 target = 0.85
 

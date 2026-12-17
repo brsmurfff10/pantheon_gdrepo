@@ -550,7 +550,8 @@ function NyxDaggerFx.Cleave(root: BasePart, direction: Vector3, range: number, a
 	end
 end
 
-export type Cast = { Parts: { Instance }, Update: (progress: number, root: BasePart, facing: Vector3) -> () }
+-- Preview: the floor lane, a cast preview EffectsController hides from enemies.
+export type Cast = { Parts: { Instance }, Update: (progress: number, root: BasePart, facing: Vector3) -> (), Preview: { Instance }? }
 
 -- Cast telegraph for the dagger, driven by EffectsController's telegraph loop: a lane on the floor
 -- (faint, with a bright fill racing to the arrow tip), glints streaming into the hand and the blade
@@ -590,6 +591,7 @@ function NyxDaggerFx.NewCast(floorY: number, length: number): Cast
 	local parts: { Instance } = { base, fill, headLeft, headRight, gather, core, edge }
 	return {
 		Parts = parts,
+		Preview = { base, fill, headLeft, headRight },
 		Update = function(progress: number, root: BasePart, facing: Vector3)
 			local start = Vector3.new(root.Position.X, floorY + 0.06, root.Position.Z) + facing * 1.0
 			local lane = CFrame.lookAt(start, start + facing)

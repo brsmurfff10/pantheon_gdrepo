@@ -83,6 +83,7 @@ local function onCharacterAdded(player: Player, character: Model)
 			ChampionId = champion.Id,
 			MaxHealth = champion.MaxHealth,
 			Player = player,
+			Wounds = true, -- every player fighter takes wounds (CombatService.Register)
 		})
 		CharacterStateService.SetBaseMoveSpeed(character, champion.MoveSpeed)
 		CooldownService.ResetAll(character, player)
@@ -108,6 +109,7 @@ local function onCharacterAdded(player: Player, character: Model)
 		ChampionId = champion.Id,
 		MaxHealth = champion.MaxHealth,
 		Player = player,
+		Wounds = true,
 	})
 	CharacterStateService.SetBaseMoveSpeed(character, champion.MoveSpeed)
 	CooldownService.ResetAll(character, player)

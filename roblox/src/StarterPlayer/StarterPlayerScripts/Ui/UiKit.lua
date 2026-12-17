@@ -110,18 +110,97 @@ function UiKit.TierBadge(props: { [string]: any }): (Frame, (tierId: string) -> 
 end
 
 -- Scales a root frame with screen height so layouts hold from small laptops to large monitors.
+-- Scales `root` with the screen height (1 at `referenceHeight`), and never lets it outgrow the screen:
+-- the scale is capped so the whole window (its unscaled size) fits inside its ScreenGui with a margin.
+-- Refits when the screen or the window's own Size changes (e.g. a picker that grows with the roster).
+local FIT_MARGIN = 12
+
 function UiKit.AutoScale(root: GuiObject, referenceHeight: number)
 	local scale = UiKit.Create("UIScale", { Parent = root })
 	local camera = workspace.CurrentCamera
+	local function available(): Vector2
+		local layer = root:FindFirstAncestorWhichIsA("LayerCollector")
+		if layer and layer:IsA("ScreenGui") and layer.AbsoluteSize.Magnitude > 0 then
+			return layer.AbsoluteSize
+		end
+		return if camera then camera.ViewportSize else Vector2.new(referenceHeight * 16 / 9, referenceHeight)
+	end
 	local function update()
-		local height = if camera then camera.ViewportSize.Y else referenceHeight
-		scale.Scale = math.clamp(height / referenceHeight, 0.65, 1.3)
+		local screen = available()
+		-- the settings window's Interface Scale (local player attribute UiScale, set by GraphicsSettings)
+		local localPlayer = game:GetService("Players").LocalPlayer
+		local uiScale = localPlayer and localPlayer:GetAttribute("UiScale")
+		local base = math.clamp(screen.Y / referenceHeight, 0.65, 1.3) * (if typeof(uiScale) == "number" then math.clamp(uiScale, 0.6, 1.5) else 1)
+		-- The window's size before scaling: offsets plus the scale parts of its parent's size.
+		local parent = root.Parent
+		local parentSize = if parent and parent:IsA("GuiBase2d") then parent.AbsoluteSize else screen
+		local width = root.Size.X.Offset + root.Size.X.Scale * parentSize.X
+		local height = root.Size.Y.Offset + root.Size.Y.Scale * parentSize.Y
+		local fit = math.huge
+		if width > 0 then
+			fit = math.min(fit, (screen.X - FIT_MARGIN * 2) / width)
+		end
+		if height > 0 then
+			fit = math.min(fit, (screen.Y - FIT_MARGIN * 2) / height)
+		end
+		scale.Scale = math.max(math.min(base, fit), 0.2)
 	end
 	update()
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
 	end
+	root:GetPropertyChangedSignal("Size"):Connect(update)
+	local localPlayer = game:GetService("Players").LocalPlayer
+	if localPlayer then
+		localPlayer:GetAttributeChangedSignal("UiScale"):Connect(update)
+	end
+	-- The ScreenGui's size settles after the window is built (and changes with the GUI inset), so refit
+	-- whenever the layer the window lives in is resized.
+	local watched: Instance? = nil
+	local function watchLayer()
+		local layer = root:FindFirstAncestorWhichIsA("LayerCollector")
+		if layer and layer ~= watched then
+			watched = layer
+			layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+		end
+		update()
+	end
+	root.AncestryChanged:Connect(function()
+		task.defer(watchLayer)
+	end)
+	task.defer(watchLayer)
 	return scale
+end
+
+-- Keeps a window's on-screen rectangle inside its ScreenGui by nudging its Position (for windows that
+-- aren't centred, e.g. menus pinned to a side). Call after AutoScale.
+function UiKit.KeepOnScreen(root: GuiObject)
+	local base = root.Position
+	local function update()
+		root.Position = base
+		local layer = root:FindFirstAncestorWhichIsA("LayerCollector")
+		if not (layer and layer:IsA("ScreenGui")) then
+			return
+		end
+		local screen = layer.AbsoluteSize
+		local topLeft = root.AbsolutePosition - layer.AbsolutePosition
+		local size = root.AbsoluteSize
+		local dx = math.max(FIT_MARGIN - topLeft.X, 0) - math.max(topLeft.X + size.X - (screen.X - FIT_MARGIN), 0)
+		local dy = math.max(FIT_MARGIN - topLeft.Y, 0) - math.max(topLeft.Y + size.Y - (screen.Y - FIT_MARGIN), 0)
+		if dx ~= 0 or dy ~= 0 then
+			root.Position = base + UDim2.fromOffset(dx, dy)
+		end
+	end
+	task.defer(update)
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			task.defer(update)
+		end)
+	end
+	root:GetPropertyChangedSignal("Size"):Connect(function()
+		task.defer(update)
+	end)
 end
 
 return UiKit

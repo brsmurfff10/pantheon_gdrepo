@@ -1,29 +1,230 @@
 --!strict
 -- Rebindable actions, their defaults, and which keys may be bound. The player's binding for an
 -- action is replicated as the player attribute "Keybind_<Action>" (a KeyCode name), set by
--- SettingsService from saved settings; clients read it through Keybinds.Get.
+-- SettingsService from saved settings; clients read it through Keybinds.Get / Keybinds.Matches.
+--
+-- Wave 4 (ONLINE.md "Wave 4", stream F): every Pantheon Online hotkey is an action here, so the settings window
+-- (Controllers/SettingsUi) can rebind it. Controllers test a key with Keybinds.Matches(player, action, keyCode)
+-- (or Keybinds.Pressed(action, keyCode) for the local player) instead of a hard-coded Enum.KeyCode.
+-- Two actions may never share a key unless one lists the other in SharesWith (they never fire in the same moment:
+-- Cancel Cast only matters mid-cast, the character sheet only out of a cast).
+
+local Players = game:GetService("Players")
 
 local Keybinds = {}
 
-export type Action = { Label: string, Default: string, Description: string }
+export type Action = {
+	Label: string,
+	Default: string,
+	Description: string,
+	Category: string?, -- "Combat" | "Interface" | "World" | "Camera" (the settings window's sections)
+	Order: number?,
+	SharesWith: { [string]: boolean }?,
+}
 
 Keybinds.Actions = table.freeze({
+	-- Combat
+	AbilityQ = table.freeze({
+		Label = "Ability 1",
+		Default = "Q",
+		Description = "Cast the ability in your first key slot.",
+		Category = "Combat",
+		Order = 1,
+	}),
+	AbilityE = table.freeze({
+		Label = "Ability 2",
+		Default = "E",
+		Description = "Cast the ability in your second key slot.",
+		Category = "Combat",
+		Order = 2,
+	}),
+	AbilityR = table.freeze({
+		Label = "Ability 3",
+		Default = "R",
+		Description = "Cast the ability in your third key slot (often your ultimate).",
+		Category = "Combat",
+		Order = 3,
+	}),
+	AbilitySpace = table.freeze({
+		Label = "Ability 4",
+		Default = "Space",
+		Description = "Cast the ability in your movement slot (dashes and leaps).",
+		Category = "Combat",
+		Order = 4,
+	}),
 	CancelCast = table.freeze({
 		Label = "Cancel Cast",
 		Default = "C",
 		Description = "Cancel the ability you are casting before it fires (refunds its cooldown), or end your counter early.",
+		Category = "Combat",
+		Order = 5,
+		SharesWith = table.freeze({ CharacterSheet = true }),
+	}),
+	-- Interface
+	Inventory = table.freeze({
+		Label = "Inventory",
+		Default = "I",
+		Description = "Open or close your bag and equipment.",
+		Category = "Interface",
+		Order = 10,
+	}),
+	CharacterSheet = table.freeze({
+		Label = "Character Sheet",
+		Default = "C",
+		Description = "Open or close your character's stats.",
+		Category = "Interface",
+		Order = 11,
+		SharesWith = table.freeze({ CancelCast = true }),
+	}),
+	Abilities = table.freeze({
+		Label = "Abilities",
+		Default = "K",
+		Description = "Open the abilities window to choose and rank your abilities.",
+		Category = "Interface",
+		Order = 12,
+	}),
+	Quests = table.freeze({
+		Label = "Quest Log",
+		Default = "L",
+		Description = "Open or close your quest log.",
+		Category = "Interface",
+		Order = 13,
+	}),
+	Map = table.freeze({
+		Label = "World Map",
+		Default = "M",
+		Description = "Open the world map and waypoints.",
+		Category = "Interface",
+		Order = 14,
+	}),
+	Journal = table.freeze({
+		Label = "Journal",
+		Default = "J",
+		Description = "Open your journal: achievements and titles.",
+		Category = "Interface",
+		Order = 15,
+	}),
+	Social = table.freeze({
+		Label = "Party and Social",
+		Default = "P",
+		Description = "Open the party and social panel.",
+		Category = "Interface",
+		Order = 16,
+	}),
+	Settings = table.freeze({
+		Label = "Settings",
+		Default = "O",
+		Description = "Open or close this settings window.",
+		Category = "Interface",
+		Order = 17,
+	}),
+	-- World
+	Interact = table.freeze({
+		Label = "Interact / Talk",
+		Default = "F",
+		Description = "Talk to NPCs, enter dungeon gates, join world events and advance dialog.",
+		Category = "World",
+		Order = 20,
+	}),
+	PickUp = table.freeze({
+		Label = "Pick Up",
+		Default = "Z",
+		Description = "Pick up the nearest item on the ground.",
+		Category = "World",
+		Order = 21,
+	}),
+	LootLabels = table.freeze({
+		Label = "Show Loot Labels",
+		Default = "LeftAlt",
+		Description = "Hold to show the names of every item on the ground.",
+		Category = "World",
+		Order = 22,
+	}),
+	Mount = table.freeze({
+		Label = "Mount",
+		Default = "X",
+		Description = "Summon or dismiss your mount.",
+		Category = "World",
+		Order = 23,
+	}),
+	Emotes = table.freeze({
+		Label = "Emote Wheel",
+		Default = "B",
+		Description = "Hold to open the emote wheel.",
+		Category = "World",
+		Order = 24,
+	}),
+	-- Camera
+	CameraLock = table.freeze({
+		Label = "Camera Lock",
+		Default = "Y",
+		Description = "Turn the free look camera on or off (the Free Look Camera setting).",
+		Category = "Camera",
+		Order = 30,
 	}),
 } :: { [string]: Action })
 
--- Keys already used by gameplay, camera or Roblox itself.
+-- The actions in display order.
+Keybinds.Order = (function(): { string }
+	local list = {}
+	for action in Keybinds.Actions do
+		table.insert(list, action)
+	end
+	table.sort(list, function(a, b)
+		local oa, ob = Keybinds.Actions[a].Order or 99, Keybinds.Actions[b].Order or 99
+		if oa ~= ob then
+			return oa < ob
+		end
+		return a < b
+	end)
+	return table.freeze(list)
+end)()
+
+-- Keys the game or Roblox uses that are not rebindable actions: movement, the arena scoreboard, chat, the
+-- Studio VFX bench. Every other game key is an action above, so conflicts are found through the bindings.
 Keybinds.Reserved = table.freeze({
 	W = true, A = true, S = true, D = true,
-	Q = true, E = true, R = true, Space = true,
-	Y = true, -- camera lock toggle
-	M = true, -- opens the menu
-	Escape = true, Tab = true, Slash = true, Backquote = true,
+	Escape = true, Tab = true, Slash = true, Backquote = true, Return = true, KeypadEnter = true,
 	F1 = true, F2 = true, F3 = true, F4 = true, -- Studio VFX bench
+	F9 = true, F11 = true, F12 = true, -- Roblox: dev console, fullscreen, recording
+	LeftShift = true, RightShift = true, -- compare / shift-click in the inventory
+	LeftSuper = true, RightSuper = true, Menu = true, Print = true,
 })
+
+-- Fixed gameplay keys as shown to players (HUD chips) for the slots without an action (mouse buttons).
+-- The key slots (Q, E, R, Space) are actions above; SlotLabel shows the local player's binding for them.
+Keybinds.SlotLabels = table.freeze({
+	Primary = "LMB",
+	Secondary = "RMB",
+	Q = "Q",
+	E = "E",
+	R = "R",
+	Space = "SPACE",
+} :: { [string]: string })
+Keybinds.MoveLabel = "WASD"
+
+-- Ability slot -> its action (the slots cast from the keyboard).
+Keybinds.SlotActions = table.freeze({
+	Q = "AbilityQ",
+	E = "AbilityE",
+	R = "AbilityR",
+	Space = "AbilitySpace",
+} :: { [string]: string })
+
+-- Short display text for a key name ("LeftAlt" -> "L-ALT", "One" -> "1", "Space" -> "SPACE").
+local KEY_TEXT: { [string]: string } = {
+	Space = "SPACE", LeftAlt = "L-ALT", RightAlt = "R-ALT", LeftControl = "L-CTRL", RightControl = "R-CTRL",
+	LeftShift = "L-SHIFT", RightShift = "R-SHIFT", Backspace = "BKSP", CapsLock = "CAPS", Insert = "INS",
+	Delete = "DEL", PageUp = "PGUP", PageDown = "PGDN", Home = "HOME", End = "END",
+	Zero = "0", One = "1", Two = "2", Three = "3", Four = "4", Five = "5", Six = "6", Seven = "7", Eight = "8", Nine = "9",
+	Minus = "-", Equals = "=", LeftBracket = "[", RightBracket = "]", BackSlash = "\\", Semicolon = ";",
+	Quote = "'", Comma = ",", Period = ".", Up = "UP", Down = "DOWN", Left = "LEFT", Right = "RIGHT",
+	KeypadZero = "NUM0", KeypadOne = "NUM1", KeypadTwo = "NUM2", KeypadThree = "NUM3", KeypadFour = "NUM4",
+	KeypadFive = "NUM5", KeypadSix = "NUM6", KeypadSeven = "NUM7", KeypadEight = "NUM8", KeypadNine = "NUM9",
+}
+function Keybinds.KeyText(keyName: string): string
+	return KEY_TEXT[keyName] or string.upper(keyName)
+end
 
 function Keybinds.AttributeName(action: string): string
 	return "Keybind_" .. action
@@ -35,31 +236,120 @@ for _, item in Enum.KeyCode:GetEnumItems() do
 end
 KEY_NAMES.Unknown = nil
 
--- Whether keyName may be bound to action, given the player's other current bindings
--- (action -> key name). Returns (ok, reason).
-function Keybinds.Validate(action: string, keyName: string, current: { [string]: string }): (boolean, string?)
-	if not Keybinds.Actions[action] then
-		return false, "Unknown action"
+local function shares(a: string, b: string): boolean
+	local da, db = Keybinds.Actions[a], Keybinds.Actions[b]
+	return (da and da.SharesWith and da.SharesWith[b] == true) or (db and db.SharesWith and db.SharesWith[a] == true) or false
+end
+
+-- Every action's key given a player's overrides (action -> key name; missing = the default).
+function Keybinds.Effective(overrides: { [string]: string }?): { [string]: string }
+	local map = {}
+	for action, definition in Keybinds.Actions do
+		local bound = overrides and overrides[action]
+		map[action] = if typeof(bound) == "string" then bound else definition.Default
 	end
+	return map
+end
+
+-- The other action already on keyName in `effective` (action -> key), or nil.
+function Keybinds.ConflictFor(action: string, keyName: string, effective: { [string]: string }): string?
+	for _, other in Keybinds.Order do
+		if other ~= action and effective[other] == keyName and not shares(action, other) then
+			return other
+		end
+	end
+	return nil
+end
+
+-- Whether keyName is a key that may be bound at all (exists, not reserved).
+function Keybinds.Bindable(keyName: string): (boolean, string?)
 	if not KEY_NAMES[keyName] then
 		return false, "Not a key"
 	end
 	if Keybinds.Reserved[keyName] then
-		return false, keyName .. " is already used by the game"
-	end
-	for other, bound in current do
-		if other ~= action and bound == keyName then
-			return false, keyName .. " is already bound to " .. Keybinds.Actions[other].Label
-		end
+		return false, Keybinds.KeyText(keyName) .. " is reserved"
 	end
 	return true, nil
+end
+
+-- Whether keyName may be bound to action, given the player's current overrides (action -> key name; actions not in
+-- it use their defaults). Returns (ok, reason, conflictingAction?).
+function Keybinds.Validate(action: string, keyName: string, current: { [string]: string }): (boolean, string?, string?)
+	if not Keybinds.Actions[action] then
+		return false, "Unknown action", nil
+	end
+	local bindable, reason = Keybinds.Bindable(keyName)
+	if not bindable then
+		return false, reason, nil
+	end
+	local other = Keybinds.ConflictFor(action, keyName, Keybinds.Effective(current))
+	if other then
+		return false, Keybinds.KeyText(keyName) .. " is already bound to " .. Keybinds.Actions[other].Label, other
+	end
+	return true, nil, nil
+end
+
+-- Drops overrides until no two actions share a key (used when loading saved binds, which may predate new actions).
+-- Mutates and returns `overrides`.
+function Keybinds.Sanitize(overrides: { [string]: string }): { [string]: string }
+	for action, keyName in overrides do
+		if not Keybinds.Actions[action] or typeof(keyName) ~= "string" or not Keybinds.Bindable(keyName) then
+			overrides[action] = nil
+		end
+	end
+	for _ = 1, 64 do
+		local effective = Keybinds.Effective(overrides)
+		local clash: string? = nil
+		for _, action in Keybinds.Order do
+			local other = Keybinds.ConflictFor(action, effective[action], effective)
+			if other then
+				-- revert whichever of the two was overridden (the later one in display order first)
+				clash = if overrides[other] then other elseif overrides[action] then action else nil
+				break
+			end
+		end
+		if not clash then
+			break
+		end
+		overrides[clash] = nil
+	end
+	return overrides
 end
 
 -- The KeyCode currently bound to action for player (falls back to the default).
 function Keybinds.Get(player: Player, action: string): Enum.KeyCode
 	local value = player:GetAttribute(Keybinds.AttributeName(action))
-	local name = if typeof(value) == "string" then value else Keybinds.Actions[action].Default
+	local name = if typeof(value) == "string" and KEY_NAMES[value] then value else Keybinds.Actions[action].Default
 	return (Enum.KeyCode :: any)[name]
+end
+
+-- Whether keyCode is player's key for action.
+function Keybinds.Matches(player: Player?, action: string, keyCode: Enum.KeyCode?): boolean
+	if not player or not keyCode or keyCode == Enum.KeyCode.Unknown or not Keybinds.Actions[action] then
+		return false
+	end
+	return Keybinds.Get(player, action) == keyCode
+end
+
+-- Client: whether keyCode is the local player's key for action.
+function Keybinds.Pressed(action: string, keyCode: Enum.KeyCode?): boolean
+	return Keybinds.Matches(Players.LocalPlayer, action, keyCode)
+end
+
+-- The player's key for a rebindable action, as text ("C").
+function Keybinds.ActionLabel(player: Player, action: string): string
+	local ok, keyCode = pcall(Keybinds.Get, player, action)
+	return if ok and keyCode then Keybinds.KeyText(keyCode.Name) else (Keybinds.Actions[action] and Keybinds.Actions[action].Default or "?")
+end
+
+-- The key label for an ability slot ("Q", "LMB", ...): on the client, the local player's binding for key slots.
+function Keybinds.SlotLabel(slot: string): string
+	local action = Keybinds.SlotActions[slot]
+	local localPlayer = Players.LocalPlayer
+	if action and localPlayer then
+		return Keybinds.ActionLabel(localPlayer, action)
+	end
+	return Keybinds.SlotLabels[slot] or slot
 end
 
 return table.freeze(Keybinds)

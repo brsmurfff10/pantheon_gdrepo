@@ -1,0 +1,57 @@
+{
+ "slam": {
+  "impact_s": 1.0,
+  "impact_frame": 30,
+  "notes": "dip 0-7, rise onto the toes with the kanabo hanging behind the head 7-24 (apex hold 18-24), step + two-handed smash 24-30, club head hits the ground at 30 ~2.0 m in front (rig space +X before the export turn), wedged 30-40, slow heave back 40-55, idle 55-57",
+  "frames": 58,
+  "length_s": 1.9
+ },
+ "quake": {
+  "impact_s": [
+   1.0,
+   1.45,
+   1.9,
+   2.35
+  ],
+  "impact_frame": [
+   30,
+   43.5,
+   57,
+   70.5
+  ],
+  "notes": "sumo shiko: 1.0 left-foot stomp, 1.45 right-foot stomp, 1.9 left-fist pound (front-left), 2.35 two-handed kanabo pound (front-right); recovers to idle by frame 88. 1.45 s and 2.35 s fall between frames (43/44, 70/71): the contact is timed in the continuous pose, frame 44 / 71 is the first sampled frame at full contact.",
+  "frames": 91,
+  "length_s": 3.0
+ },
+ "summon": {
+  "impact_s": 0.85,
+  "impact_frame": 25.5,
+  "notes": "gathers low (left fist drawn across to the right hip) 0-12, throws the left arm at the sky + head back bellowing 12-21, peak 25.5 (between frames 25 and 26), holds the bellow to 32, settles 32-46. Club stays on the right shoulder.",
+  "frames": 49,
+  "length_s": 1.6
+ },
+ "rampage": {
+  "impact_s": 1.15,
+  "impact_frame": 34.5,
+  "trip_s": 2.35,
+  "trip_frame": 70.5,
+  "notes": "0-34.5 head + shoulders lowered, club dropped low behind, right foot paws back twice (scrapes at 18, 26.5) and plants back; launch at 34.5 (between frames 34/35); 34.5-70.5 head-down charge run in place (18-frame cycle, no root travel); trip at 70.5, hands slam down ~76, on hands and knees, head hanging, heaving 76-92 (punish window), hauls up 92-104, idle 104-106. Length 3.533 s (106 f).",
+  "frames": 107,
+  "length_s": 3.5333
+ },
+ "roar": {
+  "notes": "brace low + step wide 0-9, explodes into spread arms (club out to the right) + head thrown back, jaw wide 9-16, trembling bellow 16-28, left fist beats the chest at 33 and 38, settles 38-52.",
+  "frames": 55,
+  "length_s": 1.8
+ },
+ "hit": {
+  "notes": "snaps back in 3 frames (head + torso back, left arm flung, club arm jolts), held to 5, eases back to idle t=0 by 11.",
+  "frames": 13,
+  "length_s": 0.4
+ },
+ "spawn": {
+  "notes": "starts sunk 0.75 m into the floor (root bone z -0.75; the legs are under the floor) with both fists on the rim, pushes up 0-8, steps out 8-17, club back onto the shoulder, rises into idle t=0 at 22 (held to 24). Hide the floor clipping with the spawn VFX.",
+  "frames": 25,
+  "length_s": 0.8
+ }
+}

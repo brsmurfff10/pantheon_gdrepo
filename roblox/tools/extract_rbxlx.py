@@ -3,9 +3,9 @@ plus a JSON dump of the solid geometry (parts) in the Arena, Lobby and Practice 
 
 Usage: python extract_rbxlx.py MythArena.rbxlx <out_dir>   (an Explorer selection .rbxmx works too)
 
-Scripts land at <out_dir>/src/<Service>/<Folder>/.../<Name>.<kind>.lua, where kind is
-server (Script), client (LocalScript) or module (ModuleScript). A script with children that are
-scripts becomes a folder holding init.<kind>.lua (the Rojo convention).
+Scripts land at <out_dir>/src/<Service>/<Folder>/.../<Name><suffix>.lua, using Rojo's naming:
+<Name>.server.lua (Script), <Name>.client.lua (LocalScript) or <Name>.lua (ModuleScript). A script
+with children that are scripts becomes a folder holding init<suffix>.lua.
 """
 
 import json
@@ -14,7 +14,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-SCRIPT_KINDS = {"Script": "server", "LocalScript": "client", "ModuleScript": "module"}
+SCRIPT_KINDS = {"Script": ".server", "LocalScript": ".client", "ModuleScript": ""}
 SERVICES = {
     "ServerScriptService", "ReplicatedStorage", "ReplicatedFirst", "StarterPlayer", "StarterGui",
     "ServerStorage", "Workspace", "StarterPack", "Lighting", "SoundService",
@@ -63,11 +63,11 @@ def write_scripts(item, folder, stats):
             if has_script_below(child):
                 sub = os.path.join(folder, name)
                 os.makedirs(sub, exist_ok=True)
-                path = os.path.join(sub, f"init.{kind}.lua")
+                path = os.path.join(sub, f"init{kind}.lua")
                 write_scripts(child, sub, stats)
             else:
                 os.makedirs(folder, exist_ok=True)
-                path = os.path.join(folder, f"{name}.{kind}.lua")
+                path = os.path.join(folder, f"{name}{kind}.lua")
             with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(text.replace("\r\n", "\n"))
             stats["scripts"] += 1

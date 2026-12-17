@@ -1,0 +1,143 @@
+--!strict
+-- Fades world props that stand between the isometric camera and your hero (roofs, awnings, walls, arches, colossi), so
+-- the hero is never lost behind scenery. Client-only, open world only (InWorld and not InOnlineRun).
+--
+-- Every FADE_INTERVAL a few rays go from the camera to points on the hero (root, head height, feet); every world part
+-- hit that rises above the hero's waist is an occluder. The fade spreads to the occluder's prop group (the nearest
+-- Model under workspace.World, so a whole awning or house fades together, not one plank), excluding parts below waist
+-- height (floors, rugs, steps). Faded parts tween their LocalTransparencyModifier to FADED and back when clear.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Occluder = {}
+
+local FADED = 0.72
+local FADE_SPEED = 6 -- per second toward the target
+local FADE_INTERVAL = 0.12
+local MAX_HITS = 8
+local MAX_GROUP_PARTS = 120
+
+local player = Players.LocalPlayer
+local targets: { [BasePart]: number } = {} -- part -> target modifier (FADED while occluding)
+local current: { [BasePart]: number } = {}
+
+local function active(): boolean
+	return player:GetAttribute("InWorld") == true and player:GetAttribute("InOnlineRun") ~= true
+end
+
+local function groupOf(part: BasePart, world: Instance): Instance
+	-- the outermost Model under a zone's props: climb while the parent is a Model inside workspace.World
+	local node: Instance = part
+	local best: Instance = part
+	while node.Parent and node.Parent ~= world and node.Parent:IsDescendantOf(world) do
+		node = node.Parent
+		if node:IsA("Model") then
+			best = node
+		end
+	end
+	return best
+end
+
+local function scan(world: Instance, root: BasePart): { [BasePart]: boolean }
+	local camera = workspace.CurrentCamera
+	local found: { [BasePart]: boolean } = {}
+	if not camera then
+		return found
+	end
+	local waist = root.Position.Y + 0.5
+	local origin = camera.CFrame.Position
+	for _, offset in { Vector3.new(0, 2.5, 0), Vector3.new(0, 0, 0), Vector3.new(0, -2, 0) } do
+		local target = root.Position + offset
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { world }
+		local hits: { Instance } = {}
+		for _ = 1, MAX_HITS do
+			-- Include the world, minus everything already hit (Include + a growing exclusion via re-filtering)
+			local result = workspace:Raycast(origin, target - origin, params)
+			if not result then
+				break
+			end
+			local hit = result.Instance
+			if not hit:IsA("BasePart") then
+				break
+			end
+			if hit:IsDescendantOf(world) and hit.Position.Y + hit.Size.Y * 0.5 > waist and hit.Transparency < 0.95 then
+				found[hit] = true
+				local group = groupOf(hit, world)
+				if group ~= hit then
+					local n = 0
+					for _, d in group:GetDescendants() do
+						if d:IsA("BasePart") and d.Position.Y + d.Size.Y * 0.5 > waist then
+							found[d] = true
+							n += 1
+							if n >= MAX_GROUP_PARTS then
+								break
+							end
+						end
+					end
+				end
+			end
+			-- next ray ignores this part: switch to an Exclude filter of the hits plus the hero, other players and mobs
+			table.insert(hits, hit)
+			params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			local skip = table.clone(hits)
+			table.insert(skip, workspace.Terrain)
+			for _, other in Players:GetPlayers() do
+				if other.Character then
+					table.insert(skip, other.Character)
+				end
+			end
+			local trials = workspace:FindFirstChild("Trials")
+			if trials then
+				table.insert(skip, trials)
+			end
+			params.FilterDescendantsInstances = skip
+		end
+	end
+	return found
+end
+
+function Occluder.Start()
+	local last = 0
+	RunService.RenderStepped:Connect(function(dt)
+		local world = workspace:FindFirstChild("World")
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local now = os.clock()
+		if now - last >= FADE_INTERVAL then
+			last = now
+			for part in targets do
+				targets[part] = 0
+			end
+			if world and root and active() then
+				for part in scan(world, root) do
+					targets[part] = FADED
+				end
+			end
+		end
+		-- ease every tracked part toward its target; forget parts that are back to normal
+		local step = math.min(1, dt * FADE_SPEED)
+		for part, goal in targets do
+			if not part.Parent then
+				targets[part] = nil
+				current[part] = nil
+				continue
+			end
+			local value = current[part] or 0
+			value += (goal - value) * step
+			if goal == 0 and value < 0.01 then
+				value = 0
+				targets[part] = nil
+				current[part] = nil
+			else
+				current[part] = value
+			end
+			part.LocalTransparencyModifier = value
+		end
+	end)
+end
+
+return Occluder

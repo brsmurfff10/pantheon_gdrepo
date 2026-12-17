@@ -15,6 +15,16 @@
 -- Validation order: rate limit -> argument shape -> living combatant -> slot owns an ability ->
 -- state (stun/silence/root/cast/dash) -> cooldown. Rejections are reported to the requester so its
 -- predicted cooldown can be corrected; malformed or rate-limited requests are dropped silently.
+-- AI bots press slots through the same validation (AbilityService.BotRequest), and get the outcome back
+-- instead of an AbilityRejected event.
+-- The ability in a slot comes from Shared/Loadout (a Pantheon Online hero's Ability_<slot> attribute, else the
+-- champion kit, so arena / VS AI / practice / Trials are unchanged). A slot whose attribute is "" is locked (a hero
+-- below its unlock level, or an empty loadout slot): its requests are rejected "Locked".
+-- Nine Tails costs (definition.Tails) are only paid by a body with the Tails resource (Tamamo's Vessel: attribute
+-- Tails); on any other body those abilities cost no tails. Hold-to-charge (ChargeStart) works for any slot whose
+-- ability has Javelin.
+-- AbilityService.CastListeners: { (context) -> () }, called (pcall'd) after every ability fires, with the cast
+-- context (Caster, Player, Definition, Slot...); empty outside Pantheon Online (LoadoutService's rune OnCast effects).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,7 +32,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local CombatTypes = require(ReplicatedStorage.Shared.CombatTypes)
 local AbilityDefinitions = require(ReplicatedStorage.Shared.AbilityDefinitions)
-local ChampionDefinitions = require(ReplicatedStorage.Shared.ChampionDefinitions)
+local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local Geometry = require(ReplicatedStorage.Shared.Util.Geometry)
 local CombatService = require(script.Parent.CombatService)
 local CharacterStateService = require(script.Parent.CharacterStateService)
@@ -38,11 +48,28 @@ local CombatEvent = Remotes.CombatEvent
 
 local AbilityService = {}
 
+-- (context) -> (): run after an ability fires (header).
+AbilityService.CastListeners = {} :: { (any) -> () }
+
 local VALID_SLOTS = {}
 for _, slot in CombatTypes.Slots do
 	VALID_SLOTS[slot] = true
 end
 local MAX_COORDINATE = 10000
+
+-- The ability in `slot` for this combatant (Shared/Loadout), or nil (and true) when the slot is locked: its
+-- Ability_<slot> attribute is "".
+local function slotAbility(model: Model, slot: string, championId: string?): (string?, boolean)
+	if model:GetAttribute(Loadout.Attribute(slot)) == "" then
+		return nil, true
+	end
+	return Loadout.AbilityId(model, slot, championId), false
+end
+
+-- Whether this body pays Nine Tails costs (Tamamo's Vessel carries the Tails attribute; CombatService.Register).
+local function paysTails(model: Model): boolean
+	return model:GetAttribute("Tails") ~= nil
+end
 
 type Bucket = { Tokens: number, Last: number }
 local buckets: { [Player]: Bucket } = {}
@@ -58,7 +85,8 @@ type PendingCast = {
 	Dash: boolean?, -- a braced dash, whose travel was authorised when the cast started
 	Cancellable: boolean, -- false: the Cancel Cast key is ignored (definition.Cancellable)
 }
-local pendingCasts: { [Player]: PendingCast } = {}
+-- By requester: the Player, or an AI bot's Model.
+local pendingCasts: { [any]: PendingCast } = {}
 
 -- Toggle = { Interval, Duration, MoveSpeedMultiplier, Options }: the first press starts a shuffle through
 -- Options choices, one lit every Interval seconds (by server time from StartedAt); the caster moves at
@@ -177,8 +205,11 @@ local function isFiniteVector(value: any): boolean
 	return true
 end
 
-local function reject(player: Player, slot: string, reason: string, character: Model?)
+local function reject(player: Player?, slot: string, reason: string, character: Model?)
 	stats.Rejected += 1
+	if not player then
+		return -- a bot (or server tooling): the reason is returned to it instead
+	end
 	CombatEvent:FireClient(player, "AbilityRejected", {
 		Slot = slot,
 		Reason = reason,
@@ -265,8 +296,25 @@ end
 -- definition.Encumber, primes their combo for definition.PrimeCombo and opens a Recast window.
 local function fire(handler, context)
 	local origin = context.Root.Position
-	handler(context)
 	local definition = context.Definition
+	-- cosmetic: clients pose the caster's body for the release / press
+	CombatEvent:FireAllClients("AbilityFired", {
+		Caster = context.Caster,
+		AbilityId = definition.Id,
+		ComboStep = context.ComboStep or 0,
+		Direction = context.Direction,
+		TargetPoint = context.TargetPoint,
+	})
+	handler(context)
+	if #AbilityService.CastListeners > 0 then
+		for _, listener in AbilityService.CastListeners do
+			local ok, err = pcall(listener, context)
+			if not ok then
+				warn(`[AbilityService] cast listener failed: {err}`)
+			end
+		end
+	end
+	definition = context.Definition
 	if definition.Recast and context.Slot ~= "Forced" then
 		setRecast(context.Player, context.Caster, context.Slot, origin, definition.Recast.Window, context.PlantedRod)
 	end
@@ -325,63 +373,110 @@ local function comboStep(model: Model, definition, claimed: any?): (any, number?
 	return variant, step
 end
 
-local function onRequest(player: Player, slot: any, aimPoint: any, pick: any, origin: any)
-	if not takeToken(player) then
-		stats.RateLimited += 1
+-- The outcome of a request, returned to bots: { Ok, Reason, Fired }, Fired = { Definition, Direction,
+-- AimPoint, TargetPoint, CastTime } for an ability that started (nil for a recast, a toggle start or a
+-- sustain end).
+export type Outcome = { Ok: boolean, Reason: string, Fired: { [string]: any }? }
+
+local function outcome(ok: boolean, reason: string, fired: { [string]: any }?): Outcome
+	return { Ok = ok, Reason = reason, Fired = fired }
+end
+
+-- The AI bots' danger map (BotIntel), when that service exists.
+local function botIntel(): any?
+	local module = script.Parent:FindFirstChild("BotIntel")
+	return if module then require(module) :: any else nil
+end
+
+-- Champion services (Services/Champions/<Champ>Service), required when first needed.
+local function championService(name: string): any
+	return require((script.Parent :: any).Champions[name .. "Service"]) :: any
+end
+
+-- The AI bots read the wind-up of an area or a long cone as an area about to be hit (BotIntel).
+local function markWindUp(model: Model, root: BasePart, definition, direction: Vector3, targetPoint: Vector3)
+	local intel = botIntel()
+	if not intel then
 		return
+	end
+	local area = definition.Area
+	if type(area) == "table" and area.Radius and definition.Targeting == CombatTypes.Targeting.SelfArea then
+		intel.Mark(model, root.Position, area.Radius, definition.CastTime + 0.2)
+	elseif type(area) == "table" and area.Radius and definition.Targeting == CombatTypes.Targeting.GroundArea and definition.Affects ~= "Allies" then
+		intel.Mark(model, targetPoint, area.Radius, definition.CastTime + (area.Warning or 0) + 0.2)
+	elseif type(definition.Cone) == "table" and definition.CastTime >= 0.4 then
+		local coneRange = definition.Cone.Range
+		intel.Mark(model, root.Position + direction * coneRange * 0.5, coneRange * 0.55, definition.CastTime + 0.1)
+	end
+end
+
+-- A request to use `slot`, from a player (whose character casts) or an AI bot (`bot` true, player nil, its
+-- model given). Bots go through exactly the same checks; they are only spared the rate limit and the
+-- client origin, and get the outcome returned. Pending casts are keyed by the requester: the Player, or
+-- the bot's Model.
+local function handleRequest(player: Player?, character: Model?, slot: any, aimPoint: any, pick: any, origin: any, bot: boolean): Outcome
+	if not bot and not takeToken(player :: Player) then
+		stats.RateLimited += 1
+		return outcome(false, "RateLimited")
 	end
 	if typeof(slot) ~= "string" or not VALID_SLOTS[slot] or not isFiniteVector(aimPoint) then
 		stats.Malformed += 1
-		return
+		return outcome(false, "Malformed")
 	end
 
-	local character = player.Character
 	local combatant = CombatService.Get(character)
 	if not combatant or not combatant.Alive then
 		reject(player, slot, "Dead")
-		return
+		return outcome(false, "Dead")
 	end
-	local champion = ChampionDefinitions[combatant.ChampionId]
-	local abilityId = champion and champion.Abilities[slot]
+	local abilityId, locked = slotAbility(combatant.Model, slot, combatant.ChampionId)
 	if not abilityId then
-		reject(player, slot, "NoAbility")
-		return
+		local why = if locked then "Locked" else "NoAbility"
+		reject(player, slot, why)
+		return outcome(false, why)
 	end
 	local definition = AbilityDefinitions[abilityId]
 
 	local model = combatant.Model
+	local requester: any = if bot then model else player
 	-- A sustained effect of this slot: the press ends it.
 	local held = sustains[model] and sustains[model][slot]
 	if held then
 		if os.clock() - held.StartedAt >= SUSTAIN_MIN then
 			stats.Accepted += 1
 			held.End("Recast")
+			return outcome(true, "Recast")
 		end
-		return
+		return outcome(false, "TooSoon")
 	end
 	local ok, reason = CharacterStateService.CanUse(model, slot, definition)
 	if not ok then
 		reject(player, slot, reason :: string, model)
-		return
+		return outcome(false, reason :: string)
 	end
 	local recast = recasts[model] and recasts[model][slot]
 	if recast and os.clock() <= recast.Until + Config.Combat.CooldownTolerance then
 		stats.Accepted += 1
 		setRecast(player, model, slot, nil, 0)
 		recastReturn(model, combatant.Root, definition, recast)
-		return
+		return outcome(true, "Recast")
 	end
 	if not CooldownService.IsReady(model, slot, Config.Combat.CooldownTolerance) then
 		reject(player, slot, "Cooldown", model)
-		return
+		return outcome(false, "Cooldown")
 	end
 	if definition.Charges and not CooldownService.HasCharge(model, slot, definition.Charges, Config.Combat.CooldownTolerance) then
 		reject(player, slot, "Cooldown", model)
-		return
+		return outcome(false, "Cooldown")
 	end
 	if definition.Storm and #RodService.OwnedBy(model) == 0 then
 		reject(player, slot, "NoRods", model)
-		return
+		return outcome(false, "NoRods")
+	end
+	if definition.Tails and paysTails(model) and not championService("Tamamo").CanPay(model, definition) then
+		-- Tamamo's Nine Tails
+		reject(player, slot, "NoTails", model)
+		return outcome(false, "NoTails")
 	end
 	local toggle = definition.Toggle
 	local litPick: number? = nil
@@ -390,7 +485,7 @@ local function onRequest(player: Player, slot: any, aimPoint: any, pick: any, or
 		if not active or active.Slot ~= slot then
 			stats.Accepted += 1
 			startToggle(model, slot, abilityId, toggle)
-			return
+			return outcome(true, "Toggle")
 		end
 		litPick = litOption(active, toggle, pick)
 		endToggle(model, "Used")
@@ -400,10 +495,12 @@ local function onRequest(player: Player, slot: any, aimPoint: any, pick: any, or
 	local step
 	definition, step = comboStep(model, definition, if toggle then nil else pick)
 	-- a melee cone (or a colliding dash, like a lunge) starts from where the caster's client stands, if
-	-- that is plausible
+	-- that is plausible. AimAtCursor (Liora's Tumble): the dash runs from where the client stands toward
+	-- its cursor, so the roll goes exactly where the player pointed.
 	local collides = definition.Dash and definition.Dash.Collide and not definition.Dash.Collide.Carry and not definition.Dash.Teleport
 	local castOrigin: Vector3? = nil
-	if (definition.Targeting == CombatTypes.Targeting.Cone or collides) and isFiniteVector(origin)
+	if not bot and player and (definition.Targeting == CombatTypes.Targeting.Cone or collides or definition.AimAtCursor)
+		and isFiniteVector(origin)
 		and Geometry.Flatten(origin - root.Position).Magnitude <= originAllowance(player, model, combatant.Humanoid)
 	then
 		castOrigin = Vector3.new(origin.X, root.Position.Y, origin.Z)
@@ -416,6 +513,9 @@ local function onRequest(player: Player, slot: any, aimPoint: any, pick: any, or
 	end
 	if definition.Charges then
 		CooldownService.UseCharge(model, slot, definition.Charges, player)
+	end
+	if definition.Tails and paysTails(model) then
+		championService("Tamamo").Spend(model, definition)
 	end
 	-- Acting reveals an invisible combatant.
 	CharacterStateService.Remove(model, CombatTypes.Status.Invisible)
@@ -434,12 +534,24 @@ local function onRequest(player: Player, slot: any, aimPoint: any, pick: any, or
 		Origin = castOrigin,
 		Rewind = LagCompensation.RewindFor(player),
 		Hold = holdFor(player, model, slot, definition),
+		OnBeat = nil :: any,
 	}
+	if combatant.ChampionId == "Lyra" then
+		-- Tempo: judged at the request (LyraService.Judge)
+		context.OnBeat = championService("Lyra").Judge(model, player, bot, definition)
+	end
 	local handler = Handlers[definition.Targeting]
+	local fired = {
+		Definition = definition,
+		Direction = direction,
+		AimPoint = aimPoint,
+		TargetPoint = targetPoint,
+		CastTime = definition.CastTime,
+	}
 
 	if definition.CastTime <= 0 then
 		fire(handler, context)
-		return
+		return outcome(true, "", fired)
 	end
 
 	local token = CharacterStateService.BeginCast(
@@ -467,6 +579,14 @@ local function onRequest(player: Player, slot: any, aimPoint: any, pick: any, or
 		ComboStep = step,
 		Cone = definition.Cone, -- a combo step may change the cone
 	})
+	markWindUp(model, root, definition, direction, targetPoint)
+	if slot ~= "Primary" and definition.Targeting == CombatTypes.Targeting.DirectionalProjectile and definition.Projectile then
+		-- a skillshot winding up (clients show its cast indicator to everyone): bots may side-step out of its lane
+		local intel = botIntel()
+		if intel then
+			intel.MarkLane(model, definition.Projectile.Radius, definition.Projectile.Range, definition.CastTime + 0.05)
+		end
+	end
 
 	local pending: PendingCast = {
 		Slot = slot,
@@ -483,8 +603,8 @@ local function onRequest(player: Player, slot: any, aimPoint: any, pick: any, or
 			return
 		end
 		pending.Finished = true
-		if pendingCasts[player] == pending then
-			pendingCasts[player] = nil
+		if pendingCasts[requester] == pending then
+			pendingCasts[requester] = nil
 		end
 		if not CharacterStateService.EndCast(model, token) or not CombatService.IsAlive(model) then
 			return
@@ -500,7 +620,7 @@ local function onRequest(player: Player, slot: any, aimPoint: any, pick: any, or
 		context.AimPoint = finalAim
 		fire(handler, context)
 	end
-	pendingCasts[player] = pending
+	pendingCasts[requester] = pending
 
 	-- A release that arrived early fires at the earliest allowed time; none at all fires on timeout.
 	task.delay(math.max(pending.EarliestRelease - os.clock(), 0), function()
@@ -509,6 +629,28 @@ local function onRequest(player: Player, slot: any, aimPoint: any, pick: any, or
 		end
 	end)
 	task.delay(definition.CastTime + Config.Combat.ReleaseGrace, pending.Finish :: () -> ())
+	return outcome(true, "", fired)
+end
+
+local function onRequest(player: Player, slot: any, aimPoint: any, pick: any, origin: any)
+	handleRequest(player, player.Character, slot, aimPoint, pick, origin, false)
+end
+
+-- The release for the requester's cast in progress (it fires at aimPoint). Returns whether it was taken.
+local function releaseFor(requester: any, slot: any, aimPoint: any): boolean
+	if typeof(slot) ~= "string" or not isFiniteVector(aimPoint) then
+		stats.Malformed += 1
+		return false
+	end
+	local pending = pendingCasts[requester]
+	if not pending or pending.Slot ~= slot or pending.ReleasePoint then
+		return false -- stale (interrupted, timed out) or duplicate release
+	end
+	pending.ReleasePoint = aimPoint
+	if os.clock() >= pending.EarliestRelease then
+		(pending.Finish :: () -> ())()
+	end
+	return true
 end
 
 local function onRelease(player: Player, slot: any, aimPoint: any)
@@ -516,18 +658,30 @@ local function onRelease(player: Player, slot: any, aimPoint: any)
 		stats.RateLimited += 1
 		return
 	end
-	if typeof(slot) ~= "string" or not isFiniteVector(aimPoint) then
-		stats.Malformed += 1
-		return
+	releaseFor(player, slot, aimPoint)
+end
+
+-- Cancels a pending wind-up before it fires and refunds its cooldown. `requester` keys pendingCasts
+-- (the Player, or a bot's Model); `player` is nil for bots. Returns whether it was cancelled.
+local function cancelWindup(requester: any, player: Player?, combatant: any, pending: any): boolean
+	local model = combatant.Model
+	if not pending.Cancellable or not CharacterStateService.CancelCast(model) then
+		return false
 	end
-	local pending = pendingCasts[player]
-	if not pending or pending.Slot ~= slot or pending.ReleasePoint then
-		return -- stale (interrupted, timed out) or duplicate release
+	pending.Finished = true
+	pendingCasts[requester] = nil
+	stats.Cancelled += 1
+	if pending.Dash then
+		MovementValidationService.RevokeDisplacement(model) -- the braced dash's authorised travel
 	end
-	pending.ReleasePoint = aimPoint
-	if os.clock() >= pending.EarliestRelease then
-		(pending.Finish :: () -> ())()
+	CooldownService.Reset(model, pending.Slot, player)
+	local cancelledId = slotAbility(model, pending.Slot, combatant.ChampionId)
+	local cancelled = cancelledId and AbilityDefinitions[cancelledId]
+	if cancelled and cancelled.Tails and paysTails(model) then
+		championService("Tamamo").Refund(model, cancelled) -- Nine Tails: a cancelled wind-up gives its tails back
 	end
+	CombatEvent:FireAllClients("CastCancelled", { Target = model, Slot = pending.Slot })
+	return true
 end
 
 -- The Cancel Cast key. During a wind-up it cancels the cast before it fires and refunds the
@@ -552,18 +706,7 @@ local function onCancel(player: Player)
 		end
 		return
 	end
-	local model = combatant.Model
-	if not pending.Cancellable or not CharacterStateService.CancelCast(model) then
-		return
-	end
-	pending.Finished = true
-	pendingCasts[player] = nil
-	stats.Cancelled += 1
-	if pending.Dash then
-		MovementValidationService.RevokeDisplacement(model) -- the braced dash's authorised travel
-	end
-	CooldownService.Reset(model, pending.Slot, player)
-	CombatEvent:FireAllClients("CastCancelled", { Target = model, Slot = pending.Slot })
+	cancelWindup(player, player, combatant, pending)
 end
 
 -- Server-initiated cast for bots and Studio debug tooling. Skips request validation and cooldowns;
@@ -589,7 +732,11 @@ function AbilityService.ForceCast(model: Model, abilityId: string, aimPoint: Vec
 		TargetPoint = targetPoint,
 		ComboStep = step,
 		Hold = holdFor(nil, model, "Forced", definition),
+		OnBeat = nil :: any,
 	}
+	if combatant.ChampionId == "Lyra" then
+		context.OnBeat = championService("Lyra").Judge(model, nil, true, definition)
+	end
 	local handler = Handlers[definition.Targeting]
 	if definition.CastTime <= 0 then
 		fire(handler, context)
@@ -614,6 +761,62 @@ function AbilityService.ForceCast(model: Model, abilityId: string, aimPoint: Vec
 	end)
 end
 
+-- AI bots (BotService) -------------------------------------------------------------------------------
+
+-- A bot presses `slot` aiming at `aimPoint`, through the same checks as a player. Returns the Outcome.
+function AbilityService.BotRequest(model: Model, slot: string, aimPoint: Vector3, pick: any?): Outcome
+	return handleRequest(nil, model, slot, aimPoint, pick, nil, true)
+end
+
+-- A bot's late aim: the point its cast in progress fires at. Returns whether it was taken.
+function AbilityService.BotRelease(model: Model, slot: string, aimPoint: Vector3): boolean
+	return releaseFor(model, slot, aimPoint)
+end
+
+-- Whether the bot's slot is off cooldown (and has a charge) right now.
+function AbilityService.BotReady(model: Model, slot: string): boolean
+	local combatant = CombatService.Get(model)
+	local abilityId = combatant and slotAbility(model, slot, combatant.ChampionId)
+	local definition = abilityId and AbilityDefinitions[abilityId]
+	if not definition or not CooldownService.IsReady(model, slot, 0) then
+		return false
+	end
+	return not definition.Charges or CooldownService.HasCharge(model, slot, definition.Charges, 0)
+end
+
+-- Whether the bot holds a sustained effect (Burrow, a ring wall) or a running Toggle on `slot`.
+function AbilityService.BotHolding(model: Model, slot: string): boolean
+	if sustains[model] and sustains[model][slot] then
+		return true
+	end
+	local toggle = toggles[model]
+	return toggle ~= nil and toggle.Slot == slot
+end
+
+-- Forgets a bot's cast in progress (it left the game).
+function AbilityService.ForgetBot(model: Model)
+	pendingCasts[model] = nil
+end
+
+-- A bot's Cancel Cast (Godot abilities.on_cancel(-cid)): cancels its wind-up and refunds the cooldown.
+function AbilityService.BotCancel(model: Model): boolean
+	local pending = pendingCasts[model]
+	local combatant = CombatService.Get(model)
+	if not combatant or not pending or pending.Finished then
+		return false
+	end
+	return cancelWindup(model, nil, combatant, pending)
+end
+
+-- A bot's open recast window on `slot` (Godot abilities._recasts): { Origin, Until (os.clock) } or nil.
+function AbilityService.BotRecast(model: Model, slot: string): { Origin: Vector3, Until: number }?
+	local entry = recasts[model] and recasts[model][slot]
+	if entry and entry.Until > os.clock() then
+		return { Origin = entry.Origin, Until = entry.Until }
+	end
+	return nil
+end
+
 function AbilityService.GetStats()
 	return table.clone(stats)
 end
@@ -636,6 +839,29 @@ function AbilityService.Start()
 	Remotes.AbilityRequest.OnServerEvent:Connect(onRequest)
 	Remotes.AbilityRelease.OnServerEvent:Connect(onRelease)
 	Remotes.CancelCast.OnServerEvent:Connect(onCancel)
+	-- ChargeStart:FireServer(slot): a hold-to-charge press (Skadi's Frost Javelin); the release is the
+	-- AbilityRequest. Created here since the Remotes folder lives in the place, not the repo.
+	local chargeStart = Remotes:FindFirstChild("ChargeStart")
+	if not chargeStart then
+		chargeStart = Instance.new("RemoteEvent")
+		chargeStart.Name = "ChargeStart"
+		chargeStart.Parent = Remotes
+	end
+	local chargeRemote = chargeStart :: RemoteEvent
+	chargeRemote.OnServerEvent:Connect(function(player: Player, slot: any)
+		if not takeToken(player) or typeof(slot) ~= "string" or not VALID_SLOTS[slot] then
+			return
+		end
+		local combatant = CombatService.Get(player.Character)
+		if combatant and combatant.Alive then
+			-- any slot whose ability charges (definition.Javelin; SkadiService.BeginCharge checks it)
+			local abilityId = slotAbility(combatant.Model, slot, combatant.ChampionId)
+			local definition = abilityId and AbilityDefinitions[abilityId]
+			if definition and definition.Javelin then
+				championService("Skadi").BeginCharge(player, combatant.Model, slot)
+			end
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		buckets[player] = nil
 		pendingCasts[player] = nil

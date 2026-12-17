@@ -1,0 +1,39 @@
+{
+  "ZoneId": "Yomi",
+  "Width": 1024,
+  "Height": 842,
+  "Scale": 0.8278260869565217,
+  "OffsetX": 512.0,
+  "OffsetY": 420.9391304347826,
+  "Bounds": {
+    "MinX": -575.0,
+    "MaxX": 575.0,
+    "MinZ": -465.0,
+    "MaxZ": 465.0
+  },
+  "MapRect": {
+    "X": 36,
+    "Y": 36,
+    "W": 952,
+    "H": 770
+  },
+  "Region": {
+    "CenterX": 0.0,
+    "CenterZ": 0.0,
+    "HalfSizeX": 520.0,
+    "HalfSizeZ": 410.0
+  },
+  "Border": 36,
+  "Cartouche": {
+    "X": 672,
+    "Y": 724,
+    "W": 300,
+    "H": 66
+  },
+  "Compass": {
+    "X": 120,
+    "Y": 120,
+    "R": 58
+  },
+  "Image": "Yomi.png"
+}

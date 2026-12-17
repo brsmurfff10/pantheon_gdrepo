@@ -19,7 +19,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Geometry = require(ReplicatedStorage.Shared.Util.Geometry)
 local ArenaQuery = require(ReplicatedStorage.Shared.Util.ArenaQuery)
 
--- A playable region: Config.Arena or Config.Lobby.
+-- A playable region: Config.Arena, Config.Lobby, Config.Practice or a Trials room's region (RealmBuilder).
 type Region = { Center: Vector3, FloorY: number, HalfSizeX: number, HalfSizeZ: number, CornerCut: number, MaxRootHeightAboveFloor: number }
 
 type Record = {
@@ -153,6 +153,14 @@ function MovementValidationService.Track(character: Model, cframe: CFrame, regio
 	character.Destroying:Connect(function()
 		records[character] = nil
 	end)
+end
+
+-- Moves a tracked character's bounds to another region (a Trials room transition; pair with Teleport).
+function MovementValidationService.SetRegion(character: Model, region: Region)
+	local record = records[character]
+	if record then
+		record.Region = region
+	end
 end
 
 function MovementValidationService.Untrack(character: Model)

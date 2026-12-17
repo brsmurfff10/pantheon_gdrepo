@@ -39,6 +39,13 @@ export type FireParams = {
 	Obstacle: ((from: Vector3, direction: Vector3, length: number) -> (number?, (() -> ())?))?,
 	Ignore: { Model }?, -- combatants it passes through (e.g. the one a fork split off)
 	Style: string?, -- passed to clients with the spawn so a variant can look different
+	-- Allies are reached within this times the usual contact distance (enemies are not): healing shots.
+	AllyHitScale: number?,
+	-- Tamamo's wisps: every step, BEFORE moving, the direction turns toward Point by TamamoLogic.SteerStep
+	-- (that function documents the exact rule; the ProjectileSpawned event carries the same Steer so
+	-- clients replay the curve). Allied Mirror Foxes (attribute Decoy) are passed through by their own
+	-- team's projectiles.
+	Steer: { Point: Vector3, Rate: number, Stop: number? }?,
 }
 
 type Projectile = FireParams & {
@@ -53,6 +60,8 @@ local ProjectileService = {}
 
 local active: { [number]: Projectile } = {}
 local nextId = 0
+-- Owner -> their projectiles stopped by geometry (test instrumentation).
+ProjectileService.WallStops = {} :: { [Model]: number }
 
 -- A wall from A to B, or (Radius set) a circle of Radius round A that projectiles cannot cross either way.
 type Barrier = { Owner: Model, A: Vector3, B: Vector3, Radius: number?, EndsAt: number }
@@ -141,7 +150,7 @@ function ProjectileService.Fire(params: FireParams): number
 		projectile.HitSet[model] = true
 	end
 
-	CombatEvent:FireAllClients("ProjectileSpawned", {
+	local spawned: { [string]: any } = {
 		Id = nextId,
 		Owner = params.Owner,
 		AbilityId = params.AbilityId,
@@ -152,7 +161,13 @@ function ProjectileService.Fire(params: FireParams): number
 		Radius = params.Radius,
 		Style = params.Style,
 		StartTime = workspace:GetServerTimeNow(),
-	})
+	}
+	if type(params.Steer) == "table" then
+		local steer = params.Steer
+		projectile.Steer = table.clone(steer) -- its own copy: SteerStep marks it Done
+		spawned.Steer = { Point = steer.Point, Rate = steer.Rate, Stop = steer.Stop or 2 }
+	end
+	CombatEvent:FireAllClients("ProjectileSpawned", spawned)
 
 	-- Projectiles start at the caster's centre and sweep outward, so casting while hugging a wall
 	-- or standing on top of an enemy resolves correctly instead of skipping the gap.
@@ -177,6 +192,31 @@ function ProjectileService.CancelAll()
 	end
 end
 
+-- Every projectile in flight, as read-only views for the AI bots' dodging: Id, Owner, Position, Direction,
+-- Speed, Radius, Remaining (studs of range left) and Age (seconds in flight).
+function ProjectileService.GetActive(): { { [string]: any } }
+	local list = {}
+	for _, projectile in active do
+		table.insert(list, {
+			Id = projectile.Id,
+			Owner = projectile.Owner,
+			Position = projectile.Position,
+			Direction = projectile.Direction,
+			Speed = projectile.Speed,
+			Radius = projectile.Radius,
+			Remaining = projectile.Range - projectile.Travelled,
+			Age = projectile.Travelled / math.max(projectile.Speed, 1),
+		})
+	end
+	return list
+end
+
+-- The live record of projectile `id` while it flies (its current Position, Direction, Travelled, ...), or
+-- nil once it has ended. Read-only for callers (Tamamo's wisps read a split shot's heading).
+function ProjectileService.GetProjectile(id: number): { [string]: any }?
+	return active[id] :: any
+end
+
 function ProjectileService.GetActiveCount(): number
 	local count = 0
 	for _ in active do
@@ -186,6 +226,10 @@ function ProjectileService.GetActiveCount(): number
 end
 
 local function step(projectile: Projectile, dt: number)
+	if projectile.Steer then
+		local TamamoLogic = require(ReplicatedStorage.Shared.Champions.TamamoLogic) :: any
+		projectile.Direction = TamamoLogic.SteerStep(projectile.Direction, projectile.Position, projectile.Steer, dt)
+	end
 	local from = projectile.Position
 	local direction = projectile.Direction
 	local length = math.min(projectile.Speed * dt, projectile.Range - projectile.Travelled)
@@ -216,14 +260,24 @@ local function step(projectile: Projectile, dt: number)
 	end
 
 	local hits = {}
+	local owner = CombatService.Get(projectile.Owner)
+	local ownerTeam = owner and owner.TeamId
 	for model, combatant in CombatService.GetCombatants() do
 		-- Phased combatants are smoke and burrowed ones underground: projectiles pass straight over them.
+		-- An allied Mirror Fox (Decoy) is passed through by its own team's projectiles.
+		local allied = combatant.TeamId == ownerTeam
 		if model ~= projectile.Owner and combatant.Alive and not projectile.HitSet[model]
 			and not CharacterStateService.Has(model, CombatTypes.Status.Phased)
 			and not CharacterStateService.Has(model, CombatTypes.Status.Burrowed)
 			and CombatService.CanAffect(projectile.Owner, model, projectile.Affects)
+			and not (allied and model:GetAttribute("Decoy") ~= nil)
 		then
-			local t = Geometry.SweepCircle(from, direction, limit, combatant.Root.Position, Config.Combat.HitboxRadius + projectile.Radius)
+			-- attribute HitboxRadius: a body wider than the default (Trials' big mobs and bosses, MobService)
+			local contact = (model:GetAttribute("HitboxRadius") or Config.Combat.HitboxRadius) + projectile.Radius
+			if allied and model:GetAttribute("Objective") ~= true then
+				contact *= projectile.AllyHitScale or 1
+			end
+			local t = Geometry.SweepCircle(from, direction, limit, combatant.Root.Position, contact)
 			if t then
 				table.insert(hits, { Model = model, T = t })
 			end
@@ -254,6 +308,9 @@ local function step(projectile: Projectile, dt: number)
 	end
 
 	if wallAt then
+		if not barrierHit then
+			ProjectileService.WallStops[projectile.Owner] = (ProjectileService.WallStops[projectile.Owner] or 0) + 1
+		end
 		finish(projectile, wallAt, "Wall")
 		if barrierHit then
 			CombatEvent:FireAllClients("BarrierHit", { Id = barrierHit, Position = wallAt })
