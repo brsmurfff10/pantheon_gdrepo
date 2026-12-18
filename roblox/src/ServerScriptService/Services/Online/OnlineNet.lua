@@ -8,6 +8,9 @@
 -- with "Debug" are dropped outside Studio here, before any handler sees them (handlers check again).
 -- Rate limit: one token per OnlineAction call from a token bucket per player (Config.Online.ActionRate per second,
 -- burst Config.Online.ActionBurst: 20 / 40), like MatchService's takeActionToken. Calls over the limit are dropped.
+-- Every call also spends from the player's global remote budget (Services/RemoteGuard.lua, shared by all remotes).
+-- Arguments: at most MAX_ARGS (16) per call, and string arguments longer than MAX_ARG_STRING (2000) drop the call;
+-- tables are passed through (handlers validate their shape).
 --
 -- Arrays sent to clients must not have nil holes (remotes cut or mangle sparse tables): services send fixed-length
 -- arrays with `false` in empty places instead (see InventoryService).
@@ -33,11 +36,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local RemoteGuard = require(script.Parent.Parent.RemoteGuard)
 
 local settings = (Config :: any).Online or {}
 local ACTION_RATE = settings.ActionRate or 20
 local ACTION_BURST = settings.ActionBurst or 40
 local MAX_ACTION_LENGTH = 40
+local MAX_ARGS = 16
+local MAX_ARG_STRING = 2000
 
 local OnlineNet = {}
 OnlineNet.IsStudio = RunService:IsStudio()
@@ -196,8 +202,18 @@ local function takeToken(player: Player): boolean
 end
 
 local function onAction(player: Player, action: any, ...)
-	if not takeToken(player) then
+	if not RemoteGuard.Take(player) or not takeToken(player) then
 		return
+	end
+	local n = select("#", ...)
+	if n > MAX_ARGS then
+		return
+	end
+	for i = 1, n do
+		local v = select(i, ...)
+		if type(v) == "string" and #v > MAX_ARG_STRING then
+			return
+		end
 	end
 	if typeof(action) ~= "string" or #action == 0 or #action > MAX_ACTION_LENGTH then
 		return

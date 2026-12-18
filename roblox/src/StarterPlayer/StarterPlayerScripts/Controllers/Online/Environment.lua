@@ -229,6 +229,24 @@ local PROFILES: { [string]: any } = {
 		Scatter = "Underworld",
 		Flowers = { rgb(170, 120, 255), rgb(220, 200, 255) },
 	},
+	Sundered = { -- the Faction War's Sundered Fields: a split sky, gold sun west, violet haze rising from the Rift
+		Sky = { SunAngularSize = 12, MoonAngularSize = 18, StarCount = 3500, CelestialBodiesShown = true },
+		Clouds = {
+			Day = { Cover = 0.5, Density = 0.34, Color = rgb(250, 214, 196) },
+			Dusk = { Cover = 0.55, Density = 0.38, Color = rgb(230, 150, 170) },
+			Night = { Cover = 0.42, Density = 0.3, Color = rgb(96, 80, 140) },
+		},
+		Bloom = {
+			Day = { Intensity = 0.38, Size = 24, Threshold = 1.25 },
+			Night = { Intensity = 0.6, Size = 28, Threshold = 1.05 },
+		},
+		SunRays = { Day = { Intensity = 0.08, Spread = 0.55 }, Dusk = { Intensity = 0.12, Spread = 0.65 }, Night = { Intensity = 0, Spread = 0.3 } },
+		GrassLength = 0.5,
+		GodRays = { Color = rgb(255, 216, 170), Count = 2, Strength = 0.6, Width = 8 },
+		Motes = { Color = rgb(255, 220, 230), Rate = 3 },
+		Scatter = "Meadow",
+		Flowers = { rgb(255, 230, 170), rgb(190, 150, 255), rgb(255, 250, 240) },
+	},
 }
 
 -- Any other open-world preset (new worlds): a neutral dressing that keeps the sky and only adds soft clouds.

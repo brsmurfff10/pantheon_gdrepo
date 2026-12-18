@@ -40,6 +40,7 @@
 --      LootService.DropEcho(player, position, opts?) -> id? (opts.AbilityId, else rolled; opts.Boss), LootService.Get(id),
 --      LootService.ClearPlayer(player), LootService.Start().
 --      LootService.DropListeners: array of fn(player, view) called (pcall'd) for every drop (view = the LootDrop data).
+--      LootService.CollectNear(player, position, radius, kinds) -> { Vector3 }: companions' auto-loot (PetService).
 --      LootService.CollectAll(player) -> { Item }: gives the player all their ground loot now (items that don't fit the
 --      bag stay on the ground); returns the items given (DungeonGateService at a dungeon run's end).
 
@@ -435,7 +436,7 @@ local function rollFor(player: Player, model: Model, center: Vector3)
 		piles = 1
 	end
 	for _ = 1, piles do
-		local amount = GOLD_BASE * StatSheet.Power(level) * (0.6 + rng:NextNumber() * 0.8) * mult * (1 + (stats.GoldFind or 0) + (tonumber(player:GetAttribute("GuildGoldFind")) or 0) + (tonumber(player:GetAttribute("PatronGoldFind")) or 0)) -- + guild perk (GuildService), Mammon's Greed (PatronPassives)
+		local amount = GOLD_BASE * StatSheet.Power(level) * (0.6 + rng:NextNumber() * 0.8) * mult * (1 + (stats.GoldFind or 0) + (tonumber(player:GetAttribute("GuildGoldFind")) or 0) + (tonumber(player:GetAttribute("PatronGoldFind")) or 0) + (tonumber(player:GetAttribute("WarGoldFind")) or 0)) -- + guild perk (GuildService), Mammon's Greed (PatronPassives), the Faction War's weekly victors (FactionService)
 		LootService.Drop(player, "Gold", math.max(math.round(amount), 1), scatter(center))
 	end
 end
@@ -511,6 +512,38 @@ local function onPickup(player: Player, lootId: any)
 	else
 		toast(player, "Your bag is full.", "Warn")
 	end
+end
+
+-- Companions (Online/PetService, ONLINE.md "Mounts and Companions"): takes `player`'s own ground loot of the given
+-- kinds ({ Gold = true, Item = true, Rune = true, Echo = true }) within `radius` studs (planar) of `position`, exactly
+-- as a pickup would (items that don't fit the bag stay). Returns the positions of what was taken (for the
+-- companion's fetch animation).
+function LootService.CollectNear(player: Player, position: Vector3, radius: number, kinds: { [string]: boolean }): { Vector3 }
+	local taken: { Vector3 } = {}
+	if player.Parent ~= Players or typeof(position) ~= "Vector3" or type(kinds) ~= "table" then
+		return taken
+	end
+	for id, entry in loot do
+		if entry.Owner ~= player or not kinds[entry.Kind] or flatDistance(position, entry.Position) > radius then
+			continue
+		end
+		local ok, done = false, false
+		if entry.Kind == "Gold" then
+			ok, done = true, collectGold(entry)
+		elseif entry.Kind == "Echo" or entry.Kind == "Rune" then
+			ok, done = call(getLoadout(), "Grant", player, entry.Kind, { AbilityId = entry.AbilityId, RuneId = entry.RuneId, Count = entry.Count })
+		else
+			ok, done = call(getInventory(), "Give", player, entry.Item)
+		end
+		if ok and done == true then
+			table.insert(taken, entry.Position)
+			remove(id, true)
+		end
+		if #taken >= 6 then
+			break
+		end
+	end
+	return taken
 end
 
 local function tick()

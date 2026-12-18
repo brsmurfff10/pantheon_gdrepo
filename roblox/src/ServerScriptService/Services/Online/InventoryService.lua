@@ -40,6 +40,7 @@ local OnlineNet = require(script.Parent.OnlineNet)
 
 local settings = (Config :: any).Online
 local getProfileService = OnlineNet.Lazy("Online/ProfileService")
+local getTelemetry = OnlineNet.Lazy("Online/Telemetry") -- analytics (ONLINE.md "Launch readiness")
 local getItemService = OnlineNet.Lazy("Online/ItemService")
 local getWorldService = OnlineNet.Lazy("Online/WorldService")
 
@@ -264,8 +265,13 @@ function InventoryService.AddGold(player: Player, amount: number): boolean
 	if not profile or not OnlineNet.IsNumber(amount, 0) then
 		return false
 	end
+	local before = profile.Gold
 	profile.Gold = math.min(profile.Gold + math.floor(amount), settings.MaxGold)
 	changed(player)
+	local telemetry = getTelemetry()
+	if telemetry then
+		pcall(telemetry.Gold, player, "Source", profile.Gold - before, profile.Gold)
+	end
 	return true
 end
 
@@ -281,6 +287,10 @@ function InventoryService.SpendGold(player: Player, amount: number): boolean
 	end
 	profile.Gold -= cost
 	changed(player)
+	local telemetry = getTelemetry()
+	if telemetry then
+		pcall(telemetry.Gold, player, "Sink", cost, profile.Gold)
+	end
 	return true
 end
 

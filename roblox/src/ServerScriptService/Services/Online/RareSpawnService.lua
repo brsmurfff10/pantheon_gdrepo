@@ -45,6 +45,7 @@ local getProgression = OnlineNet.Lazy("Online/ProgressionService")
 local getLoadout = OnlineNet.Lazy("Online/LoadoutService")
 local getGear = OnlineNet.Lazy("Online/GearStatService")
 local getAchievements = OnlineNet.Lazy("Online/AchievementService")
+local getMounts = OnlineNet.Lazy("Online/MountService")
 local getClock = OnlineNet.Lazy("Online/WorldClockService")
 local getEvents = OnlineNet.Lazy("Online/WorldEventService")
 local getInteractables = OnlineNet.Lazy("Online/InteractablesService")
@@ -407,6 +408,7 @@ local function payRare(model: Model, info: any)
 			call(getLoadout(), "AddEssence", player, RC.Essence)
 		end
 		call(getAchievements(), "Progress", player, "RareKills", 1)
+		call(getMounts(), "RollDrop", player, "Rare:" .. tostring(info.ZoneId)) -- mounts and companions (ONLINE.md "Mounts and Companions")
 		OnlineNet.Toast(player, `{rare and rare.Name or "A rare foe"} is slain! Its hoard is yours.`, "Loot")
 	end
 end

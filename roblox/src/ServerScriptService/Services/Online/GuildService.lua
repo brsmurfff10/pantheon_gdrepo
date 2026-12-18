@@ -52,6 +52,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Guilds = require(ReplicatedStorage.Shared.Online.Guilds)
 local Classes = require(ReplicatedStorage.Shared.Online.Classes)
 local Furniture = require(ReplicatedStorage.Shared.Online.Furniture)
+local Exchange = require(ReplicatedStorage.Shared.Online.Exchange) -- IsBound: soulbound items stay out of the bank
 local OnlineNet = require(script.Parent.OnlineNet)
 
 local getProfileService = OnlineNet.Lazy("Online/ProfileService")
@@ -64,7 +65,7 @@ local GuildService = {}
 
 local settings = (Config :: any).Online or {}
 local STORE_NAME = "Guilds_v1"
-local TOPIC = "PantheonGuilds"
+local TOPIC = require(script.Parent.Parent.DataStores).Name("PantheonGuilds") -- "_Studio" in Studio
 local FLUSH_EVERY = 60
 local ONLINE_WINDOW = 150
 local INVITE_TTL = 120
@@ -102,6 +103,11 @@ local loading: { [Player]: boolean } = {}
 local baseline: { [Player]: { [string]: number } } = {}
 local invites: { [Player]: { [string]: { From: Player, FromName: string, Name: string, Tag: string, Expires: number } } } = {}
 local lastUse: { [Player]: { [string]: number } } = {}
+-- Bank moves are each an UpdateAsync + a MessagingService publish: a per-player bucket (BANK_BURST, one more every
+-- BANK_REFILL s) keeps a 1-gold deposit loop from eating the server's DataStore budget.
+local BANK_BURST = 8
+local BANK_REFILL = 3
+local bankBudget: { [Player]: { Tokens: number, Last: number } } = {}
 local creating: { [Player]: boolean } = {}
 
 -- Helpers -------------------------------------------------------------------------------------------------------
@@ -111,6 +117,22 @@ local function call(service: any, name: string, ...): (boolean, any)
 		return false, nil
 	end
 	return pcall(service[name], ...)
+end
+
+local function bankToken(player: Player): boolean
+	local now = os.clock()
+	local b = bankBudget[player]
+	if not b then
+		b = { Tokens = BANK_BURST, Last = now }
+		bankBudget[player] = b
+	end
+	b.Tokens = math.min(b.Tokens + (now - b.Last) / BANK_REFILL, BANK_BURST)
+	b.Last = now
+	if b.Tokens < 1 then
+		return false
+	end
+	b.Tokens -= 1
+	return true
 end
 
 local function cooldown(player: Player, key: string, seconds: number): boolean
@@ -181,7 +203,7 @@ local function getStore(): DataStore?
 		return nil
 	end
 	if not store then
-		local ok, result = pcall(DataStoreService.GetDataStore, DataStoreService, STORE_NAME)
+		local ok, result = pcall(DataStoreService.GetDataStore, DataStoreService, require(script.Parent.Parent.DataStores).Name(STORE_NAME))
 		if ok then
 			store = result
 		else
@@ -940,7 +962,7 @@ end
 local function onKick(player: Player, userId: any)
 	local gid = guildOf[player]
 	local rec = gid and records[gid]
-	if not rec or not OnlineNet.IsInt(userId, 1) or userId == player.UserId then
+	if not rec or not OnlineNet.IsInt(userId, 1) or userId == player.UserId or not cooldown(player, "Kick", 1) then
 		return
 	end
 	local mine = rankOf(rec, player.UserId)
@@ -965,7 +987,7 @@ end
 local function setRank(player: Player, userId: any, up: boolean)
 	local gid = guildOf[player]
 	local rec = gid and records[gid]
-	if not rec or not OnlineNet.IsInt(userId, 1) or userId == player.UserId then
+	if not rec or not OnlineNet.IsInt(userId, 1) or userId == player.UserId or not cooldown(player, "Rank", 1) then
 		return
 	end
 	if not Guilds.CanDo(rankOf(rec, player.UserId), "Promote") then
@@ -1043,7 +1065,7 @@ local function onChat(player: Player, text: any)
 		toast(player, "You aren't in a guild.", "Warn")
 		return
 	end
-	if typeof(text) ~= "string" or utf8.len(text) == nil or not cooldown(player, "Chat", CHAT_COOLDOWN) then
+	if typeof(text) ~= "string" or #text > Guilds.ChatMax * 4 or utf8.len(text) == nil or not cooldown(player, "Chat", CHAT_COOLDOWN) then
 		return
 	end
 	local trimmed = string.gsub(string.gsub(text, "^%s+", ""), "%s+$", "")
@@ -1082,7 +1104,7 @@ local function onDeposit(player: Player, bagIndex: any)
 	local gid = guildOf[player]
 	local rec = gid and records[gid]
 	local inv = getInventoryService()
-	if not rec or not inv or not OnlineNet.IsInt(bagIndex, 1, 200) or not cooldown(player, "Bank", ACTION_COOLDOWN) then
+	if not rec or not inv or not OnlineNet.IsInt(bagIndex, 1, 200) or not cooldown(player, "Bank", ACTION_COOLDOWN) or not bankToken(player) then
 		return
 	end
 	if not freeBankSlot(rec) then
@@ -1092,6 +1114,11 @@ local function onDeposit(player: Player, bagIndex: any)
 	local okBag, bag = call(inv, "GetBag", player)
 	local item = okBag and type(bag) == "table" and bag[bagIndex]
 	if not item then
+		return
+	end
+	local bound, why = Exchange.IsBound(item)
+	if bound then
+		toast(player, `{why or "Soulbound"}: it can't go into the guild bank.`, "Warn")
 		return
 	end
 	local okTake, taken = call(inv, "TakeItem", player, bagIndex, "GuildBank")
@@ -1121,7 +1148,7 @@ local function onWithdraw(player: Player, slot: any)
 	local gid = guildOf[player]
 	local rec = gid and records[gid]
 	local inv = getInventoryService()
-	if not rec or not inv or not OnlineNet.IsInt(slot, 1, 64) or not cooldown(player, "Bank", ACTION_COOLDOWN) then
+	if not rec or not inv or not OnlineNet.IsInt(slot, 1, 64) or not cooldown(player, "Bank", ACTION_COOLDOWN) or not bankToken(player) then
 		return
 	end
 	if not Guilds.CanDo(rankOf(rec, player.UserId), "Withdraw") then
@@ -1172,7 +1199,7 @@ end
 
 local function onDepositGold(player: Player, amount: any)
 	local gid = guildOf[player]
-	if not gid or not OnlineNet.IsInt(amount, 1, 1e12) or not cooldown(player, "Bank", ACTION_COOLDOWN) then
+	if not gid or not OnlineNet.IsInt(amount, 1, 1e12) or not cooldown(player, "Bank", ACTION_COOLDOWN) or not bankToken(player) then
 		return
 	end
 	local okPay, paid = call(getInventoryService(), "SpendGold", player, amount)
@@ -1197,7 +1224,7 @@ end
 
 local function onWithdrawGold(player: Player, amount: any)
 	local gid = guildOf[player]
-	if not gid or not OnlineNet.IsInt(amount, 1, 1e12) or not cooldown(player, "Bank", ACTION_COOLDOWN) then
+	if not gid or not OnlineNet.IsInt(amount, 1, 1e12) or not cooldown(player, "Bank", ACTION_COOLDOWN) or not bankToken(player) then
 		return
 	end
 	local day = utcDay()
@@ -1364,7 +1391,7 @@ local function onHall(player: Player)
 		toast(player, "You aren't in a guild.", "Warn")
 		return
 	end
-	if not Guilds.CanDo(rankOf(rec, player.UserId), "Hall") then
+	if not Guilds.CanDo(rankOf(rec, player.UserId), "Hall") or not cooldown(player, "Hall", 2) then
 		return
 	end
 	local ok, reason = housing.EnterRoom(player, "hall_" .. rec.Id, { Kind = "Hall", Title = `{rec.Name} Guild Hall`, Decorate = hallDecor(rec) })
@@ -1573,14 +1600,15 @@ function GuildService.Start()
 	getStore()
 
 	OnlineNet.On("GuildGet", function(player)
-		if not guildOf[player] and not loading[player] and hero(player) then
+		-- a guildless lookup reads the DataStore: at most one client-asked lookup per player every 10 s
+		if not guildOf[player] and not loading[player] and hero(player) and cooldown(player, "Load", 10) then
 			loadFor(player)
 		else
 			publish(player)
 		end
 	end)
 	OnlineNet.On("GetState", function(player)
-		if hero(player) and not guildOf[player] then
+		if hero(player) and not guildOf[player] and not loading[player] and cooldown(player, "Load", 10) then
 			loadFor(player)
 		end
 	end)
@@ -1640,6 +1668,7 @@ function GuildService.Start()
 		baseline[player] = nil
 		invites[player] = nil
 		lastUse[player] = nil
+		bankBudget[player] = nil
 		loading[player] = nil
 		creating[player] = nil
 		if gid and #localMembers(gid) == 0 then

@@ -173,6 +173,8 @@ end
 local function isSuppressed(): boolean
 	return next(suppressed) ~= nil
 end
+-- Whether gameplay input is blocked (cutscenes, photo mode...): Online/GamepadControls checks it before a cast.
+AbilityController.IsSuppressed = isSuppressed
 
 -- Ability id, elapsed fraction (0..1) and total duration of the local cast in progress, if any.
 function AbilityController.GetCast(): (string?, number, number)

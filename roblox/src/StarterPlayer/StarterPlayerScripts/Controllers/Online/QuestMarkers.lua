@@ -53,13 +53,18 @@ local hidden: { [string]: boolean } = {}
 local started = false
 local rng = Random.new()
 
+local dialogModule: any = nil -- DialogUi, required once (step asks every frame)
 local function dialogNpc(): string?
-	local module = script.Parent:FindFirstChild("DialogUi")
-	if not module then
-		return nil
+	if dialogModule == nil then
+		local module = script.Parent:FindFirstChild("DialogUi")
+		if not module then
+			return nil
+		end
+		local ok, dialog = pcall(require, module)
+		dialogModule = if ok and type(dialog) == "table" then dialog else false
 	end
-	local ok, dialog = pcall(require, module)
-	if ok and type(dialog) == "table" and type(dialog.IsOpen) == "function" and dialog.IsOpen() then
+	local dialog = dialogModule
+	if dialog and type(dialog.IsOpen) == "function" and dialog.IsOpen() then
 		return "?" -- some dialog is open: markers of the NPC in conversation hide below
 	end
 	return nil
@@ -200,11 +205,18 @@ function QuestMarkers.Get(npcId: string): string?
 	return indicators[npcId]
 end
 
+local MAX_DRAW = 430 -- a little past the billboard's MaxDistance: nothing to animate beyond it
+
 local function step()
 	local now = os.clock()
 	local talking = dialogNpc() ~= nil
+	local camera = workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else nil
 	for _, m in marks do
 		if not m.Gui.Enabled then
+			continue
+		end
+		if eye and (m.Anchor.Position - eye).Magnitude > MAX_DRAW then
 			continue
 		end
 		if now - m.MeasuredAt > MEASURE_EVERY then

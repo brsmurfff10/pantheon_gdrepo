@@ -43,7 +43,8 @@
 -- DungeonObolGold 0.5, DungeonPromptCooldown 3, DungeonEntryProtection 20.
 --
 -- API: DungeonGateService.Start(), DungeonGateService.DungeonCleared (Signal), DungeonGateService.IsInDungeon(player),
---      DungeonGateService.Gates() -> { {GateId, ZoneId, RealmId, Position} }.
+--      DungeonGateService.Gates() -> { {GateId, ZoneId, RealmId, Position} },
+--      DungeonGateService.StartGroupRun(players, realmId, extra?) (the Dungeon Finder's matched groups, with companions).
 -- Debug (TrainingService.RegisterDebugCommand): DungeonEnter(player?, gateId?) starts a run from the player's zone gate
 --      wherever they stand (Studio).
 --
@@ -373,11 +374,14 @@ type Entry = {
 type RunInfo = {
 	RunId: number?,
 	RealmId: string,
-	Gate: Gate,
+	Gate: Gate?, -- nil only for a Dungeon Finder group whose dungeon's gate isn't built (its Returns carry everyone home)
 	Level: number,
-	ReturnPosition: Vector3,
-	ReturnFacing: Vector3,
+	ReturnPosition: Vector3?,
+	ReturnFacing: Vector3?,
 	Entries: { [Player]: Entry },
+	Returns: { [Player]: { ZoneId: string?, Position: Vector3?, Facing: Vector3? } }?, -- Finder: where each one queued
+	Name: string?,
+	Finished: ((runId: number, victory: boolean, players: { Player }) -> ())?,
 }
 
 local infoOf: { [Player]: RunInfo } = {} -- players in (or entering) an Online dungeon run
@@ -542,11 +546,23 @@ local function hooks(info: RunInfo)
 				end
 			end
 		end
+		if info.Finished and info.RunId then
+			local players = {}
+			for _, member in members do
+				if member.Player then
+					table.insert(players, member.Player)
+				end
+			end
+			local okDone, err = pcall(info.Finished, info.RunId, victory, players)
+			if not okDone then
+				warnOnce("finished" .. tostring(err), `group run Finished hook failed: {err}`)
+			end
+		end
 		return {
 			Loot = lootBy,
 			Gold = goldBy,
 			Xp = xpBy,
-			ReturnTo = gateName(info.Gate),
+			ReturnTo = if info.Gate then gateName(info.Gate) else (info.Name or realmName(info.RealmId)),
 		}
 	end
 
@@ -567,7 +583,12 @@ local function hooks(info: RunInfo)
 			if entry.PrevChampion ~= nil then
 				player:SetAttribute("ChampionId", entry.PrevChampion) -- so the world remembers the lobby pick again
 			end
-			local ok, back = call(world, "ReturnToWorld", player, info.Gate.ZoneId, info.ReturnPosition, info.ReturnFacing)
+			-- a Dungeon Finder group goes back where each one queued; a gate party back to the gate
+			local home = info.Returns and info.Returns[player]
+			local zoneId = (home and home.ZoneId) or (info.Gate and info.Gate.ZoneId) or player:GetAttribute("OnlineZone")
+			local position = (home and home.Position) or info.ReturnPosition
+			local facing = (home and home.Facing) or info.ReturnFacing
+			local ok, back = call(world, "ReturnToWorld", player, zoneId, position, facing)
 			if not (ok and back == true) then
 				-- an older WorldService without ReturnToWorld: plain EnterWorld (the saved waypoint)
 				call(world, "EnterWorld", player)
@@ -810,6 +831,100 @@ local function onEnterDungeon(player: Player, gateId: any)
 		return
 	end
 	startDungeon(player, gate)
+end
+
+-- Group content (Services/Online/FinderService, ONLINE.md "Dungeon Finder"): an Online dungeon run of `realmId` for a
+-- matched group, wherever its players stand. extra (all optional): AllyBots (TrialService opts: the companions
+-- filling missing roles), Bot (Online.Bot hook), Hooks ({ Room, Wipe }: more TrialService Online hooks), Returns ({ [Player] = { ZoneId, Position, Facing } }: where each goes
+-- back to; default the realm's gate), Name (the results' "return to"), Finished(runId, victory, players).
+-- Returns (ok, reason?, runId?).
+function DungeonGateService.StartGroupRun(players: { Player }, realmId: string, extra: { [string]: any }?): (boolean, string?, number?)
+	local options = extra or {}
+	local trials = getTrials()
+	if not trials or type(trials.StartOnlineRun) ~= "function" then
+		return false, "Dungeons are unavailable."
+	end
+	scanGates()
+	local gate: Gate? = nil
+	for _, g in gates do
+		if g.RealmId == realmId then
+			gate = g
+			break
+		end
+	end
+	local party = {}
+	for _, p in players do
+		if typeof(p) == "Instance" and p:IsA("Player") and p.Parent == Players and not inRun(p) then
+			table.insert(party, p)
+		end
+	end
+	if #party == 0 then
+		return false, "Nobody to send."
+	end
+	local level = partyLevel(party)
+	local position, facing = nil, nil
+	if gate then
+		position, facing = returnPoint(gate)
+	end
+	local name = options.Name or (if gate then gateName(gate) else realmName(realmId))
+	local info: RunInfo = {
+		RunId = nil,
+		RealmId = realmId,
+		Gate = gate,
+		Level = level,
+		ReturnPosition = position,
+		ReturnFacing = facing,
+		Entries = {},
+		Returns = if type(options.Returns) == "table" then options.Returns else nil,
+		Name = name,
+		Finished = if type(options.Finished) == "function" then options.Finished else nil,
+	}
+	local champions = {}
+	for _, p in party do
+		starting[p] = true
+		infoOf[p] = info
+		info.Entries[p] = { Player = p, PrevChampion = nil, LeftWorld = false, Loot = {}, Gold = 0, Xp = 0, Settled = false }
+		champions[p] = heroChampion(p)
+		protect(p, ENTRY_PROTECTION)
+		fire(p, "DungeonEntering", { GateId = if gate then gate.GateId else realmId, Name = name, Realm = realmName(realmId) })
+	end
+	local opts = hooks(info)
+	opts.Level = level
+	opts.MobPower = mobPower(level)
+	opts.Champions = champions
+	opts.AllyBots = if type(options.AllyBots) == "table" then options.AllyBots else nil
+	opts.Bot = if type(options.Bot) == "function" then options.Bot else nil
+	-- the raid (RaidService): its scripted rooms and wipes (TrialService's Online.Room / Online.Wipe)
+	if type(options.Hooks) == "table" then
+		for key, fn in options.Hooks do
+			if type(fn) == "function" and opts[key] == nil then
+				opts[key] = fn
+			end
+		end
+	end
+	opts.MaxPartySize = #party
+	if gate then
+		opts.ReturnTo = { ZoneId = gate.ZoneId, GateId = gate.GateId, Position = position, Facing = facing }
+	end
+	local ok, result, reason, runId = pcall(trials.StartOnlineRun, party, realmId, opts)
+	for _, p in party do
+		starting[p] = nil
+	end
+	if ok and result == true and typeof(runId) == "number" then
+		info.RunId = runId
+		infoByRun[runId] = info
+		return true, nil, runId
+	end
+	if not ok then
+		warn(`[DungeonGateService] StartOnlineRun (group) failed: {result}`)
+	end
+	for _, p in party do
+		if infoOf[p] == info and not info.Entries[p].LeftWorld then
+			forget(p)
+			unprotect(p)
+		end
+	end
+	return false, if ok and type(reason) == "string" then reason else "The dungeon would not open."
 end
 
 function DungeonGateService.IsInDungeon(player: Player): boolean

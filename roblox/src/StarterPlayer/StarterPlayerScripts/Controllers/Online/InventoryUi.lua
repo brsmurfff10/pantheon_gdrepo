@@ -467,9 +467,13 @@ local function refreshSheet()
 		local patronDef = if type(patron) == "string" then OnlineUi.Champion(patron) else nil
 		local heroName = if type(character.Name) == "string" and character.Name ~= "" then character.Name else player.DisplayName
 		nameLabel.Text = string.upper(heroName or championName)
-		levelLabel.Text = string.format("LEVEL %d%s%s", level,
+		-- the Faction War banner (FactionService's player attribute Faction): ★ CONCORD / ▼ PACT
+		local faction = player:GetAttribute("Faction")
+		local factionText = if faction == "Concord" then "  ·  ★ CONCORD" elseif faction == "Pact" then "  ·  ▼ PACT" else ""
+		levelLabel.Text = string.format("LEVEL %d%s%s%s", level,
 			if classDef then "  ·  " .. string.upper(classDef.DisplayName) else "",
-			if patronDef then "  ·  " .. string.upper(patronDef.DisplayName) else "")
+			if patronDef then "  ·  " .. string.upper(patronDef.DisplayName) else "",
+			factionText)
 	end
 	dollChampion = champion and champion.Id
 	local xp, toNext = tonumber(character.Xp) or 0, tonumber(character.XpToNext) or 0

@@ -32,6 +32,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local RemoteGuard = require(script.Parent.RemoteGuard) -- the global per-player remote budget (ONLINE.md "Launch readiness")
 local CombatTypes = require(ReplicatedStorage.Shared.CombatTypes)
 local AbilityDefinitions = require(ReplicatedStorage.Shared.AbilityDefinitions)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
@@ -891,9 +892,9 @@ function AbilityService.Start()
 		end
 	end)
 
-	Remotes.AbilityRequest.OnServerEvent:Connect(onRequest)
-	Remotes.AbilityRelease.OnServerEvent:Connect(onRelease)
-	Remotes.CancelCast.OnServerEvent:Connect(onCancel)
+	Remotes.AbilityRequest.OnServerEvent:Connect(RemoteGuard.Wrap("AbilityRequest", onRequest))
+	Remotes.AbilityRelease.OnServerEvent:Connect(RemoteGuard.Wrap("AbilityRelease", onRelease))
+	Remotes.CancelCast.OnServerEvent:Connect(RemoteGuard.Wrap("CancelCast", onCancel))
 	-- ChargeStart:FireServer(slot): a hold-to-charge press (Skadi's Frost Javelin); the release is the
 	-- AbilityRequest. Created here since the Remotes folder lives in the place, not the repo.
 	local chargeStart = Remotes:FindFirstChild("ChargeStart")
@@ -903,7 +904,7 @@ function AbilityService.Start()
 		chargeStart.Parent = Remotes
 	end
 	local chargeRemote = chargeStart :: RemoteEvent
-	chargeRemote.OnServerEvent:Connect(function(player: Player, slot: any)
+	chargeRemote.OnServerEvent:Connect(RemoteGuard.Wrap("Charge", function(player: Player, slot: any)
 		if not takeToken(player) or typeof(slot) ~= "string" or not VALID_SLOTS[slot] then
 			return
 		end
@@ -916,7 +917,7 @@ function AbilityService.Start()
 				championService("Skadi").BeginCharge(player, combatant.Model, slot)
 			end
 		end
-	end)
+	end))
 	Players.PlayerRemoving:Connect(function(player)
 		buckets[player] = nil
 		pendingCasts[player] = nil

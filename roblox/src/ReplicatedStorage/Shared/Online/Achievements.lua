@@ -20,13 +20,16 @@
 --   Achievements.Day(unixTime?) -> utc day number
 --
 -- Stat keys (Hero.Tally; "sum" stats grow with AchievementService.Progress, "max" stats are set to a level reached):
---   Combat       Kills, EliteKills, BossKills, Kill:<mobId>, Family:<familyId>, DungeonsCleared, PartyDungeons
+--   Combat       Kills, EliteKills, BossKills, Kill:<mobId>, Family:<familyId>, DungeonsCleared, PartyDungeons,
+--                RaidKill:<achlys|erebus>, RaidClears, RaidFlawless, FinderGroups (Social)
 --   Exploration  ZonesDiscovered (max), Explored:<zoneId> (max, percent 0-100), Waypoints (max)
 --   Progression  Level (max), AbilitiesLearned (max), MaxRank (max), QuestsCompleted, BountiesCompleted,
 --                Quest:<questId> (1 once done)
 --   Social       Partied (1 once in a party), PartyKills, Trades
 --   Events       WorldEvents (events taken part in), WorldEventWins (events completed), Event:<eventId>
---   Collection   MountsOwned (max), GoldEarned, LoginStreak (max), DailiesDone, Achievements (max: unlocked count)
+--   Collection   MountsOwned (max), MountRides, PetsOwned (max), PetMaxLevel (max), GoldEarned, LoginStreak (max),
+--                DailiesDone, Achievements (max: unlocked count)
+--   Rewards.Pet = a Shared/Online/Pets id (PetService.Grant), like Rewards.Mount (ONLINE.md "Mounts and Companions")
 
 local Achievements = {}
 
@@ -41,6 +44,7 @@ Achievements.Categories = table.freeze({
 	table.freeze({ Id = "Social", Name = "Social", Color = rgb(120, 220, 150) }),
 	table.freeze({ Id = "Events", Name = "World Events", Color = rgb(200, 120, 255) }),
 	table.freeze({ Id = "Collection", Name = "Collection", Color = rgb(255, 160, 70) }),
+	table.freeze({ Id = "War", Name = "Faction War", Color = rgb(255, 120, 110) }),
 })
 
 Achievements.Families = table.freeze({
@@ -98,6 +102,14 @@ add("boss_moloch", "Combat", "Furnace-Quencher", "Defeat Moloch in his Furnace."
 add("boss_lucifer", "Combat", "Morning Star Fallen", "Cast down Lucifer on the Throne of Sin.", "Kill:boss_lucifer", 1, 50, { Title = "Starfall", Rewards = { Gold = 6000, Essence = 400 } })
 add("dungeon_1", "Combat", "Into the Dark", "Clear a dungeon.", "DungeonsCleared", 1, 10, { Rewards = { Essence = 20 } })
 add("dungeon_10", "Combat", "Delver", "Clear 10 dungeons.", "DungeonsCleared", 10, 25, { Title = "the Delver", Rewards = { Essence = 80 } })
+-- group content (ONLINE.md "Dungeon Finder" / "Raids"; RaidService / FinderService tally RaidKill:<boss>, RaidClears,
+-- RaidFlawless, FinderGroups)
+add("finder_5", "Social", "Called to Arms", "Finish 5 Dungeon Finder groups.", "FinderGroups", 5, 15, { Rewards = { Essence = 40 } })
+add("raid_achlys", "Combat", "Mist-Parter", "Defeat Achlys, the Death-Mist, in the Halls of Erebus.", "RaidKill:achlys", 1, 25, { Title = "Mist-Parter", Rewards = { Gold = 2500 } })
+add("raid_erebus", "Combat", "Bane of the Unlit", "Defeat Erebus, the Unlit, at the bottom of the Halls of Erebus.", "RaidKill:erebus", 1, 50, { Title = "Bane of the Unlit", Rewards = { Gold = 8000, Essence = 400 } })
+add("raid_clears_5", "Combat", "Lightkeeper of the Deep", "Clear the Halls of Erebus 5 times.", "RaidClears", 5, 40, { Title = "the Lightkeeper", Rewards = { Essence = 500 } })
+add("raid_lightbringer", "Combat", "Lightbringer", "Buy the title from Melinoë for Umbral Shards.", "RaidVendorTitle", 1, 10, { Title = "Lightbringer", Hidden = true })
+add("raid_flawless", "Combat", "Unbroken Dark", "Defeat Erebus without a single wipe in that run.", "RaidFlawless", 1, 40, { Title = "the Unbroken", Rewards = { Essence = 300 }, Hidden = true })
 
 -- Exploration
 add("waypoints_3", "Exploration", "Attuned", "Attune to 3 waypoints.", "Waypoints", 3, 10, { Rewards = { Gold = 80 } })
@@ -150,12 +162,20 @@ add("event_wins_5", "Events", "Stormbreaker", "See 5 world events through to vic
 -- Collection
 add("mount_1", "Collection", "Saddled Up", "Own a mount.", "MountsOwned", 1, 10)
 add("mount_3", "Collection", "Stablemaster", "Own 3 mounts.", "MountsOwned", 3, 25, { Title = "Stablemaster", Rewards = { Essence = 50 } })
+add("mount_7", "Collection", "Caravan of Wonders", "Own 7 mounts.", "MountsOwned", 7, 35, { Title = "the Caravaneer", Rewards = { Essence = 120 } })
+add("mount_12", "Collection", "Every Beast Under Heaven", "Own 12 mounts.", "MountsOwned", 12, 60, { Title = "Lord of the Stable", Rewards = { Essence = 300, Gold = 5000 } })
+add("ride_100", "Collection", "Saddle Sore", "Summon a mount 100 times.", "MountRides", 100, 15, { Rewards = { Gold = 500 } })
+add("pet_1", "Collection", "A Friend Along the Way", "Find a companion.", "PetsOwned", 1, 10, { Rewards = { Gold = 100 } })
+add("pet_4", "Collection", "Little Menagerie", "Find 4 companions.", "PetsOwned", 4, 25, { Title = "the Beloved", Rewards = { Essence = 60 } })
+add("pet_8", "Collection", "Keeper of Small Gods", "Find all 8 companions.", "PetsOwned", 8, 50, { Title = "Keeper of Small Gods", Rewards = { Essence = 200 } })
+add("pet_level_10", "Collection", "Grown Together", "Raise a companion to level 10.", "PetMaxLevel", 10, 15, { Rewards = { Essence = 30 } })
+add("pet_level_25", "Collection", "Exalted Companion", "Raise a companion to level 25.", "PetMaxLevel", 25, 40, { Title = "the Inseparable", Rewards = { Essence = 150 } })
 add("gold_10k", "Collection", "Gilded", "Earn 10,000 gold.", "GoldEarned", 10000, 15, { Title = "the Gilded" })
 add("gold_100k", "Collection", "Midas Touch", "Earn 100,000 gold.", "GoldEarned", 100000, 30, { Title = "Midas-Touched", Rewards = { Essence = 100 } })
 add("streak_7", "Collection", "Devoted", "Log in 7 days in a row.", "LoginStreak", 7, 20, { Title = "the Devoted", Rewards = { Rune = { Id = "Echo", Count = 1 } } })
 add("dailies_10", "Collection", "Dutiful", "Finish 10 daily tasks.", "DailiesDone", 10, 15, { Rewards = { Essence = 40 } })
 -- gathering, fishing, professions (ProfessionService / GatheringService / FishingService tally these)
-add("gather_50", "Collection", "Green Thumb", "Gather 50 herbs or ore veins.", "Gathered", 50, 10, { Rewards = { Gold = 150 } })
+add("gather_50", "Collection", "Green Thumb", "Gather 50 herbs or ore veins.", "Gathered", 50, 10, { Rewards = { Gold = 150, Pet = "mini_golem" } })
 add("gather_500", "Collection", "Prospector", "Gather 500 herbs or ore veins.", "Gathered", 500, 25, { Title = "the Prospector", Rewards = { Essence = 40 } })
 add("fish_1", "Collection", "First Bite", "Catch a fish.", "FishCaught", 1, 5, { Rewards = { Gold = 30 } })
 add("fish_100", "Collection", "Angler", "Catch 100 fish.", "FishCaught", 100, 20, { Title = "the Angler", Rewards = { Essence = 30 } })
@@ -166,7 +186,7 @@ add("godforged", "Collection", "Godforged", "Unlock 25 other achievements.", "Ac
 
 -- A living, interactive world (wave 5b: SecretsService, RareSpawnService, InteractablesService)
 add("secrets_1", "Exploration", "Treasure Hunter", "Find a hidden secret.", "SecretsFound", 1, 10, { Rewards = { Gold = 100 } })
-add("secrets_25", "Exploration", "Seeker of Secrets", "Find 25 hidden secrets.", "SecretsFound", 25, 30, { Title = "the Seeker", Rewards = { Essence = 80 } })
+add("secrets_25", "Exploration", "Seeker of Secrets", "Find 25 hidden secrets.", "SecretsFound", 25, 30, { Title = "the Seeker", Rewards = { Essence = 80, Pet = "shadow_cat" } })
 add("secrets_60", "Exploration", "Nothing Stays Hidden", "Find 60 hidden secrets.", "SecretsFound", 60, 50, { Title = "the All-Seeing", Rewards = { Essence = 200 } })
 add("puzzles_3", "Exploration", "Riddle-Breaker", "Solve 3 puzzle shrines.", "PuzzlesSolved", 3, 20, { Title = "Riddle-Breaker", Rewards = { Essence = 40 } })
 add("lore_8", "Exploration", "Lorekeeper", "Read 8 lore tablets.", "LorePages", 8, 20, { Rewards = { Essence = 50 } })
@@ -176,6 +196,28 @@ add("rares_1", "Combat", "Rare Find", "Slay a rare named foe.", "RareKills", 1, 
 add("rares_15", "Combat", "Rare-Slayer", "Slay 15 rare named foes.", "RareKills", 15, 30, { Title = "the Rare-Slayer", Rewards = { Essence = 100 } })
 add("spectral_25", "Combat", "Ghostbane", "Slay 25 spectral foes by night.", "SpectralKills", 25, 20, { Title = "Ghostbane", Rewards = { Essence = 60 } })
 add("props_20", "Combat", "Demolitionist", "Kill 20 monsters with barrels, pillars and traps.", "PropKills", 20, 20, { Title = "the Demolitionist", Rewards = { Gold = 500 } })
+
+-- The Faction War (FactionService / WarService, ONLINE.md "Factions" / "The Sundered Fields"). The hidden war_*_concord /
+-- war_*_pact ones are the quartermaster's purchases (FactionService): the mount and cape unlock through them (Mounts /
+-- Cosmetics Unlock = { Kind = "Achievement" }), the title is theirs.
+add("war_pledge", "War", "Under a Banner", "Pledge to the Concord of Olympus or the Chthonic Pact.", "WarPledged", 1, 10, { Rewards = { Gold = 300 } })
+add("war_kills_1", "War", "First Blood", "Defeat a hero of the other banner in the Sundered Fields.", "WarKills", 1, 10, { Rewards = { Gold = 200 } })
+add("war_kills_50", "War", "Bane of the Banner", "Defeat 50 heroes of the other banner.", "WarKills", 50, 30, { Title = "the Banner-Bane", Rewards = { Essence = 120 } })
+add("war_soldiers_100", "War", "Breaker of Ranks", "Cut down 100 enemy soldiers in the Sundered Fields.", "WarBotKills", 100, 20, { Rewards = { Essence = 60 } })
+add("war_capture_1", "War", "Holy Ground", "Capture a shrine.", "WarCaptures", 1, 10, { Rewards = { Gold = 250 } })
+add("war_capture_25", "War", "Keeper of the Five", "Capture 25 shrines.", "WarCaptures", 25, 30, { Title = "Shrine-Keeper", Rewards = { Essence = 150 } })
+add("war_streak_5", "War", "Wanted", "Win 5 fights in a row in the Sundered Fields and earn a bounty.", "WarBestStreak", 5, 20, { Title = "the Wanted" })
+add("war_bounty_1", "War", "Bounty Hunter", "Claim a bounty on an enemy's head.", "WarBounties", 1, 15, { Rewards = { Gold = 400 } })
+add("war_titan", "War", "Titan-Felled", "Be on the side that fells the Titan.", "WarTitans", 1, 20, { Title = "Titan-Feller", Rewards = { Essence = 100 } })
+add("war_rank_5", "War", "Captain of the War", "Reach PvP rank 5 in a season.", "WarRank", 5, 25, { Rewards = { Essence = 150 } })
+add("war_rank_10", "War", "Warlord", "Reach PvP rank 10 in a season.", "WarRank", 10, 60, { Title = "the Warlord", Rewards = { Essence = 400, Gold = 10000 } })
+add("war_week_won", "War", "Victor of the Week", "Fight for the banner that wins a week of war.", "WarWeeksWon", 1, 20, { Rewards = { Essence = 80 } })
+add("war_mount_concord", "War", "Wings of the Concord", "Buy the Aureate Griffin from the Concord's quartermaster.", "WarBuy:mount_concord", 1, 10, { Hidden = true })
+add("war_mount_pact", "War", "Steed of the Pact", "Buy the Styx Nightmare from the Pact's quartermaster.", "WarBuy:mount_pact", 1, 10, { Hidden = true })
+add("war_cape_concord", "War", "Sun on Your Back", "Buy the Concord's banner-cloak.", "WarBuy:cape_concord", 1, 5, { Hidden = true })
+add("war_cape_pact", "War", "Dark on Your Back", "Buy the Pact's banner-cloak.", "WarBuy:cape_pact", 1, 5, { Hidden = true })
+add("war_title_concord", "War", "Exarch of the Concord", "Buy the title from the Concord's quartermaster.", "WarBuy:title_concord", 1, 10, { Title = "Exarch of the Concord", Hidden = true })
+add("war_title_pact", "War", "Doom of the Pact", "Buy the title from the Pact's quartermaster.", "WarBuy:title_pact", 1, 10, { Title = "Doom of the Pact", Hidden = true })
 
 local categoryOrder: { [string]: number } = {}
 for index, category in Achievements.Categories do

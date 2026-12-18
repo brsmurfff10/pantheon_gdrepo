@@ -12,6 +12,8 @@
 --     Portrait = { Kind = "Npc", Id, Glyph, Color } (IconKit kind / key, and the fallback glyph),
 --     Ambient = { lines }? (said in a bubble now and then while a player is near; client only),
 --     HiddenIf = Condition? (the NPC is gone for that hero: not drawn, can't be talked to),
+--     Spawn = false? (main story escorts: NpcService places no anchor; StoryService moves its own),
+--     Figure.Champion? (a champion id: NpcView draws that champion's toon body, Controllers/HeroBody),
 --     Dialog = { Root = Node, [nodeId] = Node },
 --   }
 --   Node = {
@@ -180,6 +182,56 @@ defs.Merchant = {
 				{ Text = "Quieter since you went below. The caravans from the east will come again. Then I'll need a bigger tent.", If = { Done = "os_necropolis" } },
 			},
 			Choices = { { Id = "back", Text = "Something else.", Goto = "Root" } },
+		},
+	},
+}
+
+-- The Agora Exchange (ONLINE.md "The Agora Exchange"): the player market's broker, between the market stalls. Opens the
+-- Exchange (OpenScreen "Exchange": Controllers/Online/ExchangeUi); the Exchange also opens anywhere inside a town.
+defs.AgoraBroker = {
+	Zone = "Outskirts",
+	Name = "Philon",
+	Title = "Broker of the Agora",
+	Role = "Merchant",
+	Position = v(-316, 288),
+	Yaw = 0,
+	Look = "Philon, a lean Greek market broker in a crisp white chiton with a purple-and-gold border, a wax tablet and stylus in one hand, a heavy bronze seal ring and a coin pouch on a cord around his neck.",
+	Gender = "male",
+	Figure = {
+		Kind = "Figure", Skin = SKIN_MID, Robe = rgb(232, 226, 210), Trim = rgb(110, 50, 140), Accent = rgb(240, 196, 92),
+		Head = "Bald", Prop = "Scroll",
+	},
+	Portrait = { Kind = "Npc", Id = "AgoraBroker", Glyph = "◆", Color = rgb(240, 196, 92) },
+	Ambient = {
+		"Buy low, sell high, and pay the Agora its twentieth!",
+		"Every hero in the land, one market. Name your price.",
+		"Sealed, stamped, escrowed. Nobody cheats in my Agora.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"Welcome to the Agora, champion. Philon, broker of the Exchange. Every hero in every city trades through my tablets.",
+				"List what you don't need, buy what you do. I hold the goods until the gold is paid, so nobody walks off with either.",
+			},
+			Lines = {
+				"The Exchange is open. What will it be?",
+			},
+			Choices = {
+				{ Id = "exchange", Text = "Open the Exchange.", Icon = "◆", Action = { Kind = "OpenScreen", Screen = "Exchange" } },
+				{ Id = "rules", Text = "How does the Exchange work?", Goto = "rules" },
+			},
+		},
+		rules = {
+			Lines = {
+				"You set a buyout price and a duration: twelve hours, a day, or two. I take a small deposit up front; you get it back when the goods sell.",
+				"When they sell, the Agora keeps a twentieth of the price. The rest waits in your mailbox, here or with any broker, in any town.",
+				"If nobody buys before the time runs out, or you take it down yourself, the goods come back to your mailbox and I keep the deposit.",
+				"Some things can't be sold at all: what the gods hand you for a quest, raid armour, Mythic relics. Those are bound to you.",
+			},
+			Choices = {
+				{ Id = "exchange", Text = "Open the Exchange.", Icon = "◆", Action = { Kind = "OpenScreen", Screen = "Exchange" } },
+				{ Id = "back", Text = "Something else.", Goto = "Root" },
+			},
 		},
 	},
 }
@@ -2230,6 +2282,80 @@ defs.Fishmonger = {
 		},
 	},
 }
+
+-- Group content (ONLINE.md "Dungeon Finder" / "Raids"): Melinoe, by the Waygate of Helios' Rest, trades Umbral
+-- Shards (the Halls of Erebus' currency, RaidService) for the Raiment of the Unlit (OpenScreen "UmbralVendor":
+-- Controllers/Online/RaidUi) and opens the Dungeon Finder (OpenScreen "Finder": Controllers/Online/FinderUi).
+defs.UmbralVendor = {
+	Zone = "Outskirts",
+	Name = "Melinoë",
+	Title = "Broker of Umbral Shards",
+	Role = "Merchant",
+	Position = v(-362, 334),
+	Yaw = 20,
+	Look = "Melinoë, a pale, half-shadowed goddess of ghosts in a layered black-and-saffron peplos, one side of her body ink-dark and one side moon-white, a silver lantern burning with violet flame in her hand.",
+	Gender = "female",
+	Figure = {
+		Kind = "Figure", Skin = rgb(214, 206, 220), Robe = rgb(28, 22, 44), Trim = rgb(214, 162, 52), Accent = rgb(170, 120, 255),
+		Head = "Veil", Prop = "Lantern", Glow = true,
+	},
+	Portrait = { Kind = "Npc", Id = "UmbralVendor", Glyph = "◆", Color = rgb(170, 120, 255) },
+	Ambient = {
+		"Under the Underworld there is a darker hall. Erebus keeps it.",
+		"Bring me shards of the unlit dark, and I will dress you in it.",
+		"Go together. Nobody comes back from Erebus alone.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"You can see me? Then you have stood close to the dark already.",
+				"I am Melinoë. I walk the border between the lit world and the halls beneath it, and I trade in what falls from the Unlit.",
+			},
+			Lines = {
+				"Shards of the dark, champion. Have you brought me any?",
+			},
+			Choices = {
+				{ Id = "shop", Text = "Show me your wares. (Umbral Shards)", Icon = "◆", Action = { Kind = "OpenScreen", Screen = "UmbralVendor" } },
+				{ Id = "finder", Text = "Find me a group. (Dungeon Finder)", Icon = "⚔", Action = { Kind = "OpenScreen", Screen = "Finder" } },
+				{ Id = "erebus", Text = "What are the Halls of Erebus?", Goto = "erebus" },
+			},
+		},
+		erebus = {
+			Lines = {
+				"Before the gods, before the Titans, there was the dark between things. Erebus. He never died; he was only buried, under the Underworld.",
+				"Ten heroes go in: two to hold him, two to keep the others breathing, six to cut. Fewer, and he will notice.",
+				"He gives up his shards once a week. Whatever you take from him, I will turn into armour that remembers the dark.",
+			},
+			Choices = { { Id = "back", Text = "I have other questions.", Goto = "Root" } },
+		},
+	},
+}
+
+-- the main story's NPCs (Shared/Online/Story, ONLINE.md "Main Story"): gods in their champion bodies, story guides
+-- and escorts (Spawn = false: StoryService places those itself)
+do
+	local ok, Story = pcall(require, script.Parent:WaitForChild("Story"))
+	if ok and type(Story) == "table" and type(Story.Npcs) == "table" then
+		for id, def in Story.Npcs do
+			if defs[id] == nil then
+				defs[id] = table.clone(def) -- a copy: this module stamps Id and freezes its own defs
+			end
+		end
+	end
+end
+
+-- the Faction War's NPCs (Shared/Online/Factions, ONLINE.md "Factions"): Eris in Helios' Rest, the two camps'
+-- quartermasters in the Sundered Fields
+do
+	local ok, Factions = pcall(require, script.Parent:WaitForChild("Factions"))
+	if ok and type(Factions) == "table" and type(Factions.Npcs) == "table" then
+		for id, def in Factions.Npcs do
+			if defs[id] == nil then
+				defs[id] = table.clone(def)
+			end
+		end
+	end
+end
 
 -- ids from the table keys
 for id, def in defs do

@@ -529,7 +529,7 @@ function DungeonPrompt.Start()
 		end
 	end)
 
-	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+	local function onKeyBegan(input: any, gameProcessed: boolean)
 		if input.KeyCode == Enum.KeyCode.Escape and promptFrame then
 			closePrompt()
 			return
@@ -541,6 +541,11 @@ function DungeonPrompt.Start()
 		if part then
 			openGate(part)
 		end
+	end
+	UserInputService.InputBegan:Connect(onKeyBegan)
+	-- touch buttons (Online/TouchHud) press actions through Keybinds.Press
+	Keybinds.VirtualBegan:Connect(function(input)
+		onKeyBegan(input, false)
 	end)
 
 	local scanClock = math.huge

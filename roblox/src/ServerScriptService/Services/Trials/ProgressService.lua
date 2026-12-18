@@ -18,6 +18,8 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local DataStoreService = game:GetService("DataStoreService")
+local DataStores = require(script.Parent.Parent.DataStores)
+local RemoteGuard = require(script.Parent.Parent.RemoteGuard) -- the global per-player remote budget (ONLINE.md "Launch readiness")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -326,7 +328,7 @@ local function listenForTutorialActions()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes", 30)
 	local remote = remotes and remotes:WaitForChild("TrialAction", 30)
 	if remote and remote:IsA("RemoteEvent") then
-		remote.OnServerEvent:Connect(onTutorialAction)
+		remote.OnServerEvent:Connect(RemoteGuard.Wrap("TrialAction", onTutorialAction))
 	else
 		warn("[ProgressService] TrialAction remote not found; the tutorial-done flag won't be saved this session.")
 	end
@@ -411,7 +413,7 @@ end
 
 function ProgressService.Start()
 	if persistenceEnabled then
-		store = DataStoreService:GetDataStore(settings.StoreName)
+		store = DataStores.ForceGet(settings.StoreName) -- "_Studio" in Studio
 	else
 		print("[ProgressService] Studio session: Trials progress is session-only (Config.Trials.PersistInStudio = false).")
 	end

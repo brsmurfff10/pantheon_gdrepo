@@ -29,6 +29,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local DataStoreService = game:GetService("DataStoreService")
+local DataStores = require(script.Parent.DataStores)
+local RemoteGuard = require(script.Parent.RemoteGuard) -- the global per-player remote budget (ONLINE.md "Launch readiness")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -49,6 +51,7 @@ local graphics: { [Player]: { [string]: { [string]: any } } } = {}
 local prefsDirty: { [Player]: boolean } = {}
 local saveScheduled: { [Player]: boolean } = {}
 local prefRequests: { [Player]: { Window: number, Count: number } } = {}
+local lastKeybindSave: { [Player]: number } = {}
 
 local CONTROL_SCHEMES = { Action = true, Click = true }
 local DEFAULT_SCHEME = "Action"
@@ -56,6 +59,7 @@ local PREF_SAVE_DELAY = 8 -- s
 local MAX_PREFS_JSON = 3000 -- characters of the mirrored attribute (far above the full schema)
 local PREF_REQUESTS_PER_WINDOW = 12
 local PREF_WINDOW = 2 -- s
+local KEYBIND_SAVE_GAP = 6 -- s: keybind / scheme changes closer together than this are batched like prefs (DataStore budget)
 
 local function key(player: Player): string
 	return "u_" .. player.UserId
@@ -305,16 +309,22 @@ local function onAction(player: Player, kind: any, action: any, keyName: any, ex
 		return
 	end
 	apply(player)
-	save(player)
+	local now = os.clock()
+	if now - (lastKeybindSave[player] or -math.huge) >= KEYBIND_SAVE_GAP then
+		lastKeybindSave[player] = now
+		save(player)
+	else
+		scheduleSave(player) -- saved a little later (and on leaving), never one write per click
+	end
 end
 
 function SettingsService.Start()
 	if persistenceEnabled then
-		store = DataStoreService:GetDataStore(Config.Settings.StoreName)
+		store = DataStores.ForceGet(Config.Settings.StoreName) -- "_Studio" in Studio
 	else
 		print("[SettingsService] Studio session: settings are session-only (Config.Settings.PersistInStudio = false).")
 	end
-	SettingsAction.OnServerEvent:Connect(onAction)
+	SettingsAction.OnServerEvent:Connect(RemoteGuard.Wrap("SettingsAction", onAction))
 	Players.PlayerAdded:Connect(load)
 	for _, player in Players:GetPlayers() do
 		task.spawn(load, player)
@@ -331,6 +341,7 @@ function SettingsService.Start()
 		prefsDirty[player] = nil
 		saveScheduled[player] = nil
 		prefRequests[player] = nil
+		lastKeybindSave[player] = nil
 	end)
 	game:BindToClose(function()
 		if not store then

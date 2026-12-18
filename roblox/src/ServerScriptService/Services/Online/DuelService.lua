@@ -537,9 +537,11 @@ local function onDecline(player: Player, fromUserId: any)
 	if not OnlineNet.IsInt(fromUserId, 1) then
 		return
 	end
-	if invites[player] then
-		invites[player][fromUserId] = nil
+	local mine = invites[player]
+	if not mine or mine[fromUserId] == nil then
+		return -- no such invite: never toast a player who didn't challenge us
 	end
+	mine[fromUserId] = nil
 	local challenger = Players:GetPlayerByUserId(fromUserId)
 	if challenger then
 		OnlineNet.Toast(challenger, `{player.DisplayName} declined your duel.`, "Info")

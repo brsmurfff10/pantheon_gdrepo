@@ -57,6 +57,7 @@ local MIN_COOLDOWN_MULT = 0.4
 local PROC_PREFIXES = { "Boon_", "Rune_", "Class_", "Patron_" }
 
 local getProfile = OnlineNet.Lazy("Online/ProfileService")
+local getTelemetry = OnlineNet.Lazy("Online/Telemetry") -- analytics (ONLINE.md "Launch readiness")
 local getGear = OnlineNet.Lazy("Online/GearStatService")
 local getClasses = OnlineNet.Lazy("Online/ClassService")
 local getBoons = OnlineNet.Lazy("Trials/BoonService")
@@ -172,6 +173,10 @@ local function charge(player: Player, gold: number): (boolean, string?)
 		return false, `That costs {gold} gold.`
 	end
 	profile.Gold -= gold
+	local telemetry = getTelemetry()
+	if telemetry then
+		pcall(telemetry.Gold, player, "Sink", gold, profile.Gold, "Talents")
+	end
 	local ps = getProfile()
 	call(ps, "PublishProfile", player)
 	call(ps, "PublishCharacter", player)

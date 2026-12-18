@@ -609,7 +609,7 @@ function LootController.Start()
 		end
 	end)
 
-	UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	local function onKeyBegan(input: any, gameProcessed: boolean)
 		if Keybinds.Pressed("LootLabels", input.KeyCode) then
 			altHeld = true
 			refreshAll()
@@ -620,6 +620,11 @@ function LootController.Start()
 		elseif Keybinds.Pressed("Interact", input.KeyCode) and OnlineUi.InWorld() and OnlineUi.KeysAllowed(input, gameProcessed) then
 			pickupNearest(true) -- F (Interact) also picks up the nearest item in reach (not gold: that's walked over)
 		end
+	end
+	UserInputService.InputBegan:Connect(onKeyBegan)
+	-- touch buttons (Online/TouchHud) press actions through Keybinds.Press
+	Keybinds.VirtualBegan:Connect(function(input)
+		onKeyBegan(input, false)
 	end)
 	UserInputService.InputEnded:Connect(function(input)
 		if Keybinds.Pressed("LootLabels", input.KeyCode) then

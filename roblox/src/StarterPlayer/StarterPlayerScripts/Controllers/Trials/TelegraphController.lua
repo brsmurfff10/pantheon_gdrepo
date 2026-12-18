@@ -15,6 +15,7 @@
 -- Pantheon Online (ONLINE.md "Combat feel and telegraphs"): world mobs and world bosses use the same events (MobService
 -- sends a world mob's telegraphs only to players near it). Elite and boss telegraphs are drawn with wider, brighter
 -- edges (EMPHASIS), and over the last part of every wind-up (PULSE_FROM) the edge flickers toward white: "move now".
+-- Danger "Safe" (group content, ONLINE.md "Raids"): a golden zone to stand IN (a raid soak circle), same shapes.
 -- Telegraphs farther than CULL_RANGE from the camera are skipped, and the parts are pooled (no Instance.new per attack).
 --
 -- Start() is called once by ClientMain.
@@ -37,6 +38,7 @@ local EMPHASIS = {
 	Mob = { Width = 1, Base = 0 },
 	Elite = { Width = 1.45, Base = 0.08 },
 	Boss = { Width = 1.8, Base = 0.12 },
+	Safe = { Width = 1.6, Base = 0.1 },
 }
 local PULSE_FROM = 0.72 -- wind-up progress after which the edge flickers toward white
 local PULSE_RATE = 22 -- radians per second
@@ -50,6 +52,8 @@ local DANGER = {
 	Mob = Color3.fromRGB(255, 58, 46),
 	Elite = Color3.fromRGB(255, 150, 35),
 	Boss = Color3.fromRGB(185, 85, 255),
+	-- not a hit: a place to stand (the Halls of Erebus' soak circles, Services/Online/RaidService)
+	Safe = Color3.fromRGB(255, 214, 110),
 }
 local MOLTEN = Color3.fromRGB(255, 110, 25)
 

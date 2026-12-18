@@ -55,6 +55,10 @@ CombatService.LethalGuards = {} :: { (Model, Model?) -> boolean }
 -- returns true (Pantheon Online duels, Online/DuelService: world players share team "World"). Empty everywhere
 -- else, so the arena, VS AI and Trials are unchanged. Hooks resolve summon owners themselves.
 CombatService.HostilityOverrides = {} :: { (Model, Model) -> boolean }
+-- (source?, target, status, duration) -> number: may change a status's duration before it is applied (Pantheon
+-- Online's Faction War, Online/WarService: crowd control between the banners is shorter, with diminishing returns).
+-- A result <= 0 makes the target immune to it. Empty outside Pantheon Online. Run in order.
+CombatService.StatusDurationFilters = {} :: { (Model?, Model, string, number) -> number }
 -- (source?, target, amount, kind?, nested) -> number: may change a heal before it lands (Pantheon Online patron
 -- passives, Online/PatronPassives). kind: the Heal caller's tag ("Lifesteal", "Regen", "Potion", "Proc", "Patron"; nil
 -- for an ability's heal); nested: a heal made while another heal is landing (the bonus heals Healing StatListeners
@@ -597,6 +601,18 @@ function CombatService.ApplyStatus(source: Model?, targetModel: Model, status: s
 			or CharacterStateService.Has(targetModel, CombatTypes.Status.Unstoppable))
 	then
 		CombatEvent:FireAllClients("Immune", { Target = targetModel })
+		return false
+	end
+	for _, filter in CombatService.StatusDurationFilters do
+		local ok, result = pcall(filter, source, targetModel, status, duration)
+		if ok and type(result) == "number" then
+			duration = result
+		end
+	end
+	if duration <= 0 then
+		if CombatTypes.CrowdControl[status] then
+			CombatEvent:FireAllClients("Immune", { Target = targetModel })
+		end
 		return false
 	end
 	if CombatService.Disables[status] and source ~= nil then

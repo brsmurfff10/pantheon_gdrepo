@@ -1262,13 +1262,21 @@ function WorldEventUi.Start()
 	promptButton.Activated:Connect(interact)
 
 	local markerClock = 0
+	local timerClock = 0.2
 	RunService.RenderStepped:Connect(function(dt: number)
-		local ok, err = pcall(stepRings, dt)
-		if not ok then
-			warn(`[WorldEventUi] rings: {err}`)
+		if next(rings) ~= nil then
+			local ok, err = pcall(stepRings, dt)
+			if not ok then
+				warn(`[WorldEventUi] rings: {err}`)
+			end
 		end
 		updatePrompt(dt)
-		tickTimers()
+		-- the card timers read whole seconds: 5 Hz is plenty (and nothing at all without cards)
+		timerClock += dt
+		if timerClock >= 0.2 and next(cards) ~= nil then
+			timerClock = 0
+			tickTimers()
+		end
 		markerClock += dt
 		if markerClock >= 1 then
 			markerClock = 0

@@ -20,7 +20,7 @@
 --   * player attributes (local only): Gfx_<Key> for every graphics key; ScreenShake (CameraController,
 --     CombatFeelController), DamageNumbers (CombatFeelController), UiScale (UiKit.AutoScale), CameraZoom
 --     (CameraController), Volume_Master / Music / Ambience / SFX / UI, Audio_MuteUnfocused, Audio_CombatMusic
---     (SoundController), Pref_QuestTrail, Pref_TutorialTips, Pref_ChatBubbles. (Pref_AutoLootGold is set by the server.)
+--     (SoundController), Pref_QuestTrail, Pref_TutorialTips, Pref_ChatBubbles, Pref_RaidTimers, Pref_ReadyCheckSound, Pref_ExchangeConfirmBuy. (Pref_AutoLootGold, Pref_ExchangeSaleAlerts is set by the server.)
 --   * Lighting: Shadows off forces Lighting.GlobalShadows off; Bloom off disables BloomEffects; PostFX off disables
 --     SunRays and DepthOfField effects (in Lighting or the camera). Re-forced if a lighting script turns them back on,
 --     and restored when the option is turned back on. Colour correction is the art direction and is never touched.
@@ -71,6 +71,9 @@ local MIRRORS: { [string]: string } = {
 	QuestTrail = "Pref_QuestTrail",
 	TutorialTips = "Pref_TutorialTips",
 	ChatBubbles = "Pref_ChatBubbles",
+	RaidTimers = "Pref_RaidTimers",
+	ReadyCheckSound = "Pref_ReadyCheckSound",
+	ExchangeConfirmBuy = "Pref_ExchangeConfirmBuy",
 }
 
 ----------------------------------------------------------------------------------------------------

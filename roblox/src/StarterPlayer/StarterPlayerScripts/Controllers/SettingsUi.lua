@@ -676,7 +676,11 @@ local LAYOUTS: { [string]: { { Title: string, Keys: { string } } } } = {
 	Gameplay = {
 		{ Title = "Guidance", Keys = { "QuestTrail", "TutorialTips" } },
 		{ Title = "Loot", Keys = { "AutoLootGold" } },
+		{ Title = "Mounts and Companions", Keys = { "CompanionLoot", "OtherCompanions", "CompanionNames" } },
 		{ Title = "Social", Keys = { "ChatBubbles" } },
+		{ Title = "Faction War", Keys = { "WarKillFeed", "WarSoldierPlates" } },
+		{ Title = "Trading", Keys = { "ExchangeConfirmBuy", "ExchangeSaleAlerts" } },
+		{ Title = "Group Content", Keys = { "RaidTimers", "ReadyCheckSound" } },
 	},
 }
 

@@ -1696,7 +1696,7 @@ local function rewardAll(ev: any, success: boolean)
 				end
 				local okMount, Mounts = pcall(require, script.Parent:FindFirstChild("MountService"))
 				if okMount and Mounts and Mounts.RollEventDrop then
-					pcall(Mounts.RollEventDrop, player)
+					pcall(Mounts.RollEventDrop, player, nil, ev) -- world bosses also roll "WorldBoss:<zone>" drops
 				end
 			end)
 		end

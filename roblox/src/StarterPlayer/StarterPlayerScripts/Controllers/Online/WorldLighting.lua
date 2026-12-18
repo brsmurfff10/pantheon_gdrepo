@@ -32,6 +32,7 @@ local LAMPS = {
 	Labyrinth = { Day = 0.7, Night = 1.6 },
 	Gehenna = { Day = 0.9, Night = 1.4 }, -- the lava already glows: lamps only warm their own pools
 	Pandemonium = { Day = 0.85, Night = 1.5 },
+	Sundered = { Day = 0.8, Night = 1.5 },
 }
 
 local weatherModule: any = nil

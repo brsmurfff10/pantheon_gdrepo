@@ -93,6 +93,21 @@ local function localTeam(): string?
 	return nil
 end
 
+-- The Faction War (ONLINE.md "The Sundered Fields"): heroes and soldiers there all share team "World"; their banner
+-- (soldier attribute WarFaction, hero player attribute Faction) decides friend or foe instead.
+local function warSide(model: Model): string?
+	local soldier = model:GetAttribute("WarFaction")
+	if type(soldier) == "string" then
+		return soldier
+	end
+	local owner = Players:GetPlayerFromCharacter(model)
+	if owner and owner:GetAttribute("OnlineZone") == "Sundered" then
+		local faction = owner:GetAttribute("Faction")
+		return if type(faction) == "string" then faction else nil
+	end
+	return nil
+end
+
 local function relationColor(model: Model): Color3
 	if model == player.Character then
 		return BAR_COLORS.Self
@@ -102,6 +117,12 @@ local function relationColor(model: Model): Color3
 	end
 	if isMob(model) then
 		return BAR_COLORS.Enemy
+	end
+	if player:GetAttribute("OnlineZone") == "Sundered" then
+		local mine, theirs = player:GetAttribute("Faction"), warSide(model)
+		if type(mine) == "string" and theirs ~= nil then
+			return if mine == theirs then BAR_COLORS.Ally else BAR_COLORS.Enemy
+		end
 	end
 	local myTeam = localTeam()
 	return if myTeam ~= nil and model:GetAttribute("TeamId") == myTeam then BAR_COLORS.Ally else BAR_COLORS.Enemy

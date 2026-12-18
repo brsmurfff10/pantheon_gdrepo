@@ -316,6 +316,10 @@ local function stepOthers(now: number)
 	local myRoot = rootPart()
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
+			-- nobody fishing (the usual case): one attribute read per player, nothing else
+			if other:GetAttribute("Fishing") ~= true and not rigs[other] then
+				continue
+			end
 			local target = other:GetAttribute("FishingWater")
 			local character = other.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")

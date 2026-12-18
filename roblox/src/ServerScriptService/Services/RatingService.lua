@@ -8,6 +8,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local DataStoreService = game:GetService("DataStoreService")
+local DataStores = require(script.Parent.DataStores)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -245,8 +246,8 @@ end
 
 function RatingService.Start()
 	if persistenceEnabled then
-		profileStore = DataStoreService:GetDataStore(settings.ProfileStore)
-		ratingStore = DataStoreService:GetOrderedDataStore(settings.RatingStore)
+		profileStore = DataStores.ForceGet(settings.ProfileStore) -- "_Studio" names in Studio
+		ratingStore = DataStores.ForceGetOrdered(settings.RatingStore)
 	else
 		print("[RatingService] Studio session: ratings are session-only (Config.Ranked.PersistInStudio = false).")
 	end

@@ -1447,6 +1447,8 @@ local function build(slot: string, def: any, folder: Folder): any
 	return nil
 end
 
+local slotAttribute: { [string]: string } = {} -- slot -> "Cos_<slot>" (asked per player per frame: no string building)
+
 local function wanted(p: Player, slot: string): string?
 	if p == player then
 		local over = preview[slot]
@@ -1456,7 +1458,12 @@ local function wanted(p: Player, slot: string): string?
 			return over
 		end
 	end
-	local id = p:GetAttribute("Cos_" .. slot)
+	local attribute = slotAttribute[slot]
+	if not attribute then
+		attribute = "Cos_" .. slot
+		slotAttribute[slot] = attribute
+	end
+	local id = p:GetAttribute(attribute)
 	return if typeof(id) == "string" and Cosmetics.Get(id) then id else nil
 end
 
@@ -1485,7 +1492,6 @@ local function step()
 	local camPos = camera and camera.CFrame.Position or Vector3.zero
 	for _, p in Players:GetPlayers() do
 		local model = p.Character
-		local look = model and HeroBody.Look(model)
 		local hero = heroes[p]
 		local any = false
 		for _, slot in Cosmetics.Slots do
@@ -1494,6 +1500,8 @@ local function step()
 				break
 			end
 		end
+		-- no cosmetics worn (the usual case): skip reading the body's look at all
+		local look = if any and model then HeroBody.Look(model) else nil
 		if not any or not look then
 			if hero then
 				setShown(hero, false)

@@ -2,16 +2,29 @@
 -- session-locked profile per account in the DataStore Config.Online.StoreName ("Online_v1"), key "u_<userId>": the
 -- account's single hero (bag, equipment, level, ability loadout...), the stash, gold, settings.
 --
--- Session lock. Loading is an UpdateAsync that writes Lock = { JobId = game.JobId, Time = os.time() } unless another
--- server holds a lock younger than Config.Online.LockStale (300 s); a stale lock (its server died) is stolen. Load
--- errors and held locks are retried with backoff (1, 2, 4, 8, 16 s). A profile that is still locked after that keeps
--- being retried every 15 s while the player stays (the lock goes stale within 5 minutes at worst); until then
--- IsLoaded is false and the player can still play the arena and Trials. A profile that can't be read at all
--- (DataStore outage) is replaced by a session-only blank profile that is never saved, so an outage can't overwrite
--- real data. Every save is an UpdateAsync that only writes while the lock is still ours (else the session stops
--- saving and the player is told); it refreshes Lock.Time, and the release (PlayerRemoving, BindToClose) clears it.
--- Autosave every Config.Online.AutosaveInterval (120 s) for every loaded profile (also keeps the lock fresh).
--- Studio: memory-only unless Config.Online.PersistInStudio (profiles survive a rejoin within the same Studio server).
+-- Session lock (ONLINE.md "Launch readiness"). Loading is an UpdateAsync that writes Lock = { JobId = game.JobId,
+-- Time = os.time() } unless another server holds it. A held lock is handled in three steps:
+--   1. ask: a MessagingService message (topic "ProfileLock_v1") asks the holder to let go; a live holder that has the
+--      player saves with release and kicks its copy ("opened on another server"); a holder that doesn't have the
+--      player (a leaked lock) just clears it;
+--   2. confirm gone: once the holder has had Config.Online.LockAskGrace (10 s) to answer, a lock that hasn't been
+--      refreshed for Config.Online.LockSilent (300 s; autosaves refresh it every 90 s) is stolen: its server is dead;
+--      any lock older than Config.Online.LockStale (1800 s) is stolen without asking;
+--   3. give up: still locked after Config.Online.LockWaitMax (90 s) -> the player is kicked with a friendly message
+--      (rejoining a minute later works). Until then IsLoaded is false and the arena / Trials still work.
+-- Load errors (not locks) are retried with backoff (1, 2, 4, 8, 16 s); a profile that can't be read at all (DataStore
+-- outage) is replaced by a session-only blank profile that is never saved, so an outage can't overwrite real data.
+-- Every save is an UpdateAsync that only writes while the lock is still ours (else the session stops saving and the
+-- player is told); it refreshes Lock.Time, and the release (PlayerRemoving, BindToClose) clears it.
+-- Autosave every Config.Online.AutosaveInterval (90 s) for every loaded profile (also keeps the lock fresh); autosaves
+-- wait (up to 20 s) for UpdateAsync request budget first, releases never wait. BindToClose releases everyone in
+-- parallel and waits up to 25 s. A record over Config.Online.SizeWarn (3 MB) warns; over SizeTrim (3.8 MB) the
+-- trimmable logs (map discovery cells, then the profession journal) are halved; a record still over the 4 MB limit
+-- is not written (kept dirty, warned) rather than lost to an error.
+-- Stores (Services/DataStores.lua): live servers use Config.Online.StoreName ("Online_v1", key "u_<userId>": the
+-- RTBF template is "u_{UserId}"). Studio uses "Online_v1_Studio", and only when Config.Online.PersistInStudio is
+-- true (needs Enable Studio Access to API Services) or "Mock" (an in-memory store with the DataStore API, for
+-- testing locks and saves); false (default) = memory-only (profiles survive a rejoin within the same Studio server).
 -- Saved data: sparse numeric maps (Bag, Stash.Items) are stored with string keys ("1", "7") because data stores can't
 -- hold arrays with holes; loading accepts both. Version + MIGRATIONS upgrade older saves; a profile saved by a newer
 -- version is loaded read-only (never saved by this server). Every loaded field is sanitized.
@@ -43,6 +56,8 @@
 -- The Forge (CraftService owns them; no Version bump, filled in on load): Hero.Shards = { [shardId] = count },
 -- Hero.Wardrobe = { [baseId] = true }, Hero.Transmog = { [equipSlot] = baseId }; items keep Set, Rerolls, RerollIndex
 -- and Upgrades through SanitizeItem.
+-- The Agora Exchange (ExchangeService owns it; no Version bump, filled in on load): Profile.Exchange = { Open =
+-- { [listingId] = claim } } (account-wide, like Gold); items keep Bound (soulbound) through SanitizeItem.
 -- Migration 1 -> 2: the highest-level wave-1 character (then most Xp, then most played) becomes the hero; the other
 -- characters' bags and equipment go to the stash where they fit (then the hero's bag; anything left is dropped with
 -- a warning) and a "Toast" explains it on load. profile.Characters is a runtime-only alias { [1] = hero } (or {})
@@ -81,12 +96,14 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
+local MessagingService = game:GetService("MessagingService")
+
 local Config = require(ReplicatedStorage.Shared.Config)
+local DataStores = require(script.Parent.Parent.DataStores)
 local ChampionDefinitions = require(ReplicatedStorage.Shared.ChampionDefinitions)
 local AbilityDefinitions = require(ReplicatedStorage.Shared.AbilityDefinitions)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
@@ -98,6 +115,7 @@ local OnlineNet = require(script.Parent.OnlineNet)
 
 local settings = (Config :: any).Online
 local getGearStatService = OnlineNet.Lazy("Online/GearStatService")
+local getTelemetry = OnlineNet.Lazy("Online/Telemetry") -- analytics (ONLINE.md "Launch readiness")
 
 local ProfileService = {}
 ProfileService.Loaded = Signal.new() -- (player, profile)
@@ -105,7 +123,6 @@ ProfileService.ActiveChanged = Signal.new() -- (player, slot: number?, character
 ProfileService.CharacterDeleted = Signal.new() -- (player, slot, character)
 
 local CURRENT_VERSION = 3
-local RETRY_LOCKED_EVERY = 15
 local SAVE_SOON_DELAY = 6
 local MAX_ITEM_LEVEL = 90 -- ItemGen.MAX_ITEM_LEVEL
 local MAX_AFFIXES = 8
@@ -252,6 +269,7 @@ export type Item = {
 	Rerolls: number?,
 	RerollIndex: number?,
 	Upgrades: number?,
+	Bound: boolean?, -- soulbound (Shared/Online/Exchange.IsBound)
 }
 export type Character = {
 	Id: string,
@@ -283,6 +301,10 @@ export type Character = {
 	-- progression toys (wave 3; Version 3)
 	Mounts: { [string]: boolean },
 	Mount: string?,
+	-- mounts and companions (MountService / PetService own it; ONLINE.md "Mounts and Companions"): { FavMounts, Pets =
+	-- { [petId] = { Xp, Level, Name? } }, Pet, LastPet, FavPets }
+	Stable: { [string]: any },
+	War: { [string]: any },
 	Achievements: { [string]: number },
 	Tally: { [string]: number },
 	Title: string?,
@@ -295,6 +317,9 @@ export type Character = {
 	Housing: { [any]: any },
 	-- endgame loops (RiftService / ParagonService / WeeklyChallengeService own it; ONLINE.md "Endgame loops")
 	Endgame: { [string]: any },
+	-- the main story (StoryService owns it; ONLINE.md "Main Story"): { Seen = { [sceneId] = true }, Acts = { [n] = true }
+	-- (string keys "1".."8"), Choices = { [key] = optionId }, Codex = { [codexId] = true } }; quest progress is Hero.Quests
+	Story: { [string]: any },
 	-- the Forge (CraftService owns them; ONLINE.md "Section 3"): salvage shards, transmog wardrobe + per-slot looks
 	Shards: { [string]: number },
 	Wardrobe: { [string]: boolean },
@@ -312,13 +337,22 @@ export type Profile = {
 	Gold: number,
 	Cosmetics: { [any]: any },
 	BattlePass: { [any]: any }, -- account-wide Season Pass (BattlePassService owns it; opaque here)
+	Exchange: { [any]: any }, -- the Agora Exchange's escrow / mailbox claims (ExchangeService owns it; opaque here)
 	Settings: { [any]: any },
 	Created: number,
 	LastSeen: number,
 }
 
-local persistenceEnabled = not RunService:IsStudio() or settings.PersistInStudio
-local store: DataStore? = nil
+local store: any = nil -- DataStore, or DataStores' mock (Studio "Mock")
+local storeMode = "Off" -- DataStores mode: "Live" | "Studio" | "Mock" | "Off"
+local LOCK_TOPIC = DataStores.Name("ProfileLock_v1")
+local LOCK_STALE = settings.LockStale or 1800
+local LOCK_SILENT = settings.LockSilent or 300
+local LOCK_ASK_GRACE = settings.LockAskGrace or 10
+local LOCK_WAIT_MAX = settings.LockWaitMax or 90
+local SIZE_WARN = settings.SizeWarn or 3000000
+local SIZE_TRIM = settings.SizeTrim or 3800000
+local SIZE_LIMIT = 4194304 - 20000 -- DataStore value limit (4 MB) with headroom for the lock
 local started = false
 
 local profiles: { [Player]: Profile } = {}
@@ -331,6 +365,8 @@ local creating: { [Player]: boolean } = {}
 local lastRename: { [Player]: number } = {}
 local releases: { [Player]: { Done: boolean } } = {}
 local releasingUsers: { [number]: boolean } = {}
+local lastWrite: { [Player]: number } = {} -- os.clock() of the last UpdateAsync (MIN_WRITE_GAP)
+local MIN_WRITE_GAP = 6
 local memoryProfiles: { [number]: Profile } = {} -- Studio memory-only: kept across a rejoin to the same server
 
 -- Value helpers ----------------------------------------------------------------------------------------------
@@ -458,6 +494,10 @@ function ProfileService.SanitizeItem(raw: any): Item?
 	if finite(raw.Upgrades) and raw.Upgrades >= 1 then
 		item.Upgrades = int(raw.Upgrades, 0, 0, 999)
 	end
+	-- soulbound (Shared/Online/Exchange.IsBound): quest rewards, Umbral Caches; never listed, traded or banked
+	if raw.Bound == true then
+		item.Bound = true
+	end
 	return item
 end
 
@@ -520,6 +560,8 @@ local function blankCharacter(championId: string): Character
 		Secrets = {},
 		Mounts = {},
 		Mount = nil,
+		Stable = {}, -- MountService / PetService (ONLINE.md "Mounts and Companions")
+		War = {}, -- FactionService / WarService (ONLINE.md "Factions"): Faction, PledgedAt, Marks, Season, Honor, ...
 		Achievements = {},
 		Tally = {},
 		Title = nil,
@@ -529,6 +571,7 @@ local function blankCharacter(championId: string): Character
 		Materials = {},
 		Professions = {},
 		Endgame = {},
+		Story = {}, -- StoryService (ONLINE.md "Main Story")
 		Shards = {}, -- CraftService (ONLINE.md "Section 3"): { [shardId] = count }
 		Wardrobe = {}, -- { [baseId] = true }: every base ever looted
 		Transmog = {}, -- { [equipSlot] = baseId }: the look shown for that slot
@@ -546,6 +589,7 @@ local function blankProfile(): Profile
 		Gold = 0,
 		Cosmetics = {},
 		BattlePass = {},
+		Exchange = {},
 		Settings = {},
 		Created = os.time(),
 		LastSeen = os.time(),
@@ -789,7 +833,10 @@ local function sanitizeCharacter(raw: any, seen: { [string]: boolean }, userId: 
 	sanitizeAbilityFields(character, raw)
 	sanitizeToyFields(character, raw)
 	character.Housing = tableOr(raw.Housing) -- HousingService validates its contents
+	character.Stable = tableOr(raw.Stable) -- MountService / PetService sanitize their keys on use
+	character.War = tableOr(raw.War) -- FactionService sanitizes it on use
 	character.Endgame = tableOr(raw.Endgame) -- opaque; RiftService / ParagonService sanitize their parts on use
+	character.Story = tableOr(raw.Story) -- StoryService sanitizes it on use (ONLINE.md "Main Story")
 	character.Shards = tableOr(raw.Shards) -- CraftService validates ids / counts on use
 	character.Wardrobe = tableOr(raw.Wardrobe)
 	character.Transmog = tableOr(raw.Transmog)
@@ -845,6 +892,7 @@ local function sanitizeProfile(raw: any, userId: number): Profile
 	profile.Gold = int(raw.Gold, 0, 0, settings.MaxGold)
 	profile.Cosmetics = tableOr(raw.Cosmetics)
 	profile.BattlePass = tableOr(raw.BattlePass)
+	profile.Exchange = tableOr(raw.Exchange) -- ExchangeService validates its entries on load
 	profile.Settings = tableOr(raw.Settings)
 	profile.Created = int(raw.Created, os.time(), 0, 1e12)
 	profile.LastSeen = int(raw.LastSeen, os.time(), 0, 1e12)
@@ -979,6 +1027,8 @@ local function serializeCharacter(character: Character)
 		Secrets = jsonSafe(character.Secrets) or {},
 		Mounts = jsonSafe(character.Mounts) or {},
 		Mount = character.Mount,
+		Stable = jsonSafe(character.Stable) or {},
+		War = jsonSafe(character.War) or {},
 		Achievements = jsonSafe(character.Achievements) or {},
 		Tally = jsonSafe(character.Tally) or {},
 		Title = character.Title,
@@ -988,6 +1038,7 @@ local function serializeCharacter(character: Character)
 		Materials = jsonSafe(character.Materials) or {},
 		Professions = jsonSafe(character.Professions) or {},
 		Endgame = jsonSafe(character.Endgame) or {},
+		Story = jsonSafe(character.Story) or {},
 		Shards = jsonSafe(character.Shards) or {},
 		Wardrobe = jsonSafe(character.Wardrobe) or {},
 		Transmog = jsonSafe(character.Transmog) or {},
@@ -1004,6 +1055,7 @@ local function serialize(profile: Profile)
 		Gold = profile.Gold,
 		Cosmetics = jsonSafe(profile.Cosmetics) or {},
 		BattlePass = jsonSafe(profile.BattlePass) or {},
+		Exchange = jsonSafe(profile.Exchange) or {},
 		Settings = jsonSafe(profile.Settings) or {},
 		Created = profile.Created,
 		LastSeen = profile.LastSeen,
@@ -1095,6 +1147,44 @@ local function accruePlayed(player: Player)
 	activeSince[player] = if character then now else nil
 end
 
+-- Size guard: the serialized record's JSON length; over SIZE_TRIM the trimmable logs are halved (map discovery
+-- cells per zone, then the profession journal) until it fits. Returns the size after trimming.
+local warnedSize: { [number]: boolean } = {}
+local function jsonSize(data: any): number
+	local ok, encoded = pcall(HttpService.JSONEncode, HttpService, data)
+	return if ok then #encoded else math.huge
+end
+local function guardSize(userId: number, data: any): number
+	local size = jsonSize(data)
+	if size > SIZE_WARN and not warnedSize[userId] then
+		warnedSize[userId] = true
+		warn(`[ProfileService] User {userId}'s profile is {math.floor(size / 1024)} KB (warn at {math.floor(SIZE_WARN / 1024)} KB).`)
+	end
+	local hero = data.Hero
+	local rounds = 0
+	while size > SIZE_TRIM and type(hero) == "table" and rounds < 6 do
+		rounds += 1
+		if type(hero.Discovered) == "table" then
+			for zoneId, cells in hero.Discovered do
+				if type(cells) == "table" and #cells > 50 then
+					local kept = {}
+					for i = 1, math.floor(#cells / 2) do
+						kept[i] = cells[i]
+					end
+					hero.Discovered[zoneId] = kept
+				end
+			end
+		end
+		local professions = hero.Professions
+		if type(professions) == "table" and type(professions.Journal) == "table" and rounds > 1 then
+			professions.Journal = {}
+		end
+		size = jsonSize(data)
+		warn(`[ProfileService] Trimmed user {userId}'s profile logs to {math.floor(size / 1024)} KB.`)
+	end
+	return size
+end
+
 -- Returns true when the write landed (or there was nothing to write).
 local function save(player: Player, release: boolean): boolean
 	while saving[player] do
@@ -1119,9 +1209,27 @@ local function save(player: Player, release: boolean): boolean
 	saving[player] = true
 	local userId = player.UserId
 	local data = serialize(profile) -- snapshot now: later edits go in the next save
+	if guardSize(userId, data) > SIZE_LIMIT then
+		saving[player] = nil
+		dirty[player] = true
+		warn(`[ProfileService] {player.Name}'s profile is over the 4 MB DataStore limit even after trimming; not written.`)
+		return false
+	end
+	if not release then
+		-- one write per key per 6 s (the DataStore per-key limit): a burst of SaveSoon / SaveNow calls queues here
+		local gap = (lastWrite[player] or -math.huge) + MIN_WRITE_GAP - os.clock()
+		if gap > 0 then
+			task.wait(gap)
+		end
+		if storeMode ~= "Mock" then
+			-- autosaves / SaveSoon wait a little for request budget; releases (leave, shutdown) never wait
+			DataStores.WaitForBudget(Enum.DataStoreRequestType.UpdateAsync, 20)
+		end
+	end
+	lastWrite[player] = os.clock()
 	local lost = false
 	local ok, err = pcall(function()
-		(store :: DataStore):UpdateAsync(key(userId), function(old)
+		store:UpdateAsync(key(userId), function(old)
 			lost = false
 			local lock = type(old) == "table" and old.Lock
 			if type(lock) ~= "table" or lock.JobId ~= game.JobId then
@@ -1223,6 +1331,7 @@ local function release(player: Player)
 	activeSince[player] = nil
 	creating[player] = nil
 	lastRename[player] = nil
+	lastWrite[player] = nil
 	releasingUsers[player.UserId] = nil
 	state.Done = true
 	task.delay(5, function()
@@ -1234,19 +1343,21 @@ end
 
 -- Loading ----------------------------------------------------------------------------------------------------
 
--- One UpdateAsync that takes the lock. Status: "ok" (data = raw table or nil for a new account), "locked",
--- "newer" (read-only: lock not taken), "error".
-local function tryLoad(userId: number): (string, any, any)
-	local status, data = "error", nil
+-- One UpdateAsync that takes the lock. Status: "ok" (data = raw table or nil for a new account), "locked" (lock =
+-- the holder's { JobId, Time }), "newer" (read-only: lock not taken), "error". A lock held by another server is
+-- stolen when it is older than `staleAfter` seconds (LOCK_STALE, or LOCK_SILENT once the holder had its chance).
+local function tryLoad(userId: number, staleAfter: number): (string, any, any, any)
+	local status, data, lockInfo = "error", nil, nil
 	local ok, err = pcall(function()
-		(store :: DataStore):UpdateAsync(key(userId), function(old)
+		store:UpdateAsync(key(userId), function(old)
 			-- may run more than once and must not yield: only plain assignments in here
 			local now = os.time()
-			data = nil
+			data, lockInfo = nil, nil
 			if type(old) == "table" then
 				local lock = old.Lock
-				if type(lock) == "table" and lock.JobId ~= game.JobId and now - (tonumber(lock.Time) or 0) < settings.LockStale then
+				if type(lock) == "table" and lock.JobId ~= game.JobId and now - (tonumber(lock.Time) or 0) < staleAfter then
 					status = "locked"
+					lockInfo = { JobId = tostring(lock.JobId), Time = tonumber(lock.Time) or 0 }
 					return nil
 				end
 				if (tonumber(old.Version) or 1) > CURRENT_VERSION then
@@ -1263,21 +1374,40 @@ local function tryLoad(userId: number): (string, any, any)
 		end)
 	end)
 	if not ok then
-		return "error", nil, err
+		return "error", nil, err, nil
 	end
-	return status, data, nil
+	return status, data, nil, lockInfo
 end
 
--- Clears our lock without writing anything else (the player left while their profile was loading).
+-- Clears our lock without writing anything else (the player left while their profile was loading, or another server
+-- asked about a lock we hold without having the player).
 local function dropLock(userId: number)
 	pcall(function()
-		(store :: DataStore):UpdateAsync(key(userId), function(old)
+		store:UpdateAsync(key(userId), function(old)
 			if type(old) == "table" and type(old.Lock) == "table" and old.Lock.JobId == game.JobId then
 				old.Lock = nil
 				return old, { userId }
 			end
 			return nil
 		end)
+	end)
+end
+
+-- Lock hand-over across servers (MessagingService). Message { U = userId, H = holder JobId, F = asking JobId }.
+local releaseHandler: ((number) -> ())? = nil -- set in Start
+local function askRelease(userId: number, holder: string)
+	if storeMode == "Mock" then
+		-- one Studio server: deliver locally (a simulated holder from SimulateLock never answers)
+		if holder == game.JobId and releaseHandler then
+			task.spawn(releaseHandler, userId)
+		end
+		return
+	end
+	task.spawn(function()
+		local ok, err = pcall(MessagingService.PublishAsync, MessagingService, LOCK_TOPIC, { U = userId, H = holder, F = game.JobId })
+		if not ok then
+			warn(`[ProfileService] Couldn't ask server {holder} to release user {userId}'s profile: {err}`)
+		end
 	end)
 end
 
@@ -1299,13 +1429,20 @@ local function load(player: Player)
 	else
 		local attempts = settings.LoadAttempts or 6
 		local lastStatus, lastErr = "error", nil
-		local toldLocked = false
-		local attempt = 0
+		local errors = 0
+		local lockedSince: number? = nil
+		local askedHolder: string? = nil
 		while player.Parent do
-			attempt += 1
-			local status, data, err = tryLoad(userId)
+			local staleAfter = LOCK_STALE
+			if lockedSince and os.clock() - lockedSince >= LOCK_ASK_GRACE then
+				staleAfter = LOCK_SILENT -- the holder had its chance to let go: a silent lock means a dead server
+			end
+			local status, data, err, lockInfo = tryLoad(userId, staleAfter)
 			if status == "ok" then
 				profile, saveable = fromStored(data, userId)
+				if lockedSince then
+					print(`[ProfileService] {player.Name}'s profile lock was handed over after {math.floor(os.clock() - lockedSince)} s.`)
+				end
 				break
 			elseif status == "newer" then
 				profile = fromStored(data, userId)
@@ -1313,17 +1450,29 @@ local function load(player: Player)
 				break
 			end
 			lastStatus, lastErr = status, err
-			if status == "locked" and not toldLocked then
-				toldLocked = true
-				OnlineNet.Toast(player, "Your profile is still open on another server; waiting for it to close.", "Warn")
-			end
-			if attempt >= attempts then
-				if status ~= "locked" then
+			if status == "locked" then
+				local now = os.clock()
+				if not lockedSince then
+					lockedSince = now
+					OnlineNet.Toast(player, "Your hero is still open on another server; asking it to let go...", "Warn")
+				end
+				local holder = lockInfo and lockInfo.JobId or "?"
+				if askedHolder ~= holder then
+					askedHolder = holder
+					askRelease(userId, holder)
+				end
+				if now - (lockedSince :: number) >= LOCK_WAIT_MAX then
+					warn(`[ProfileService] {player.Name}'s profile stayed locked by {holder} for {LOCK_WAIT_MAX} s; kicking.`)
+					player:Kick("Your hero is still being saved on another server. Please rejoin in a minute - nothing is lost.")
+					return
+				end
+				task.wait(3)
+			else
+				errors += 1
+				if errors >= attempts then
 					break -- outage: fall back to a session-only profile below
 				end
-				task.wait(RETRY_LOCKED_EVERY) -- a held lock always goes stale within LockStale
-			else
-				task.wait(2 ^ (attempt - 1))
+				task.wait(2 ^ (errors - 1))
 			end
 		end
 		if not player.Parent or releases[player] then
@@ -1484,6 +1633,14 @@ function ProfileService.CreateHero(player: Player, championId: any, name: any?, 
 	ProfileService.PublishCharacter(player)
 	ProfileService.ActiveChanged:Fire(player, 1, hero)
 	ProfileService.SaveSoon(player)
+	do -- onboarding funnel: class picked, look chosen, awakened (one CreateHero carries all three)
+		local telemetry = getTelemetry()
+		if telemetry then
+			for _, step in { "Class", "Look", "Awaken" } do
+				pcall(telemetry.Onboarding, player, step)
+			end
+		end
+	end
 	local class = Classes.Get(Classes.Of(hero))
 	OnlineNet.Toast(player, `{heroName} the {if class then class.DisplayName else "hero"} awakens.`, "Info")
 	return true
@@ -1552,6 +1709,105 @@ local function onDeleteCharacter(player: Player, _slot: any, _typedName: any)
 	end
 end
 
+-- Debug commands (Studio only; ServerStorage.DebugCommand:Invoke(name, playerName?, ...)) ---------------------
+
+local registerDebugCommands: () -> ()
+local function debugTarget(name: any): Player?
+	if typeof(name) == "string" and name ~= "" then
+		return Players:FindFirstChild(name) :: Player?
+	end
+	return Players:GetPlayers()[1]
+end
+
+registerDebugCommands = function()
+	local training = OnlineNet.Lazy("TrainingService")()
+	if not OnlineNet.IsStudio or not training or type(training.RegisterDebugCommand) ~= "function" then
+		return
+	end
+	-- SaveNow(playerName?) -> { Landed, Mode, Bytes }
+	training.RegisterDebugCommand("SaveNow", function(name: any)
+		local player = debugTarget(name)
+		local profile = player and profiles[player]
+		if not player or not profile then
+			return "no loaded profile"
+		end
+		dirty[player] = true
+		local landed = if store then save(player, false) and canSave[player] == true else true
+		return { Landed = landed, Mode = storeMode, Bytes = jsonSize(serialize(profile)) }
+	end)
+	-- ProfileDump(playerName?) -> a summary of the live profile and, for "Mock" / "Studio", the stored record's lock
+	training.RegisterDebugCommand("ProfileDump", function(name: any)
+		local player = debugTarget(name)
+		local profile = player and profiles[player]
+		if not player or not profile then
+			return "no loaded profile"
+		end
+		local hero = profile.Hero
+		local bagCount = 0
+		if hero then
+			for _ in hero.Bag do
+				bagCount += 1
+			end
+		end
+		local stored = if storeMode == "Mock" then DataStores.MockPeek(settings.StoreName, key(player.UserId)) else nil
+		local stores = {}
+		for _, entry in DataStores.Registry() do
+			table.insert(stores, `{entry.Name} [{entry.Kind}] {entry.Mode}`)
+		end
+		return {
+			Mode = storeMode,
+			Store = DataStores.Name(settings.StoreName),
+			Key = key(player.UserId),
+			CanSave = ProfileService.CanSave(player),
+			Dirty = dirty[player] == true,
+			Bytes = jsonSize(serialize(profile)),
+			Version = CURRENT_VERSION,
+			Gold = profile.Gold,
+			Hero = hero and { Name = hero.Name, Level = hero.Level, Class = (hero :: any).Class, Bag = bagCount },
+			StoredLock = stored and stored.Lock,
+			StoredLevel = stored and stored.Hero and stored.Hero.Level,
+			JobId = game.JobId,
+			Stores = stores,
+		}
+	end)
+	-- SimulateLock(playerName?, kind) ("Mock" store only): writes another server's lock into the player's record.
+	-- kind "dead" = a lock last refreshed 10 minutes ago by a server that never answers (stolen after LockAskGrace);
+	-- "live" = a fresh lock that never answers (the player is kicked after LockWaitMax); "ours" = our own lock.
+	-- Then call ProfileReload to run the load path against it.
+	training.RegisterDebugCommand("SimulateLock", function(name: any, kind: any)
+		if storeMode ~= "Mock" then
+			return "SimulateLock needs Config.Online.PersistInStudio = \"Mock\""
+		end
+		local player = debugTarget(name)
+		if not player then
+			return "no player"
+		end
+		local record = DataStores.MockPeek(settings.StoreName, key(player.UserId)) or { Version = CURRENT_VERSION }
+		local age = if kind == "live" then 0 else 600
+		record.Lock = { JobId = if kind == "ours" then game.JobId else "SIMULATED-" .. tostring(kind or "dead"), Time = os.time() - age }
+		DataStores.MockPoke(settings.StoreName, key(player.UserId), record)
+		return record.Lock
+	end)
+	-- ProfileReload(playerName?): drops the in-memory profile WITHOUT saving or releasing it, then loads it again
+	-- from the store (tests locks, migrations and that the last save round-trips).
+	training.RegisterDebugCommand("ProfileReload", function(name: any)
+		local player = debugTarget(name)
+		if not player then
+			return "no player"
+		end
+		profiles[player] = nil
+		canSave[player] = nil
+		dirty[player] = nil
+		task.spawn(load, player)
+		return "reloading"
+	end)
+	-- MockFail(count): the mock profile store errors on its next `count` calls (retry / backoff paths)
+	training.RegisterDebugCommand("MockFail", function(count: any)
+		DataStores.MockFail(settings.StoreName, tonumber(count) or 1)
+		return "ok"
+	end)
+end
+
 -- Start ------------------------------------------------------------------------------------------------------
 
 function ProfileService.Start()
@@ -1560,16 +1816,46 @@ function ProfileService.Start()
 	end
 	started = true
 	OnlineNet.Start()
-	if persistenceEnabled then
-		local ok, result = pcall(DataStoreService.GetDataStore, DataStoreService, settings.StoreName)
-		if ok then
-			store = result
-		else
-			warn(`[ProfileService] DataStore unavailable ({result}); Online profiles are session-only.`)
-		end
-	else
+	store, storeMode = DataStores.Get(settings.StoreName, nil, settings.PersistInStudio)
+	if storeMode == "Off" then
 		print("[ProfileService] Studio session: Online profiles are memory-only (Config.Online.PersistInStudio = false).")
+	elseif storeMode ~= "Live" then
+		print(`[ProfileService] Studio session: Online profiles persist to {DataStores.Name(settings.StoreName)} ({storeMode}).`)
 	end
+
+	-- Lock hand-over: another server asks us to let go of a profile we hold (see the header).
+	releaseHandler = function(userId: number)
+		for player, _ in profiles do
+			if player.UserId == userId and not releases[player] then
+				release(player)
+				if player.Parent then
+					player:Kick("Your hero was opened on another server.")
+				end
+				return
+			end
+		end
+		if not releasingUsers[userId] then
+			dropLock(userId) -- a lock we hold without the player (left mid-load): clear it
+		end
+	end
+	if storeMode == "Live" or storeMode == "Studio" then
+		task.spawn(function()
+			local ok, err = pcall(MessagingService.SubscribeAsync, MessagingService, LOCK_TOPIC, function(packet)
+				local message = type(packet) == "table" and packet.Data
+				if type(message) ~= "table" or message.H ~= game.JobId or message.F == game.JobId then
+					return
+				end
+				local userId = tonumber(message.U)
+				if userId and releaseHandler then
+					task.spawn(releaseHandler, userId)
+				end
+			end)
+			if not ok then
+				warn(`[ProfileService] Lock hand-over topic unavailable ({err}); held locks wait for LockSilent.`)
+			end
+		end)
+	end
+	registerDebugCommands()
 
 	OnlineNet.On("GetState", onGetState)
 	OnlineNet.On("CreateHero", onCreateHero)

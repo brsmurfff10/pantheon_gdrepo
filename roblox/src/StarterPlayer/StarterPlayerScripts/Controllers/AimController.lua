@@ -32,6 +32,12 @@ function AimController.SetAimSource(source: ((root: BasePart) -> Vector3?)?)
 	aimSource = source
 end
 
+-- Set by Online/GamepadControls: the right stick / aim assist point while the player uses a gamepad, else nil.
+local padSource: ((root: BasePart) -> Vector3?)? = nil
+function AimController.SetPadSource(source: ((root: BasePart) -> Vector3?)?)
+	padSource = source
+end
+
 -- Set by ClickToMove while it attacks a clicked enemy: the world aim point, or nil to fall through.
 local aimOverride: ((root: BasePart) -> Vector3?)? = nil
 function AimController.SetAimOverride(source: ((root: BasePart) -> Vector3?)?)
@@ -73,6 +79,12 @@ local function update()
 	local hit: Vector3? = nil
 	if aimOverride then
 		local ok, point = pcall(aimOverride, root)
+		if ok and typeof(point) == "Vector3" then
+			hit = Vector3.new(point.X, root.Position.Y, point.Z)
+		end
+	end
+	if not hit and padSource then
+		local ok, point = pcall(padSource, root)
 		if ok and typeof(point) == "Vector3" then
 			hit = Vector3.new(point.X, root.Position.Y, point.Z)
 		end

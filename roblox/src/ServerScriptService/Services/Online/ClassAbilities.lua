@@ -46,6 +46,8 @@ local MovementValidationService = require(Services.MovementValidationService)
 local OnlineNet = require(script.Parent.OnlineNet)
 
 local ClassAbilities = {}
+-- fn(caster, center, range, healthFraction) -> Model? (the body raised): tried by Resurrect before the world souls
+ClassAbilities.ResurrectHooks = {} :: { (Model, Vector3, number, number) -> Model? }
 
 local IS_STUDIO = RunService:IsStudio()
 local SLOTS = { "Q", "E", "R", "Primary", "Secondary", "Space" }
@@ -385,6 +387,15 @@ local function resurrect(context: any)
 	local caster: Model = context.Caster
 	local r = context.Definition.Resurrect
 	local center = context.Root.Position
+	-- group content (FinderService): a downed dungeon / raid member in reach is raised on the spot
+	for _, hook in ClassAbilities.ResurrectHooks do
+		local ok, raised = pcall(hook, caster, center, r.Range, r.HealthFraction)
+		if ok and typeof(raised) == "Instance" then
+			local root = raised:FindFirstChild("HumanoidRootPart")
+			fx({ Kind = "Resurrect", Caster = caster, Position = if root and root:IsA("BasePart") then root.Position else center })
+			return
+		end
+	end
 	local player, soul = nearestSoul(caster, center, r.Range)
 	if player and soul then
 		souls[player] = nil

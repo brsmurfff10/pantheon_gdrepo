@@ -161,7 +161,7 @@ Player attributes (server-set): `InWorld` (bool), `OnlineSlot`, `OnlineLevel`, `
 | Module | Owns |
 |---|---|
 | `OnlineNet.lua` | The two remotes, `Fire(player, kind, data)`, `FireAll`, `On(action, fn(player, ...))` dispatch with the rate limit. Every Online service uses it. |
-| `ProfileService.lua` | Load/lock/save/release profiles (UpdateAsync lock: steal if stale > 300 s; autosave 120 s; BindToClose), `Get(player)`, `Active(player) -> Character?`, `MarkDirty`, character create/delete/select. Fires `Profile` / `Character`. Signals `Loaded`, `ActiveChanged`. |
+| `ProfileService.lua` | Load/lock/save/release profiles (UpdateAsync session lock with ask-then-steal hand-over, autosave 90 s, BindToClose, 4 MB guard; see "Launch readiness"), `Get(player)`, `Active(player) -> Character?`, `MarkDirty`, character create/delete/select. Fires `Profile` / `Character`. Signals `Loaded`, `ActiveChanged`. |
 | `InventoryService.lua` | Bag/equipment/stash operations, all validated server-side (`Equip`, `Unequip`, `Move`, `Salvage` → gold, `Sort`, `Give(player, item) -> bool`), audit log of item moves (in-memory ring + `print` in Studio). Fires `Inventory`. Signal `EquipmentChanged(player)`. |
 | `ItemService.lua` | Thin server wrapper over `Shared/Online/ItemGen` (GUIDs, seeds) and `RollDrop(sourceLevel, opts) -> Item?`. |
 | `LootService.lua` | Per-player loot on mob death (tag table from `CombatService.DamagedListeners`), gold piles, ground loot table (`Id -> {Owner, Item/Gold, Position, Expires = 120 s}`), auto-pickup of gold within 6 studs, `Pickup` validated within 14 studs. |
@@ -1289,3 +1289,641 @@ Five professions on the one hero: **Herbalism** ●, **Mining** ◆, **Fishing**
 **Debug** (Studio, ServerStorage.DebugCommand): `GiveProfMaterials(id | "all" | "herbs" | "ores" | "fish", count?, playerName?)`, `SetProfession(skill, level, playerName?)`, `GiveConsumable(id | "all", count?, playerName?)`, `SpawnFishBite(playerName?)` (the current cast bites now), `RespawnNodes(playerName?)`, `GatherNodes(zoneId?)`, `FishSpots(zoneId?)`.
 
 **Known gaps.** No gathering / casting character animation (the rod is a client prop); the minigame is client-simulated, bounded only by the server's minimum fight time; placement is computed, not hand-checked (stations can fail to fit in crowded towns - a warning is printed); the Fishmonger only stands in Helios' Rest. Not tested in Studio.
+
+## Dungeon Finder (2026-12-18, project 1)
+
+- **Files.** `Shared/Online/Raids` (activities, roles, companions, the raid's data and tuning, the vendor),
+  `Services/Online/FinderService` (queue, matchmaker, ready check, launch), `Controllers/Online/FinderUi` (window, HUD
+  chip, ready check card), `Controllers/Online/RaidUi` (group frames). Keybind `DungeonFinder` (Comma); Melinoë's
+  dialog has a "Dungeon Finder" choice too (OpenScreen "Finder").
+- **Activities** (`Raids.Activities`): The Necropolis (Lv 8), Yomi Shrine (Lv 18), Asphodel Depths (Lv 28): dungeons
+  of 5 (1 tank / 1 healer / 3 damage); The Halls of Erebus (Lv 35): the raid, 10 (2 / 2 / 6).
+- **Roles** come from the class (`Raids.RolesOf`): the Guardian tanks or deals damage, the Oracle heals, the rest
+  deal damage. The window starts on the class's primary role. Icons: Tank ◆ (blue), Healer ✚ (green), Damage ⚔ (red).
+- **Queueing.** Solo, or a party leader for the whole party (the others queue as their class's primary role). Out of
+  any run, at the activity's MinLevel. The HUD chip under the Pass button shows the activity, time in queue and the
+  estimated wait; the window shows the seats found so far, LEAVE QUEUE and START WITH COMPANIONS.
+- **Matching** every second per activity: oldest tickets first while their roles fit. Full group: proposed at once.
+  A partial group: when its oldest ticket has waited `BackfillAfter` (20 s dungeons, 30 s raid; Studio 10 s), or its
+  leader pressed START WITH COMPANIONS. Empty seats are filled with AI companions (`Raids.Companions` per role, tanks
+  and healers first, at most 4 in a dungeon and 6 in the raid), so one hero alone can always go in.
+- **Ready check** (`Raids.ReadyCheck`, 20 s): every player gets the card (seats with role icons, ◆ accepted / ◇
+  waiting, a draining bar, ACCEPT / DECLINE; a sting if `ReadyCheckSound`). All accept: the group goes in
+  (dungeons: `DungeonGateService.StartGroupRun`; the raid: `RaidService.Launch`) and everyone comes back where they
+  stood. A decline or lapse: that player leaves the queue, the others keep their place.
+- **Companions** are BotService champions scaled to the group (attribute `CompanionPower` = `Leveling.Power(level)`:
+  max health on spawn, outgoing damage and healing through CombatService filters) and carry `LfgRole`.
+- **Group frames** (RaidUi, left edge) replace the Trials roster and SocialUi's party frames while the player has
+  `LfgGroup`: health, role icon, DOWN, Umbral Weight stacks.
+- **Engine hooks** (small, guarded): `TrialService.StartOnlineRun` opts `MaxPartySize`, `AllyBots`
+  ({ ChampionId, Name, Role }), Online hooks `Bot(run, member, model)`, `Room(run, room)` ("Scripted": the room's
+  waves are the caller's), `Wipe(run)` (true: the caller resets the encounter), and `NoStandRevive`;
+  `TrialService.GetRun / ClearOnlineRoom / ResetOnlineRoom / ReviveOnline`. `DungeonGateService.StartGroupRun(players,
+  realmId, extra)` with `Returns` (per-player way home) and `Finished`. `ClassAbilities.ResurrectHooks`.
+- **Protocol.** OnlineAction `LfgInfo`, `LfgQueue(activityId, role)`, `LfgLeave`, `LfgRespond(proposalId, accept)`,
+  `LfgStartAnyway`. OnlineEvent `Lfg`, `LfgProposal`, `LfgGroup`. Player attributes `LfgQueued`, `LfgGroup`,
+  `LfgRole`. Settings (Gameplay, "Group Content"): `RaidTimers`, `ReadyCheckSound`.
+- **Debug:** `FinderBots(seconds | "off")`, `FinderStatus()`, `FinderQueue(activityId?, role?, playerName?)`.
+
+## Raid: The Halls of Erebus (2026-12-18, project 1)
+
+- **Files.** `Shared/Trials/Dungeons/Erebus_Halls` (layout), `Shared/Trials/MobDefs/Erebus_realm` (realm "Erebus")
+  and `MobDefs/Erebus` (raid mobs), `Shared/Online/Raids` (`Raids.Erebus`: bosses, tuning, loot; vendor),
+  `Services/Online/RaidService` (encounters, loot, vendor), `Controllers/Online/RaidUi` (boss bar with phase
+  markers, DBM-style timer bars, vendor window), `Controllers/Online/RaidFx` (banners, alerts, the dark, the void,
+  one-shot effects). DungeonLighting preset "Erebus"; TelegraphController's gold `Danger = "Safe"` circles (soaks).
+- **Layout.** Start -> corridor -> **Hall of Hollow Kings** (trash) -> corridor -> **Achlys' Weeping Court** (mid
+  boss) -> corridor -> **The Unlit Throne** (final boss). RaidService reskins the greybox in obsidian and slate with
+  violet light, pillars and a throne. Every scripted room is entered through TrialService's Online `Room` hook; the
+  gates close behind the group until the room is cleared.
+- **Trash:** 3 packs of Hollow Kings, Umbral Shades, Erebic Keres and a Night-Fed Lemure elite (EliteService affixes:
+  Frozen, Mortar, Arcane + Vampiric). 5 Umbral Shards per clear.
+- **Achlys, the Death-Mist** (mid boss): Tears of Achlys (spread: circles on players that leave mist pools), at 50%
+  the Wail (mourners rise). 15 shards; lockout key `achlys`; achievement "Mist-Parter".
+- **Erebus, the Unlit** (final boss):
+  - P1: **Umbral Weight** (a stack every 3 s on his target, +8% damage taken from him each, max 10; decays when he
+    looks away): tanks swap at 5 (a companion tank taunts with `MobService.Taunt`; a player tank gets "TAUNT EREBUS
+    NOW!", and 8 s later he turns on them anyway); anyone else holding him is taunted off at once. Umbral Cleave
+    (cone), Nightfall Slam (frontal lane), Heralds of Night every 26 s (each living one: -10% damage he takes).
+  - P2 (66%): **the dark**: the screen grades down, 3 light orbs carry the hall, Gloom (4%/s) outside the light,
+    Umbral Shades hunt players (the light burns them), the Wail of Erebus (raid-wide pulse every 15 s, ramping 15%
+    each), soak circles every 20 s (gold "Safe" circles with a count; unheld: 45% raid-wide).
+  - P3 (33%): **the split** into Dusk-Half and Night-Half (two bars); a half that dies alone reforms at 50% unless the
+    other dies within 10 s. The void closes in (radius 88 -> 34, 12%/s outside) and he enrages at 150 s.
+  - 30 shards; lockout key `erebus`; achievement "Bane of the Unlit" (title).
+- **Scaling.** Health x `Leveling.MobPower(group level)` x (1 + 0.45 x (members - 1)), a companion counting 0.6;
+  damage x MobPower; mechanics hit for a fraction of each victim's max health.
+- **Wipes and resurrection.** During a boss fight nobody is stood back up (`NoStandRevive`): only the Oracle's
+  Resurrect (`ClassAbilities.ResurrectHooks` -> `TrialService.ReviveOnline`) or, with every player down, a healer
+  companion's battle resurrection (2 per encounter, 4 s cast). Out of those: "THE RAID HAS FALLEN": the encounter is
+  called off and 3 s later everyone gets back up at the hall's door, the boss reset, free to pull again.
+- **Loot.** On a kill the boss's chest opens (gold beam). Each player not yet locked out for that boss this week
+  (`Hero.Endgame.Raid.Lockout[boss] = WeeklyChallenge week`) gets gold, XP, shards, a piece of their class's
+  **Raiment of the Unlit** (35% Achlys / 70% Erebus) or a Legendary-or-better roll. Locked-out players still get XP.
+  The Finder window shows each boss AVAILABLE / LOOTED and the reset time.
+- **Raiment of the Unlit** (`ItemSets`, `RaidOnly`: never from world drops or the Forge): one set per class
+  (`unlit_guardian`, `unlit_slayer`, `unlit_shadow`, `unlit_arcanist`, `unlit_oracle`; `ItemSets.RaidSet(classId)`).
+- **Umbral Shards and Melinoë.** Melinoë (`Npcs.UmbralVendor`, Helios' Rest at (-362, 334)) sells for shards: the
+  Unlit helm (60), chest (90), any piece (75), an Umbral Cache (40: a Legendary-or-better item) and the title
+  "Lightbringer" (250; achievement `raid_lightbringer`).
+- **Achievements:** `finder_5` (5 Finder groups), `raid_achlys` ("Mist-Parter"), `raid_erebus` ("Bane of the
+  Unlit"), `raid_clears_5` ("the Lightkeeper"), hidden `raid_lightbringer` ("Lightbringer") and `raid_flawless`
+  (Erebus without a wipe: "the Unbroken").
+- **Data.** `Hero.Endgame.Raid = { Shards, Clears, Kills = { [boss] = n }, Lockout = { [boss] = week } }`
+  (`EndgameData.Raid`).
+- **Protocol.** OnlineAction `RaidInfo`, `RaidVendorBuy(itemId)`. OnlineEvent `Raid` (encounter state: bosses,
+  phase, timers, light orbs, void, split), `RaidFx` (Banner, Alert, Pulse, Split, Chest, Wipe, Soak, ShadeBurn),
+  `RaidVendor`. Player attribute `InRaid` (run id); model attribute `UmbralWeight`; boss attributes `RaidBoss`,
+  `BossPhase`, `Shrouded`.
+- **Debug:** `RaidStart(playerName?)` (the raid now with companions, no queue), `RaidSkip()` (finish the current
+  trash / boss), `RaidPhase(n)` (Erebus to phase n), `RaidWipe()`, `RaidStatus()`, `RaidResetLockout(playerName?)`,
+  `RaidShards(n, playerName?)`. `TrialGoto(roomId)` walks the group into a hall (H, A, T).
+
+## The Agora Exchange (2026-12-18, project 2)
+
+One player market for every server: list gear, materials and consumables for a buyout price; buy from anyone, even
+players on other servers or offline. (Not to be confused with the Agora *vanity shop*: that sells cosmetics for
+Ambrosia; the Exchange is player-to-player gold trading.)
+
+- **Files.** `Shared/Online/Exchange.lua` (rules shared by server and client: prices, deposit, tax, durations, the
+  soulbound rule, categories, filters, sorts, search matching), `Services/Online/ExchangeStore.lua` (storage: one
+  interface, a Live backend and a Memory backend), `Services/Online/ExchangeService.lua` (actions, escrow, claims,
+  browse cache, history, debug), `Controllers/Online/ExchangeUi.lua` (window, HUD mail chip). Hooks:
+  ProfileService (`Exchange` field, `Item.Bound`), ProfessionService (`ConsumableCount`, `TakeConsumable`),
+  QuestService and RaidService (set `Bound`), GuildService (bound items can't go in the guild bank), TradeService
+  (bound items can't be traded; debug bot), ItemTooltip (shows the bound reason), Npcs (`AgoraBroker`), Keybinds,
+  SettingsSchema + SettingsUi + GraphicsSettings (Trading section).
+- **Rules.** Buyout only (no bidding). Price 1 to 10,000,000 gold (the whole stack). Durations 12 / 24 / 48 h.
+  Listing deposit 1% / 2% / 3% of the price (min 1, max 50,000): refunded when it sells, kept on cancel or expiry.
+  5% sale tax (floored) taken from the seller's proceeds. Max 20 active listings per hero. Stacks up to 9,999.
+  A gold payout that would pass `MaxGold` stays in the mailbox until there's room.
+- **Soulbound (`Exchange.IsBound`).** Can't be listed, traded or put in the guild bank: items with `Bound = true`
+  (quest rewards, Melinoë's shard purchases), every Mythic, and every piece of a `RaidOnly` set (the Raiment of the
+  Unlit). Bound items show "◆ SOULBOUND ..." in the tooltip and a lock in the SELL grid. World drops, crafted and
+  Forge items stay tradeable, so the market has supply.
+- **Where.** Within 18 studs of an Agora Broker (Philon, `Npcs.AgoraBroker`, Helios' Rest at (-316, 288), between the
+  Merchant's stalls; dialog "Open the Exchange.") or anywhere inside a town's safe zone (`WorldService.InSafeZone`)
+  with the hotkey (default **;** "Exchange", Settings > Controls). Never in dungeons, raids, trials or homes, and
+  never in combat. The rule is checked on every server action, not just on open.
+- **Window.** BROWSE (text search over item names, bases and sellers; category list; rarity chips; item level range;
+  stat filter; "usable by my class"; sort by price, level or newest; 10 rows a page; hover a row for its tooltip with
+  compare and a price-history strip: last 20 sales, average, sparkline), SELL (bag grid, materials and consumables
+  list, quantity, buyout with a suggested price, duration, deposit / tax / you-receive summary, recent sales; drag or
+  right-click from the inventory works while SELL is open), MY LISTINGS (time left, CANCEL), MAILBOX (sales,
+  purchases, returned items; COLLECT / COLLECT ALL). Confirm dialogs on list, cancel and buy (buy confirm can be
+  turned off: setting ExchangeConfirmBuy). HUD chip "◆ AGORA MAIL n waiting" opens the mailbox. Toast when something
+  of yours sells (setting ExchangeSaleAlerts, server-side).
+- **Escrow and dupe safety.** Listing: the item (or stack) and the deposit leave the hero first, a seller claim with an
+  escrow backup goes in the hero's own profile (`profile.Exchange.Open[id]`), the profile saves, then the DataStore
+  record `l_<id>` is written `Active` and indexed. Buying: the buyer's gold leaves and a buyer claim is written, then
+  ONE `UpdateAsync` moves the record `Active -> Sold` only if it's still Active, unexpired and at the price the buyer
+  saw; the buyer's id + idempotency key is stored on it, so a retry after a timeout sees its own sale and doesn't buy
+  twice. A lost race refunds the buyer's gold from the claim. Cancel / expiry are the same transition to
+  `Cancelled` / `Expired`. Nothing ever writes another player's profile: every hero settles their own claims against
+  the record (on load, every 60 s, on open, on a MessagingService "Sold" ping) and each claim is applied once by
+  removing it in the same profile mutation that pays it out. Records are flagged SellerDone / BuyerDone and removed
+  when both sides are settled. A seller claim whose record never got written resolves `Void` and gives the item and
+  deposit back. Max 60 open claims per hero.
+- **Live backend** (servers, or Studio with `Config.Online.PersistInStudio = true`): DataStore `AgoraExchange_v1`
+  (`l_<id>` records, `h_<key>` price history: last 20 sales per base+rarity, or per material / consumable id),
+  MemoryStore SortedMaps `AgoraIdx_v1_<category>` (key = listing id, sort key = price, TTL = expiry, value = a small
+  summary) for browse, MessagingService `PantheonExchange_v1` for sale pings. Retries with backoff (0.5 / 1 / 2 / 4 s).
+  Browse reads up to 1000 listings per category and caches them 15 s per server. If the DataStore can't be opened at
+  start the server runs the Memory backend instead (logged); later Live errors fail that action (after retries) and
+  refund it, they don't switch backends.
+- **Memory backend** (Studio by default): the same interface in tables, server-local, gone on stop.
+- **Anti-abuse.** Per-action cooldowns (search 0.35 s, sell 1 s, buy 0.75 s, ...), one buy / sell / cancel / collect at a
+  time per player, price bounds, item / stack / gold re-checked on the server, Live requires a saveable profile,
+  transaction log (`[Exchange] ...` lines in Studio, `MarketLog` keeps the last 200).
+- **Protocol.** OnlineAction `ExchangeOpen`, `ExchangeState`, `ExchangeSearch(query)`, `ExchangeHistory(key)`,
+  `ExchangeQuote(spec)`, `ExchangeSell(spec, price, hours)` (spec = `{Kind="Item", BagIndex}` or
+  `{Kind="Material"|"Consumable", Id, N}`), `ExchangeBuy(id, price)`, `ExchangeCancel(id)`, `ExchangeCollect(id |
+  "all")`. OnlineEvent `Exchange` (Open?, Gold, Mine, Mail, MailCount, Active, Max, Backend), `ExchangeResults`,
+  `ExchangeHistory`, `ExchangeMail`, `ExchangeDone`, `ExchangeSold`. Profile field `Exchange = { Open = { [id] =
+  claim } }`; item field `Bound`.
+- **Debug.** `MarketSeed(count?, playerName?)` (fake sellers' listings + some price history), `MarketList()`,
+  `MarketExpire(playerName? | "all")`, `MarketClear()` (real sellers get their items back by mail), `MarketBotBuy(
+  playerName?)` (the "Agora Bot" buys your cheapest listing, so the seller side can be tested solo),
+  `MarketGold(n?, playerName?)`, `MarketState(playerName?)`, `MarketLog()`. Call with
+  `ServerStorage.DebugCommand:Invoke("MarketSeed", 40)` (no target-name argument first).
+- **Known gaps.** The Live backend (DataStore UpdateAsync races, MemoryStore paging, MessagingService pings, two
+  servers buying the same listing) is written but only the Memory backend has been run (Studio). MemoryStore's
+  quota (64 KB + 1 KB per player in the experience) caps the index on small games; browse reads at most 1000
+  listings per category. No bidding, no buy orders, no partial stack buys.
+
+## Trading (2026-12-18, project 2 additions)
+
+Direct two-player trades already existed (`TradeService.lua`, `TradeUi.lua`, wave 3); project 2 hardened them.
+
+- **Start one:** Social panel (PARTY / NEARBY rows: TRADE) or chat `/trade <name>`. Right-click on a player in the
+  world isn't used: right mouse is the second attack.
+- **Flow:** each side offers bag items and gold, LOCK, then both CONFIRM; the swap is atomic and every moved item gets
+  a new Guid. Any change unlocks both sides. Cancelled on distance (> 40 studs), death, combat, a zone change,
+  leaving the world or the server.
+- **New:** soulbound items can't be offered (toast); the debug bot `TradeBot(playerName?)` opens a trade with
+  "Hermes the Trader" (a Rare and a Legendary at your level and 250 gold; he locks and confirms after you), so the
+  whole flow can be tested solo. Items given to the bot are destroyed (logged); bot trades don't count for
+  achievements.
+
+**Verified in Studio (2026-12-18, Memory backend):** seeding, browse / category / rarity / level / stat / text
+search and sorts, listing gear and a material stack (item leaves the bag, deposit taken), buy (gold leaves, mailbox,
+collect into the bag), re-buy and stale-price refusals, cancel (item back by mail, deposit kept), forced expiry,
+20-listing cap, soulbound and price-bound refusals, a bot purchase paying the seller via mailbox (683 - 34 tax + 13
+deposit = 662), HUD mail chip, broker dialog, blocked inside a home, TradeBot trade end to end (bound Mythic refused).
+
+## Main Story: The Shattered Pantheon (2026-12-18, project 3)
+
+One storyline across the whole world, one act per zone in level order, on its own **MAIN** quest track. The zone
+story chains (Dawn-Ember, She Who Rises) and every side questline stay as they were; the main story sits above them.
+
+**The plot.** The gods of three worlds once sat at one hearth on Olympus: the Pantheon. Erebus, the Unlit (the
+primordial dark under everything, Nyx's brother) rose through the cracks of the world and shattered them; their light
+fell everywhere as embers, and one ember woke in Helios' Rest as the hero (the Godforged). In each zone the dark has
+bent a power to its will: freeing the god it holds and breaking its servant is one act. Each act names a little more
+of the hidden enemy, until Nyx says his name in Act VIII, the hero relights the Pantheon Flame on Olympus, and
+Melinoë opens the way into the Halls of Erebus (the raid).
+
+**Acts** (Shared/Online/Story.lua; quests `m<act>_<name>`, gods freed in their champion bodies):
+
+| Act | Zone (levels) | Guide | Story boss (freed god) |
+|---|---|---|---|
+| I The Ember Wakes | Outskirts 1-15 | Ithra (the Oracle), Merit, Khepri's echo | Plutus, the Hollow Hoard (Plutus) |
+| II The Lanterns Go Out | Yomi 15-25 | Shirabe, blind miko | Atlach-Nacha, the Weaver Below (Tamamo); patron pledge |
+| III The Pale King's Door | Asphodel 25-35 | Makaria | Pluto, the Unlit King (Maren) |
+| IV The Shattered Throne | Olympus 35-45 | Hestia | Icarus, Who Flew at the Black Sun (Liora); "EREBUS" carved in the throne |
+| V The Long Night | Frostveil 45-55 | Gróa, the völva | The Wendigo, the Starving Frost (Skadi) |
+| VI The Thread and the Maze | Labyrinth 55-65 | Asterion, the Bull Who Wept | Aphrodite, Mask of Want (Ariadne) |
+| VII The Ledger of Ash | Gehenna 65-75 | Virgil, Bront | Titivillus, the Infernal Scribe (Bront freed earlier) |
+| VIII The Unlit | Pandemonium 75-80, then Olympus and Helios' Rest | Beatrice, Nyx, Melinoë | Astaroth, Herald of the Unlit (Nyx); finale |
+
+**Quests** (* = Choice, E = escort, D = defend, B = story boss, P = patron pledge):
+
+- I: Born of Embers* (opening scene; Ithra) · The Sun Will Not Rise (relight 3 sun-braziers in town, 5 sand wraiths) ·
+  Shadows at the Crossing (reach Sphinx Crossing; D 40 s) · The Pilgrim's Road (E Amunet across the Hound Flats, two
+  ambushes) · Echo of the Scarab (6 golems, wake the sun-altar, talk to Khepri) · Gold Gone Dark (mimic pithoi, unlit
+  coins, 3 urns in the Gilded Vaults) · The Hollow Hoard (B Plutus at the Gilded Hollow). Codex: The Ember-Born, The
+  Shattering, The Hollow Hoard.
+- II: The Road of Lanterns (Kagerō Rest, Shirabe) · Threads in the Dark (tengu, black silk) · Night of Hungry Ghosts
+  (D the Moonbridge 45 s) · The Fox in the Web (3 cocoons; Shirabe*) · The Weaver Below (B) · A God's Name (Tamamo; P).
+- III: Where Shades Forget (Lethe's Landing, Makaria) · Lethe's Undertow (shades, memory urns) · The Priest Who
+  Remembered (E Kleon ferry to temple; the temple well) · The Furies' Testimony (erinyes; Makaria*) · The Unlit King (B).
+- IV: Home Through the Waygate (Hestia) · Scars of the Shattering (hoplites, scarred stones) · Feathers of Wax and
+  Night (harpies, black feathers) · The Hearth Must Burn (D the Terrace of Iris 50 s) · Icarus Falling (B).
+- V: A Year Without Dawn (Ravenhold, Gróa) · Tracks in the Rimewood (rimewolves, Skadi's arrows) · The Skald's Road (E
+  Eyvind to the Draugr Barrows) · Hunger Has a Name (D Skald's Crossing 50 s) · The Starving Frost (B).
+- VI: Salt and Stone (Amnisos, Asterion) · The Drowned Thread (thread spools, python spawn) · Song of the Shoals
+  (sirens; Asterion*) · The Broken Maze (enter the Heart of the Maze; D the Maze Gate 55 s) · Mask of Want (B).
+- VII: Down Through the Fire (Cinderwatch, Virgil*) · The Chained Titans (hellspawn, 3 brass chains: Bront) · Thunder
+  Unbound (Bront; D the Brimstone Causeway 55 s) · Pages Torn From Hell (abishai, Ledger pages) · The Infernal Scribe (B).
+- VIII: City of the Fallen (Penitent's Haven, Beatrice) · Night's Sister (3 seals in the Court: Nyx) · Herald of the
+  Unlit (B) · The Pantheon Flame (Olympus: wake the flame at the hearth, D the terrace vs the Unlit 60 s) · Into the
+  Unlit (Melinoë in Helios' Rest*; finale scene; Codex: Erebus, the Unlit).
+
+**Rules.** Main quests have no giver: StoryService accepts the next one as soon as its Requires are done and the hero
+reaches its MinLevel (checked on entry, level-up, completion and every 3 s). They never count toward the 20 active /
+5 tracked caps, are always tracked and pinned first, and can't be abandoned or untracked. A main quest with a TurnIn
+goes back to that NPC; without one it completes when its last step is done. Rewards: XP (fixed or % of a level), gold,
+gear (rare+ for bosses, legendary at the end), essence / runes, and Codex pages (`Rewards.Lore`). Progress is the
+ordinary `Hero.Quests`; `Hero.Story = { Seen, Acts, Choices, Codex }` (ProfileService) holds scenes watched, acts
+finished, the answers given and the Codex pages earned.
+
+**New objective types** (QuestService; Story.lua's header has the fields): Choice (talk, then pick an answer; saved),
+Escort (a per-hero NPC walks a path while the hero is near, waits for them and for its ambushers, barks lines),
+Defend (stand in the ring for N seconds while waves rise round it; leaving pauses it), StoryBoss (a personal boss
+raised when the hero nears its spot, held through its intro, credits everyone near on death, leaves after 60 s
+alone), Enter (inside a Regions region), Patron (a patron god pledged for the current class). Markers / guidance work
+for all of them (Defend ring, the escort's live position, the boss spot, the region).
+
+**Cutscenes** (client Controllers/Online/Cutscene): camera orbits eased between two framings, letterbox, every other
+GUI hidden and input blocked, typed dialogue lines with the speaker's name and portrait, title cards, fades, a violet
+"dark" veil, a flash, NPC gestures, sound stings; SKIP at the bottom right, a click / Space / Enter moves the lines on.
+Scenes: `opening` (once, ~25 s, as Born of Embers starts), `act2`..`act8` (each act's first quest; held until the hero is in that zone), `finale` (after
+the last act). Story bosses: a camera intro with the name card the first time, the name card alone after.
+Chapter complete: a full-width "ACT N COMPLETE" banner with the Codex page and the next act (StoryUi).
+
+**Journal.** The quest log (L) has QUESTS | ★ STORY tabs. STORY lists the eight acts (✔ / ▶ / ◇); an act shows its
+blurb, the recap of every finished quest, the current quest with live objectives (or the level it opens at), the
+answers given, and its Codex pages. The tracker pins the main quest in amber with "★ MAIN STORY · ACT N", or "the next
+chapter opens at level N" while it waits.
+
+**Debug** (`ServerStorage.DebugCommand:Invoke(cmd, playerName?, ...)`, Studio): `StoryGoto(name?, act, quest)` (quest =
+order in the act or a quest id; marks earlier main quests done with their flags and Codex, raises the level to the
+quest's minimum, travels to its zone), `StoryComplete(name?)` (finishes the current step, or turns in),
+`StoryReset(name?)`, `CutscenePlay(name?, sceneId | bossKey)`, `StoryState(name?)`, `StoryBoss(name?)` (raise the
+current story boss in front of you).
+
+Files: Shared/Online/Story.lua (all content), Services/Online/StoryService.lua, Controllers/Online/Cutscene.lua,
+Controllers/Online/StoryUi.lua; hooks in Quests.lua, Npcs.lua, QuestService, NpcService (Spawn = false), NpcView
+(champion bodies for gods, following escorts, Gesture / Say), QuestUi, DialogUi (Codex reward), ProfileService
+(`Story`), Main.server.lua, ClientMain.
+
+## Mounts and Companions (2026-12-18, project 4)
+
+Extends the wave-3 mount system (ids kept for saves) and adds companions (code name "pet": `Raids.Companions` already
+means the raid's AI fillers). No Robux: the two Agora mounts and the gryphon chick cost Ambrosia
+(`CosmeticService.SpendAmbrosia`).
+
+**Mount roster** (Shared/Online/Mounts.lua; every mount is +60%, the shop ones too):
+
+| Id | Name | How to get |
+|---|---|---|
+| sand_skiff | Sand-Skiff (hovers) | Story Act I: Shadows at the Crossing (starter) |
+| sand_strider | Desert Camel | Merit's stall in Helios' Rest, 2,500 gold, level 4 |
+| scarab_strider | Scarab Strider | Pledge to Khepri |
+| lantern_fox | Kitsune Spirit Fox | Achievement: every Yomi achievement (family_yomi) |
+| frost_elk | Frost Elk | 12% from a Frostveil rare |
+| asphodel_nightmare | Asphodel Nightmare | Achievement: every world boss (bosses_all) |
+| pegasus | Pegasus | Story Act IV: Icarus Falling |
+| bronze_bull | Bronze Bull | 8% from a Labyrinth world boss |
+| hellhound | Hellhound | 10% from a Gehenna rare |
+| erebus_nightmare | Nightmare Steed | 5% from a Halls of Erebus boss chest (after the lockout) |
+| sun_chariot | Sun Chariot | Paragon 10 |
+| scarab_skiff | Scarab Barque (hovers) | 2% from any world event |
+| sleipnir_foal | Sleipnir Foal | Agora, 900 Ambrosia |
+| ashen_phoenix | Ashen Phoenix (hovers) | Agora, 1,400 Ambrosia |
+
+**Riding** (MountService, server-authoritative). X summons the default mount (F5: a random favourite, else any owned):
+a 1.5 s standing cast (CharacterStateService.BeginCast, interruptible; damage cancels it), out of combat (5 s after
+dealing or taking damage). Only in the open world: refused (with a toast) while `InOnlineRun` (dungeons, rifts),
+`InRaid`, `InHouse` or `Dueling`, and under a roof (an upward raycast into `workspace.World` for parts named *Roof*).
+Dismounts: X again, attacking or casting, taking damage, any of those attributes turning on, and walking under a roof
+(0.4 s sweep: "You leave your mount at the door."). Speed is `CharacterStateService.SetMountMultiplier` (the MoveSpeed
+attribute both MovementController and MovementValidation read; no rejects in testing). Attributes: `Mounted`, `MountId`,
+`MountSeatHeight`, `MountCast`, `MountCastId`. The client (MountController) builds every mount procedurally
+(BUILDERS per Style: horse rig with Ghost / Mane / EightLegs options, Camel, Skiff, Scarab six-leg tripod gait, Fox
+three tails, Elk ice antlers, Bull furnace, two-headed Hound, Pegasus and Phoenix wings, Chariot, Barque), gallop /
+idle procedural animation, a trail per mount (Dust, Snow, Mist, Embers, Sparks, Sparkle, Flame) and footfall puffs.
+HeroAnimator plays the Ride pose from `Mounted` + `MountSeatHeight`.
+
+**Companions** (Shared/Online/Pets.lua, Services/Online/PetService.lua, Controllers/Online/PetController.lua). One at
+your side; it levels with kills you are credited for (normal 1, elite 3, boss 10 XP; `XpToNext(l) = 10 + 4l`, cap 30)
+and grows at 10 (Grown) and 25 (Exalted, with an aura); the utility scales with tier. Hidden and idle in duels.
+
+| Id | Name | Utility | How to get |
+|---|---|---|---|
+| dawn_scarab | Dawn Scarab | Gold magnet: collects your gold piles within 20/26/32 studs | Story Act I: Echo of the Scarab |
+| kitsune_kit | Kitsune Kit | +6/8/10% gold from kills | Story Act II: The Fox in the Web |
+| athena_owl | Owl of Athena | Senses unfound secrets within 70/90/110 studs: flies there and marks it | Story Act IV: Feathers of Wax and Night |
+| frost_sprite | Frost Sprite | Mends 1/1.25/1.5% max health every 3 s in combat | Story Act V: The Skald's Road |
+| ember_wisp | Ember Wisp | Zaps the nearest foe for 2/2.5/3% of its max health every 2.5 s (bosses 8%, elites 40% of that) | Story Act VII: Down Through the Fire |
+| shadow_cat | Shadow Cat | +5/6.5/8% move speed out of combat (stacks with the mount) | Achievement secrets_25 |
+| mini_golem | Mini Golem | 8/11/14% chance per kill to dig up a herb or ore of the zone | Achievement gather_50 |
+| baby_gryphon | Gryphon Chick | Fetches your loot (items and gold) within 16/20/24 studs | Agora, 600 Ambrosia |
+
+The first companion found comes out on its own. Names: RenamePet (1-20 characters, once a minute), filtered on the
+server with TextService (`FilterStringAsync` + `GetNonChatStringForBroadcastAsync`) on submit and again on every load;
+a failed filter shows no name. Attributes `PetId`, `PetLevel`, `PetName` (filtered); every client renders every
+companion (spring follow, hops or flies, settles after 4 s, turns to and bristles at the nearest mob) and plays the
+`PetAct` effects. Settings (Gameplay > Mounts and Companions): Companion Loot Pickup (server: gold magnet and fetch),
+Other Players' Companions, Companion Names.
+
+**The Stable** (Controllers/Online/StableUi; key `[`, or the journal's STABLE tab): tabs MOUNTS / COMPANIONS, a grid of
+every one with a 3D preview (locked ones dimmed), a detail panel with a turning preview, description, source, speed or
+utility, level and XP; RIDE, SET DEFAULT, BUY (gold at the vendor or Ambrosia), FAVOURITE (★), SUMMON / SEND HOME,
+RENAME, and RANDOM FAVOURITE. Keys: X mount, F5 random favourite mount, `]` call / send home the companion, `[` stable.
+
+**Data.** `Hero.Mounts` (owned list, default `Mount`), `Hero.Stable = { FavMounts, Pets = { [id] = { Xp, Level, Name } },
+Pet, LastPet, FavPets }` (ProfileService, default `{}`). Achievements: mount_1/3/7/12, ride_100 (stat MountRides),
+pet_1/4/8 (PetsOwned), pet_level_10/25 (PetMaxLevel); `Rewards.Pet` grants a companion.
+
+**Remotes** (OnlineAction): Mount, MountRandom, Dismount, SetMount, FavMount, BuyMount, GetMounts; SetPet ("" sends
+home), TogglePet, PetRandom, FavPet, RenamePet, BuyPet, GetPets. **Events**: `"Mounts"` `{ Owned, Mount, Favs }`,
+`"MountGranted"` `{ Id }`, `"Pets"` `{ Owned = { { Id, Level, Xp, Need, Name } }, Pet, Favs, RenameIn }`,
+`"PetGranted"` `{ Id }`, `"PetLevel"` `{ Id, Level, Tier, TierUp }`, `"PetAct"` `{ Owner, Kind = Fetch|Sense|Gold|Ping|
+Mend|Forage, ... }` (Ping and Mend go to everyone). Hooks: `MountService.RollDrop(player, source)` from RaidService
+(boss chest), RareSpawnService (rare kill) and WorldEventService (`RollEventDrop`); it also rolls `PetService.RollDrop`.
+`LootService.CollectNear(player, position, radius, kinds)` serves the magnet and fetch.
+
+**Debug** (`ServerStorage.DebugCommand`): `GiveMount(name?, id|"all")` (alias GrantMount), `MountTest(name?, mountId?)`
+(alias MountNow: mounts at once, returns the MoveSpeed), `GivePet(name?, id|"all")`, `PetSummon(name?, id)`,
+`PetLevel(name?, level)`.
+
+## Factions (2026-12-18, project 5)
+
+At level 20 every hero chooses a banner for life: **the Concord of Olympus** (★, sky and gold: Athena, Apollo, Hestia,
+Helios; they would rebuild Olympus) or **the Chthonic Pact** (▼, violet and green: Persephone, Thanatos, Hecate, the
+Furies; what fell is theirs). Data: Shared/Online/Factions.lua (Ids, Defs with colours, lore, camps, soldier names and
+the champion kits their soldiers use, ranks, the quartermaster's stock, the herald's dialog and the side quest).
+
+**Pledging.** Eris, Herald of the Sundering, stands in Helios' Rest (Outskirts, near the river bridge). Her side quest
+`war_pledge` "Two Banners" (level 20; objective Type "Faction", QuestService) and her dialog choice "I would choose a
+banner" open the pledge screen (FactionUi: two banner panels, a two-click "CONFIRM: SWEAR FOR LIFE"). The first pledge
+pays 50 War Marks and the achievement war_pledge. Changing banner later: 25,000 gold, a 7-day wait (120 s in Studio)
+since the last pledge, never inside the Sundered Fields, and it wipes the season's Honour. Flags `faction_pledged`,
+`faction_concord`, `faction_pact` (Eris's dialog); player attributes `Faction`, `WarRank`, `WarXpBonus`, `WarGoldFind`.
+
+**Where it shows.** Nameplates (★ / ▼ before the name; in the Sundered Fields an enemy's name and bar turn red), the
+character sheet (InventoryUi level line), the social panel (nearby and online rows), the health bars and rings
+(HealthBarController colours friend / foe by banner inside the warzone), soldier plates, scoreboard, kill feed.
+
+**PvP rank** (per season, `Seasons.Current()`): Honour from war deeds; ranks 1-10 at 0 / 120 / 320 / 650 / 1,100 /
+1,700 / 2,500 / 3,500 / 5,000 / 7,000 Honour, named per banner (Concord: Recruit ... Hero of the Concord, Exarch, Archon of
+the Sky; Pact: Shade ... Underlord, Doom-Bringer, Herald of the Pit). `BestRank` keeps the best ever (the quartermaster checks the better of the two).
+
+**War Marks and the quartermasters** (Aristaios in the Gilded Bastion, Stygia in the Ashen Redoubt; also the War
+window's QUARTERMASTER button and Eris's "spoils" choice). Stock (Factions.Vendor): War Chest (150, rank 1: a
+Legendary-or-better item at your level), the banner's war set one piece at a time (`concord_aegis` "Aegis of the
+Concord" / `pact_panoply` "Panoply of the Pact", ItemSets, class-agnostic stat bonuses at 2/4/5: belt 110 r1, gloves 130
+r2, boots 130 r2, helm 160 r3, chest 200 r4; bound, at your level), the Banner-Cloak (cosmetic, 400 r3:
+concord_cape / pact_cape), the war mount (900 r5: Aureate Griffin `concord_griffin` / Pact Nightmare `pact_nightmare`)
+and a title (600 r7). The one-off unlocks are hidden achievements (war_mount_*, war_cape_*, war_title_*) whose grants
+give the mount / cosmetic / title; the stock shows OWNED once you have them.
+
+**The weekly war.** Every score point in the Sundered Fields also counts toward the week (Monday 00:00 UTC weeks,
+WeeklyChallenge.WeekIndex) across every server: WarStore (DataStore `FactionWar_v1`, keys `w_<week>` totals and
+`r_<week>` the result; an in-memory store in Studio, like ExchangeStore) flushed every 60 s. When the week turns, the
+first server closes it (UpdateAsync, once). Heroes who fought that week get War Marks and Honour (winner 250 / 150,
+the other 80); the winning banner's heroes get **+10% XP and gold** all next week (ProgressionService.AddXp reads
+`WarXpBonus`, LootService's gold formula `WarGoldFind`). The War window shows the week's score bar, this server's part,
+last week's result and the buff.
+
+**UI.** FactionUi (gui OnlineFaction): the pledge screen, the War window (key `=`, Keybinds `WarWindow`: banner, rank
+and Honour bar, Marks, Honour, kills / deaths / captures / bounties, the week, how the war is won) and the quartermaster.
+
+**Remotes** (OnlineAction): `WarInfo`, `FactionPledge(faction)`, `WarVendorBuy(id)`, `WarBoard`. **Events**: `"War"`
+`{ Faction, Marks, Earned, Honor, Rank, RankName, RankInto, RankNeed, BestRank, Season, SeasonName, Kills, Deaths,
+Captures, Bounties, CanPledge, MinLevel, RepledgeAt, RepledgeGold, Buff, LastWeek, Week, Owned }`, `"OpenScreen"`
+`{ Screen = FactionPledge | War | WarVendor }` (NpcService dialog actions), `"FactionPledged"` `{ Faction }` (fanfare).
+
+**Data.** `Hero.War = { Faction, PledgedAt, Pledges, Marks, Earned, Season, Honor, BestRank, Kills, Deaths, Captures,
+Bounties, PlayedWeek, ClaimedWeek }` (ProfileService, default `{}`; FactionService sanitizes and rolls the season).
+Achievements category "Faction War": war_pledge, war_kills_1 / 50 (heroes), war_soldiers_100, war_capture_1 / 25,
+war_streak_5 (WarBestStreak), war_bounty_1, war_titan, war_rank_5 / 10, war_week_won, and the hidden vendor ones.
+
+## The Sundered Fields (2026-12-18, project 5)
+
+The open-PvP warzone (Shared/Online/Zones/Sundered.lua, offset (-12000, 0, -9000)): a shard of Olympus fallen on the
+meadows above Asphodel, 1,040 x 760 studs. A soul-river rift (the Rift) splits it north-south with three crossings
+(north by the Titan's Grave, the Riven Altar in the middle, south); gilded marble meadow on the Concord's west bank,
+ashen asphodel on the Pact's east bank. Reached by any Waygate (PortalService; level 20 and pledged, else the card says
+"Pledge a banner first"); you arrive in your own camp. Lighting preset "Sundered" (DungeonLighting / Environment),
+lamps, ambient life.
+
+**Camps.** The Gilded Bastion (Concord, west, (-430, 0)) and the Ashen Redoubt (Pact, east, (430, 0)), radius 74:
+each has its waypoint (the graveyard: you rise there 12 s after falling, the Shrine of Night's blessing 4 s sooner;
+WorldService.RespawnHooks) and its quartermaster. Inside your own camp no one can hurt you or crowd-control you; the
+enemy's wardens burn intruders for 20% max health a second. The enemy camp's waypoint can't be used
+(WorldService.WaypointGates). Unpledged heroes are sent home.
+
+**Fighting.** Only here (and in duels) can heroes hurt each other: CombatService.HostilityOverrides makes the two
+banners hostile (heroes and soldiers share team "World"). Every hero fights at level 40's power (damage scaled by
+`Leveling.Power` between attacker and target, PvE inside the zone too); hero-on-hero and soldier damage x0.5; healing
+only your own banner; crowd control between banners x0.6 with diminishing returns per kind within 15 s (1, 0.5, 0.25,
+immune; CombatService.StatusDurationFilters, new).
+
+**The five shrines** (ring radius 20; a dais, sixteen rune-stones, a crystal and a banner, a pillar of light in the
+holder's colour):
+
+| Id | Name | Where | Blessing for the holder |
+|---|---|---|---|
+| Dawn | Shrine of Dawn | NW (-205, -165) | +5% damage |
+| Hearth | Shrine of the Hearth | SW (-205, 168) | +10% healing received |
+| Riven | The Riven Altar | centre (0, 0) | +25% War Marks, double score |
+| Asphodel | Shrine of Asphodel | NE (205, -165) | -5% damage taken |
+| Night | Shrine of Night | SE (205, 168) | respawn 4 s sooner |
+
+Capture: stand in the ring; one hero turns a neutral shrine in 18 s (each extra ally +50%, up to 3), an enemy one
+must be neutralized first; contested (both banners inside) pauses it; an empty ring drifts back to its holder. A
+capture gives +10 score, 25 Marks and 15 Honour to every capturer, and a Warden / Sentinel guard (an AI soldier) for
+the holder. Every 5 s each held shrine ticks +1 score (the Riven Altar +2).
+
+**Kills.** Hero kill +3 score, 14 Marks, 20 Honour (a quarter for the same hero again within 5 minutes); soldier +1,
+4, 5; assists (damage in the last 10 s) 5 / 6; defending a held shrine +6 Marks. Five kills in a row puts a bounty on
+your head (50 Marks, +25 per further kill, max 300) for whoever ends the streak.
+
+**The Titan.** Talos Unchained wakes at the Titan's Grave (north crossing, (0, -238)) 4 minutes after the zone fills,
+then every 10 (Studio: 90 s / 5 min): a level-40 talos with 3x boss health (+35% per extra hero), leashed. The banner
+that deals it the most damage wins: +60 score, 90 Marks and 60 Honour to its heroes (30 / 20 to the others).
+Soldiers march on it.
+
+**AI soldiers** (BotService, so a lone hero in Studio still has a war): 4 per side while anyone is in the zone, minus
+that banner's heroes (max 20), Concord Hoplites / Pact Revenants on the banners' champion kits, scaled to level 40
+(FinderService's `CompanionPower`), plus a guard per held shrine. They pick the nearest shrine their banner doesn't
+hold, route over a crossing, fight what comes within 55 studs and leave enemies in their own camp alone; fallen
+soldiers march out again after 14 s. BotService gained `SetObjective(model, { Goal, Hold, Sight, Ignore })` (with an
+objective, the hostility override decides enemies; no leash to the team's allies while marching; healers march too).
+
+**HUD** (Controllers/Online/WarHud, gui OnlineWarHud, only in the zone): the war bar (★ score, the five shrines in their
+holder's colour with progress and a contested pulse, ▼ score; the week's score split bar with time left; the Titan
+timer / health), the streak and bounty chip, the capture ring (24 segments: CAPTURING / NEUTRALIZING / CONTESTED /
+HELD and the blessing), the kill feed (left; setting Faction War > Kill Feed), Marks / Honour popups, the respawn
+countdown, map and minimap markers (MapKit kinds Shrine / ShrineConcord / ShrinePact / Titan), soldier plates
+(setting Soldier Plates), and the scoreboard: hold `'` (Keybinds `WarScoreboard`) for both banners' heroes and soldiers
+with K / D / A, captures, streak (● bounty) and Marks.
+
+**Events**: `"WarState"` (0.5 s, to fighters) `{ Score, Shrines = { { Id, Owner, Progress (-1 Pact .. 1 Concord),
+Contested, Position } }, Global, WeekEndsAt, Titan = { Alive, Health, At, Position }, Me = { Streak, Bounty, ... } }`,
+`"WarBoard"` `{ Rows = { { Name, Faction, Bot, Guard, Level, Kills, Deaths, Assists, Captures, Streak, Bounty, Marks,
+Me } }, Score }` (2 s and on request), `"WarFeed"` `{ Kind = Kill | Capture | Neutral | Streak | Bounty | Titan | Week,
+... }`, `"WarGain"` `{ Marks, Honor, Text }`, `"WarRespawn"` `{ At, Camp }`, `"WarEnter"` `{ Faction }`.
+
+**Hooks added to shared services** (all additive lists): CombatService.StatusDurationFilters; WorldService.RespawnHooks
+and WaypointGates, `NoRegionWaypoints` zone flag; PortalService.TravelGates (and an arrival waypoint); BotService
+perceive / steer / cohere objective branches and SetObjective; QuestService objective Type "Faction"; ItemSets
+RaidSet guard for class-less sets.
+
+**Debug** (`ServerStorage.DebugCommand`): `FactionSet(name?, "Concord"|"Pact"|"none")` (no wait, no cost),
+`WarMarks(n, name?)`, `WarHonor(n, name?)`, `WarSpawnBots(n)` (n extra soldiers per side, negative for fewer),
+`WarCapture(shrine, "Concord"|"Pact"|"none")`, `WarScore(faction, n)`, `WarWeekEnd()` (closes the week now: results,
+rewards, the winner's buff), `WarTitan()` (wakes it), `WarState()`, `WarKill(n, name?)` (the hero cuts down the n
+nearest enemies; 0: the nearest enemy soldier kills the hero), `WarProbe(name?)` (hostility and a 1-damage test hit
+between the hero and the nearest enemy soldier).
+
+**Status (2026-12-18 playtest, one player):** pledge via Eris and the quest, waygate travel, both camps, shrine
+capture by hand and by soldiers, PvP damage and the sanctuary checked (WarProbe), wardens kill an intruder, respawn
+at the own camp, streak, bounty and its claim, the Titan race, scoreboard, War window, quartermaster purchases (set
+piece, mount), week end and the +10% buff all seen working. Not tested with two real players (hero-vs-hero plates,
+assists between heroes) or with the live DataStore.
+
+## Launch readiness (2026-12-18, project 6)
+
+### Saving model
+
+Every DataStore and MessagingService/MemoryStore name goes through `ServerScriptService/Services/DataStores.lua`:
+`DataStores.Name(n)` appends `_Studio` in Studio, so a Studio session can never touch live data. `DataStores.Get(name,
+scope, flag)` returns `(store, mode)` where mode is `Live` (live servers), `Studio` (flag `true`), `Mock` (flag `"Mock"`:
+an in-memory store with the DataStore API, yields like the real one, can be told to fail) or `Off`. `ForceGet` /
+`ForceGetOrdered` are for the older Arena/Trials stores. `DataStores.Retry(label, fn)` retries with backoff and
+`DataStores.WaitForBudget(type, timeout)` waits on `GetRequestBudgetForRequestType`.
+
+Profiles (`Online/ProfileService`, store `Online_v1`, key `u_<UserId>`; every write passes `{UserId}` so the record is
+tagged for RTBF; the Creator Dashboard RTBF key template is `u_{UserId}`):
+
+1. **Load** is an `UpdateAsync` that takes the session lock `{ JobId, PlaceId, Time }` unless another live server holds
+   it. A lock refreshed in the last `LockSilent` (300 s) is "live".
+2. **Locked by another server:** the player gets a toast ("finishing your save on another server"), the holder is asked
+   to save and release over MessagingService topic `ProfileLock_v1`, and load retries every 3 s. After `LockAskGrace`
+   (10 s) a lock not refreshed for `LockSilent` is stolen; a lock older than `LockStale` (1800 s) is stolen at once.
+   After `LockWaitMax` (90 s) the player is kicked: "Your hero is still being saved on another server. Please rejoin in
+   a minute - nothing is lost." A server asked to release saves, releases and kicks its copy of the player ("Your hero
+   was opened on another server.").
+3. **Errors** retry with backoff 1, 2, 4, 8 s (`LoadAttempts`); a full outage gives a session-only profile (`CanSave =
+   false`, the player is told progress will not save) rather than a blank profile that could overwrite real data.
+4. **Saves:** autosave every `AutosaveInterval` (90 s, also keeps the lock fresh), on leave (release), and on `BindToClose`
+   (all players in parallel, about 25 s). Writes for one key are at least 6 s apart and wait for request budget; a
+   write is an `UpdateAsync` that refuses if the stored lock is no longer ours (so a stolen profile is never
+   overwritten by the old server).
+5. **Versioning:** `Version` in the record, migrations run in order on load.
+6. **Size guard:** the JSON size is measured before each write. Over `SizeWarn` (3 MB) it warns; over `SizeTrim`
+   (3.8 MB) it trims rebuildable history (`Hero.Discovered`, `Professions.Journal`); a record still over 4 MB is never
+   written (a warning, the previous save stays).
+
+Everything else the hero owns (raid lockouts, the story, the stable, war standing, cosmetics) lives inside the profile
+record, so it inherits the lock.
+
+### Data stores
+
+| Name (`_Studio` suffix in Studio) | Kind | Owner | Notes |
+|---|---|---|---|
+| `Online_v1`, key `u_<UserId>` | DataStore | ProfileService | the hero; session-locked; RTBF template `u_{UserId}` |
+| `ProfileLock_v1` | Messaging topic | ProfileService | lock hand-over requests |
+| `AgoraExchange_v1` | DataStore | ExchangeStore | listings, escrow, sale history (UpdateAsync) |
+| `AgoraIdx_v1_<category>` | MemoryStore sorted maps | ExchangeStore | browse index |
+| `PantheonExchange_v1` | Messaging topic | ExchangeStore | sale notices |
+| `FactionWar_v1` | DataStore | WarStore | weekly war score |
+| `Guilds_v1` | DataStore | GuildService | guild records |
+| `PantheonGuilds` | Messaging topic | GuildService | guild updates and chat |
+| `RiftLadder_v1`, `RiftLadder_v1_<season>` (+ fast-time ladders) | OrderedDataStore | RiftService | scopes `All`, `Class_<id>` |
+| `ArenaSettings_v1` | DataStore | SettingsService | settings and keybinds (6 s save throttle) |
+| `Trials_v1` | DataStore | Trials/ProgressService | Trials progress |
+| `ArenaProfiles_v1`, `ArenaRating_v1` | DataStore / Ordered | RatingService | ranked arena |
+
+### Saving in Studio
+
+By default Studio sessions are session-only (`Config.Online.PersistInStudio = false`, the same for `Config.Settings`,
+`Config.Trials`, `Config.Ranked`). To test real saving:
+
+1. Game Settings > Security > **Enable Studio Access to API Services** (a place setting, not in the Rojo project; the
+   place must be published).
+2. Set `Config.Online.PersistInStudio = true`. Data goes to `Online_v1_Studio` etc., never the live stores.
+
+`PersistInStudio = "Mock"` needs neither: the in-memory store keeps data for the Studio session and supports the
+failure and lock commands below. The lock, backoff and outage paths were verified this way (2026-12-18).
+
+### Debug commands (Studio only, `DebugCommand` BindableFunction)
+
+| Command | Does |
+|---|---|
+| `SaveNow(name?)` | saves now; prints Landed and the byte size |
+| `ProfileDump(name?)` | mode, store, key, CanSave, version, size, bag count, the stored lock |
+| `SimulateLock(name, "dead"\|"live"\|"ours")` | Mock only: writes a foreign lock (dead = old, live = fresh) |
+| `ProfileReload(name?)` | releases and reloads the profile through the normal lock path |
+| `MockFail(count)` | the next `count` Mock store calls error |
+
+`RemoteGuard.Stats()` gives per-player drop counts. Debug commands, `TrainingService`'s hook and Studio-only shop
+grants check `RunService:IsStudio()`; none exist on a live server.
+
+### Hardening
+
+- `RemoteGuard` (Config.Security): a global token bucket per player across every remote (60/s, burst 120). Over it,
+  calls are dropped; 600 drops in 10 s kicks on a live server (Studio only warns). `OnlineNet` checks it before its
+  per-action buckets and drops calls with more than 16 arguments or strings over 2000 characters. Raw remotes
+  (abilities, lobby, settings, Trials) are wrapped with `RemoteGuard.Wrap`.
+- Per-feature throttles: settings save 6 s, guild load 10 s, guild bank 8 burst then 1 per 3 s, housing edits 0.15 s,
+  mount swap 0.5 s, vessel/class change 1 s, world enter/leave 1.5 s, exchange history cache misses 1/s.
+- Trades keep a reference to the offered bag item and refuse if it changed (the reroll exploit).
+- The shop: Ambrosia packs with `ProductId = 0` show COMING SOON and the server refuses the purchase. No developer
+  products were created.
+
+### Controls
+
+`Controllers/Online/InputMode` reads `UserInputService.PreferredInput` (Keyboard, Gamepad, Touch) and fires
+`Changed` when the player switches. Hints and labels follow it. In Studio, workspace attribute `DebugInputMode`
+("Touch"/"Gamepad"/"Keyboard") forces a mode.
+
+**Touch** (`MobileControls` + `Online/TouchHud`): a floating stick on the left half; the attack button and the
+ability cluster on the right with cooldown sweeps; taps aim at the nearest enemy in the facing cone (`AimAssist`),
+drag an ability button to aim it. Above the cluster: USE (interact, F), LOOT, MOUNT, POTION. Top centre: MENU, BAG,
+MAP, QUESTS, SKILLS. MENU opens `Online/WindowMenu`, a grid of every window. Buttons are at least 48 px.
+
+**Gamepad** (`Online/GamepadControls`): left stick moves; right stick aims (else aim assist, else facing); RT
+attack, LT secondary, X/Y/B the Q/E/R abilities, RB dash; A interact, D-pad right loot, D-pad down mount, D-pad up
+potion, D-pad left the window menu (GuiService.SelectedObject navigation, B closes).
+
+### Performance (Studio, one player, 2026-12-18)
+
+Measured: server workspace 11,824 instances / 11,179 parts (Outskirts 10,752 / 10,450), Stats.InstanceCount about
+101k, client workspace about 7,360 parts with StreamingEnabled on (already a place setting). Studio runs client and
+server uncapped at 240 Hz: town and JackalRavine (15 mobs) both average 4.2 ms per frame (worst 7-8 ms) before and
+after the changes, so Studio cannot show the gain; the MicroProfiler capture from a script returned no frames. Camps
+already sleep without nearby players (`CampActivateRadius`), mob AI thinks at 5 Hz staggered.
+
+Fixed per-frame work that ran while idle: ToonBody's avatar hiding re-walked every character's descendants each
+frame (now cached per model), Occluder ran `GetDescendants` on whole prop groups per hit (cached 4 s) and rewrote
+settled parts, QuestGuide resolved its target every frame (5 Hz) and re-hid its trail every idle frame,
+QuestMarkers required DialogUi every frame and animated off-screen markers, WorldEventUi formatted timers every
+frame (5 Hz), PetController scanned all mobs per pet per frame (0.15 s cache), CosmeticFx built attribute names per
+frame, FishingUi read four attributes per player per frame, HudController required SpectateController per frame.
+Left alone (smooth animation needed, already culled): NpcView, Trials/MobBody, MountController.
+
+### First 15 minutes
+
+- Popups never stack: the daily reward waits for the opening cutscene, dialogs and the tips, and for a new hero until
+  the first quest is done (or level 3).
+- The tracker names one objective ("Speak with Ithra at the shrine"); the tips (MOVE, FIGHT, ABILITIES, TALK, FIND
+  YOUR WAY) start once the hero has been in the world for 2 s with nothing else on screen, one line each, worded for
+  the input type, and pause while a dialog or cutscene is up.
+
+### Analytics (`Online/Telemetry`)
+
+Onboarding funnel (`LogOnboardingFunnelStepEvent`, once per player per session): 1 Menu, 2 Class Picked, 3 Look
+Chosen, 4 Awakened, 5 First Kill, 6 First Quest Done, 7 Level 5, 8 First Dungeon, 9 Patron Pledged.
+
+Economy (`LogEconomyEvent`, currency Gold): sources from `InventoryService.AddGold` with the calling service as the
+SKU (QuestService, LootService, AchievementService ...), batched per player and type every 60 s and on leave; sinks
+logged at once (shops, repairs, Forge, Talents, Respec, Patron, Exchange fees ...). Analytics only fire on published
+servers; Studio prints `[Analytics] ...` instead.
+
+### Pre-launch checklist (only a published test can prove these)
+
+- [ ] Studio API access on, `PersistInStudio = true`: create a hero, leave, rejoin; numbers match.
+- [ ] Two servers: join server A, then teleport/join server B with the same account; B waits, A saves and releases,
+      B loads the newer data (no rollback).
+- [ ] Shut down a server with players in it (Shutdown All Servers); everyone's last progress is there on rejoin.
+- [ ] Analytics: the funnel and economy events appear in the Creator Dashboard (allow 24-48 h).
+- [ ] RTBF: the Dashboard key template `u_{UserId}` is set for `Online_v1`.
+- [ ] Phone and tablet on real devices (touch targets, notch, performance at low graphics), and a real gamepad.
+- [ ] The Exchange and guild topics across two servers (a sale on A shows on B).
+- [ ] Ambrosia: create the 5 developer products and fill `ProductId`s only when ready to sell.
+- [ ] Server memory and heartbeat with 20+ players in Helios' Rest and in the Sundered Fields.
+- [ ] MessagingService and DataStore budgets under load (the Studio budget is not representative).

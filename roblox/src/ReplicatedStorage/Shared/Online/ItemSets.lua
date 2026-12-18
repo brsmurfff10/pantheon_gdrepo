@@ -18,7 +18,9 @@
 --   ItemSets.BonusSheet(equipment, classId?) -> sheet   every active bonus as StatSheet keys ("Boon:<id>" grants)
 --   ItemSets.Describe(setId, count?) -> { { Pieces, Active, Lines = { string } } }   tooltip rows
 --   ItemSets.Roll(rng, classId?) -> (setId, baseSlot)   a set drop: your class's set 3x as likely, the generic 1x,
---                                                        other classes' 0.5x (to trade); the piece slot uniform
+--                                                        other classes' 0.5x (to trade); the piece slot uniform; never
+--                                                        a RaidOnly set (Raiment of the Unlit: RaidService)
+--   ItemSets.RaidSet(classId) -> set?                    the class's Raiment of the Unlit
 --   ItemSets.DropChance = { Boss, Elite, Rift }          LootService's extra set roll per kill (CraftService.RollSetDrop)
 
 local Boons = require(script.Parent.Parent.Trials.Boons)
@@ -146,7 +148,141 @@ local list = {
 				"Your dash shields you and comes back sooner."),
 		},
 	},
+	-- Raiment of the Unlit (ONLINE.md "Raids"): the Halls of Erebus' class sets. RaidOnly: never rolled by ItemSets.Roll
+	-- (world / rift / Forge drops); they come from the raid's bosses (RaidService) and Melinoe's Umbral Shard vendor.
+	{
+		Id = "unlit_guardian",
+		Name = "Raiment of the Unlit: Bulwark",
+		Class = "Guardian",
+		RaidOnly = true,
+		Color = Color3.fromRGB(150, 120, 255),
+		Pieces = {
+			Helm = "Unlit Greathelm",
+			Chest = "Unlit Bastion-Plate",
+			Offhand = "Unlit Eclipse-Shield",
+			Gloves = "Unlit Gauntlets",
+			Boots = "Unlit Sabatons",
+		},
+		Bonuses = {
+			bonus(2, { Armor = 14, MaxHealthPct = 0.1 }),
+			bonus(4, { DamageVsBosses = 0.1 }, { BrontQuakeLeap = "Epic", DemeterDeepRoots = "Epic" },
+				"Your leap shakes the dark loose; the night roots you in place."),
+		},
+	},
+	{
+		Id = "unlit_slayer",
+		Name = "Raiment of the Unlit: Reaver",
+		Class = "Slayer",
+		RaidOnly = true,
+		Color = Color3.fromRGB(150, 120, 255),
+		Pieces = {
+			Weapon = "Unlit Night-Cleaver",
+			Helm = "Unlit Visage",
+			Chest = "Unlit Hauberk",
+			Gloves = "Unlit Knuckle-Guards",
+			Belt = "Unlit War-Girdle",
+		},
+		Bonuses = {
+			bonus(2, { Damage = 0.1, DamageVsBosses = 0.06 }),
+			bonus(4, nil, { OrenInkCrescent = "Epic", AresRupture = "Epic" },
+				"Brushstrokes fling night-ink; every 5th hit bursts."),
+		},
+	},
+	{
+		Id = "unlit_shadow",
+		Name = "Raiment of the Unlit: Nightblade",
+		Class = "Shadow",
+		RaidOnly = true,
+		Color = Color3.fromRGB(150, 120, 255),
+		Pieces = {
+			Weapon = "Unlit Moon-Kris",
+			Helm = "Unlit Shroud",
+			Gloves = "Unlit Silk-Grips",
+			Boots = "Unlit Hush-Steps",
+			Ring = "Unlit Signet of Nyx",
+		},
+		Bonuses = {
+			bonus(2, { CritChance = 0.05, CritDamage = 0.15 }),
+			bonus(4, nil, { AriadneThreadNeedle = "Epic", AresExecution = "Epic" },
+				"The needle bounces through the dark; the wounded fall."),
+		},
+	},
+	{
+		Id = "unlit_arcanist",
+		Name = "Raiment of the Unlit: Voidcaller",
+		Class = "Arcanist",
+		RaidOnly = true,
+		Color = Color3.fromRGB(150, 120, 255),
+		Pieces = {
+			Weapon = "Unlit Star-Eater Wand",
+			Offhand = "Unlit Black Orrery",
+			Chest = "Unlit Robe of Nothing",
+			Amulet = "Unlit Hollow Pendant",
+			Relic = "Unlit Lamp of Erebus",
+		},
+		Bonuses = {
+			bonus(2, { CooldownReduction = 0.06, Damage = 0.07 }),
+			bonus(4, nil, { VexReturningBolt = "Epic", ZeusStaticDischarge = "Epic" },
+				"Bolts come back for more; kills arc lightning."),
+		},
+	},
+	{
+		Id = "unlit_oracle",
+		Name = "Raiment of the Unlit: Lightkeeper",
+		Class = "Oracle",
+		RaidOnly = true,
+		Color = Color3.fromRGB(150, 120, 255),
+		Pieces = {
+			Offhand = "Unlit Last Candle",
+			Helm = "Unlit Halo of Ash",
+			Chest = "Unlit Vestment",
+			Boots = "Unlit Pilgrim-Steps",
+			Relic = "Unlit Reliquary",
+		},
+		Bonuses = {
+			bonus(2, { Healing = 0.14, MaxHealthPct = 0.06 }),
+			bonus(4, nil, { OstraFullBloom = "Epic", DemeterOvergrowth = "Epic" },
+				"Morning Bloom blooms fully; your hits now and then mend you."),
+		},
+	},
 }
+
+-- the Faction War's sets (ONLINE.md "Factions"): one per banner, any class, sold only by that banner's quartermaster
+-- (FactionService, War Marks). RaidOnly: never rolled or forged, soulbound.
+table.insert(list, {
+	Id = "concord_aegis",
+	Name = "Aegis of the Concord",
+	RaidOnly = true,
+	Color = Color3.fromRGB(255, 206, 96),
+	Pieces = {
+		Helm = "Sunlit Crest of the Concord",
+		Chest = "Gilded Cuirass of the Concord",
+		Gloves = "Sky-Bronze Gauntlets of the Concord",
+		Belt = "Hearth-Girdle of the Concord",
+		Boots = "Greaves of the Concord",
+	},
+	Bonuses = {
+		bonus(2, { Armor = 12, MaxHealthPct = 0.06 }),
+		bonus(4, { Damage = 0.08, CritChance = 0.04 }, nil, "The heights stand behind you: +8% damage, +4% crit chance."),
+	},
+})
+table.insert(list, {
+	Id = "pact_panoply",
+	Name = "Panoply of the Pact",
+	RaidOnly = true,
+	Color = Color3.fromRGB(184, 120, 255),
+	Pieces = {
+		Helm = "Gravewarden's Hood of the Pact",
+		Chest = "Styx-Black Hauberk of the Pact",
+		Gloves = "Asphodel Grips of the Pact",
+		Belt = "Obol-Chain of the Pact",
+		Boots = "Ferryman's Treads of the Pact",
+	},
+	Bonuses = {
+		bonus(2, { Armor = 12, MaxHealthPct = 0.06 }),
+		bonus(4, { Damage = 0.06, Lifesteal = 0.04 }, nil, "The dark keeps what it takes: +6% damage, +4% lifesteal."),
+	},
+})
 
 local byId: { [string]: any } = {}
 local order: { string } = {}
@@ -288,11 +424,20 @@ function ItemSets.Describe(setId: any, count: number?): { { Pieces: number, Acti
 	return out
 end
 
+function ItemSets.RaidSet(classId: any): any
+	for _, set in list do
+		if set.RaidOnly and set.Class ~= nil and set.Class == classId then
+			return set
+		end
+	end
+	return nil
+end
+
 function ItemSets.Roll(rng: Random, classId: string?): (string, string)
 	local total = 0
 	local weights = {}
 	for _, set in list do
-		local w = if set.Class == nil then 1 elseif classId == nil or set.Class == classId then 3 else 0.5
+		local w = if set.RaidOnly then 0 elseif set.Class == nil then 1 elseif classId == nil or set.Class == classId then 3 else 0.5
 		weights[set.Id] = w
 		total += w
 	end

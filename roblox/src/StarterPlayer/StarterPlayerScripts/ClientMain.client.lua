@@ -127,6 +127,24 @@ startOnline("BattlePassUi")
 -- Patron gods (window, HUD chip, Champion Form bursts) and the look's glow (ONLINE.md "Patrons" / "Look")
 startOnline("PatronUi")
 startOnline("PatronFx")
+-- Group content: the Dungeon Finder (queue, ready check), raid frames / boss bar / timers / vendor, raid effects
+-- (ONLINE.md "Dungeon Finder" / "Raids")
+startOnline("FinderUi")
+startOnline("RaidUi")
+startOnline("RaidFx")
+-- The Agora Exchange: the player market window and the HUD mailbox chip (ONLINE.md "The Agora Exchange")
+startOnline("ExchangeUi")
+-- the main story campaign (ONLINE.md "Main Story"): cutscenes, boss intros, the chapter fanfare and the STORY tab
+startOnline("Cutscene")
+startOnline("StoryUi")
+-- Mounts and companions (ONLINE.md "Mounts and Companions"): companion rendering + follow AI, the Stable window
+startOnline("PetController")
+startOnline("StableUi")
+startOnline("FactionUi") -- the Faction War: pledge screen, War window, quartermaster (ONLINE.md "Factions")
+startOnline("WarHud") -- the Sundered Fields HUD: shrines, score, kill feed, scoreboard (ONLINE.md "The Sundered Fields")
+-- Launch readiness (ONLINE.md): the touch HUD (window buttons, USE / LOOT / MOUNT / POTION) and gamepad controls
+startOnline("TouchHud")
+startOnline("GamepadControls")
 
 -- Touch controls for phones/tablets (Studio: workspace attribute DebugMobileControls)
 do

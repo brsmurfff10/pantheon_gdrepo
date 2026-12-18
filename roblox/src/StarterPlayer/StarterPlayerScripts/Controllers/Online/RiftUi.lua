@@ -740,7 +740,10 @@ local function refreshHud()
 		tracker.Visible = false
 	end
 	local season = Seasons.Current()
-	if season and OnlineClient.InWorld() then
+	-- the chip is flavour: on a phone-width screen it would run under the MENU button, so it hides there
+	local layer = seasonChip:FindFirstAncestorWhichIsA("ScreenGui")
+	local narrow = layer ~= nil and layer.AbsoluteSize.X > 0 and layer.AbsoluteSize.X < 1000
+	if season and OnlineClient.InWorld() and not narrow then
 		seasonChip.Visible = true
 		seasonChip.Text = `<font color="{hex(season.Color)}">◆</font> {rich(season.Name)} · <font color="#9a96b0">{duration(season.Ends - os.time())} left</font>`
 	else

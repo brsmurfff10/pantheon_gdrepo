@@ -357,6 +357,9 @@ function DialogUi.RewardsText(rewards: any): string
 	if tonumber(rewards.Essence) then
 		table.insert(parts, `<font color="#9AF0C8">◇ {OnlineUi.Commas(rewards.Essence)} Essence</font>`)
 	end
+	if type(rewards.Lore) == "table" then -- main story Codex page
+		table.insert(parts, `<font color="#FFCE54">★ Codex: {OnlineUi.EscapeRich(tostring(rewards.Lore.Title or rewards.Lore.Id))}</font>`)
+	end
 	return table.concat(parts, "    ")
 end
 
@@ -469,6 +472,9 @@ function DialogUi.RewardChips(parent: Instance, rewards: any, size: number?)
 			local count = tonumber(rune.Count) or 1
 			add("Rune", tostring(rune.Id), "R", Color3.fromRGB(255, 158, 107), `{if count > 1 then count .. "× " else ""}{prettyRune(rune.Id)}`)
 		end
+	end
+	if type(rewards.Lore) == "table" then -- main story Codex page
+		add(nil, nil, "★", GOLD, `Codex: {tostring(rewards.Lore.Title or rewards.Lore.Id)}`)
 	end
 	return n
 end
@@ -781,7 +787,7 @@ function DialogUi.Start()
 			end
 		end
 	end)
-	UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	local function onKeyBegan(input: any, gameProcessed: boolean)
 		if not current or gameProcessed or UserInputService:GetFocusedTextBox() then
 			return
 		end
@@ -807,6 +813,11 @@ function DialogUi.Start()
 				end
 			end
 		end
+	end
+	UserInputService.InputBegan:Connect(onKeyBegan)
+	-- touch buttons (Online/TouchHud) press actions through Keybinds.Press
+	Keybinds.VirtualBegan:Connect(function(input)
+		onKeyBegan(input, false)
 	end)
 	-- walking away closes the box (the server closes the conversation too)
 	task.spawn(function()

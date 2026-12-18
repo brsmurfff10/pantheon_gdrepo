@@ -22,6 +22,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ChampionDefinitions = require(ReplicatedStorage.Shared.ChampionDefinitions)
+local RemoteGuard = require(script.Parent.Parent.RemoteGuard) -- the global per-player remote budget (ONLINE.md "Launch readiness")
 local Boons = require(ReplicatedStorage.Shared.Trials.Boons)
 local Mastery = require(ReplicatedStorage.Shared.Trials.Mastery)
 local Services = script.Parent.Parent
@@ -473,7 +474,7 @@ local function listen()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes", 30)
 	local remote = remotes and remotes:WaitForChild("TrialAction", 30)
 	if remote and remote:IsA("RemoteEvent") then
-		remote.OnServerEvent:Connect(onAction)
+		remote.OnServerEvent:Connect(RemoteGuard.Wrap("MasteryAction", onAction))
 	else
 		warn("[MasteryService] TrialAction remote not found; Chosen Start picks and tints won't work this session.")
 	end

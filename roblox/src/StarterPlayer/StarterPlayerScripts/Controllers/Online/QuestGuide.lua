@@ -14,7 +14,9 @@
 --  * Quest objects (tag "QuestObject", QuestService Interact objectives): their prompts are enabled only for the
 --    objects this hero still has to use, which also get a soft glow.
 --  * New-player tips: a short, skippable sequence of hint cards (move, attack, talk with F, map M / quests L), shown
---    once after the first-quest offer (QuestUi calls StartTips).
+--    once after the first-quest offer (QuestUi calls StartTips), or (ONLINE.md "Launch readiness") for a brand-new hero
+--    (level 1, no quest done yet) once the opening cutscene and any dialog are over, since the main story's first
+--    quest is auto-accepted and never shows the offer card. Each tip names the current input's controls.
 --   QuestGuide.Start()
 --   QuestGuide.Focus(questId, objectiveIndex?)   QuestGuide.FocusedQuest() -> questId?
 --   QuestGuide.Distance(questId) -> (studs?, otherZoneName?)   for the tracker
@@ -456,15 +458,34 @@ local function placeChevron(pair: { BasePart }, tip: Vector3, dir: Vector3, tran
 	end
 end
 
+-- the guided target is re-resolved a few times a second (marker filtering, zone routing and labels), not per frame
+local TARGET_EVERY = 0.2
+local cachedTarget: any = nil
+local targetAt = -math.huge
+local fxShown = true -- false once hideFx ran and nothing has been drawn since
+
 local function step()
 	local root = rootPart()
-	local target = if root and OnlineClient.InWorld() and not dialogOpen() then currentTarget() else nil
+	local now = os.clock()
+	local target = nil
+	if root and OnlineClient.InWorld() and not dialogOpen() then
+		if now - targetAt >= TARGET_EVERY then
+			targetAt = now
+			cachedTarget = currentTarget()
+		end
+		target = cachedTarget
+	else
+		targetAt = -math.huge -- resolve at once when the guide comes back
+	end
 
 	if not root or not target or not target.Position then
-		hideFx()
+		if fxShown then
+			fxShown = false
+			hideFx()
+		end
 		return
 	end
-	local now = os.clock()
+	fxShown = true
 	local feet = floorUnder(root) + Vector3.new(0, 0.12, 0)
 	local goal = Vector3.new(target.Position.X, feet.Y, target.Position.Z)
 	local distance = planar(feet, goal)
@@ -710,11 +731,27 @@ end
 -- New-player tips
 ----------------------------------------------------------------------------------------------------
 
+-- Each tip names the controls of the input the player is using right now (InputMode: keyboard, gamepad or touch)
+-- and re-renders when they switch. One short line each: no walls of text.
+local InputMode = require(script.Parent:WaitForChild("InputMode"))
 local TIPS = {
-	{ Title = "MOVE", Text = "Walk with W A S D, or hold the left mouse button on the ground to walk there." },
-	{ Title = "FIGHT", Text = "Left mouse attacks, right mouse is your second attack. Q, E, R and Space are abilities as you unlock them." },
-	{ Title = "TALK", Text = "Walk up to anyone with a ! or ? over their head and press F to talk." },
-	{ Title = "FIND YOUR WAY", Text = "Follow the gold arrow at your feet. M opens the map, L the quest log; click an objective to guide you to it." },
+	{ Title = "MOVE", Text = function(L)
+		return if InputMode.Get() == "Keyboard"
+			then "Walk with W A S D, or hold the left mouse button on the ground."
+			else `Walk with {L("Move")}.`
+	end },
+	{ Title = "FIGHT", Text = function(L)
+		return `Attack with {L("Attack")}; {L("Secondary")} is your second attack.`
+	end },
+	{ Title = "ABILITIES", Text = function(L)
+		return `New abilities unlock as you level: use them with {L("Abilities")}.`
+	end },
+	{ Title = "TALK", Text = function(L)
+		return `Walk up to anyone with a ! or ? and use {L("Interact")}.`
+	end },
+	{ Title = "FIND YOUR WAY", Text = function(L)
+		return `Follow the gold arrow at your feet. {L("Map")} opens the map.`
+	end },
 }
 
 function QuestGuide.StartTips()
@@ -777,16 +814,42 @@ function QuestGuide.StartTips()
 			return
 		end
 		title.Text = tip.Title
-		body.Text = tip.Text
+		body.Text = tip.Text(InputMode.Label)
 		count.Text = `{i} / {#TIPS}`
 		card.Position = UDim2.new(0.5, 0, 1, -150)
 		TweenService:Create(card, OnlineUi.POP, { Position = UDim2.new(0.5, 0, 1, -170) }):Play()
-		task.delay(7, function()
+		task.spawn(function()
+			local seen = 0 -- seconds on screen (hidden time under a dialog doesn't count)
+			while token == mine and gui.Parent and seen < 7 do
+				task.wait(0.25)
+				if gui.Enabled then
+					seen += 0.25
+				end
+			end
 			if token == mine and gui.Parent then
 				show(index + 1)
 			end
 		end)
 	end
+	-- out of the way while a dialog or cutscene is up (they own the bottom of the screen)
+	task.spawn(function()
+		while gui.Parent do
+			local cutscene = sibling("Cutscene")
+			local dialog = sibling("DialogUi")
+			gui.Enabled = not ((cutscene and type(cutscene.IsPlaying) == "function" and cutscene.IsPlaying())
+				or (dialog and type(dialog.IsOpen) == "function" and dialog.IsOpen()))
+			task.wait(0.25)
+		end
+	end)
+	local modeConnection = InputMode.Changed:Connect(function()
+		local tip = TIPS[index]
+		if tip and gui.Parent then
+			body.Text = tip.Text(InputMode.Label)
+		end
+	end)
+	gui.Destroying:Connect(function()
+		modeConnection:Disconnect()
+	end)
 	OnlineUi.CloseButton(card, close)
 	local nextButton = UiKit.Create("TextButton", {
 		Size = UDim2.fromScale(1, 1),
@@ -838,6 +901,29 @@ function QuestGuide.Start()
 		end)
 	end)
 	task.defer(refreshObjects)
+	-- new-hero tips (see the header): checked once a second until shown or the hero is no longer new
+	task.spawn(function()
+		local calm = 0
+		while not tipsShown do
+			task.wait(1)
+			local character = OnlineClient.Get("Character")
+			local quests = OnlineClient.Get("Quests")
+			local level = type(character) == "table" and tonumber(character.Level) or nil
+			local done = type(quests) == "table" and type(quests.Done) == "table" and #quests.Done or 0
+			if level and (level > 1 or done > 0) then
+				break -- not a new hero: the tips are for the first minutes only
+			end
+			local cutscene = sibling("Cutscene")
+			local dialog = sibling("DialogUi")
+			local busy = not OnlineClient.InWorld() or level == nil
+				or (cutscene and type(cutscene.IsPlaying) == "function" and cutscene.IsPlaying())
+				or (dialog and type(dialog.IsOpen) == "function" and dialog.IsOpen())
+			calm = if busy then 0 else calm + 1
+			if calm >= 2 then
+				QuestGuide.StartTips()
+			end
+		end
+	end)
 end
 
 return QuestGuide

@@ -52,6 +52,16 @@
 --   * First entry: "QuestOffer" { Quest = QuestView, From, FromId, Lines, FirstTime = true } offers the first story
 --     quest from anywhere; OnlineAction AcceptOffer(questId) / DeclineOffer() answer it (Hero.Quests.AutoOffered).
 --   * Bounty boards per zone (Quests.OfferedBounties); a new Quests.BoardVersion re-rolls today's boards once.
+-- Main story (ONLINE.md "Main Story"; data Shared/Online/Story, runtime Services/Online/StoryService):
+--   * Kind = "Main" quests: never count toward MaxActive / MaxTracked, are always tracked (pinned first), can't be
+--     abandoned or untracked; StoryService accepts them as they unlock (no giver).
+--   * Objective types: Choice (a Talk whose options are recorded in Hero.Story.Choices[Key]), Enter (inside a Regions
+--     region), Patron (a patron god pledged for the current class) here; Escort / Defend / StoryBoss progress comes from
+--     StoryService through QuestService.AddProgress. Markers: "Defend", "Escort", "Boss" (StoryBoss), "Explore" (Enter).
+--   * QuestService.AddProgress(player, questId, index, amount, event?), QuestService.Objectives(player) -> { { QuestId,
+--     Def, Entry, Step, Index, Objective } } (unfinished objectives of active quests), Signal StepChanged(player,
+--     questId, step) (also step 1 on accept), QuestService.MarkerHooks: { fn(player, def, entry, index, objective) ->
+--     (Vector3?, radius?) } asked for Escort markers.
 -- API (server): QuestService.State(player, questId) -> "Done" | "Ready" | "Active" | "Available" | "Locked",
 --   Accept(player, questId, npcId?) -> boolean, TurnIn(player, questId, npcId?) -> boolean, Abandon(player, questId),
 --   DialogEntries(player, npcId) -> { { Text, Icon, Kind, Open = fn() -> node | "Root" | nil } } (NpcService),
@@ -95,9 +105,20 @@ local getMobService = OnlineNet.Lazy("Trials/MobService")
 local getCombatService = OnlineNet.Lazy("CombatService")
 local getPartyService = OnlineNet.Lazy("Online/PartyService") -- wave 3: shared party kill credit
 
+local Story: any = nil -- main story data (Codex titles for the Lore reward)
+local Regions: any = nil -- Enter objectives
+do
+	local ok, result = pcall(require, ReplicatedStorage.Shared.Online.Story)
+	Story = if ok then result else nil
+	ok, result = pcall(require, ReplicatedStorage.Shared.Online.Regions)
+	Regions = if ok then result else nil
+end
+
 local QuestService = {}
 QuestService.Accepted = Signal.new() -- (player, questId)
 QuestService.Completed = Signal.new() -- (player, questId)
+QuestService.StepChanged = Signal.new() -- (player, questId, step): a quest's step begins (step 1 on accept)
+QuestService.MarkerHooks = {} :: { (player: Player, def: any, entry: any, index: number, objective: any) -> (Vector3?, number?) }
 
 local POLL = 0.5
 local DAILY_CHECK = 30
@@ -242,7 +263,7 @@ local function objZone(def: any, objective: any): string?
 end
 
 local function isTalk(objective: any): boolean
-	return objective.Type == "Talk" or objective.Type == "Deliver"
+	return objective.Type == "Talk" or objective.Type == "Deliver" or objective.Type == "Choice"
 end
 
 local function npcZone(npcId: string?): string?
@@ -393,6 +414,10 @@ local function rewardView(hero: any, def: any): any
 	if tonumber(r.Essence) then
 		view.Essence = r.Essence
 	end
+	if type(r.Lore) == "string" then
+		local page = Story and Story.Codex and Story.Codex[r.Lore]
+		view.Lore = { Id = r.Lore, Title = if page then page.Title else r.Lore }
+	end
 	return view
 end
 
@@ -427,6 +452,7 @@ local function grantRewards(player: Player, hero: any, def: any): any
 			item = rolled
 		end
 		if type(item) == "table" then
+			item.Bound = true -- quest rewards are soulbound (Shared/Online/Exchange.IsBound)
 			local _, given = call(getInventoryService(), "Give", player, item)
 			if given == true then
 				local _, name = call(items, "Name", item)
@@ -477,6 +503,8 @@ local function questView(hero: any, def: any, entry: any?): any
 		GiverName = npcName(def.Giver),
 		Chapter = def.Chapter,
 		Line = def.Line,
+		Act = def.Act,
+		Index = def.Index,
 		Rewards = rewardView(hero, def),
 	}
 	local step = if entry then entry.Step else 1
@@ -611,8 +639,36 @@ local function markersFor(player: Player, hero: any, q: any): { any }
 						end
 					end
 				end
-			elseif t == "Talk" or t == "Deliver" then
+			elseif t == "Talk" or t == "Deliver" or t == "Choice" then
 				addMarker(markers, id, "Talk", npcPosition(objective.Npc), 6, npcZone(objective.Npc) or zoneId, label, i, entry.Step)
+			elseif t == "Defend" then
+				if zone and typeof(objective.Position) == "Vector3" then
+					addMarker(markers, id, "Defend", zoneWorld(zone, objective.Position), objective.Radius or 18, zoneId, label, i, entry.Step)
+				end
+			elseif t == "StoryBoss" then
+				local boss = Story and Story.Bosses and Story.Bosses[objective.Boss]
+				local bossZone = if boss then getZone(boss.Zone) else nil
+				if boss and bossZone then
+					addMarker(markers, id, "Boss", zoneWorld(bossZone, boss.Position), 30, boss.Zone, label, i, entry.Step)
+				end
+			elseif t == "Enter" then
+				local region = zone and Regions and type(Regions.Get) == "function" and Regions.Get(zoneId, objective.Region)
+				if region and typeof(region.Center) == "Vector3" then
+					addMarker(markers, id, "Explore", zoneWorld(zone, region.Center), region.Radius or 40, zoneId, label, i, entry.Step)
+				end
+			elseif t == "Escort" then
+				local at, radius = nil, nil
+				for _, hook in QuestService.MarkerHooks do
+					local ok, p, r = pcall(hook, player, def, entry, i, objective)
+					if ok and typeof(p) == "Vector3" then
+						at, radius = p, r
+						break
+					end
+				end
+				if not at and zone and type(objective.Path) == "table" and typeof(objective.Path[1]) == "Vector3" then
+					at = zoneWorld(zone, objective.Path[1])
+				end
+				addMarker(markers, id, "Escort", at, radius or 8, zoneId, label, i, entry.Step)
 			elseif t == "Waypoint" then
 				local wp = zone and zone.Waypoints and zone.Waypoints[objective.Waypoint]
 				if wp then
@@ -703,7 +759,7 @@ function QuestService.Publish(player: Player)
 			table.insert(active, questView(hero, def, entry))
 		end
 	end
-	local kindRank = { Story = 1, Side = 2, Bounty = 3 }
+	local kindRank = { Main = 0, Story = 1, Side = 2, Bounty = 3 }
 	table.sort(active, function(a, b)
 		if a.Kind ~= b.Kind then
 			return (kindRank[a.Kind] or 4) < (kindRank[b.Kind] or 4)
@@ -755,6 +811,7 @@ end
 ----------------------------------------------------------------------------------------------------
 
 local complete: (player: Player, hero: any, q: any, def: any) -> any
+local choiceNode: (player: Player, hero: any, q: any, questId: string, index: number, step: number, objective: any) -> any
 
 -- Whether an objective is true by the hero's state (attuned waypoints, level, a Talk whose flag is already set).
 local function instantDone(player: Player, hero: any, def: any, objective: any): boolean
@@ -768,6 +825,25 @@ local function instantDone(player: Player, hero: any, def: any, objective: any):
 		end
 		local zone = getZone(objZone(def, objective))
 		return zone ~= nil and zone.StartWaypoint == objective.Waypoint
+	elseif t == "Faction" then
+		-- a Faction War banner pledged (FactionService: hero.War.Faction)
+		local war = hero.War
+		return type(war) == "table" and (war.Faction == "Concord" or war.Faction == "Pact")
+	elseif t == "Patron" then
+		local class = hero.Class
+		local patrons = if type(hero.Patrons) == "table" then hero.Patrons else {}
+		return type(class) == "string" and type(patrons[class]) == "string" and patrons[class] ~= ""
+	elseif t == "Enter" then
+		local zoneId = player:GetAttribute("OnlineZone")
+		local where = objZone(def, objective)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local zone = zoneId == where and getZone(where)
+		if not (zone and root and root:IsA("BasePart") and Regions and type(Regions.RegionAt) == "function") then
+			return false
+		end
+		local origin = if typeof(zone.Origin) == "Vector3" then zone.Origin else Vector3.zero
+		local ok, region = pcall(Regions.RegionAt, where, Vector3.new(root.Position.X - origin.X, 0, root.Position.Z - origin.Z))
+		return ok and type(region) == "table" and region.Id == objective.Region
 	elseif (t == "Talk" or t == "Deliver") and objective.SetFlag then
 		local _, flagged = call(getNpcService(), "HasFlag", player, objective.SetFlag)
 		return flagged == true
@@ -803,6 +879,7 @@ local function settle(player: Player, hero: any, q: any, questId: string)
 			entry.Step += 1
 			entry.Progress = table.create(#def.Steps[entry.Step].Objectives, 0)
 			update(player, def, "StepDone", { Text = def.Steps[entry.Step].Text })
+			QuestService.StepChanged:Fire(player, questId, entry.Step)
 		else
 			entry.Ready = true
 			if def.TurnIn then
@@ -866,18 +943,23 @@ function QuestService.Accept(player: Player, questId: any, _npcId: string?): boo
 		return false
 	end
 	local count, tracked = 0, 0
-	for _, entry in q.Active do
+	for otherId, entry in q.Active do
+		local other = Quests.Get(otherId)
+		if other and other.Kind == "Main" then
+			continue -- the main story never takes a log or tracker slot
+		end
 		count += 1
 		if entry.Tracked then
 			tracked += 1
 		end
 	end
-	if count >= (Quests.MaxActive or 20) then
+	local main = def.Kind == "Main"
+	if count >= (Quests.MaxActive or 20) and not main then
 		OnlineNet.Toast(player, "Your quest log is full.", "Warn")
 		return false
 	end
 	-- auto-track: a full tracker gives up one bounty (or, for a story quest, a side quest) to make room
-	if tracked >= (Quests.MaxTracked or 5) and def.Kind ~= "Bounty" then
+	if tracked >= (Quests.MaxTracked or 5) and def.Kind ~= "Bounty" and not main then
 		local giveUp: string? = nil
 		for id, entry in q.Active do
 			local other = Quests.Get(id)
@@ -895,13 +977,14 @@ function QuestService.Accept(player: Player, questId: any, _npcId: string?): boo
 	q.Active[questId] = {
 		Step = 1,
 		Progress = table.create(#def.Steps[1].Objectives, 0),
-		Tracked = tracked < (Quests.MaxTracked or 5),
+		Tracked = main or tracked < (Quests.MaxTracked or 5),
 		Day = Quests.Day(),
 	}
 	if def.Kind == "Bounty" then
 		table.insert(q.Daily.Taken, questId)
 	end
 	update(player, def, "Accepted", { Quest = questView(hero, def, q.Active[questId]) })
+	QuestService.StepChanged:Fire(player, questId, 1)
 	settle(player, hero, q, questId)
 	markDirty(player)
 	publishSoon(player)
@@ -941,6 +1024,10 @@ function QuestService.Abandon(player: Player, questId: any)
 	end
 	local q = questsOf(hero)
 	if not q.Active[questId] then
+		return
+	end
+	if def.Kind == "Main" then
+		OnlineNet.Toast(player, "The main story can't be abandoned.", "Info")
 		return
 	end
 	q.Active[questId] = nil
@@ -1120,7 +1207,7 @@ local function pollPlayer(player: Player)
 						addProgress(player, hero, q, questId, i, Quests.Need(objective))
 					end
 				end
-			elseif (t == "Waypoint" or t == "ReachLevel") and instantDone(player, hero, def, objective) then
+			elseif (t == "Waypoint" or t == "ReachLevel" or t == "Enter" or t == "Patron" or t == "Faction") and instantDone(player, hero, def, objective) then
 				addProgress(player, hero, q, questId, i, Quests.Need(objective))
 			end
 			if q.Active[questId] ~= entry or entry.Ready then
@@ -1152,6 +1239,36 @@ local function talkNode(objective: any): any
 		end
 	end
 	table.insert(choices, continueChoice())
+	return { Lines = objective.Lines or { "..." }, Choices = choices, NoLeave = true }
+end
+
+-- A Choice objective's conversation: its lines, then its Options; picking one records it in Hero.Story.Choices[Key],
+-- finishes the objective and answers with that option's lines.
+choiceNode = function(player: Player, hero: any, q: any, questId: string, index: number, step: number, objective: any): any
+	local choices = {}
+	for _, option in (if type(objective.Options) == "table" then objective.Options else {}) do
+		if type(option) == "table" and type(option.Text) == "string" then
+			table.insert(choices, { Text = option.Text, Icon = "›", Kind = "Talk", Run = function()
+				local now = q.Active[questId]
+				if now and now.Step == step and not now.Ready and have(now, index) < Quests.Need(objective) then
+					if type(hero.Story) ~= "table" then
+						hero.Story = {}
+					end
+					if type(hero.Story.Choices) ~= "table" then
+						hero.Story.Choices = {}
+					end
+					if type(objective.Key) == "string" and type(option.Id) == "string" then
+						hero.Story.Choices[objective.Key] = option.Id
+					end
+					addProgress(player, hero, q, questId, index, Quests.Need(objective))
+				end
+				return { Lines = option.Lines or { "..." }, Choices = { continueChoice() }, NoLeave = true }
+			end })
+		end
+	end
+	if #choices == 0 then
+		table.insert(choices, continueChoice())
+	end
 	return { Lines = objective.Lines or { "..." }, Choices = choices, NoLeave = true }
 end
 
@@ -1198,9 +1315,18 @@ function QuestService.DialogEntries(player: Player, npcId: string): { any }
 			if isTalk(objective) and objective.Npc == npcId and have(entry, i) < Quests.Need(objective) then
 				local step = entry.Step
 				local deliver = objective.Type == "Deliver"
+				if objective.Type == "Choice" then
+					table.insert(entries, {
+						Text = objective.Choice or objective.Text, Icon = if def.Kind == "Main" then "★" else "…", Kind = "Talk",
+						Open = function()
+							return choiceNode(player, hero, q, id, i, step, objective)
+						end,
+					})
+					continue
+				end
 				table.insert(entries, {
 					Text = objective.Choice or (if deliver and objective.Item then `Hand over the {objective.Item}.` else objective.Text),
-					Icon = if deliver then "◆" else "…",
+					Icon = if deliver then "◆" elseif def.Kind == "Main" then "★" else "…",
 					Kind = "Talk",
 					Open = function()
 						local now = q.Active[id]
@@ -1224,8 +1350,8 @@ function QuestService.DialogEntries(player: Player, npcId: string): { any }
 		end
 	end
 	table.sort(offers, function(a, b)
-		local ra = if a.Kind == "Story" then 1 elseif a.Kind == "Side" then 2 else 3
-		local rb = if b.Kind == "Story" then 1 elseif b.Kind == "Side" then 2 else 3
+		local ra = if a.Kind == "Main" then 0 elseif a.Kind == "Story" then 1 elseif a.Kind == "Side" then 2 else 3
+		local rb = if b.Kind == "Main" then 0 elseif b.Kind == "Story" then 1 elseif b.Kind == "Side" then 2 else 3
 		if ra ~= rb then
 			return ra < rb
 		end
@@ -1297,6 +1423,44 @@ function QuestService.DialogEntries(player: Player, npcId: string): { any }
 		end
 	end
 	return entries
+end
+
+----------------------------------------------------------------------------------------------------
+-- Main story API (StoryService)
+----------------------------------------------------------------------------------------------------
+
+-- Adds progress to an objective of an active quest's current step (Escort legs, Defend seconds, a StoryBoss kill).
+function QuestService.AddProgress(player: Player, questId: string, index: number, amount: number, event: string?)
+	local hero = heroOf(player)
+	if hero and Quests then
+		addProgress(player, hero, questsOf(hero), questId, index, amount, event)
+	end
+end
+
+-- Every unfinished objective of the hero's active (not ready) quests' current steps.
+function QuestService.Objectives(player: Player): { any }
+	local out = {}
+	local hero = heroOf(player)
+	if not hero or not Quests then
+		return out
+	end
+	for id, entry in questsOf(hero).Active do
+		local def = Quests.Get(id)
+		if not def or entry.Ready then
+			continue
+		end
+		for i, objective in objectivesOf(def, entry) do
+			if have(entry, i) < Quests.Need(objective) then
+				table.insert(out, { QuestId = id, Def = def, Entry = entry, Step = entry.Step, Index = i, Objective = objective, Have = have(entry, i) })
+			end
+		end
+	end
+	return out
+end
+
+-- Re-sends the quest state soon (StoryService after it changes what markers show).
+function QuestService.PublishSoon(player: Player)
+	publishSoon(player)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1637,11 +1801,18 @@ local function onTrack(player: Player, questId: any, on: any)
 	if not entry then
 		return
 	end
+	local def = Quests.Get(questId)
+	if def and def.Kind == "Main" then
+		entry.Tracked = true -- the main story stays pinned
+		publishSoon(player)
+		return
+	end
 	local want = if on == nil then not entry.Tracked else on
 	if want and not entry.Tracked then
 		local tracked = 0
-		for _, other in q.Active do
-			if other.Tracked then
+		for otherId, other in q.Active do
+			local otherDef = Quests.Get(otherId)
+			if other.Tracked and not (otherDef and otherDef.Kind == "Main") then
 				tracked += 1
 			end
 		end

@@ -328,13 +328,32 @@ Config.Trials = table.freeze({
 
 -- Pantheon Online (the isometric MMO-ARPG; roblox/ONLINE.md). One table for every Online service: other Online
 -- builders' keys go here too (ask for them in your report). The isometric camera's keys live in Config.Camera, not here.
+-- Launch hardening (ONLINE.md "Launch readiness"): the global per-player budget across every client -> server remote
+-- (Services/RemoteGuard.lua). Each remote keeps its own finer limit on top.
+Config.Security = table.freeze({
+	RemoteRate = 60, -- tokens per second, all remotes together
+	RemoteBurst = 120,
+	FloodKick = 600, -- dropped calls within FloodWindow seconds -> kicked (live servers; Studio warns)
+	FloodWindow = 10,
+})
+
 Config.Online = table.freeze({
-	-- Persistence (ProfileService): DataStore StoreName, key "u_<userId>"; Studio is memory-only unless PersistInStudio.
+	-- Persistence (ProfileService, ONLINE.md "Launch readiness"): DataStore StoreName, key "u_<userId>". Studio always
+	-- uses "<name>_Studio" stores (Services/DataStores.lua) and persists only when PersistInStudio is:
+	--   false  memory-only (default; nothing is read or written),
+	--   true   the real "_Studio" DataStores (Game Settings > Security > Enable Studio Access to API Services),
+	--   "Mock" an in-memory store with the DataStore API (tests locks / saves without API access).
+	-- Other stores follow the same rule for true (Exchange, guilds, rifts, war); "Mock" leaves them in memory.
 	StoreName = "Online_v1",
-	PersistInStudio = false,
-	LockStale = 300, -- seconds: a session lock older than this belongs to a dead server and may be stolen
-	AutosaveInterval = 120, -- seconds between autosaves (they also refresh the session lock)
-	LoadAttempts = 6, -- tries (1, 2, 4, 8, 16 s apart) before a locked profile kicks the player / a failing one goes session-only
+	PersistInStudio = false :: boolean | string,
+	LockStale = 1800, -- seconds: a lock older than this is stolen without asking (its server must be gone)
+	LockSilent = 300, -- seconds: a lock not refreshed for this long is stolen once its holder ignored a release request
+	LockAskGrace = 10, -- seconds the holder gets to answer a release request (MessagingService) before LockSilent applies
+	LockWaitMax = 90, -- seconds: still locked after this -> the joining player is kicked with a friendly message
+	AutosaveInterval = 90, -- seconds between autosaves (they also refresh the session lock)
+	LoadAttempts = 6, -- tries (1, 2, 4, 8, 16 s apart) on DataStore errors before a profile goes session-only
+	SizeWarn = 3000000, -- bytes (JSON) of a saved profile: warn
+	SizeTrim = 3800000, -- bytes: trim discovery cells / the profession journal before writing (limit 4 MB)
 	-- Places (wave 3): { [placeId] = "Hub" | "Zone:<id>" | "Instance" }; unknown places (Studio, today's place) run "All".
 	PlaceRoles = table.freeze({}),
 	WorldOrigin = Vector3.new(-6000, 0, 0), -- Workspace.World's zones are built around here (clear of the arena and Trials)

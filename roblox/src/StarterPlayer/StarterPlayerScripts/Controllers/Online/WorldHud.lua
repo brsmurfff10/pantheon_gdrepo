@@ -740,7 +740,8 @@ end
 local function setWorld(now: boolean)
 	inWorld = now
 	barRoot.Visible = now
-	touchBar.Visible = now and UserInputService.TouchEnabled
+	-- superseded by Online/TouchHud (ONLINE.md "Launch readiness"); kept only when TouchHud is missing
+	touchBar.Visible = now and UserInputService.TouchEnabled and script.Parent:FindFirstChild("TouchHud") == nil
 	liftCombatHud(now)
 	setMapBound(now)
 	if now then

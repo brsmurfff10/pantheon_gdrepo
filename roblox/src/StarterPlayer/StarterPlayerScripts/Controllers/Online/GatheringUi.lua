@@ -593,7 +593,7 @@ function GatheringUi.Start()
 		end
 	end)
 
-	UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	local function onKeyBegan(input: any, gameProcessed: boolean)
 		if not Keybinds.Pressed("Interact", input.KeyCode) or not OnlineClient.InWorld() then
 			return
 		end
@@ -601,6 +601,11 @@ function GatheringUi.Start()
 			return
 		end
 		interact()
+	end
+	UserInputService.InputBegan:Connect(onKeyBegan)
+	-- touch buttons (Online/TouchHud) press actions through Keybinds.Press
+	Keybinds.VirtualBegan:Connect(function(input)
+		onKeyBegan(input, false)
 	end)
 	promptButton.Activated:Connect(interact)
 

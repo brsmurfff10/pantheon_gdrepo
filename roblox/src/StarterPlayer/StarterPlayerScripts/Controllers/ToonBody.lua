@@ -97,24 +97,63 @@ end
 
 -- The avatar's own look: body parts, accessories, decals (the team ring stays). Re-applied every frame:
 -- Roblox resets LocalTransparencyModifier.
-local function setAvatarHidden(model: Model, amount: number)
-	for _, child in model:GetChildren() do
-		if child:IsA("BasePart") then
-			if child.Name ~= "CombatantRing" then
-				child.LocalTransparencyModifier = amount
-				for _, d in child:GetChildren() do
-					if d:IsA("Decal") then
-						d.LocalTransparencyModifier = amount
+-- The parts and decals that list covers, per model, re-listed only when the model's descendants change (walking every
+-- character's children and accessories each frame was the expensive half; the writes stay per frame).
+type AvatarCache = { Items: { Instance }, Dirty: boolean, Connections: { RBXScriptConnection } }
+local avatarCache: { [Model]: AvatarCache } = {}
+
+local function avatarItems(model: Model): { Instance }
+	local cache = avatarCache[model]
+	if not cache then
+		local fresh: AvatarCache = { Items = {}, Dirty = true, Connections = {} }
+		local function mark()
+			fresh.Dirty = true
+		end
+		table.insert(fresh.Connections, model.DescendantAdded:Connect(mark))
+		table.insert(fresh.Connections, model.DescendantRemoving:Connect(mark))
+		avatarCache[model] = fresh
+		cache = fresh
+	end
+	local c = cache :: AvatarCache
+	if c.Dirty then
+		c.Dirty = false
+		local items: { Instance } = {}
+		for _, child in model:GetChildren() do
+			if child:IsA("BasePart") then
+				if child.Name ~= "CombatantRing" then
+					table.insert(items, child)
+					for _, d in child:GetChildren() do
+						if d:IsA("Decal") then
+							table.insert(items, d)
+						end
+					end
+				end
+			elseif child:IsA("Accessory") then
+				for _, d in child:GetDescendants() do
+					if d:IsA("BasePart") or d:IsA("Decal") then
+						table.insert(items, d)
 					end
 				end
 			end
-		elseif child:IsA("Accessory") then
-			for _, d in child:GetDescendants() do
-				if d:IsA("BasePart") or d:IsA("Decal") then
-					(d :: any).LocalTransparencyModifier = amount
-				end
-			end
 		end
+		c.Items = items
+	end
+	return c.Items
+end
+
+local function dropAvatarCache(model: Model)
+	local cache = avatarCache[model]
+	if cache then
+		avatarCache[model] = nil
+		for _, connection in cache.Connections do
+			connection:Disconnect()
+		end
+	end
+end
+
+local function setAvatarHidden(model: Model, amount: number)
+	for _, item in avatarItems(model) do
+		(item :: any).LocalTransparencyModifier = amount
 	end
 end
 
@@ -216,6 +255,7 @@ local function step()
 			tracked[model] = nil
 			poses[model] = nil
 			restoreAvatar(model)
+			dropAvatarCache(model)
 			continue
 		end
 		-- Champion Form (Pantheon Online): the patron's body while FormBody is set, else the character's own

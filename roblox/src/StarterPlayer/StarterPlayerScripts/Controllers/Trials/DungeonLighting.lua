@@ -59,6 +59,20 @@ local PRESETS = {
 		Grade = { Contrast = 0.15, Saturation = -0.14, TintColor = rgb(232, 245, 255), Brightness = 0 },
 		Hero = { Color = rgb(215, 238, 255), Range = 22, Brightness = 2 },
 	},
+	Erebus = { -- the Halls of Erebus raid (ONLINE.md "Raids"): ink-black halls under violet black-fire
+		Lighting = {
+			ClockTime = 14.5,
+			Brightness = 0.08,
+			Ambient = rgb(10, 8, 16),
+			OutdoorAmbient = rgb(14, 11, 22),
+			EnvironmentDiffuseScale = 0.04,
+			EnvironmentSpecularScale = 0.12,
+			ExposureCompensation = 0,
+		},
+		Atmosphere = { Density = 0.46, Color = rgb(12, 8, 22), Decay = rgb(6, 3, 12), Glare = 0, Haze = 1.4 },
+		Grade = { Contrast = 0.16, Saturation = -0.04, TintColor = rgb(238, 232, 255), Brightness = 0 },
+		Hero = { Color = rgb(230, 220, 255), Range = 24, Brightness = 2.2 },
+	},
 	-- Pantheon Online zones (owner "world", Controllers/Online/WorldLighting): open sky, not dungeons. No hero light.
 	-- Wave 4 (stream E) light quality: ColorShift_Top tints the sun / moon key (warm sun, blue moon) against the
 	-- ambient, so lit faces and shadows separate in colour (gold light, cool shade) instead of only in brightness;
@@ -560,6 +574,53 @@ local PRESETS = {
 				},
 				Atmosphere = { Density = 0.3, Color = rgb(196, 164, 204), Decay = rgb(120, 90, 140), Glare = 0.2 },
 				Grade = { TintColor = rgb(252, 240, 255) },
+			},
+		},
+	},
+	-- The Faction War's warzone, the Sundered Fields (zone id "Sundered", project 5): a split sky over a broken meadow.
+	-- A low gold sun from the Concord's west, the Pact's violet haze rising out of the Rift in the east; warm marble
+	-- light, lilac shadows. Night is deep indigo lit by the shrines' pillars and the soul-river (LightScale 0.75).
+	Sundered = {
+		Lighting = {
+			ClockTime = 17.2,
+			Brightness = 2.3,
+			Ambient = rgb(110, 92, 108),
+			OutdoorAmbient = rgb(158, 130, 140),
+			EnvironmentDiffuseScale = 0.45,
+			EnvironmentSpecularScale = 0.45,
+			ExposureCompensation = 0.05,
+			ColorShift_Top = rgb(255, 196, 140),
+			ShadowSoftness = 0.25,
+		},
+		Atmosphere = { Density = 0.24, Color = rgb(214, 170, 176), Decay = rgb(130, 90, 150), Glare = 0.25, Haze = 1.3 },
+		Grade = { Contrast = 0.14, Saturation = 0.12, TintColor = rgb(255, 242, 236), Brightness = 0.01 },
+		Hero = { Color = rgb(255, 226, 196), Range = 16, Brightness = 0.55 },
+		Clock = { From = 16.2, To = 17.8 },
+		Phases = {
+			Dusk = {
+				Lighting = {
+					Brightness = 2,
+					Ambient = rgb(120, 90, 112),
+					OutdoorAmbient = rgb(170, 120, 146),
+					EnvironmentDiffuseScale = 0.3,
+					ExposureCompensation = 0.2,
+					ColorShift_Top = rgb(255, 156, 130),
+				},
+				Atmosphere = { Color = rgb(226, 150, 170), Decay = rgb(140, 70, 130), Glare = 0.4, Haze = 1.5 },
+				Grade = { Saturation = 0.14, TintColor = rgb(255, 230, 236) },
+			},
+			Night = {
+				Lighting = {
+					Brightness = 1.9,
+					Ambient = rgb(90, 80, 126),
+					OutdoorAmbient = rgb(118, 106, 168),
+					EnvironmentDiffuseScale = 0.4,
+					ExposureCompensation = 0.35,
+					ColorShift_Top = rgb(180, 166, 255),
+					ShadowSoftness = 0.35,
+				},
+				Atmosphere = { Density = 0.28, Color = rgb(170, 150, 206), Decay = rgb(100, 80, 150), Glare = 0.2 },
+				Grade = { TintColor = rgb(248, 240, 255) },
 			},
 		},
 	},

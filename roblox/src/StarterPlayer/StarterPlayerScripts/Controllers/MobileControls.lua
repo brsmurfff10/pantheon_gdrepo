@@ -13,7 +13,8 @@
 -- the same prediction, cooldown and request code as the keys). The default Roblox thumbstick and jump button
 -- are switched off while it is active, since MovementController drives the humanoid itself.
 --
--- Active when the device is touch-only (TouchEnabled and not KeyboardEnabled), e.g. Studio's device emulator.
+-- Active when UserInputService.PreferredInput is Touch (Online/InputMode; it follows the player switching devices),
+-- e.g. Studio's device emulator. Taps aim with AimAssist: an enemy in the facing cone first, else the nearest.
 -- Studio: workspace:SetAttribute("DebugMobileControls", true) forces it on (mouse drags work too), false forces it
 -- off, nil goes back to the device check.
 
@@ -31,6 +32,8 @@ local UiKit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("UiKi
 local AbilityController = require(script.Parent.AbilityController)
 local AimController = require(script.Parent.AimController)
 local InputController = require(script.Parent.InputController)
+local AimAssist = require(script.Parent.AimAssist)
+local InputMode = require(script.Parent:WaitForChild("Online"):WaitForChild("InputMode"))
 
 local Theme = UiKit.Theme
 local MobileControls = {}
@@ -115,7 +118,7 @@ local function wanted(): boolean
 			return false
 		end
 	end
-	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	return InputMode.Get() == "Touch"
 end
 
 -- The ability in the local character's slot, through Shared/Loadout (nil when empty or locked).
@@ -171,26 +174,6 @@ local function statusActive(model: Model, status: string): boolean
 	return typeof(endsAt) == "number" and endsAt > workspace:GetServerTimeNow()
 end
 
--- The nearest living, visible enemy combatant within `range` of `origin`, or nil.
-local function nearestEnemy(origin: Vector3, range: number): Vector3?
-	local character = player.Character
-	local myTeam = character and character:GetAttribute("TeamId")
-	local best, bestPoint = range, nil
-	for _, model in CollectionService:GetTagged("Combatant") do
-		if model:IsA("Model") and model ~= character and model:GetAttribute("TeamId") ~= myTeam
-			and (tonumber(model:GetAttribute("Health")) or 0) > 0 and not statusActive(model, "Invisible")
-		then
-			local root = model:FindFirstChild("HumanoidRootPart")
-			local point = if root and root:IsA("BasePart") then root.Position else model:GetPivot().Position
-			local d = Vector3.new(point.X - origin.X, 0, point.Z - origin.Z).Magnitude
-			if d < best then
-				best = d
-				bestPoint = point
-			end
-		end
-	end
-	return bestPoint
-end
 
 ----------------------------------------------------------------------------------------------------
 -- Aim (AimController asks every frame while the controls are up)
@@ -239,7 +222,7 @@ local function aimSource(root: BasePart): Vector3?
 		auto = auto or sticky.Auto
 	end
 	if auto then
-		local target = nearestEnemy(origin, AUTO_TARGET_RANGE)
+		local target = AimAssist.Target(origin, lastDir, AUTO_TARGET_RANGE)
 		if target then
 			local flat = Vector3.new(target.X - origin.X, 0, target.Z - origin.Z)
 			if flat.Magnitude > 0.05 then

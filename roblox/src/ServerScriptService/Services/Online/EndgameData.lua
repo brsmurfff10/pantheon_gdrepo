@@ -10,10 +10,12 @@
 --     Weekly  = { Week = the last week whose first-kill chest was claimed (-1 = never) },
 --     Seasons = { ["S1"] = { Best = tier, BestTime = s, Claimed = { ["10"] = true } } },
 --     Titles  = { [title] = true },   season title rewards (shown in the Ascension panel; a framework)
+--     Raid    = { Shards = Umbral Shards (the raid currency), Clears = n, Kills = { [bossKey] = n },
+--                 Lockout = { [bossKey] = the week index its loot was last taken (RaidService) } },
 --   }
 --
 -- API: EndgameData.Hero(player) -> hero?   EndgameData.Get(player) -> endgame table? (created / sanitized in place)
---      EndgameData.Rift(player), Paragon(player), Weekly(player), Season(player, key) -> sub-table?
+--      EndgameData.Rift(player), Paragon(player), Weekly(player), Season(player, key), Raid(player) -> sub-table?
 --      EndgameData.Dirty(player, soon?)   ProfileService.MarkDirty (SaveSoon when soon)
 
 local OnlineNet = require(script.Parent.OnlineNet)
@@ -123,6 +125,34 @@ function EndgameData.Season(player: Player, key: string): { [string]: any }?
 	s.Claimed = claimed
 	e.Seasons[key] = s
 	return s
+end
+
+function EndgameData.Raid(player: Player): { [string]: any }?
+	local e = EndgameData.Get(player)
+	if not e then
+		return nil
+	end
+	local r = if type(e.Raid) == "table" then e.Raid else {}
+	r.Shards = num(r.Shards, 0, 0, 1e7)
+	r.Clears = num(r.Clears, 0, 0, 1e9)
+	local kills, lockout = {}, {}
+	if type(r.Kills) == "table" then
+		for k, n in r.Kills do
+			if type(k) == "string" and #k <= 40 then
+				kills[k] = num(n, 0, 0, 1e9)
+			end
+		end
+	end
+	if type(r.Lockout) == "table" then
+		for k, week in r.Lockout do
+			if type(k) == "string" and #k <= 40 then
+				lockout[k] = num(week, -1, -1, 1e7)
+			end
+		end
+	end
+	r.Kills, r.Lockout = kills, lockout
+	e.Raid = r
+	return r
 end
 
 function EndgameData.Titles(player: Player): { [string]: boolean }?

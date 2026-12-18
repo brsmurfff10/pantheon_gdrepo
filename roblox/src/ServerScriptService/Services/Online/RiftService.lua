@@ -345,7 +345,7 @@ local function orderedStore(store: string, scope: string): OrderedDataStore?
 	if not persist then
 		return nil
 	end
-	local ok, result = pcall(DataStoreService.GetOrderedDataStore, DataStoreService, store, scope)
+	local ok, result = pcall(DataStoreService.GetOrderedDataStore, DataStoreService, require(script.Parent.Parent.DataStores).Name(store), scope)
 	if not ok then
 		warnOnce("store", `OrderedDataStore unavailable ({result}); rift ladders are session-only.`)
 		return nil

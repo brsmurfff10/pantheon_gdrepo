@@ -29,7 +29,8 @@
 --   Explored:<zone> via DiscoveryService.Count), MountService (MountsOwned), the login streak (LoginStreak), daily
 --   tasks (DailiesDone), unlocks (Achievements).
 -- Rewards on unlock: Gold (InventoryService.AddGold), Essence (LoadoutService.AddEssence), Rune (LoadoutService.
---   GrantRune), Mount (MountService.Grant). Login rewards' gold is x Leveling.Power(level).
+--   GrantRune), Mount (MountService.Grant), Pet (PetService.Grant; ONLINE.md "Mounts and Companions").
+--   MountService / PetService also feed MountsOwned, MountRides, PetsOwned and PetMaxLevel. Login rewards' gold is x Leveling.Power(level).
 -- Titles: player attribute Title = the equipped title's text (nameplates draw it; builder C).
 --
 -- OnlineAction handled: GetState / GetJournal (re-send "Journal"), SetTitle(achievementId | ""), ClaimDaily().
@@ -63,6 +64,7 @@ local getQuestService = OnlineNet.Lazy("Online/QuestService")
 local getDungeonGateService = OnlineNet.Lazy("Online/DungeonGateService")
 local getDiscoveryService = OnlineNet.Lazy("Online/DiscoveryService")
 local getMountService = OnlineNet.Lazy("Online/MountService")
+local getPetService = OnlineNet.Lazy("Online/PetService")
 local getCombatService = OnlineNet.Lazy("CombatService")
 local getMobService = OnlineNet.Lazy("Trials/MobService")
 local getTrainingService = OnlineNet.Lazy("TrainingService")
@@ -281,6 +283,12 @@ local function grantRewards(player: Player, rewards: any, source: string)
 		local mounts = getMountService()
 		if mounts and type(mounts.Grant) == "function" then
 			pcall(mounts.Grant, player, rewards.Mount, source)
+		end
+	end
+	if rewards.Pet then
+		local pets = getPetService()
+		if pets and type(pets.Grant) == "function" then
+			pcall(pets.Grant, player, rewards.Pet, source)
 		end
 	end
 end

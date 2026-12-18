@@ -4,7 +4,10 @@
 --    { Id, Source } (NEW MOUNT, press X), "DailyDone" { Id }. A gold-framed card slides down with a rotating ray burst
 --    behind the icon and a shine sweep; the fanfare is the existing "victory" / "boon_pickup" sounds.
 --  * Daily login reward: "DailyReward" { Streak, Index, Claimable, Gold?, Essence?, Rune?, Claimed? }: a modal with the
---    7-day track and CLAIM (OnlineAction ClaimDaily); after the claim it celebrates and closes.
+--    7-day track and CLAIM (OnlineAction ClaimDaily); after the claim it celebrates and closes. It never stacks on
+--    another moment (ONLINE.md "Launch readiness", first 15 minutes): an offer waits while a cutscene plays, a dialog,
+--    the quest-offer card or the new-player tips are up, and for a brand-new hero until their first quest is done
+--    (or level 3), so the opening scene leads straight into the first objective.
 --  * Level-up: a golden column of light on the hero (and on any other player whose OnlineLevel attribute rises) and,
 --    for the local hero, a callout under WorldHud's LEVEL banner for each ability slot the new level unlocks
 --    (Codex.SlotLevels: "Q SLOT UNLOCKED!"). The banner and its sound stay WorldHud's; the body spin is HeroAnimator's.
@@ -18,6 +21,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local OnlineShared = Shared:WaitForChild("Online")
 local Achievements = require(OnlineShared:WaitForChild("Achievements"))
 local Mounts = require(OnlineShared:WaitForChild("Mounts"))
+local Pets = require(OnlineShared:WaitForChild("Pets"))
+local Keybinds = require(Shared:WaitForChild("Keybinds"))
 local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChild("UiKit"))
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
 local OnlineClient = require(script.Parent:WaitForChild("OnlineClient"))
@@ -93,6 +98,10 @@ function Fanfare.RewardText(rewards: any, scaleGold: number?): string
 	if rewards.Mount then
 		local def = Mounts.Get(rewards.Mount)
 		table.insert(parts, `<font color="#FF8A1E">Mount: {if def then def.Name else rewards.Mount}</font>`)
+	end
+	if rewards.Pet then
+		local def = Pets.Get(rewards.Pet)
+		table.insert(parts, `<font color="#FF8A1E">Companion: {if def then def.Name else rewards.Pet}</font>`)
 	end
 	return table.concat(parts, "  ·  ")
 end
@@ -315,10 +324,23 @@ local function present(entry: any)
 		end
 		toastKicker.Text = "NEW MOUNT"
 		toastName.Text = def.Name
-		toastText.Text = `+{math.floor(def.Speed * 100 + 0.5)}% speed while riding`
-		toastFoot.Text = `Press <font color="{OnlineUi.Hex(GOLD)}">X</font> to ride  ·  <font color="{OnlineUi.Hex(GOLD)}">J</font> to visit your stable`
+		toastText.Text = `+{math.floor(def.Speed * 100 + 0.5)}% speed while riding in the open world`
+		toastFoot.Text = `Press <font color="{OnlineUi.Hex(GOLD)}">{Keybinds.ActionLabel(Players.LocalPlayer, "Mount")}</font> to ride  ·  <font color="{OnlineUi.Hex(GOLD)}">{Keybinds.ActionLabel(Players.LocalPlayer, "Stable")}</font> to visit your stable`
 		toastPoints.Text = ""
 		IconKit.Set(toastIcon, "Mount", def.Id, "◆", INK)
+		toastStroke.Color = OnlineUi.RarityColor(def.Rarity)
+		OnlineUi.Sound("victory")
+	elseif kind == "Pet" then
+		local def = Pets.Get(entry.Id)
+		if not def then
+			return false
+		end
+		toastKicker.Text = "NEW COMPANION"
+		toastName.Text = def.Name
+		toastText.Text = Pets.UtilityText(def, 1)
+		toastFoot.Text = `<font color="{OnlineUi.Hex(GOLD)}">{Keybinds.ActionLabel(Players.LocalPlayer, "Companion")}</font> calls it  ·  <font color="{OnlineUi.Hex(GOLD)}">{Keybinds.ActionLabel(Players.LocalPlayer, "Stable")}</font> to name it in your stable`
+		toastPoints.Text = ""
+		IconKit.Set(toastIcon, "Pet", def.Id, "●", INK)
 		toastStroke.Color = OnlineUi.RarityColor(def.Rarity)
 		OnlineUi.Sound("victory")
 	elseif kind == "Daily" then
@@ -756,6 +778,66 @@ end
 -- Start
 ----------------------------------------------------------------------------------------------------
 
+-- The deferred daily-reward offer (see the header).
+local pendingLogin: any = nil
+local function siblingModule(name: string): any
+	local module = script.Parent:FindFirstChild(name)
+	if not module then
+		return nil
+	end
+	local ok, result = pcall(require, module)
+	return if ok and type(result) == "table" then result else nil
+end
+
+local function loginBlocked(): boolean
+	local cutscene = siblingModule("Cutscene")
+	if cutscene and type(cutscene.IsPlaying) == "function" and cutscene.IsPlaying() then
+		return true
+	end
+	local dialog = siblingModule("DialogUi")
+	if dialog and type(dialog.IsOpen) == "function" and dialog.IsOpen() then
+		return true
+	end
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if playerGui and playerGui:FindFirstChild("OnlineQuestTips") then
+		return true -- the new-player tips are showing
+	end
+	local quests = OnlineClient.Get("Quests")
+	local done = type(quests) == "table" and type(quests.Done) == "table" and #quests.Done or 0
+	local character = OnlineClient.Get("Character")
+	local level = type(character) == "table" and tonumber(character.Level) or 1
+	return done == 0 and level < 3 -- a brand-new hero plays first
+end
+
+local loginWatcher = false
+local function offerLoginWhenFree(data: any)
+	pendingLogin = data
+	if loginWatcher then
+		return
+	end
+	loginWatcher = true
+	task.spawn(function()
+		while pendingLogin do
+			if not OnlineClient.InWorld() then
+				pendingLogin = nil
+				break
+			end
+			if not loginBlocked() then
+				local offer = pendingLogin
+				pendingLogin = nil
+				task.wait(1.5) -- a beat after whatever just closed
+				if OnlineClient.InWorld() and not loginBlocked() then
+					Fanfare.ShowLogin(offer)
+				else
+					pendingLogin = pendingLogin or offer
+				end
+			end
+			task.wait(1)
+		end
+		loginWatcher = false
+	end)
+end
+
 function Fanfare.Start()
 	if started then
 		return
@@ -770,11 +852,15 @@ function Fanfare.Start()
 			Fanfare.Queue("Achievement", data.Id)
 		elseif kind == "MountGranted" and type(data) == "table" and data.Id then
 			Fanfare.Queue("Mount", data.Id)
+		elseif kind == "PetGranted" and type(data) == "table" and data.Id then
+			Fanfare.Queue("Pet", data.Id)
 		elseif kind == "DailyDone" and type(data) == "table" and data.Id then
 			Fanfare.Queue("Daily", data.Id)
 		elseif kind == "DailyReward" and type(data) == "table" then
-			if data.Claimable or data.Claimed or (login and login.Visible) then
+			if data.Claimed or (login and login.Visible) then
 				Fanfare.ShowLogin(data)
+			elseif data.Claimable then
+				offerLoginWhenFree(data)
 			end
 		elseif kind == "LevelUp" and type(data) == "table" then
 			onLevelUp(data)

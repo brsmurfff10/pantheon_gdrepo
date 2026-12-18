@@ -105,6 +105,7 @@ local NORMAL_RUNE = 0.004
 local SIGNATURE_RUNE_SHARE = 0.12 -- of rune drops
 
 local getProfile = OnlineNet.Lazy("Online/ProfileService")
+local getTelemetry = OnlineNet.Lazy("Online/Telemetry") -- analytics (ONLINE.md "Launch readiness")
 local getWorld = OnlineNet.Lazy("Online/WorldService")
 local getInventory = OnlineNet.Lazy("Online/InventoryService")
 local getBoons = OnlineNet.Lazy("Trials/BoonService")
@@ -597,6 +598,12 @@ local function spend(player: Player, hero: any, cost: { Gold: number, Essence: n
 	local profile = profileOf(player)
 	profile.Gold -= cost.Gold
 	hero.Essence -= cost.Essence
+	if cost.Gold > 0 then
+		local telemetry = getTelemetry()
+		if telemetry then
+			pcall(telemetry.Gold, player, "Sink", cost.Gold, profile.Gold, "Respec")
+		end
+	end
 end
 
 -- Actions --------------------------------------------------------------------------------------------------------
@@ -1435,11 +1442,25 @@ function LoadoutService.Start()
 	action("ClearSlot", function(player, slot)
 		LoadoutService.ClearSlot(player, slot)
 	end)
+	-- a body or class change can respawn the hero: one per player per second
+	local lastBodyChange: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+	local function bodyThrottled(player: Player): boolean
+		local now = os.clock()
+		if now - (lastBodyChange[player] or -math.huge) < 1 then
+			return true
+		end
+		lastBodyChange[player] = now
+		return false
+	end
 	action("ChangeVessel", function(player, championId)
-		LoadoutService.ChangeVessel(player, championId)
+		if not bodyThrottled(player) then
+			LoadoutService.ChangeVessel(player, championId)
+		end
 	end)
 	action("ChangeClass", function(player, classId)
-		LoadoutService.ChangeClass(player, classId)
+		if not bodyThrottled(player) then
+			LoadoutService.ChangeClass(player, classId)
+		end
 	end)
 	action("RankUp", function(player, abilityId)
 		LoadoutService.RankUp(player, abilityId)

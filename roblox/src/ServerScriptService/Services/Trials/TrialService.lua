@@ -51,12 +51,24 @@
 -- Rifts (Services/Online/RiftService, ONLINE.md "Endgame loops"): opts.MobHealthPower / MobDamagePower (when given)
 -- replace MobPower for mob health / damage; TrialService.EndOnlineRun(runId, victory) ends an Online run early (the
 -- Rift Guardian's death).
+-- Group content (Services/Online/FinderService + RaidService, ONLINE.md "Dungeon Finder" / "Raids"), all optional:
+--   opts.MaxPartySize   more members than Config.Trials.MaxPartySize (a raid's 10)
+--   opts.AllyBots       { { ChampionId, Name } }: AI companions that fill missing roles (team "A", revived like
+--                       players); Online.Bot(run, member, model) after every companion body spawns
+--   Online.Room(run, room) -> "Scripted"   the fight in that room is run by the caller (no waves): it ends it with
+--                       TrialService.ClearOnlineRoom(runId)
+--   Online.Wipe(run) -> true   every player is down: the caller resets the encounter (ResetOnlineRoom) instead of
+--                       the run ending in defeat
+--   opts.NoStandRevive  in a scripted room's fight nobody can be stood back up (raid bosses: resurrection only)
+--   TrialService.GetRun(runId), ClearOnlineRoom(runId), ResetOnlineRoom(runId, position?),
+--   ReviveOnline(runId, model, healthFraction, position?) (Oracle Resurrect on a downed run member)
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local RemoteGuard = require(script.Parent.Parent.RemoteGuard) -- the global per-player remote budget (ONLINE.md "Launch readiness")
 local ChampionDefinitions = require(ReplicatedStorage.Shared.ChampionDefinitions)
 local CombatTypes = require(ReplicatedStorage.Shared.CombatTypes)
 local Boons = require(ReplicatedStorage.Shared.Trials.Boons)
@@ -941,6 +953,9 @@ local function spawnBotMember(run, member: RunMember, position: Vector3?, health
 	if type(bots.SetRegion) == "function" and run.Dungeon then
 		bots.SetRegion(model, run.Dungeon.Region) -- the whole dungeon; its Nav graph guides the bot between rooms
 	end
+	if run.Online then
+		Online.call(run, "Bot", run, member, model) -- group content: the companion's level power, role
+	end
 	if healthFraction then
 		local maxHealth = model:GetAttribute("MaxHealth") or 1
 		model:SetAttribute("Health", math.max(math.floor(maxHealth * healthFraction), 1))
@@ -961,6 +976,12 @@ local function despawnBotModel(model: Model?)
 	end
 end
 
+-- Group content: a raid boss fight (opts.NoStandRevive while a scripted room is being fought) lets nobody be stood
+-- back up: only a resurrection (ReviveOnline) or the end of the fight raises the fallen.
+local function noStandRevive(run): boolean
+	return run.Online ~= nil and run.Online.NoStandRevive == true and run.Scripted ~= nil and run.Phase == "Fighting"
+end
+
 local function checkWipe(run)
 	if runs[run.Id] ~= run or run.Phase == "Ended" then
 		return
@@ -979,7 +1000,7 @@ local function checkWipe(run)
 	-- window before calling the wipe, so one bad moment in a solo run isn't instantly fatal.
 	local botStanding = false
 	for _, member in run.Members do
-		if member.IsBot and not member.Left and memberAlive(member) then
+		if member.IsBot and not member.Left and memberAlive(member) and not noStandRevive(run) then
 			botStanding = true
 			break
 		end
@@ -994,6 +1015,10 @@ local function checkWipe(run)
 			task.delay(left + 0.05, checkWipe, run)
 			return
 		end
+	end
+	if run.Online and Online.call(run, "Wipe", run) == true then
+		run.HumansDownSince = nil
+		return -- group content: the encounter resets instead (ResetOnlineRoom)
 	end
 	endRun(run, false)
 end
@@ -1600,9 +1625,14 @@ function Dungeon.enter(run, room, trigger: Vector3)
 		st.Active = room.Id
 		Dungeon.refreshGates(run)
 		Dungeon.pullIn(run, room, trigger)
-		task.delay(settings.FirstWaveDelay, function()
-			spawnWave(run, generation)
-		end)
+		-- group content: a scripted encounter (RaidService) runs the fight itself (no waves)
+		local scripted = run.Online ~= nil and Online.call(run, "Room", run, room) == "Scripted"
+		run.Scripted = if scripted then room.Id else nil
+		if not scripted then
+			task.delay(settings.FirstWaveDelay, function()
+				spawnWave(run, generation)
+			end)
+		end
 	else
 		run.Phase = "Choosing"
 	end
@@ -2317,6 +2347,42 @@ local function startRun(party: Party, allyBots: number, difficulty: string?, rea
 			})
 		end
 	end
+	-- group content (FinderService): AI companions that fill the roles the group lacks
+	if online and type(online.AllyBots) == "table" then
+		for i, entry in online.AllyBots do
+			local championId = if type(entry) == "table" and playableChampion(entry.ChampionId) then entry.ChampionId else nil
+			if not championId then
+				continue
+			end
+			local champion = ChampionDefinitions[championId]
+			table.insert(run.Members, {
+				Player = nil,
+				UserId = nil,
+				Name = if type(entry.Name) == "string" then entry.Name else `{if champion then champion.DisplayName else championId} (AI)`,
+				ChampionId = championId,
+				IsBot = true,
+				Role = entry.Role,
+				Slot = #run.Members + 1,
+				Model = nil,
+				Downed = false,
+				DownedPosition = nil,
+				DownedMark = nil,
+				ReviveProgress = 0,
+				ReviveLeases = {},
+				PendingRevive = nil,
+				DefianceLeft = 0,
+				DefianceHealth = 0,
+				DefiancePending = false,
+				Obols = 0,
+				Rerolls = 0,
+				Damage = 0,
+				Kills = 0,
+				Left = false,
+				OfferQueue = {},
+				ActiveOffer = nil,
+			} :: any)
+		end
+	end
 	runs[run.Id] = run
 	party.State = "InRun"
 	party.Run = run
@@ -2709,9 +2775,13 @@ end
 
 local function reviveTick(run, dt: number)
 	local changed = false
+	local noStand = noStandRevive(run)
 	for _, member in run.Members do
 		if not member.Downed or member.Left or member.PendingRevive or member.DefiancePending or not member.DownedPosition then
 			continue
+		end
+		if noStand then
+			continue -- a raid boss fight: only a resurrection brings them back
 		end
 		local helped = false
 		local helper: string? = nil
@@ -2901,8 +2971,9 @@ function TrialService.StartOnlineRun(players: { Player }, realmId: string?, opts
 	end
 	local champions = if type(opts.Champions) == "table" then opts.Champions else {}
 	local members: { PartyMember } = {}
+	local cap = if type(opts.MaxPartySize) == "number" then math.clamp(math.floor(opts.MaxPartySize), 1, 12) else settings.MaxPartySize
 	for _, player in players do
-		if #members >= settings.MaxPartySize then
+		if #members >= cap then
 			break
 		end
 		if typeof(player) ~= "Instance" or not player:IsA("Player") or player.Parent ~= Players then
@@ -2940,6 +3011,77 @@ function TrialService.EndOnlineRun(runId: number, victory: boolean): boolean
 		return false
 	end
 	endRun(run, victory == true)
+	return true
+end
+
+-- Group content (header): the live run table (read only), or nil.
+function TrialService.GetRun(runId: number): any
+	return runs[runId]
+end
+
+-- Group content: ends a scripted room's fight as cleared (a Boss room ends the run in victory).
+function TrialService.ClearOnlineRoom(runId: number): boolean
+	local run = runs[runId]
+	if not run or not run.Online or run.Phase ~= "Fighting" then
+		return false
+	end
+	run.Scripted = nil
+	roomCleared(run)
+	return true
+end
+
+-- Group content: a wipe. The fight in progress is called off (its room can be entered again), every member gets
+-- back up and everyone is moved to `position` (a floor point; default the start hall).
+function TrialService.ResetOnlineRoom(runId: number, position: Vector3?): boolean
+	local run = runs[runId]
+	if not run or not run.Online or run.Phase == "Ended" then
+		return false
+	end
+	local st, d = run.DState, run.Dungeon
+	if st and st.Active then
+		st.Entered[st.Active] = nil
+		st.Explored[st.Active] = true
+		st.Active = nil
+	end
+	run.Scripted = nil
+	run.Generation += 1
+	run.Phase = "Exploring"
+	despawnMobs(run)
+	if d then
+		Dungeon.refreshGates(run)
+	end
+	local at = position or (d and DungeonBuilder.SpawnPoint(d, d.Rooms[d.StartId], 1)) or nil
+	for _, member in run.Members do
+		if member.Left then
+			continue
+		end
+		local spot = if at and d then DungeonBuilder.ClearPointNear(d, at + Vector3.new(((member.Slot - 1) % 5 - 2) * 4, 0, math.floor((member.Slot - 1) / 5) * 4), 1.5, nil) else at
+		if member.Downed or not memberAlive(member) then
+			if not member.PendingRevive then
+				revive(run, member, 1, spot)
+			end
+		elseif spot then
+			Dungeon.teleport(run, member, spot)
+			healFraction(member.Model, 1)
+		end
+	end
+	broadcastRun(run)
+	return true
+end
+
+-- Group content: raises one downed member (`model` = their downed body) with `fraction` health at `position` (default
+-- where they fell). True when someone was raised.
+function TrialService.ReviveOnline(runId: number, model: Model, fraction: number, position: Vector3?): boolean
+	local run = runs[runId]
+	local owner = memberOfModel[model]
+	if not run or not owner or owner.Run ~= run or run.Phase == "Ended" then
+		return false
+	end
+	local member = owner.Member
+	if not member.Downed or member.PendingRevive or member.Left then
+		return false
+	end
+	revive(run, member, math.clamp(fraction, 0.05, 1), position or member.DownedPosition)
 	return true
 end
 
@@ -3008,7 +3150,7 @@ function TrialService.Start()
 	CombatService.Died:Connect(onDied)
 	table.insert(CombatService.StatListeners, onStat)
 
-	TrialAction.OnServerEvent:Connect(onTrialAction)
+	TrialAction.OnServerEvent:Connect(RemoteGuard.Wrap("TrialAction", onTrialAction))
 
 	Players.PlayerAdded:Connect(function(player)
 		task.defer(sendPartyList)

@@ -188,6 +188,19 @@ local function fill(card: Frame, item: any, header: string?, deltas: { string }?
 		TextSize = 12,
 		TextColor3 = Theme.Subtext,
 	})
+	-- soulbound (Shared/Online/Exchange.IsBound): no Exchange, trade or guild bank
+	local exchange = OnlineUi.SharedModule("Exchange")
+	if type(exchange) == "table" and type(exchange.IsBound) == "function" then
+		local okBound, bound, why = pcall(exchange.IsBound, item)
+		if okBound and bound then
+			line(body, nextOrder(), {
+				Text = "◆ " .. string.upper(tostring(why or "Soulbound")),
+				Font = Enum.Font.GothamBold,
+				TextSize = 11,
+				TextColor3 = Color3.fromRGB(200, 150, 255),
+			})
+		end
+	end
 
 	-- implicit
 	if type(item.Implicit) == "table" and item.Implicit.Id ~= nil then

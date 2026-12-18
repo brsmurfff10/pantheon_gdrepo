@@ -2108,12 +2108,20 @@ local rosterKey = ""
 
 local function rebuildRoster()
 	local list = members()
+	-- a Dungeon Finder group (up to 10): RaidUi's group frames stand in for this roster
+	ui.roster.Visible = player:GetAttribute("LfgGroup") == nil
 	local parts = {}
 	for _, member in list do
 		table.insert(parts, tostring(member.UserId or member.Name) .. ":" .. tostring(member.ChampionId))
 	end
 	local key = table.concat(parts, ",")
 	if key == rosterKey then
+		-- same faces: point the rows at this snapshot's members (downed / health come from the latest state)
+		for index, entry in rosterRows do
+			if list[index] then
+				entry.Member = list[index]
+			end
+		end
 		return
 	end
 	rosterKey = key
@@ -3189,10 +3197,17 @@ local function buildRunEnd()
 	header("DAMAGE", 290, 90, Enum.TextXAlignment.Right)
 	header("KILLS", 390, 60, Enum.TextXAlignment.Right)
 	header("ASPECTS TAKEN", 476, 280, Enum.TextXAlignment.Left)
-	ui.endRows = UiKit.Create("Frame", {
+	-- scrolls past four rows (a raid group has up to ten)
+	ui.endRows = UiKit.Create("ScrollingFrame", {
 		Position = UDim2.fromOffset(30, 224),
 		Size = UDim2.fromOffset(740, 4 * 56),
 		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = Theme.Accent,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Parent = panel,
 	}, { UiKit.Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }) })
 
@@ -3306,12 +3321,12 @@ local function fillRunEnd()
 	local list = data.Members or members()
 	local boonsBy = data.Boons or (run and run.Boons)
 	for index, member in list do
-		if index > 4 then
+		if index > 10 then
 			break
 		end
 		local me = sameUser(member.UserId, myId())
 		local row = UiKit.Create("Frame", {
-			Size = UDim2.fromOffset(740, 50),
+			Size = UDim2.new(1, -8, 0, 50),
 			BackgroundColor3 = Theme.PanelLight,
 			LayoutOrder = index,
 			Parent = ui.endRows,
@@ -3612,7 +3627,7 @@ local function updateBoss(dt: number)
 	local name, health, max, phase, phaseCount = nil, 0, 1, nil, nil
 	if previewBoss then
 		name, health, max, phase, phaseCount = previewBoss.Name, previewBoss.Health, previewBoss.MaxHealth, previewBoss.Phase, previewBoss.PhaseCount
-	elseif mode == "Run" and not runEnd then
+	elseif mode == "Run" and not runEnd and player:GetAttribute("InRaid") == nil then -- a raid: RaidUi's boss bar
 		local boss = findBoss()
 		if boss then
 			name = mobName(boss)

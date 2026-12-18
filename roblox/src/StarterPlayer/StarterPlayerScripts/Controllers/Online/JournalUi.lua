@@ -3,8 +3,8 @@
 --    text, a progress bar (have / need), points, rewards and the title it grants.
 --  * TITLES: every title, earned ones with EQUIP (OnlineAction SetTitle(achievementId)); REMOVE clears it. The server
 --    sets the player attribute Title, which nameplates draw.
---  * STABLE: every mount with a turning 3D preview (MountController.Preview), speed, where it comes from, and RIDE BY
---    DEFAULT (SetMount) for owned ones or BUY (BuyMount; the server wants you at the vendor) for vendor mounts.
+--  * STABLE: opens the Stable window (Controllers/Online/StableUi: mounts and companions, ONLINE.md "Mounts and
+--    Companions"); the old in-journal list below is the fallback when that module is missing.
 --  * DAILY: the login streak (7-day track, CLAIM) and today's three tasks with progress and rewards.
 --  * Beside an open shop (OnlineEvent "Vendor" of a vendor that sells mounts, Vendors.Mounts) a small "MOUNTS FOR
 --    SALE" strip with BUY buttons.
@@ -982,6 +982,16 @@ local function buildWindow()
 			TextSize = 14,
 			Parent = tabs,
 		}, false, function()
+			if id == "Stable" then
+				-- the stable has its own window now (ONLINE.md "Mounts and Companions": Controllers/Online/StableUi)
+				local module = script.Parent:FindFirstChild("StableUi")
+				local ok, stable = pcall(require, module)
+				if ok and type(stable) == "table" and stable.Toggle then
+					JournalUi.Toggle(false)
+					stable.Toggle(true)
+					return
+				end
+			end
 			if currentTab ~= id then
 				currentTab = id
 				OnlineUi.Sound("ui_click")

@@ -795,11 +795,18 @@ local function bindCharacter(character: Model?)
 	end
 end
 
+local spectateModule: any = nil -- SpectateController, required once (update runs every frame)
+
 local function update()
 	local character, champion = AbilityController.GetLoadout()
 	-- Hidden while spectating (after dying in VS AI, or watching an AI match), as in Godot.
-	local spectate = script.Parent:FindFirstChild("SpectateController")
-	local spectating = spectate and (require(spectate) :: any).IsActive()
+	if spectateModule == nil then
+		local spectate = script.Parent:FindFirstChild("SpectateController")
+		if spectate then
+			spectateModule = require(spectate) :: any
+		end
+	end
+	local spectating = spectateModule and spectateModule.IsActive()
 	root.Visible = character ~= nil and champion ~= nil and not spectating
 	if spectating then
 		return

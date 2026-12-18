@@ -404,6 +404,27 @@ function ProfessionService.GiveConsumable(player: Player, id: string, n: number)
 	return true
 end
 
+-- How many of a consumable the hero carries (the Agora Exchange's sell window).
+function ProfessionService.ConsumableCount(player: Player, id: string): number
+	local _, p = data(player)
+	return if p then p.Bag[id] or 0 else 0
+end
+
+-- Takes `n` of a consumable, all or nothing (the Agora Exchange escrows them on listing).
+function ProfessionService.TakeConsumable(player: Player, id: string, n: number): boolean
+	local _, p = data(player)
+	if not p or not OnlineNet.IsInt(n, 1, 1e6) or (p.Bag[id] or 0) < n then
+		return false
+	end
+	p.Bag[id] -= n
+	if p.Bag[id] <= 0 then
+		p.Bag[id] = nil
+	end
+	markDirty(player)
+	ProfessionService.Publish(player)
+	return true
+end
+
 -- Spends one of a consumable from the bag (bait for a cast). True when there was one.
 function ProfessionService.SpendConsumable(player: Player, id: string): boolean
 	local _, p = data(player)

@@ -857,7 +857,7 @@ function ProfessionsUi.Start()
 		end
 	end)
 
-	UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	local function onKeyBegan(input: any, gameProcessed: boolean)
 		if not OnlineClient.InWorld() or not OnlineUi.KeysAllowed(input, gameProcessed) then
 			return
 		end
@@ -866,6 +866,11 @@ function ProfessionsUi.Start()
 		elseif Keybinds.Pressed("QuickPotion", input.KeyCode) and not dialogOpen() then
 			OnlineClient.Send("ProfQuickPotion")
 		end
+	end
+	UserInputService.InputBegan:Connect(onKeyBegan)
+	-- touch buttons (Online/TouchHud) press actions through Keybinds.Press
+	Keybinds.VirtualBegan:Connect(function(input)
+		onKeyBegan(input, false)
 	end)
 
 	local clock = 0

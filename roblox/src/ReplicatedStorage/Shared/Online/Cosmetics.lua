@@ -128,6 +128,21 @@ local defs: { [string]: any } = {
 		Colors = { Main = rgb(28, 24, 26), Accent = rgb(200, 60, 40), Glow = rgb(255, 90, 50) },
 		Unlock = { Kind = "Achievement", Achievement = "boss_cerberus" },
 	},
+	-- the Faction War's quartermasters (Shared/Online/Factions Vendor "cape": War Marks, PvP rank 3)
+	concord_cape = {
+		Fx = "Gold", Slot = "Back", Order = 16, Rarity = "Legendary", Style = "Cape",
+		Name = "Banner-Cloak of the Concord",
+		Description = "Sky-blue wool under a sun of beaten gold: the Concord of Olympus, worn where the enemy can see it.",
+		Colors = { Main = rgb(70, 130, 210), Accent = rgb(255, 206, 96), Glow = rgb(255, 228, 150) },
+		Unlock = { Kind = "Achievement", Achievement = "war_cape_concord" },
+	},
+	pact_cape = {
+		Fx = "Embers", Slot = "Back", Order = 17, Rarity = "Legendary", Style = "Cape",
+		Name = "Banner-Cloak of the Pact",
+		Description = "Black-violet cloth stitched with asphodel, its hem smouldering green: the Chthonic Pact's colours.",
+		Colors = { Main = rgb(44, 22, 66), Accent = rgb(110, 236, 160), Glow = rgb(184, 120, 255) },
+		Unlock = { Kind = "Achievement", Achievement = "war_cape_pact" },
+	},
 	------------------------------------------------------------------------------------------------ Aura
 	golden_halo = {
 		Slot = "Aura", Order = 1, Rarity = "Legendary", Style = "Halo",

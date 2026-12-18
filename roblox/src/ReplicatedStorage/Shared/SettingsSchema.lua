@@ -163,6 +163,52 @@ local LIST: { Setting } = {
 		Type = "bool", Default = true, Server = true,
 	},
 	{
+		Key = "RaidTimers", Label = "Boss Timer Bars", Tab = "Gameplay", Section = "Group Content", Scope = "Account",
+		Description = "Show the bars that count down to a raid boss's next mechanic (Halls of Erebus).",
+		Type = "bool", Default = true,
+	},
+	{
+		Key = "ReadyCheckSound", Label = "Ready Check Sound", Tab = "Gameplay", Section = "Group Content", Scope = "Account",
+		Description = "Play a horn when the Dungeon Finder has found your group.",
+		Type = "bool", Default = true,
+	},
+	{
+		Key = "ExchangeConfirmBuy", Label = "Confirm Purchases", Tab = "Gameplay", Section = "Trading", Scope = "Account",
+		Description = "Ask before buying on the Agora Exchange. Off buys on the first click of BUY.",
+		Type = "bool", Default = true,
+	},
+	{
+		Key = "ExchangeSaleAlerts", Label = "Sale Alerts", Tab = "Gameplay", Section = "Trading", Scope = "Account",
+		Description = "Tell me when something I listed on the Agora Exchange sells, wherever I am.",
+		Type = "bool", Default = true, Server = true,
+	},
+	{
+		Key = "CompanionLoot", Label = "Companion Auto-loot", Tab = "Gameplay", Section = "Mounts and Companions", Scope = "Account",
+		Description = "Let a gold- or item-fetching companion (Dawn Scarab, Gryphon Chick) pick up your loot for you.",
+		Type = "bool", Default = true, Server = true,
+	},
+	{
+		Key = "OtherCompanions", Label = "Other Players' Companions", Tab = "Gameplay", Section = "Mounts and Companions", Scope = "Device",
+		Description = "Show the companions that follow other heroes. Off saves a little performance in busy towns.",
+		Type = "bool", Default = true,
+	},
+	{
+		Key = "CompanionNames", Label = "Companion Names", Tab = "Gameplay", Section = "Mounts and Companions", Scope = "Account",
+		Description = "Show companions' names and levels above them.",
+		Type = "bool", Default = true,
+	},
+	-- the Faction War (Controllers/Online/WarHud)
+	{
+		Key = "WarKillFeed", Label = "War Kill Feed", Tab = "Gameplay", Section = "Faction War", Scope = "Account",
+		Description = "In the Sundered Fields: show the kill feed (kills, captures, bounties, the Titan) under the war bar.",
+		Type = "bool", Default = true,
+	},
+	{
+		Key = "WarSoldierPlates", Label = "Soldier Nameplates", Tab = "Gameplay", Section = "Faction War", Scope = "Account",
+		Description = "In the Sundered Fields: show the AI soldiers' names in their banner's colours.",
+		Type = "bool", Default = true,
+	},
+	{
 		Key = "ChatBubbles", Label = "Chat Bubbles", Tab = "Gameplay", Section = "Social", Scope = "Account",
 		Description = "Show chat messages as bubbles over heroes' heads.",
 		Type = "bool", Default = true,

@@ -26,6 +26,15 @@ local Keybinds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shar
 local OnlineClient = require(script.Parent:WaitForChild("OnlineClient"))
 local NpcAvatars = require(script.Parent:WaitForChild("NpcAvatars")) -- wave 4: generated R15 bodies
 local NpcBody = require(script.Parent:WaitForChild("NpcBody")) -- wave 5: Blender toon bodies (NpcKits), first choice
+local heroBody: any = false -- Controllers/HeroBody, lazily (main story gods wear their champion body)
+local function getHeroBody(): any
+	if heroBody == false then
+		local module = script.Parent.Parent:FindFirstChild("HeroBody")
+		local ok, result = pcall(require, module)
+		heroBody = if module and ok and type(result) == "table" then result else nil
+	end
+	return heroBody
+end
 
 local NpcView = {}
 
@@ -79,6 +88,9 @@ type View = {
 	GestureKind: string,
 	HeldR: boolean,
 	HeldL: boolean,
+	Champion: string?, -- main story gods: drawn as that champion's toon body (HeroBody) instead of Parts
+	Follow: boolean, -- main story escorts: the feet follow the moving anchor (StoryService)
+	NoTalk: boolean, -- not talkable (no prompt, no click)
 }
 
 local views: { [string]: View } = {}
@@ -500,6 +512,9 @@ local function removeView(id: string)
 	local v = views[id]
 	if v then
 		views[id] = nil
+		if v.Champion and getHeroBody() then
+			pcall(getHeroBody().Release, v.Model)
+		end
 		v.Model:Destroy()
 		if hovered == v then
 			hovered = nil
@@ -551,17 +566,28 @@ local function addAnchor(anchor: Instance)
 		return
 	end
 	local id = anchor:GetAttribute("NpcId")
-	local def = Npcs.Get(id)
-	if not def then
+	-- main story escorts carry a per-hero id ("Amunet_<userId>") and their def id in NpcDef
+	local defId = anchor:GetAttribute("NpcDef")
+	defId = if type(defId) == "string" and defId ~= "" then defId else id
+	local def = Npcs.Get(defId)
+	if not def or type(id) ~= "string" then
 		return
 	end
 	removeView(id)
 	local model = Instance.new("Model")
 	model.Name = "Npc_" .. id
 	local ok, specs, height, radius
+	local champion: string? = nil
+	local wantChamp = figureOf(def).Champion
+	local hb = if type(wantChamp) == "string" then getHeroBody() else nil
+	if hb and type(hb.Available) == "function" and hb.Available(wantChamp) then
+		-- a god of the main story: the champion's own toon body, drawn every frame by step (HeroBody.Draw)
+		ok, specs, height, radius = true, {}, 6.2, 1.6
+		champion = wantChamp
+	end
 	-- wave 5: the Blender toon body (NpcKits + VfxMeshes.Npcs), then the wave-4 avatar, then the part figure
-	if NpcBody.Has(id) then
-		ok, specs, height, radius = pcall(NpcBody.Build, model, id, tonumber(figureOf(def).Scale))
+	if not ok and NpcBody.Has(defId) then
+		ok, specs, height, radius = pcall(NpcBody.Build, model, defId, tonumber(figureOf(def).Scale))
 		if not ok then
 			warn(`[NpcView] toon body for {id} failed, falling back: {specs}`)
 			model:ClearAllChildren()
@@ -570,8 +596,8 @@ local function addAnchor(anchor: Instance)
 			pcall(NpcBody.Animate, model, 0, false, 0, true)
 		end
 	end
-	if not ok and NpcAvatars.Has(id) then
-		ok, specs, height, radius = pcall(NpcAvatars.Build, model, id, tonumber(figureOf(def).Scale))
+	if not ok and NpcAvatars.Has(defId) then
+		ok, specs, height, radius = pcall(NpcAvatars.Build, model, defId, tonumber(figureOf(def).Scale))
 		if not ok then
 			warn(`[NpcView] avatar for {id} failed, using the figure: {specs}`)
 			model:ClearAllChildren()
@@ -608,6 +634,9 @@ local function addAnchor(anchor: Instance)
 		GestureKind = "Wave",
 		HeldR = false,
 		HeldL = false,
+		Champion = champion,
+		Follow = anchor:GetAttribute("Follow") == true,
+		NoTalk = anchor:GetAttribute("NoTalk") == true,
 	} :: any
 	for _, spec in specs do
 		if HELD_PARTS[spec.Part.Name] then
@@ -698,6 +727,33 @@ function NpcView.Position(id: string): Vector3?
 	return v and v.Feet
 end
 
+-- A gesture ("Wave" | "Open" | "WaveL" | "Lift") for cutscenes (Controllers/Online/Cutscene).
+function NpcView.Gesture(id: string, kind: string?)
+	local v = views[id]
+	if not v then
+		return
+	end
+	v.GestureAt = os.clock()
+	v.GestureKind = kind or "Wave"
+	if NpcBody.Is(v.Model) then
+		NpcBody.Greet(v.Model)
+	elseif NpcAvatars.IsAvatar(v.Model) then
+		NpcAvatars.Gesture(v.Model, if kind == "Open" then "Open" else "Wave")
+	end
+end
+
+-- A speech bubble over an NPC for `seconds` (main story barks).
+function NpcView.Say(id: string, text: string, seconds: number?)
+	local v = views[id]
+	if not v then
+		return
+	end
+	v.BubbleText.Text = text
+	v.Bubble.Enabled = true
+	v.BubbleUntil = os.clock() + (seconds or 5)
+	v.NextAmbient = math.max(v.NextAmbient, os.clock() + 8)
+end
+
 local function myRoot(): BasePart?
 	local character = player.Character
 	local root = character and (character:FindFirstChild("HumanoidRootPart") or character.PrimaryPart)
@@ -711,7 +767,7 @@ function NpcView.Nearest(range: number?): (string?, number)
 	end
 	local best, bestD = nil, range or (Npcs and Npcs.InteractRange) or 10
 	for id, v in views do
-		if not v.Hidden then
+		if not v.Hidden and not v.NoTalk then
 			local d = root.Position - v.Feet
 			local dist = Vector3.new(d.X, 0, d.Z).Magnitude - (v.Radius - 1.2)
 			if dist <= bestD and math.abs(d.Y) < 20 then
@@ -737,7 +793,7 @@ local function npcUnder(screen: Vector2): View?
 	local best: View? = nil
 	local bestT = math.huge
 	for _, v in views do
-		if v.Hidden then
+		if v.Hidden or v.NoTalk then
 			continue
 		end
 		-- closest approach between the ray and the figure's vertical axis
@@ -882,6 +938,13 @@ local function step(dt: number)
 		if v.Hidden then
 			continue
 		end
+		local walking = false
+		if v.Follow and v.Anchor.Parent then
+			local feet = v.Anchor.Position - Vector3.new(0, v.Anchor.Size.Y / 2, 0)
+			walking = (feet - v.Feet).Magnitude > 0.02
+			v.Feet = feet
+			v.BaseYaw = math.rad(tonumber(v.Anchor:GetAttribute("Yaw")) or 0)
+		end
 		local toCamera = v.Feet - focus
 		if Vector3.new(toCamera.X, 0, toCamera.Z).Magnitude > DRAW_RANGE then
 			continue
@@ -891,7 +954,7 @@ local function step(dt: number)
 		if root and v.Turns then
 			local d = root.Position - v.Feet
 			local flat = Vector3.new(d.X, 0, d.Z)
-			if (flat.Magnitude < TURN_RANGE or dialogNpc == v.Id) and flat.Magnitude > 0.5 then
+			if (flat.Magnitude < TURN_RANGE or dialogNpc == v.Id) and flat.Magnitude > 0.5 and not walking then
 				wantYaw = math.atan2(flat.X, flat.Z)
 			end
 		end
@@ -908,6 +971,12 @@ local function step(dt: number)
 		local headPitch = math.sin(t * 1.7 + 0.6) * 0.03
 		local headRoll = math.sin(t * 0.5) * 0.06
 		local hop = 0
+		if walking then
+			-- a walking stride: arms swing, a small step bob
+			rSwing += math.sin(t * 9) * 0.45
+			lSwing -= math.sin(t * 9) * 0.45
+			hop = math.abs(math.sin(t * 9)) * 0.18 * s
+		end
 		local g = os.clock() - v.GestureAt
 		if v.Turns and g < GESTURE_TIME then
 			local e = math.min(1, math.sin(math.clamp(g / GESTURE_TIME, 0, 1) * math.pi) * 1.7)
@@ -935,6 +1004,16 @@ local function step(dt: number)
 			rRaise += 0.12
 			lSwing += 0.1 - 0.08 * beat
 			headPitch += math.sin(t * 7) * 0.04
+		end
+		if v.Champion then
+			-- HeroBody yaw: 1.5 pi faces +Z (LookPicker), NpcView yaw 0 faces +Z
+			local hb = getHeroBody()
+			if hb then
+				pcall(hb.Draw, v.Model, v.Champion, {
+					Feet = v.Feet, Yaw = -math.pi / 2 - v.Yaw, Pose = nil, Alive = true, Downed = false,
+					Opacity = 1, Tint = Color3.new(1, 1, 1), Preview = true,
+				})
+			end
 		end
 		if NpcBody.Is(v.Model) then
 			-- toon bodies animate their own bones (idles, greet, talk, the head toward the player): no bob or sway
@@ -1054,7 +1133,7 @@ function NpcView.Start()
 		updateHover(dt)
 		updatePrompt()
 	end)
-	UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	local function onKeyBegan(input: any, gameProcessed: boolean)
 		if not OnlineClient.InWorld() then
 			return
 		end
@@ -1087,6 +1166,11 @@ function NpcView.Start()
 				end
 			end
 		end
+	end
+	UserInputService.InputBegan:Connect(onKeyBegan)
+	-- touch buttons (Online/TouchHud) press actions through Keybinds.Press
+	Keybinds.VirtualBegan:Connect(function(input)
+		onKeyBegan(input, false)
 	end)
 end
 

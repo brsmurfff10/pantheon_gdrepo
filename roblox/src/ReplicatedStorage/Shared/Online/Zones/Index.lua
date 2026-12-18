@@ -6,7 +6,9 @@
 -- (0, 0) or the Trials run slots (X >= 2000): Outskirts -7420..-3620 (wave 5: the enlarged zone's ClearSize is 3800
 -- wide round its Region centre, local x 480; the arena at 0 is still far), Yomi -11350..-8650, Asphodel
 -- -15350..-12650, Olympus -19350..-16650, Frostveil -23350..-20650, and the wave 5 worlds (Zones stream) Labyrinth
--- -27350..-24650, Gehenna -31350..-28650, Pandemonium -35350..-32650.
+-- -27350..-24650, Gehenna -31350..-28650, Pandemonium -35350..-32650. The Faction War's Sundered Fields (project 5)
+-- sits off the row at (-18000, 0, -9000) (x -19350..-16650, z -10200..-7800): -X further on is the client's menu
+-- backdrop (MenuBackdrop, -40000), and housing is at +Z 16000.
 --
 -- Worlds (wave 4, "Portals"): zones with Kind = "World" in their module are reached through the Waygates, not by
 -- road (Services/Online/PortalService, Controllers/Online/PortalUi). Their modules carry
@@ -16,7 +18,7 @@
 -- Home: where a Waygate's "home" entry leads (the default zone's town waypoint).
 return table.freeze({
 	Default = "Outskirts",
-	Zones = table.freeze({ "Outskirts", "Yomi", "Asphodel", "Olympus", "Frostveil", "Labyrinth", "Gehenna", "Pandemonium" }),
+	Zones = table.freeze({ "Outskirts", "Yomi", "Asphodel", "Olympus", "Frostveil", "Labyrinth", "Gehenna", "Pandemonium", "Sundered" }),
 	Offsets = table.freeze({
 		Outskirts = Vector3.zero,
 		Yomi = Vector3.new(-4000, 0, 0),
@@ -26,6 +28,7 @@ return table.freeze({
 		Labyrinth = Vector3.new(-20000, 0, 0),
 		Gehenna = Vector3.new(-24000, 0, 0),
 		Pandemonium = Vector3.new(-28000, 0, 0),
+		Sundered = Vector3.new(-12000, 0, -9000),
 	}),
 	-- Helios' Rest: the Waygate stands on the paved ground south of the vendor stalls (between the caravan tents and
 	-- the south-east palm), its ring facing the plaza

@@ -43,6 +43,25 @@ local Services = script.Parent.Parent
 
 local PortalService = {}
 
+-- (player, worldId) -> (reason: string?, arrival: string?): a reason refuses Waygate travel to that world (it shows as
+-- locked in the list); an arrival waypoint id overrides the world's Arrival. FactionService: the Sundered Fields are
+-- for pledged heroes only, arriving at their own banner's camp. Empty otherwise.
+PortalService.TravelGates = {} :: { (Player, string) -> (string?, string?) }
+
+local function gateCheck(player: Player, worldId: string): (string?, string?)
+	local arrival = nil
+	for _, gate in PortalService.TravelGates do
+		local ok, reason, where = pcall(gate, player, worldId)
+		if ok and type(reason) == "string" then
+			return reason, nil
+		end
+		if ok and type(where) == "string" then
+			arrival = where
+		end
+	end
+	return nil, arrival
+end
+
 local function setting(name: string, default: number): number
 	local online = (Config :: any).Online
 	local value = if type(online) == "table" then online[name] else nil
@@ -345,7 +364,8 @@ local function worldsFor(player: Player): { any }
 			RequiredLevel = world.RequiredLevel,
 			LevelMin = world.LevelMin,
 			LevelMax = world.LevelMax,
-			Unlocked = level >= world.RequiredLevel,
+			Unlocked = level >= world.RequiredLevel and gateCheck(player, world.Id) == nil,
+			Locked = (gateCheck(player, world.Id)),
 			Current = world.Id == here,
 			Home = world.Home,
 		})
@@ -374,14 +394,14 @@ local function onOpenWaygate(player: Player, gateId: any)
 	sendList(player, gate)
 end
 
-local function travel(player: Player, world: World)
+local function travel(player: Player, world: World, arrival: string?)
 	travelling[player] = true
 	cooldown[player] = os.clock()
 	fire(player, "WaygateTravel", { Id = world.Id, Name = world.Name, Title = world.Title, Color = world.Color })
 	task.delay(TRAVEL_DELAY, function()
 		local ok, result = false, nil
 		if player.Parent == Players and inWorld(player) then
-			ok, result = call(getWorld(), "TravelTo", player, world.Id, world.Arrival)
+			ok, result = call(getWorld(), "TravelTo", player, world.Id, arrival or world.Arrival)
 		end
 		travelling[player] = nil
 		if not (ok and result == true) then
@@ -424,7 +444,12 @@ local function onUseWaygate(player: Player, worldId: any)
 		toast(player, reason, "Error")
 		return
 	end
-	travel(player, world)
+	local refused, arrival = gateCheck(player, world.Id)
+	if refused then
+		toast(player, refused, "Error")
+		return
+	end
+	travel(player, world, arrival)
 end
 
 ----------------------------------------------------------------------------------------------------

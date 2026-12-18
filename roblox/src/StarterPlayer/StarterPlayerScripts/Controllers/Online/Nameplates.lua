@@ -9,6 +9,9 @@
 --    mobs and every other mode (arena, Trials, dungeon runs) are untouched.
 --  * Fades with distance from you (party members reach further), and declutters while you stand in a town (safe zone):
 --    strangers' plates shrink, drop the title and fade much closer.
+--  * The Faction War (ONLINE.md "Factions"): a pledged hero's name carries their banner's glyph in its colour (player
+--    attribute Faction); in the Sundered Fields (zone "Sundered") a hero of the other banner gets a red name and their
+--    health bar, like a party member's (WarHud draws the war's AI soldiers' plates).
 --  * Your own plate: off by default; Nameplates.SetShowSelf(boolean) (the Social panel's toggle).
 --  * Bubble chat (TextChatService.BubbleChatConfiguration): dark Online panel colours, Gotham, sized and ranged for
 --    the far isometric camera, raised to clear the plates.
@@ -146,14 +149,28 @@ end
 -- Plates
 ----------------------------------------------------------------------------------------------------
 
+-- The Faction War: a hero of the other banner while both of you stand in the Sundered Fields.
+local FACTION_GLYPH = { Concord = "★", Pact = "▼" }
+local FACTION_COLOR = { Concord = Color3.fromRGB(255, 206, 96), Pact = Color3.fromRGB(184, 120, 255) }
+local function warEnemy(p: Player): boolean
+	if p == player or player:GetAttribute("OnlineZone") ~= "Sundered" or p:GetAttribute("OnlineZone") ~= "Sundered" then
+		return false
+	end
+	local mine, theirs = player:GetAttribute("Faction"), p:GetAttribute("Faction")
+	return FACTION_GLYPH[mine] ~= nil and FACTION_GLYPH[theirs] ~= nil and mine ~= theirs
+end
+
 local function refreshText(plate: Plate)
 	local p = plate.Player
 	local party = p ~= player and Nameplates.SameParty(p)
+	local enemy = warEnemy(p)
 	local title = p:GetAttribute("Title")
 	plate.Title.Text = if typeof(title) == "string" then OnlineUi.EscapeRich(title) else ""
 	local guildTag = p:GetAttribute("GuildTag") -- GuildService (ONLINE.md "Guilds and housing")
-	plate.Name.Text = heroName(p) .. (if typeof(guildTag) == "string" and guildTag ~= "" then ` [{guildTag}]` else "")
-	plate.Name.TextColor3 = if party then PARTY elseif p == player then GOLD else Color3.fromRGB(240, 238, 250)
+	local faction = p:GetAttribute("Faction")
+	local glyph = if typeof(faction) == "string" and FACTION_GLYPH[faction] then `<font color="#{FACTION_COLOR[faction]:ToHex()}">{FACTION_GLYPH[faction]}</font> ` else ""
+	plate.Name.Text = glyph .. OnlineUi.EscapeRich(heroName(p)) .. (if typeof(guildTag) == "string" and guildTag ~= "" then ` [{OnlineUi.EscapeRich(guildTag)}]` else "")
+	plate.Name.TextColor3 = if enemy then COMBAT elseif party then PARTY elseif p == player then GOLD else Color3.fromRGB(240, 238, 250)
 	local level = tonumber(p:GetAttribute("OnlineLevel"))
 	-- endgame: the Paragon level beside the level (ParagonService's ParagonLevel attribute)
 	local paragonLevel = tonumber(p:GetAttribute("ParagonLevel"))
@@ -164,7 +181,7 @@ local function refreshText(plate: Plate)
 		stroke.Color = if party then PARTY else OnlineUi.GoldDeep
 	end
 	plate.Accent.Visible = party
-	plate.Bar.Visible = party
+	plate.Bar.Visible = party or enemy
 	plate.Combat.Visible = p:GetAttribute("Fighting") == true
 end
 
@@ -178,7 +195,7 @@ local function refreshHealth(plate: Plate)
 	local shield = math.max(tonumber(model:GetAttribute("Shield")) or 0, 0)
 	local total = math.max(maxHealth, health + shield)
 	plate.Fill.Size = UDim2.fromScale(health / total, 1)
-	plate.Fill.BackgroundColor3 = if health / maxHealth < 0.3 then Color3.fromRGB(240, 90, 70) else PARTY
+	plate.Fill.BackgroundColor3 = if warEnemy(plate.Player) then COMBAT elseif health / maxHealth < 0.3 then Color3.fromRGB(240, 90, 70) else PARTY
 	plate.Shield.Position = UDim2.fromScale(health / total, 0)
 	plate.Shield.Size = UDim2.fromScale(shield / total, 1)
 end
@@ -306,6 +323,7 @@ local function buildPlate(p: Player, model: Model)
 		TextSize = 16,
 		TextStrokeTransparency = 0.25,
 		TextStrokeColor3 = Color3.fromRGB(8, 6, 14),
+		RichText = true,
 		Text = "",
 		Parent = row,
 	})
@@ -359,7 +377,7 @@ local function buildPlate(p: Player, model: Model)
 		Connections = {},
 	}
 	plates[p] = plate
-	for _, attribute in { "Title", "OnlineHero", "OnlineLevel", "ParagonLevel", "PartyId", "Fighting", "GuildTag" } do
+	for _, attribute in { "Title", "OnlineHero", "OnlineLevel", "ParagonLevel", "PartyId", "Fighting", "GuildTag", "Faction", "OnlineZone" } do
 		table.insert(plate.Connections, p:GetAttributeChangedSignal(attribute):Connect(function()
 			refreshText(plate)
 			refreshHealth(plate)
@@ -521,12 +539,15 @@ function Nameplates.Start()
 			resync()
 		end
 	end)
-	player:GetAttributeChangedSignal("PartyId"):Connect(function()
+	local function refreshAll()
 		for _, plate in plates do
 			refreshText(plate)
 			refreshHealth(plate)
 		end
-	end)
+	end
+	for _, attribute in { "PartyId", "Faction", "OnlineZone" } do -- Faction / OnlineZone: the war's enemy colours
+		player:GetAttributeChangedSignal(attribute):Connect(refreshAll)
+	end
 	local function watch(p: Player)
 		for _, attribute in { "InWorld", "OnlineZone" } do
 			p:GetAttributeChangedSignal(attribute):Connect(resync)

@@ -39,6 +39,27 @@ local function groupOf(part: BasePart, world: Instance): Instance
 	return best
 end
 
+-- A prop group's BaseParts, cached for GROUP_CACHE_TIME (a scan runs ~8x a second and would otherwise walk the same
+-- house's descendants every time); re-listed after that so streamed-in parts join. Weak keys: groups that stream out go.
+local GROUP_CACHE_TIME = 4
+local groupCache: { [Instance]: { At: number, Parts: { BasePart } } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function groupParts(group: Instance): { BasePart }
+	local now = os.clock()
+	local cached = groupCache[group]
+	if cached and now - cached.At < GROUP_CACHE_TIME then
+		return cached.Parts
+	end
+	local list: { BasePart } = {}
+	for _, d in group:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(list, d)
+		end
+	end
+	groupCache[group] = { At = now, Parts = list }
+	return list
+end
+
 local function scan(world: Instance, root: BasePart): { [BasePart]: boolean }
 	local camera = workspace.CurrentCamera
 	local found: { [BasePart]: boolean } = {}
@@ -68,8 +89,8 @@ local function scan(world: Instance, root: BasePart): { [BasePart]: boolean }
 				local group = groupOf(hit, world)
 				if group ~= hit then
 					local n = 0
-					for _, d in group:GetDescendants() do
-						if d:IsA("BasePart") and d.Position.Y + d.Size.Y * 0.5 > waist then
+					for _, d in groupParts(group) do
+						if d.Parent and d.Position.Y + d.Size.Y * 0.5 > waist then
 							found[d] = true
 							n += 1
 							if n >= MAX_GROUP_PARTS then
@@ -127,7 +148,18 @@ function Occluder.Start()
 				continue
 			end
 			local value = current[part] or 0
+			if value == goal then
+				-- settled (held faded): no write; a settled clear part is forgotten
+				if goal == 0 then
+					targets[part] = nil
+					current[part] = nil
+				end
+				continue
+			end
 			value += (goal - value) * step
+			if goal ~= 0 and math.abs(goal - value) < 0.002 then
+				value = goal
+			end
 			if goal == 0 and value < 0.01 then
 				value = 0
 				targets[part] = nil

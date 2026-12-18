@@ -418,7 +418,7 @@ local function onCraft(player: Player, recipeId: any, baseSlot: any)
 	if recipe.Rarity == "Set" then
 		local candidates = {}
 		for _, set in ItemSets.List do
-			if set.Pieces[baseSlot] then
+			if set.Pieces[baseSlot] and not set.RaidOnly then -- Raiment of the Unlit comes only from the raid
 				local weight = if set.Class == classId or set.Class == nil then 3 else 1
 				for _ = 1, weight do
 					table.insert(candidates, set.Id)

@@ -80,6 +80,7 @@ local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local RemoteGuard = require(script.Parent.Parent.RemoteGuard) -- the global per-player remote budget (ONLINE.md "Launch readiness")
 local CombatTypes = require(ReplicatedStorage.Shared.CombatTypes)
 
 local Services = script.Parent.Parent
@@ -92,6 +93,12 @@ local SpawnService = require(Services.SpawnService)
 local PracticeService = require(Services.PracticeService)
 
 local WorldService = {}
+
+-- (player, zoneId) -> { Waypoint: string?, Delay: number?, Text: string? }?: a world death's respawn (the first hook
+-- that answers a table wins). WarService: the Faction War's graveyards and respawn timer. Empty elsewhere.
+WorldService.RespawnHooks = {} :: { (Player, string) -> any }
+-- (player, zoneId, waypointId) -> string?: a reason refuses waypoint travel there (WarService: the enemy camp).
+WorldService.WaypointGates = {} :: { (Player, string, string) -> string? }
 
 local WORLD_TEAM = "World"
 local COLLISION_TAG = "TrialsCollision" -- ArenaQuery's TRIALS_TAG: the folders its casts include
@@ -3394,7 +3401,7 @@ end
 local REGION_WAYPOINT_GAP = 110 -- studs: an authored waypoint this close to the region's centre already serves it
 local function addRegionWaypoints(ctx: Ctx, zone: any)
 	local data = zone.Data
-	if type(data.Regions) ~= "table" or not zone.Collision then
+	if type(data.Regions) ~= "table" or not zone.Collision or data.NoRegionWaypoints == true then
 		return
 	end
 	local overlap = OverlapParams.new()
@@ -4509,16 +4516,30 @@ local function onDied(model: Model)
 	record.DeathToken += 1
 	local token = record.DeathToken
 	local zone = zones[record.ZoneId]
-	local wp = zone and waypointFor(record, zone)
-	local delay = setting("WorldRespawnDelay", 5)
-	toast(player, if wp then `You have fallen. Returning to {wp.Name}...` else "You have fallen.", "Warn")
+	-- a RespawnHook (WarService: the Faction War's graveyards) may pick the waypoint, the delay and the message
+	local hook: any = nil
+	for _, fn in WorldService.RespawnHooks do
+		local ok, result = pcall(fn, player, record.ZoneId)
+		if ok and type(result) == "table" then
+			hook = result
+			break
+		end
+	end
+	local function respawnWaypoint(z: any): any
+		local chosen = hook and type(hook.Waypoint) == "string" and z.Waypoints[hook.Waypoint]
+		return chosen or waypointFor(record, z)
+	end
+	local wp = zone and respawnWaypoint(zone)
+	local delay = if hook and type(hook.Delay) == "number" then math.max(hook.Delay, 0) else setting("WorldRespawnDelay", 5)
+	local text = if hook and type(hook.Text) == "string" then hook.Text elseif wp then `You have fallen. Returning to {wp.Name}...` else "You have fallen."
+	toast(player, text, "Warn")
 	task.delay(delay, function()
 		if present[player] ~= record or record.DeathToken ~= token or not player.Parent then
 			return
 		end
 		local z = zones[record.ZoneId]
 		if z then
-			setSpawnAt(record, z, waypointFor(record, z))
+			setSpawnAt(record, z, respawnWaypoint(z))
 		end
 		TeamService.Set(player, WORLD_TEAM, record.SpawnSlot)
 		player:LoadCharacter()
@@ -4732,6 +4753,13 @@ local function useWaypoint(player: Player, waypointId: any)
 	if not waypointUnlocked(record, info, wp.Id) then
 		toast(player, "You haven't found that waypoint yet.", "Warn")
 		return
+	end
+	for _, gate in WorldService.WaypointGates do
+		local ok, reason = pcall(gate, player, zoneId, wp.Id)
+		if ok and type(reason) == "string" then
+			toast(player, reason, "Warn")
+			return
+		end
 	end
 	local lock = setting("WaypointCombatLock", 6)
 	if os.clock() - record.LastCombat < lock then
@@ -5104,12 +5132,27 @@ function WorldService.Start()
 	started = true
 	worldRoot()
 
+	-- entering or leaving respawns the hero: one client-asked switch per player every SWITCH_COOLDOWN seconds
+	local SWITCH_COOLDOWN = 1.5
+	local lastSwitch: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+	local function switchThrottled(player: Player): boolean
+		local now = os.clock()
+		if now - (lastSwitch[player] or -math.huge) < SWITCH_COOLDOWN then
+			return true
+		end
+		lastSwitch[player] = now
+		return false
+	end
 	local handlers: { [string]: (Player, ...any) -> () } = {
 		EnterWorld = function(player, slot)
-			enterWorld(player, slot)
+			if not switchThrottled(player) then
+				enterWorld(player, slot)
+			end
 		end,
 		LeaveWorld = function(player)
-			leaveWorld(player)
+			if present[player] and not switchThrottled(player) then
+				leaveWorld(player)
+			end
 		end,
 		UseWaypoint = function(player, id)
 			useWaypoint(player, id)
@@ -5134,7 +5177,7 @@ function WorldService.Start()
 		local remote = rawRemote("OnlineAction")
 		if remote then
 			local buckets: { [Player]: { Tokens: number, Last: number } } = {}
-			remote.OnServerEvent:Connect(function(player, action, ...)
+			remote.OnServerEvent:Connect(RemoteGuard.Wrap("WorldRemote", function(player, action, ...)
 				local t = os.clock()
 				local bucket = buckets[player] or { Tokens = 10, Last = t }
 				buckets[player] = bucket
@@ -5148,7 +5191,7 @@ function WorldService.Start()
 				if fn then
 					task.spawn(fn, player, ...)
 				end
-			end)
+			end))
 			Players.PlayerRemoving:Connect(function(player)
 				buckets[player] = nil
 			end)

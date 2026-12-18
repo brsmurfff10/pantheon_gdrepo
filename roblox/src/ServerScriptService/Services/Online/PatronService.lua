@@ -67,6 +67,7 @@ local IS_STUDIO = RunService:IsStudio()
 local PROC_PREFIXES = { "Boon_", "Rune_", "Class_", "Patron_" }
 local SWEEP = 0.25
 
+local getTelemetry = OnlineNet.Lazy("Online/Telemetry") -- analytics (ONLINE.md "Launch readiness")
 local getProfile = OnlineNet.Lazy("Online/ProfileService")
 local getLoadout = OnlineNet.Lazy("Online/LoadoutService")
 local getGear = OnlineNet.Lazy("Online/GearStatService")
@@ -519,12 +520,22 @@ function PatronService.Pledge(player: Player, championId: any): (boolean, string
 			return false, "Gold"
 		end
 		profile.Gold -= cost
+		local telemetry = getTelemetry()
+		if telemetry then
+			pcall(telemetry.Gold, player, "Sink", cost, profile.Gold, "Patron")
+		end
 		local ps = getProfile()
 		call(ps, "PublishProfile", player)
 		call(ps, "PublishCharacter", player)
 	end
 	hero.Patrons[classId] = championId
 	call(getProfile(), "SaveSoon", player)
+	if first then
+		local telemetry = getTelemetry()
+		if telemetry then
+			pcall(telemetry.Onboarding, player, "Patron")
+		end
+	end
 	reattach(player)
 	call(getLoadout(), "Publish", player)
 	refreshGear(player)

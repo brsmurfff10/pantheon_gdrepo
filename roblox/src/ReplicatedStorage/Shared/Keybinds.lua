@@ -139,6 +139,20 @@ Keybinds.Actions = table.freeze({
 		Category = "Interface",
 		Order = 15.8,
 	}),
+	DungeonFinder = table.freeze({
+		Label = "Dungeon Finder (Raids)",
+		Default = "Comma",
+		Description = "Open the Dungeon Finder: queue for a dungeon or the Halls of Erebus raid as tank, healer or damage.",
+		Category = "Interface",
+		Order = 15.9,
+	}),
+	Exchange = table.freeze({
+		Label = "Agora Exchange (Market)",
+		Default = "Semicolon",
+		Description = "Open the Agora Exchange, the player market: browse, buy, sell and collect your mailbox. Works inside towns and next to an Agora Broker.",
+		Category = "Interface",
+		Order = 15.95,
+	}),
 	Social = table.freeze({
 		Label = "Party and Social",
 		Default = "P",
@@ -209,6 +223,42 @@ Keybinds.Actions = table.freeze({
 		Description = "Summon or dismiss your mount.",
 		Category = "World",
 		Order = 23,
+	}),
+	MountRandom = table.freeze({
+		Label = "Random Favourite Mount",
+		Default = "F5",
+		Description = "Summon a random mount from your favourites (or swap to another while riding).",
+		Category = "World",
+		Order = 23.1,
+	}),
+	Companion = table.freeze({
+		Label = "Companion",
+		Default = "RightBracket",
+		Description = "Call your last companion to your side, or send it home.",
+		Category = "World",
+		Order = 23.2,
+	}),
+	Stable = table.freeze({
+		Label = "Stable (Mounts and Companions)",
+		Default = "LeftBracket",
+		Description = "Open the Stable: every mount and companion, where to find them, favourites and names.",
+		Category = "Interface",
+		Order = 16.5,
+	}),
+	-- the Faction War (ONLINE.md "Factions" / "The Sundered Fields"; Controllers/Online/FactionUi, WarHud)
+	WarWindow = table.freeze({
+		Label = "Faction War",
+		Default = "Equals",
+		Description = "Open the War window: your banner, PvP rank, War Marks and the week's war.",
+		Category = "Interface",
+		Order = 16.6,
+	}),
+	WarScoreboard = table.freeze({
+		Label = "War Scoreboard (hold)",
+		Default = "Quote",
+		Description = "In the Sundered Fields: hold to show every fighter's kills, deaths, captures and bounties.",
+		Category = "Interface",
+		Order = 16.7,
 	}),
 	Emotes = table.freeze({
 		Label = "Emote Wheel",
@@ -386,10 +436,55 @@ function Keybinds.Get(player: Player, action: string): Enum.KeyCode
 	return (Enum.KeyCode :: any)[name]
 end
 
--- Whether keyCode is player's key for action.
+-- Gamepad buttons for World actions (ONLINE.md "Launch readiness"; not rebindable): every handler that tests
+-- Keybinds.Pressed / Matches also answers these, so a controller works everywhere the keys do. The ability slots,
+-- the triggers and the window menu are Online/GamepadControls' (it casts through AbilityController).
+Keybinds.Gamepad = table.freeze({
+	Interact = Enum.KeyCode.ButtonA,
+	PickUp = Enum.KeyCode.DPadRight,
+	Mount = Enum.KeyCode.DPadDown,
+	QuickPotion = Enum.KeyCode.DPadUp,
+})
+
+-- Touch buttons (Online/TouchHud) "press" an action: Keybinds.Press(action) fires VirtualBegan with a stand-in input
+-- { KeyCode = the bound key, UserInputType = Keyboard, UserInputState = Begin }; controllers that act on Interact,
+-- PickUp, Mount or QuickPotion connect their InputBegan handler to it as well (gameProcessed = false).
+local virtualListeners: { [any]: (any) -> () } = {}
+Keybinds.VirtualBegan = table.freeze({
+	Connect = function(_self: any, fn: (any) -> ())
+		local key = {}
+		virtualListeners[key] = fn
+		return {
+			Disconnect = function()
+				virtualListeners[key] = nil
+			end,
+		}
+	end,
+})
+
+function Keybinds.Press(action: string)
+	local localPlayer = Players.LocalPlayer
+	if not localPlayer or not Keybinds.Actions[action] then
+		return
+	end
+	local input = table.freeze({
+		KeyCode = Keybinds.Get(localPlayer, action),
+		UserInputType = Enum.UserInputType.Keyboard,
+		UserInputState = Enum.UserInputState.Begin,
+		Virtual = true,
+	})
+	for _, fn in virtualListeners do
+		task.spawn(fn, input)
+	end
+end
+
+-- Whether keyCode is player's key for action (or its gamepad button).
 function Keybinds.Matches(player: Player?, action: string, keyCode: Enum.KeyCode?): boolean
 	if not player or not keyCode or keyCode == Enum.KeyCode.Unknown or not Keybinds.Actions[action] then
 		return false
+	end
+	if Keybinds.Gamepad[action] == keyCode then
+		return true
 	end
 	return Keybinds.Get(player, action) == keyCode
 end

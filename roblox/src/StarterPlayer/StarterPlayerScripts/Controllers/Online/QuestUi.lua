@@ -19,6 +19,10 @@
 --   QuestUi.Get() -> the latest "Quests" payload (or nil)
 --   QuestUi.Changed: Signal () when the quests / markers change
 --   QuestUi.ToggleLog(open?)
+--  * Main story (ONLINE.md "Main Story"): Kind = "Main" quests are pinned first in the tracker in their own amber
+--    style with a "★ MAIN STORY · ACT N" kicker (no untrack / abandon); while the next chapter waits on a level the
+--    tracker pins "next chapter at level N". The log has QUESTS | STORY tabs: STORY is StoryUi's pane (acts, recaps,
+--    choices, Codex). Reads OnlineEvent "Story" for that.
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -75,8 +79,15 @@ local getNpcView = lazy("NpcView")
 local getDialogUi = lazy("DialogUi")
 local getQuestGuide = lazy("QuestGuide") -- wave 4 (builder D): the ground arrow / trail; starts QuestMarkers
 local getQuestMarkers = lazy("QuestMarkers")
+local getStoryUi = lazy("StoryUi") -- the main story: the log's STORY tab
 
 local SIDE = Color3.fromRGB(150, 210, 255)
+local MAIN = Color3.fromRGB(255, 176, 56) -- the main story: deeper amber than the zone stories' gold
+local storyState: any = nil -- OnlineEvent "Story" (StoryService)
+local logTab = "Quests" -- "Quests" | "Story"
+local tabButtons: { [string]: TextButton } = {}
+local storyPane: Frame? = nil
+local ROMAN = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" }
 local npcs: any = nil
 do
 	local ok, result = pcall(function()
@@ -114,7 +125,10 @@ local function findQuest(id: string?): any
 end
 
 local function kindColor(quest: any): Color3
-	return if quest and quest.Kind == "Bounty" then BOUNTY elseif quest and quest.Kind == "Side" then SIDE else GOLD
+	return if quest and quest.Kind == "Bounty" then BOUNTY
+		elseif quest and quest.Kind == "Side" then SIDE
+		elseif quest and quest.Kind == "Main" then MAIN
+		else GOLD
 end
 
 -- QuestService marker kinds -> MapKit marker kinds (wave 4)
@@ -122,6 +136,7 @@ local MAP_KINDS = {
 	Available = "Quest", AvailableLow = "QuestLow", TurnIn = "QuestTurnIn",
 	Kill = "QuestTarget", Elite = "QuestTarget", Boss = "QuestTarget", Collect = "QuestTarget", Explore = "QuestTarget",
 	Interact = "QuestTarget", Talk = "QuestTarget", Waypoint = "QuestTarget", Dungeon = "QuestTarget",
+	Defend = "QuestTarget", Escort = "QuestTarget",
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -333,8 +348,9 @@ local function refreshTracker()
 		}, {
 			UiKit.Corner(8),
 		})
-		if isFocused then
-			UiKit.Stroke(kindColor(quest), 1).Parent = block
+		local isMain = quest.Kind == "Main"
+		if isFocused or isMain then
+			UiKit.Stroke(kindColor(quest), if isMain then 1.4 else 1).Parent = block
 		end
 		-- the accent bar stays OUT of the list layout (a full-height child inside an auto-sized list would feed its
 		-- own height back into the block and grow it without end); the text lives in `content`
@@ -363,6 +379,19 @@ local function refreshTracker()
 			local scale = math.max(tracker.AbsoluteSize.X / 290, 0.01)
 			bar.Size = UDim2.fromOffset(3, content.AbsoluteSize.Y / scale)
 		end)
+		if isMain then
+			shadowed(UiKit.Label({
+				LayoutOrder = -1,
+				Size = UDim2.new(1, 0, 0, 14),
+				Text = `★ MAIN STORY  ·  ACT {ROMAN[tonumber(quest.Act) or 1] or tostring(quest.Act or "")}`,
+				Font = Enum.Font.GothamBlack,
+				TextSize = 11,
+				TextColor3 = MAIN,
+				TextTransparency = 0.15,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = content,
+			}))
+		end
 		local titleRow = UiKit.Create("Frame", {
 			LayoutOrder = 0,
 			Size = UDim2.new(1, 0, 0, 0),
@@ -446,6 +475,52 @@ local function refreshTracker()
 			QuestUi.ToggleLog(true)
 		end)
 	end
+	-- the main story waiting on a level: pin where it goes next
+	local hasMain = false
+	for _, quest in activeList() do
+		if quest.Kind == "Main" then
+			hasMain = true
+		end
+	end
+	local nextUp = storyState and storyState.Next
+	if not hasMain and type(nextUp) == "table" then
+		shown += 1
+		local block = UiKit.Create("TextButton", {
+			Name = "MainNext",
+			LayoutOrder = 0,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundColor3 = Color3.fromRGB(10, 8, 18),
+			BackgroundTransparency = 0.45,
+			AutoButtonColor = false,
+			Text = "",
+			Parent = trackerList,
+		}, {
+			UiKit.Corner(8),
+			UiKit.Stroke(MAIN, 1.4),
+			UiKit.Create("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 7), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10) }),
+			UiKit.Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }),
+		})
+		shadowed(UiKit.Label({
+			LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 14),
+			Text = `★ MAIN STORY  ·  ACT {ROMAN[tonumber(nextUp.Act) or 1] or ""}`,
+			Font = Enum.Font.GothamBlack, TextSize = 11, TextColor3 = MAIN, TextXAlignment = Enum.TextXAlignment.Left, Parent = block,
+		}))
+		shadowed(UiKit.Label({
+			LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true,
+			Text = tostring(nextUp.Name or ""), Font = Enum.Font.GothamBlack, TextSize = 15, TextColor3 = MAIN,
+			TextXAlignment = Enum.TextXAlignment.Left, Parent = block,
+		}))
+		shadowed(UiKit.Label({
+			LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true,
+			Text = `◇ The next chapter opens at level {tonumber(nextUp.MinLevel) or 1}.`, Font = Enum.Font.GothamMedium, TextSize = 13,
+			TextColor3 = Theme.Subtext, TextXAlignment = Enum.TextXAlignment.Left, Parent = block,
+		}))
+		block.Activated:Connect(function()
+			logTab = "Story"
+			QuestUi.ToggleLog(true)
+		end)
+	end
 	tracker.Visible = OnlineClient.InWorld() and shown > 0
 end
 
@@ -513,6 +588,30 @@ local function buildLog()
 	OnlineUi.CloseButton(logWindow, function()
 		QuestUi.ToggleLog(false)
 	end)
+	-- QUESTS | STORY tabs (the main story's journal is StoryUi's pane)
+	for i, tab in { "Quests", "Story" } do
+		local button = UiKit.Create("TextButton", {
+			Name = "Tab" .. tab,
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, (i - 1.5) * 128, 0, 16),
+			Size = UDim2.fromOffset(120, 26),
+			BackgroundColor3 = Color3.fromRGB(24, 22, 36),
+			AutoButtonColor = false,
+			Font = Enum.Font.GothamBlack,
+			TextSize = 13,
+			TextColor3 = Theme.Subtext,
+			Text = if tab == "Story" then "★ STORY" else "QUESTS",
+			Parent = logWindow,
+		}, { UiKit.Corner(6) })
+		tabButtons[tab] = button
+		button.Activated:Connect(function()
+			if logTab ~= tab then
+				logTab = tab
+				OnlineUi.Sound("ui_click")
+				refreshLog()
+			end
+		end)
+	end
 	listFrame = UiKit.Create("ScrollingFrame", {
 		Position = UDim2.fromOffset(18, 58),
 		Size = UDim2.new(0, 260, 1, -104),
@@ -649,8 +748,39 @@ refreshLog = function()
 	end
 	local order = 0
 	local lastGroup = nil
+	-- tabs
+	for tab, button in tabButtons do
+		local on = tab == logTab
+		button.BackgroundColor3 = if on then Color3.fromRGB(56, 46, 82) else Color3.fromRGB(24, 22, 36)
+		button.TextColor3 = if on then (if tab == "Story" then MAIN else GOLD) else Theme.Subtext
+	end
+	local storyUi = getStoryUi()
+	if logTab == "Story" and storyUi and type(storyUi.MountPane) == "function" then
+		if not storyPane then
+			local ok, pane = pcall(storyUi.MountPane, logWindow)
+			storyPane = if ok and typeof(pane) == "Instance" then pane :: Frame else nil
+		end
+	end
+	local showStory = logTab == "Story" and storyPane ~= nil
+	if storyPane then
+		storyPane.Visible = showStory
+		if showStory then
+			pcall(storyUi.RefreshPane, storyState)
+		end
+	end
+	listFrame.Visible = not showStory
+	detail.Footer.Visible = not showStory
+	if showStory then
+		detail.Body.Visible = false
+		detail.Empty.Visible = false
+		detail.Track.Visible = false
+		detail.Abandon.Visible = false
+		detail.Guide.Visible = false
+		return
+	end
 	for _, quest in quests do
 		local group = if quest.Kind == "Bounty" then "BOUNTIES"
+			elseif quest.Kind == "Main" then "★ MAIN STORY: " .. string.upper(tostring(quest.Chapter or ""))
 			elseif quest.Kind == "Side" then "SIDE: " .. string.upper(tostring(quest.Line or "Side quests"))
 			else "STORY: " .. string.upper(tostring(quest.Chapter or "The Dawn-Ember"))
 		if group ~= lastGroup then
@@ -711,11 +841,12 @@ refreshLog = function()
 	local quest = findQuest(selectedId)
 	detail.Body.Visible = quest ~= nil
 	detail.Empty.Visible = quest == nil
-	detail.Track.Visible = quest ~= nil
-	detail.Abandon.Visible = quest ~= nil
+	local isMain = quest ~= nil and quest.Kind == "Main"
+	detail.Track.Visible = quest ~= nil and not isMain -- the main story is always pinned
+	detail.Abandon.Visible = quest ~= nil and not isMain
 	detail.Guide.Visible = quest ~= nil
 	if quest then
-		local kindText = if quest.Kind == "Bounty" then "DAILY BOUNTY" elseif quest.Kind == "Side" then "SIDE QUEST" else "STORY QUEST"
+		local kindText = if quest.Kind == "Bounty" then "DAILY BOUNTY" elseif quest.Kind == "Side" then "SIDE QUEST" elseif isMain then "★ MAIN STORY" else "STORY QUEST"
 		local series = if type(quest.Chapter) == "string" then quest.Chapter elseif type(quest.Line) == "string" then quest.Line else nil
 		detail.Kicker.Text = `{kindText}  ·  LEVEL {tonumber(quest.Level) or 1}` .. (if series then `  ·  {string.upper(series)}` else "")
 		detail.Name.Text = OnlineUi.EscapeRich(tostring(quest.Name or ""))
@@ -1084,7 +1215,7 @@ local function onUpdate(data: any)
 		return
 	end
 	local name = tostring(data.Name or "")
-	local color = if data.Kind == "Bounty" then BOUNTY else GOLD
+	local color = if data.Kind == "Bounty" then BOUNTY elseif data.Kind == "Main" then MAIN else GOLD
 	local event = data.Event
 	if event == "Accepted" then
 		local sub = nil
@@ -1095,7 +1226,7 @@ local function onUpdate(data: any)
 			end
 			sub = table.concat(lines, "\n")
 		end
-		showBanner(if data.Kind == "Bounty" then "BOUNTY ACCEPTED" else "QUEST ACCEPTED", name, sub, color)
+		showBanner(if data.Kind == "Bounty" then "BOUNTY ACCEPTED" elseif data.Kind == "Main" then "★ MAIN STORY" else "QUEST ACCEPTED", name, sub, color)
 		OnlineUi.Sound("ui_click")
 		-- the newest quest is the one to guide toward (once QuestService's markers for it arrive)
 		local questId = data.Id
@@ -1125,7 +1256,7 @@ local function onUpdate(data: any)
 		showBanner("QUEST READY", name, `<font color="#6EE678">{OnlineUi.EscapeRich(tostring(data.Text or ""))}</font>`, color, 3.5)
 		OnlineUi.Sound("obol_pickup")
 	elseif event == "Completed" then
-		showRewards(if data.Kind == "Bounty" then "BOUNTY COMPLETE" else "QUEST COMPLETE", name, data.Rewards, color)
+		showRewards(if data.Kind == "Bounty" then "BOUNTY COMPLETE" elseif data.Kind == "Main" then "★ STORY COMPLETE" else "QUEST COMPLETE", name, data.Rewards, color)
 	elseif event == "Abandoned" then
 		pushFeed(`Abandoned: {OnlineUi.EscapeRich(name)}`, Theme.Subtext)
 	end
@@ -1196,6 +1327,12 @@ function QuestUi.Start()
 			end)
 		elseif kind == "QuestUpdate" then
 			onUpdate(data)
+		elseif kind == "Story" and type(data) == "table" then
+			storyState = data
+			refreshTrackerLater()
+			if logWindow and logWindow.Visible and logTab == "Story" then
+				refreshLog()
+			end
 		elseif kind == "InWorld" then
 			if data ~= true then
 				QuestUi.ToggleLog(false)

@@ -227,6 +227,9 @@ local function spawnZone(zone: any)
 	local folder = Instance.new("Folder")
 	folder.Name = "Npcs"
 	for _, def in Npcs.ForZone(zone.Id) do
+		if def.Spawn == false then
+			continue -- a main-story escort: StoryService places and moves its own anchor
+		end
 		local world = if type(zone.World) == "function" then zone.World(def.Position) else nil
 		if typeof(world) ~= "Vector3" then
 			local origin = if typeof(zone.Origin) == "Vector3" then zone.Origin else Vector3.zero
@@ -352,7 +355,7 @@ local function present(player: Player, def: any, node: any)
 		table.insert(choices, c)
 	end
 	if not node.NoLeave then
-		table.insert(choices, { Text = "Farewell.", Icon = "✕", Kind = "Leave" })
+		table.insert(choices, { Text = "Farewell.", Icon = "×", Kind = "Leave" })
 	end
 	local lines = {}
 	for _, line in node.Lines or {} do

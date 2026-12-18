@@ -130,7 +130,8 @@ function ProgressionService.AddXp(player: Player, amount: number, position: Vect
 	if not character or not OnlineNet.IsNumber(amount, 0) then
 		return 0
 	end
-	local gain = math.floor(amount * (1 + (tonumber(player:GetAttribute("GuildXpBonus")) or 0))) -- guild perk (GuildService)
+	-- guild perk (GuildService); the Faction War's weekly victors (FactionService)
+	local gain = math.floor(amount * (1 + (tonumber(player:GetAttribute("GuildXpBonus")) or 0) + (tonumber(player:GetAttribute("WarXpBonus")) or 0)))
 	if gain <= 0 then
 		return 0
 	end

@@ -34,6 +34,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local RemoteGuard = require(script.Parent.RemoteGuard) -- the global per-player remote budget (ONLINE.md "Launch readiness")
 local ChampionDefinitions = require(ReplicatedStorage.Shared.ChampionDefinitions)
 local CombatTypes = require(ReplicatedStorage.Shared.CombatTypes)
 local TeamService = require(script.Parent.TeamService)
@@ -1520,7 +1521,7 @@ function MatchService.Start()
 	table.insert(ArenaEventService.ClaimedListeners, onOrbClaimed)
 	table.insert(ArenaEventService.ChangedListeners, onArenaChanged)
 
-	LobbyAction.OnServerEvent:Connect(onLobbyAction)
+	LobbyAction.OnServerEvent:Connect(RemoteGuard.Wrap("LobbyAction", onLobbyAction))
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, player in Players:GetPlayers() do

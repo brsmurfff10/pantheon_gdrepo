@@ -77,6 +77,12 @@ local function sibling(name: string): any
 	return if ok and type(result) == "table" then result else nil
 end
 
+-- The Faction War banner (FactionService's player attribute Faction) for a row's sub-line.
+local function factionText(p: Player): string
+	local faction = p:GetAttribute("Faction")
+	return if faction == "Concord" then "  ·  ★ Concord" elseif faction == "Pact" then "  ·  ▼ Pact" else ""
+end
+
 local function heroName(p: Player): string
 	local name = p:GetAttribute("OnlineHero")
 	return if typeof(name) == "string" and name ~= "" then name else p.DisplayName
@@ -463,6 +469,7 @@ end
 
 local function updateFrames()
 	local show = party.Id and (player:GetAttribute("InWorld") == true or player:GetAttribute("InOnlineRun") == true)
+		and player:GetAttribute("LfgGroup") == nil -- a Dungeon Finder group: RaidUi's group frames instead
 	framesRoot.Visible = show == true and next(frames) ~= nil
 	if not framesRoot.Visible then
 		return
@@ -773,8 +780,8 @@ local function buildList()
 				ChampionId = p:GetAttribute("ChampionId"),
 				Class = playerClass(p, nil),
 				Spec = playerSpec(p),
-				Sub = string.format("Level %s  ·  %d m%s", tostring(p:GetAttribute("OnlineLevel") or "?"), math.floor(entry.Distance / 3.5 + 0.5),
-					if typeof(title) == "string" and title ~= "" then "  ·  " .. title else ""),
+				Sub = string.format("Level %s  ·  %d m%s%s", tostring(p:GetAttribute("OnlineLevel") or "?"), math.floor(entry.Distance / 3.5 + 0.5),
+					factionText(p), if typeof(title) == "string" and title ~= "" then "  ·  " .. title else ""),
 				Buttons = playerButtons(p, canInvite(p)),
 			})
 		end
@@ -899,7 +906,7 @@ local function buildList()
 						ChampionId = p:GetAttribute("ChampionId"),
 						Class = playerClass(p, nil),
 						Spec = playerSpec(p),
-						Sub = string.format("Level %s  ·  %s", tostring(p:GetAttribute("OnlineLevel") or "?"), where),
+						Sub = string.format("Level %s  ·  %s%s", tostring(p:GetAttribute("OnlineLevel") or "?"), where, factionText(p)),
 						Buttons = playerButtons(p, canInvite(p)),
 					})
 				end

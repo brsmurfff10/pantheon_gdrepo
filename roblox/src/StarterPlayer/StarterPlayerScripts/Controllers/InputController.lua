@@ -6,6 +6,8 @@
 -- Gamepad/touch sources can be added here without touching consumers. Touch: MobileControls feeds its
 -- thumbstick in through SetTouchMove, already in world space (it converts with the camera's own CFrame, so it is
 -- camera-relative at any yaw and is not turned again here), and it wins over the keys while held.
+-- Gamepad: the left thumbstick (dead zone 0.2) is read here, camera-relative like the keys; it wins over the keys
+-- while deflected. Its tilt only sets the direction (movement speed is the character's).
 
 local UserInputService = game:GetService("UserInputService")
 
@@ -21,6 +23,7 @@ local MOVE_KEYS: { [Enum.KeyCode]: Vector3 } = {
 }
 
 local touchMove = Vector3.zero
+local STICK_DEAD_ZONE = 0.2
 
 -- The on-screen thumbstick's direction in world space (zero when released). Only its direction is used.
 function InputController.SetTouchMove(direction: Vector3)
@@ -44,9 +47,25 @@ function InputController.GetMoveVector(): Vector3
 		return touchMove
 	end
 	local direction = Vector3.zero
-	for keyCode, vector in MOVE_KEYS do
-		if UserInputService:IsKeyDown(keyCode) then
-			direction += vector
+	if UserInputService.GamepadEnabled then
+		local ok, states = pcall(UserInputService.GetGamepadState, UserInputService, Enum.UserInputType.Gamepad1)
+		if ok then
+			for _, state in states do
+				if state.KeyCode == Enum.KeyCode.Thumbstick1 then
+					local p = state.Position
+					if Vector2.new(p.X, p.Y).Magnitude > STICK_DEAD_ZONE then
+						direction = Vector3.new(p.X, 0, -p.Y) -- stick up = screen up = -Z before the yaw turn
+					end
+					break
+				end
+			end
+		end
+	end
+	if direction == Vector3.zero then
+		for keyCode, vector in MOVE_KEYS do
+			if UserInputService:IsKeyDown(keyCode) then
+				direction += vector
+			end
 		end
 	end
 	if direction.Magnitude < 1e-3 then

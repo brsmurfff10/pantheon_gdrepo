@@ -25,19 +25,26 @@
 --                  Side = { Items = {{ Guid, BagIndex?, Item }}, Gold, Locked, Confirmed }; BagIndex only on Mine
 --                  { Open = false, Reason = string, Done = boolean } when it ends
 --   "Toast"
+-- Soulbound items (Shared/Online/Exchange.IsBound: quest rewards, raid gear, Mythics) can't be offered.
 -- API: TradeService.Request(player, target), TradeService.CancelFor(player, reason?), TradeService.IsTrading(player),
 --      TradeService.Start()
+-- Debug (Studio, TrainingService.RegisterDebugCommand): TradeBot(playerName?) opens a trade with "Hermes the Trader", a
+--   fake partner offering two items and some gold; he locks a moment after you lock and confirms after you confirm,
+--   so the whole window and the atomic swap can be tested solo (what you give him is destroyed, and logged).
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Exchange = require(ReplicatedStorage.Shared.Online.Exchange)
 local OnlineNet = require(script.Parent.OnlineNet)
 
 local getInventoryService = OnlineNet.Lazy("Online/InventoryService")
 local getProfileService = OnlineNet.Lazy("Online/ProfileService")
 local getPartyService = OnlineNet.Lazy("Online/PartyService")
+local getItemService = OnlineNet.Lazy("Online/ItemService")
+local getTraining = OnlineNet.Lazy("TrainingService")
 
 local TradeService = {}
 
@@ -50,7 +57,7 @@ local REQUEST_TTL = 30
 local REQUEST_COOLDOWN = 2
 local CHECK_EVERY = 0.25
 
-type Side = { Player: Player, Items: { { Guid: string, Item: any } }, Gold: number, Locked: boolean, Confirmed: boolean }
+type Side = { Player: Player?, Bot: { Name: string }?, Items: { { Guid: string, Item: any, Ref: any? } }, Gold: number, Locked: boolean, Confirmed: boolean }
 type Trade = { Id: string, A: Side, B: Side, Zone: any, Done: boolean }
 
 local started = false
@@ -161,7 +168,7 @@ end
 
 local function sideData(side: Side, own: boolean): any
 	local items = {}
-	local current = if own then bag(side.Player) else nil
+	local current = if own and side.Player then bag(side.Player) else nil
 	for _, entry in side.Items do
 		local index = nil
 		if current then
@@ -177,13 +184,23 @@ local function sideData(side: Side, own: boolean): any
 	return { Items = items, Gold = side.Gold, Locked = side.Locked, Confirmed = side.Confirmed }
 end
 
+local function sideName(side: Side): string
+	return if side.Bot then side.Bot.Name elseif side.Player then heroName(side.Player) else "?"
+end
+
 local function publish(trade: Trade)
 	for _, side in { trade.A, trade.B } do
+		if not side.Player then
+			continue -- the debug bot
+		end
 		local mine, theirs = sides(trade, side.Player)
+		local partner = if theirs.Player
+			then { UserId = theirs.Player.UserId, Name = theirs.Player.DisplayName, Hero = heroName(theirs.Player) }
+			else { UserId = 0, Name = sideName(theirs), Hero = sideName(theirs) }
 		OnlineNet.Fire(side.Player, "Trade", {
 			Open = true,
 			Id = trade.Id,
-			Partner = { UserId = theirs.Player.UserId, Name = theirs.Player.DisplayName, Hero = heroName(theirs.Player) },
+			Partner = partner,
 			Mine = sideData(mine, true),
 			Theirs = sideData(theirs, false),
 		})
@@ -196,10 +213,13 @@ local function close(trade: Trade, reason: string, done: boolean?)
 	end
 	trade.Done = true
 	for _, side in { trade.A, trade.B } do
-		if tradeOf[side.Player] == trade then
-			tradeOf[side.Player] = nil
+		local p = side.Player
+		if p then
+			if tradeOf[p] == trade then
+				tradeOf[p] = nil
+			end
+			OnlineNet.Fire(p, "Trade", { Open = false, Reason = reason, Done = done == true })
 		end
-		OnlineNet.Fire(side.Player, "Trade", { Open = false, Reason = reason, Done = done == true })
 	end
 end
 
@@ -326,11 +346,18 @@ local function onOffer(player: Player, bagIndex: any)
 			return
 		end
 	end
+	local bound, why = Exchange.IsBound(item)
+	if bound then
+		OnlineNet.Toast(player, `{why or "Soulbound"}: it can't be traded.`, "Warn")
+		return
+	end
 	if #mine.Items >= MAX_ITEMS then
 		OnlineNet.Toast(player, `You can offer up to {MAX_ITEMS} items.`, "Warn")
 		return
 	end
-	table.insert(mine.Items, { Guid = item.Guid, Item = table.clone(item) })
+	-- Ref: the bag's own table. The forge replaces an item's table (same Guid) when it rerolls or upgrades it, so a
+	-- changed Ref means the item is no longer what the partner locked in on.
+	table.insert(mine.Items, { Guid = item.Guid, Item = table.clone(item), Ref = item })
 	unlock(trade)
 	publish(trade)
 end
@@ -381,6 +408,15 @@ local function onLock(player: Player, locked: any)
 		unlock(trade) -- unlocking is a change too
 	end
 	publish(trade)
+	local _, theirs = sides(trade, player)
+	if locked and theirs.Bot then
+		task.delay(0.6, function()
+			if not trade.Done and mine.Locked and not theirs.Locked then
+				theirs.Locked = true
+				publish(trade)
+			end
+		end)
+	end
 end
 
 -- Commit -----------------------------------------------------------------------------------------------------
@@ -394,13 +430,21 @@ end
 local function verify(trade: Trade): string?
 	for _, side in { trade.A, trade.B } do
 		local other = if side == trade.A then trade.B else trade.A
-		local why = blocker(side.Player, other.Player)
+		local p = side.Player
+		if not p then
+			continue -- the debug bot always has what it offers
+		end
+		local why = blocker(p, other.Player)
 		if why then
-			return `{heroName(side.Player)} is {why}`
+			return `{heroName(p)} is {why}`
 		end
 		for _, entry in side.Items do
-			if not bagIndexOf(side.Player, entry.Guid) then
+			local index = bagIndexOf(side.Player, entry.Guid)
+			if not index then
 				return `an item {heroName(side.Player)} offered is no longer in their bag`
+			end
+			if entry.Ref ~= nil and bag(side.Player)[index] ~= entry.Ref then
+				return `an item {heroName(side.Player)} offered has changed`
 			end
 		end
 		if side.Gold > gold(side.Player) then
@@ -425,8 +469,11 @@ local function commit(trade: Trade)
 	if why then
 		unlock(trade)
 		publish(trade)
-		OnlineNet.Toast(trade.A.Player, `Trade not completed: {why}.`, "Warn")
-		OnlineNet.Toast(trade.B.Player, `Trade not completed: {why}.`, "Warn")
+		for _, side in { trade.A, trade.B } do
+			if side.Player then
+				OnlineNet.Toast(side.Player, `Trade not completed: {why}.`, "Warn")
+			end
+		end
 		return
 	end
 	local inventory = getInventoryService()
@@ -434,55 +481,68 @@ local function commit(trade: Trade)
 		close(trade, "Trade unavailable.")
 		return
 	end
-	-- 1. take everything out of both bags
+	-- 1. take everything out of both bags (the debug bot's items are already in its offer)
 	local taken: { [Side]: { any } } = { [trade.A] = {}, [trade.B] = {} }
 	for _, side in { trade.A, trade.B } do
 		for _, entry in side.Items do
-			local index = bagIndexOf(side.Player, entry.Guid)
-			local item = index and inventory.TakeItem(side.Player, index, "Trade")
+			local p = side.Player
+			if not p then
+				table.insert(taken[side], entry.Item)
+				continue
+			end
+			local index = bagIndexOf(p, entry.Guid)
+			local item = index and inventory.TakeItem(p, index, "Trade")
 			if item then
 				table.insert(taken[side], item)
 			else
-				warn(`[TradeService] {trade.Id}: {entry.Guid} vanished from {side.Player.Name}'s bag during commit.`)
+				warn(`[TradeService] {trade.Id}: {entry.Guid} vanished from {p.Name}'s bag during commit.`)
 			end
 		end
 	end
 	local paid: { [Side]: number } = { [trade.A] = 0, [trade.B] = 0 }
 	for _, side in { trade.A, trade.B } do
-		if side.Gold > 0 and inventory.SpendGold(side.Player, side.Gold) then
+		if side.Gold > 0 and (not side.Player or inventory.SpendGold(side.Player, side.Gold)) then
 			paid[side] = side.Gold
 		end
 	end
 	-- 2. hand them over (fresh Guids)
 	for _, side in { trade.A, trade.B } do
 		local other = if side == trade.A then trade.B else trade.A
+		local receiver = other.Player
 		for _, item in taken[side] do
+			if not receiver then
+				print(`[TradeService] {trade.Id}: {sideName(side)} -> {sideName(other)} (debug bot, destroyed) {item.Rarity} {item.Base} {item.Guid}`)
+				continue
+			end
 			local moved = regift(item)
-			if inventory.Give(other.Player, moved) then
+			if inventory.Give(receiver, moved) then
 				if OnlineNet.IsStudio then
-					print(`[TradeService] {trade.Id}: {side.Player.Name} -> {other.Player.Name} {item.Rarity} {item.Base} {item.Guid} => {moved.Guid}`)
+					print(`[TradeService] {trade.Id}: {sideName(side)} -> {sideName(other)} {item.Rarity} {item.Base} {item.Guid} => {moved.Guid}`)
 				end
 			else
-				warn(`[TradeService] {trade.Id}: couldn't give {item.Guid} to {other.Player.Name}; returning it.`)
-				if not inventory.Give(side.Player, regift(item)) then
-					warn(`[TradeService] {trade.Id}: couldn't return {item.Guid} to {side.Player.Name}: item lost.`)
+				warn(`[TradeService] {trade.Id}: couldn't give {item.Guid} to {receiver.Name}; returning it.`)
+				if not side.Player or not inventory.Give(side.Player, regift(item)) then
+					warn(`[TradeService] {trade.Id}: couldn't return {item.Guid} to {sideName(side)}: item lost.`)
 				end
 			end
 		end
-		if paid[side] > 0 then
-			inventory.AddGold(other.Player, paid[side])
+		if paid[side] > 0 and receiver then
+			inventory.AddGold(receiver, paid[side])
 		end
 	end
 	local ps = getProfileService()
-	if ps then
-		ps.SaveSoon(trade.A.Player)
-		ps.SaveSoon(trade.B.Player)
-	end
-	-- achievements (AchievementService, wave 3 stream E): a completed trade counts for both players
 	local okAch, Achievements = pcall(require, script.Parent:FindFirstChild("AchievementService"))
-	if okAch and Achievements and Achievements.Progress then
-		pcall(Achievements.Progress, trade.A.Player, "Trades", 1)
-		pcall(Achievements.Progress, trade.B.Player, "Trades", 1)
+	for _, side in { trade.A, trade.B } do
+		local p = side.Player
+		if p then
+			if ps then
+				ps.SaveSoon(p)
+			end
+			-- achievements (AchievementService, wave 3 stream E): a completed trade counts for both players
+			if okAch and Achievements and Achievements.Progress and not (trade.A.Bot or trade.B.Bot) then
+				pcall(Achievements.Progress, p, "Trades", 1)
+			end
+		end
 	end
 	close(trade, "Trade complete.", true)
 end
@@ -502,6 +562,14 @@ local function onConfirm(player: Player)
 		commit(trade)
 	else
 		publish(trade)
+		if theirs.Bot then
+			task.delay(0.7, function()
+				if not trade.Done and mine.Confirmed and mine.Locked and theirs.Locked then
+					theirs.Confirmed = true
+					commit(trade)
+				end
+			end)
+		end
 	end
 end
 
@@ -520,31 +588,36 @@ local function check()
 		seen[trade] = true
 		for _, side in { trade.A, trade.B } do
 			local other = if side == trade.A then trade.B else trade.A
-			local why = blocker(side.Player, other.Player)
-			if not why and side.Player:GetAttribute("OnlineZone") ~= trade.Zone then
+			local p = side.Player
+			if not p then
+				continue -- the debug bot
+			end
+			local why = blocker(p, other.Player)
+			if not why and p:GetAttribute("OnlineZone") ~= trade.Zone then
 				why = "changed zone"
 			end
 			if why then
-				close(trade, `Trade cancelled: {heroName(side.Player)} is {why}.`)
+				close(trade, `Trade cancelled: {heroName(p)} is {why}.`)
 				break
 			end
 			-- items sold, salvaged or equipped since they were offered drop out of the offer (and unlock)
-			local current = bag(side.Player)
-			local held: { [string]: boolean } = {}
+			local current = bag(p)
+			local held: { [string]: any } = {}
 			for _, item in current do
 				if type(item) == "table" then
-					held[item.Guid] = true
+					held[item.Guid] = item
 				end
 			end
 			local changed = false
 			for i = #side.Items, 1, -1 do
-				if not held[side.Items[i].Guid] then
+				local entry = side.Items[i]
+				if not held[entry.Guid] or (entry.Ref ~= nil and held[entry.Guid] ~= entry.Ref) then
 					table.remove(side.Items, i)
 					changed = true
 				end
 			end
-			if side.Gold > gold(side.Player) then
-				side.Gold = math.floor(gold(side.Player))
+			if side.Gold > gold(p) then
+				side.Gold = math.floor(gold(p))
 				changed = true
 			end
 			if changed then
@@ -581,6 +654,44 @@ function TradeService.Start()
 				return
 			end
 			TradeService.Request(player, party.FindPlayer(argument, player))
+		end)
+	end
+
+	local training = getTraining()
+	if training and type(training.RegisterDebugCommand) == "function" then
+		-- TradeBot(playerName?): a trade with a fake partner who offers two items and some gold (see the header)
+		training.RegisterDebugCommand("TradeBot", function(name: any)
+			local target = if typeof(name) == "string" and name ~= "" then Players:FindFirstChild(name) else Players:GetPlayers()[1]
+			if not target or not target:IsA("Player") then
+				return "no player"
+			end
+			if tradeOf[target] then
+				return "already trading"
+			end
+			local why = blocker(target, nil)
+			if why then
+				return `can't trade: {why}`
+			end
+			local level = tonumber(target:GetAttribute("OnlineLevel")) or 1
+			local items = {}
+			local itemService = getItemService()
+			for _, rarity in { "Rare", "Legendary" } do
+				local ok, item = pcall(itemService.Grant, rarity, nil, level)
+				if ok and type(item) == "table" then
+					table.insert(items, { Guid = item.Guid, Item = item })
+				end
+			end
+			nextId += 1
+			local trade: Trade = {
+				Id = "T" .. nextId,
+				A = { Bot = { Name = "Hermes the Trader" }, Items = items, Gold = 250, Locked = false, Confirmed = false },
+				B = { Player = target, Items = {}, Gold = 0, Locked = false, Confirmed = false },
+				Zone = target:GetAttribute("OnlineZone"),
+				Done = false,
+			}
+			tradeOf[target] = trade
+			publish(trade)
+			return `trade {trade.Id} open with Hermes ({#items} items, 250 gold)`
 		end)
 	end
 

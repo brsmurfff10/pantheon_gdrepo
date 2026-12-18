@@ -578,7 +578,13 @@ local function perceive(bot)
 		if other:GetAttribute("Decoy") ~= nil and not fooledBy(bot, other) then
 			continue -- a Mirror Fox: allies ignore it, enemies only see it when fooled (Difficulty.Fooled)
 		end
-		local enemy = record.TeamId ~= bot.Team and not objective
+		local enemy = (record.TeamId ~= bot.Team or (bot.Objective ~= nil and CombatService.IsHostileOverride(bot.Model, other))) and not objective
+		if enemy and bot.Objective ~= nil and flat(record.Root.Position - me).Magnitude > (bot.Objective.Sight or INF) then
+			continue -- a world soldier (BotService.SetObjective) only fights what is near it
+		end
+		if enemy and bot.Objective ~= nil and type(bot.Objective.Ignore) == "function" and bot.Objective.Ignore(other) then
+			continue -- and leaves alone what its objective says to (an enemy in its own camp)
+		end
 		if enemy and (has(other, "Invisible") or has(other, "Burrowed") or has(other, "Phased")) then
 			continue
 		end
@@ -2706,6 +2712,9 @@ local function cohere(bot, ctx, goal: Vector3): Vector3
 	local discipline = bot.Difficulty.Discipline or 1
 	local target = ctx.Target
 	local hostile = target ~= nil and not isObjective(target.Model)
+	if bot.Objective ~= nil and not hostile then
+		return goal -- a world soldier marching on its objective is not leashed to its allies (a hero, say)
+	end
 	if bot.RogueUntil > os.clock() then
 		if bot.Lane == "Ranged" and hostile then
 			-- flank: swing round to the side of the target, at range, off the team's line
@@ -2968,8 +2977,8 @@ local function steer(bot, ctx): Vector3
 	local target = ctx.Target
 	local enemies = ctx.Enemies
 	local goal = Vector3.zero
-	if bot.Region and bot.Region.Nav and #enemies == 0 then
-		-- a Trials dungeon with nothing to fight: follow the party through the halls
+	if bot.Region and bot.Region.Nav and #enemies == 0 and bot.Objective == nil then
+		-- a Trials dungeon with nothing to fight: follow the party through the halls (not a world soldier: it marches)
 		local follow = Nav.follow(bot, ctx)
 		if follow ~= nil then
 			return follow
@@ -3005,6 +3014,12 @@ local function steer(bot, ctx): Vector3
 			end
 		elseif target ~= nil and target.Distance > preferredRange(bot) then
 			goal = unit(target.Position - me)
+		elseif target == nil and bot.Objective ~= nil and typeof(bot.Objective.Goal) == "Vector3" then
+			-- a world soldier healer with nobody to tend: march on its objective with the rest
+			local gap = flat(bot.Objective.Goal - me)
+			if gap.Magnitude > (bot.Objective.Hold or 8) then
+				goal = unit(gap)
+			end
 		end
 		if enemies[1] and enemies[1].Distance < 11 then
 			goal = unit(goal * 0.5 + unit(me - enemies[1].Position) * 1.5)
@@ -3041,6 +3056,21 @@ local function steer(bot, ctx): Vector3
 			end
 			local side = Vector3.new(-toward.Z, 0, toward.X) * bot.StrafeSign
 			goal = goal + side * bot.Difficulty.Juke * (if bot.Lane == "Melee" then 0.4 else 0.8)
+		end
+	elseif bot.Objective ~= nil and typeof(bot.Objective.Goal) == "Vector3" then
+		-- a world soldier with nobody in sight: march on its objective, then mill about inside its Hold radius
+		local hold = bot.Objective.Hold or 8
+		local gap = flat(bot.Objective.Goal - me)
+		if gap.Magnitude > hold then
+			goal = unit(gap)
+		elseif os.clock() >= bot.StrafeUntil then
+			bot.StrafeSign = if randf() < 0.5 then -1 else 1
+			bot.StrafeUntil = os.clock() + 1 + randf() * 2
+		else
+			goal = Vector3.new(-gap.Z, 0, gap.X).Unit * 0.35 * bot.StrafeSign
+			if goal ~= goal then
+				goal = Vector3.zero
+			end
 		end
 	else
 		-- nobody in sight: drift toward the middle of the arena (not in a Trials dungeon: its middle is a wall)
@@ -3558,6 +3588,17 @@ function BotService.SetRegion(model: Model?, region: any)
 	local bot = model and bots[model]
 	if bot and type(region) == "table" then
 		bot.Region = region
+	end
+end
+
+-- Gives a bot an open-world objective (Pantheon Online's Faction War, Online/WarService), or clears it with nil:
+-- { Goal: Vector3? (where to go when nobody is in sight), Hold: number? (studs; mills about within it, default 8),
+-- Sight: number? (studs: enemies further away are ignored), Ignore: ((Model) -> boolean)? (enemies it skips) }. With an objective, the bot also treats combatants of its
+-- own team as enemies when CombatService.IsHostileOverride says so (both banners' soldiers share team "World").
+function BotService.SetObjective(model: Model?, objective: any)
+	local bot = model and bots[model]
+	if bot then
+		bot.Objective = if type(objective) == "table" then objective else nil
 	end
 end
 

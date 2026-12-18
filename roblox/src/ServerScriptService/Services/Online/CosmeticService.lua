@@ -387,7 +387,7 @@ local function buyBundle(player: Player, bundleId: any)
 	if not bundle then
 		return
 	end
-	if bundle.ProductId and bundle.ProductId > 0 then
+	if type(bundle.ProductId) == "number" and bundle.ProductId > 0 then
 		local ok, err = pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, bundle.ProductId)
 		if not ok then
 			warn(`[CosmeticService] PromptProductPurchase failed: {err}`)

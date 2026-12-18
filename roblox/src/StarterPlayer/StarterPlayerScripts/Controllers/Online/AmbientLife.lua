@@ -97,6 +97,16 @@ local ZONES = {
 		Glint = { Day = rgb(220, 200, 255), Night = rgb(190, 170, 255) },
 		Dust = rgb(110, 100, 116),
 	},
+	Sundered = { -- the Faction War's field: carrion birds over the battle, soul-wisps off the Rift
+		Flock = { Day = { Color = rgb(30, 26, 30), Size = 1.1, Speed = 20, Flap = 6 }, Night = { Color = rgb(30, 26, 30), Size = 1.1, Speed = 20, Flap = 6 } },
+		Circlers = 4,
+		Critter = "Wisp",
+		CritterCount = 5,
+		WispColor = rgb(200, 170, 255),
+		Fish = nil,
+		Glint = { Day = rgb(255, 220, 160), Night = rgb(200, 180, 255) },
+		Dust = rgb(150, 130, 120),
+	},
 }
 
 -- Sway: part name -> { amplitude (radians), pivot ("Base" = the part's bottom, "Inner" = its +Z end, "Center", "Below"

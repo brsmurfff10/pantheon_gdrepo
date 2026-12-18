@@ -99,6 +99,7 @@ local roomOf: { [Player]: Room } = {}
 local returnTo: { [Player]: { Zone: string, Position: Vector3 } } = {}
 local slotsUsed: { [number]: boolean } = {}
 local busy: { [Player]: boolean } = {}
+local lastEdit: { [Player]: number } = {} -- furniture edits rebuild the room's models: a small per-player cooldown
 local friendCache: { [string]: { Value: boolean, At: number } } = {}
 local trophyIds: { string }? = nil
 
@@ -752,6 +753,17 @@ local function inOwnHouse(player: Player): boolean
 	return room ~= nil and room.Kind == "House" and room.Owner == player.UserId
 end
 
+local EDIT_COOLDOWN = 0.15
+
+local function editThrottled(player: Player): boolean
+	local now = os.clock()
+	if now - (lastEdit[player] or -math.huge) < EDIT_COOLDOWN then
+		return true
+	end
+	lastEdit[player] = now
+	return false
+end
+
 local function onEnter(player: Player)
 	if not hero(player) then
 		return
@@ -810,7 +822,7 @@ local function onPlace(player: Player, id: any, x: any, z: any, r: any)
 		return
 	end
 	local data = dataOf(player)
-	if not data or typeof(id) ~= "string" or not Furniture.Catalog[id] then
+	if not data or typeof(id) ~= "string" or not Furniture.Catalog[id] or editThrottled(player) then
 		return
 	end
 	if not (OnlineNet.IsInt(x, 1, Furniture.Grid) and OnlineNet.IsInt(z, 1, Furniture.Grid) and OnlineNet.IsInt(r, 0, 3)) then
@@ -837,7 +849,7 @@ end
 
 local function onMove(player: Player, index: any, x: any, z: any, r: any)
 	local data = dataOf(player)
-	if not inOwnHouse(player) or not data or not OnlineNet.IsInt(index, 1, #data.Layout) then
+	if not inOwnHouse(player) or not data or not OnlineNet.IsInt(index, 1, #data.Layout) or editThrottled(player) then
 		return
 	end
 	if not (OnlineNet.IsInt(x, 1, Furniture.Grid) and OnlineNet.IsInt(z, 1, Furniture.Grid) and OnlineNet.IsInt(r, 0, 3)) then
@@ -858,7 +870,7 @@ end
 
 local function onRemove(player: Player, index: any)
 	local data = dataOf(player)
-	if not inOwnHouse(player) or not data or not OnlineNet.IsInt(index, 1, #data.Layout) then
+	if not inOwnHouse(player) or not data or not OnlineNet.IsInt(index, 1, #data.Layout) or editThrottled(player) then
 		return
 	end
 	table.remove(data.Layout, index)
@@ -869,7 +881,7 @@ end
 
 local function onTrophy(player: Player, index: any, bossId: any)
 	local data = dataOf(player)
-	if not inOwnHouse(player) or not data or not OnlineNet.IsInt(index, 1, #data.Layout) then
+	if not inOwnHouse(player) or not data or not OnlineNet.IsInt(index, 1, #data.Layout) or editThrottled(player) then
 		return
 	end
 	local entry = data.Layout[index]
@@ -1014,6 +1026,7 @@ function HousingService.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		forget(player)
 		busy[player] = nil
+		lastEdit[player] = nil
 		-- the house goes with its owner: visitors are shown out
 		local room = rooms[houseKey(player.UserId)]
 		if room then

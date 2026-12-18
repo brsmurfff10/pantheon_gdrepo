@@ -312,7 +312,7 @@ local function worldCard(parent: Instance, world: any, order: number, level: num
 	})
 	UiKit.Label({
 		Size = UDim2.fromScale(1, 1),
-		Text = if world.Home then "◆" else string.sub(string.upper(tostring(world.Name or "?")), 1, 1),
+		Text = if world.Home then "◆" else string.sub(string.upper((string.gsub(tostring(world.Name or "?"), "^The ", ""))), 1, 1),
 		Font = Enum.Font.GothamBlack,
 		TextSize = if world.Home then 28 else 36,
 		TextColor3 = if unlocked then Color3.new(1, 1, 1) else Theme.Subtext,
@@ -395,7 +395,8 @@ local function worldCard(parent: Instance, world: any, order: number, level: num
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -20, 0.5, 12),
 			Size = UDim2.fromOffset(150, 18),
-			Text = `Requires level {required}` .. (if level < required then `  ({required - level} to go)` else ""),
+			Text = if level >= required and type(world.Locked) == "string" then "Pledge a banner first" -- FactionService
+				else `Requires level {required}` .. (if level < required then `  ({required - level} to go)` else ""),
 			TextSize = 13,
 			TextColor3 = Theme.Subtext,
 			Parent = card,
@@ -551,7 +552,7 @@ function PortalUi.Start()
 		end
 	end)
 
-	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+	local function onKeyBegan(input: any, gameProcessed: boolean)
 		if input.KeyCode == Enum.KeyCode.Escape and window then
 			closeWindow()
 			return
@@ -563,6 +564,11 @@ function PortalUi.Start()
 		if part then
 			openGate(part)
 		end
+	end
+	UserInputService.InputBegan:Connect(onKeyBegan)
+	-- touch buttons (Online/TouchHud) press actions through Keybinds.Press
+	Keybinds.VirtualBegan:Connect(function(input)
+		onKeyBegan(input, false)
 	end)
 
 	local scanClock = math.huge

@@ -78,6 +78,7 @@ local START_ORDER = {
 	"Online/SecretsService",
 	"Online/RareSpawnService",
 	"Online/MountService",
+	"Online/PetService", -- companions (ONLINE.md "Mounts and Companions")
 	"Online/AchievementService",
 	"Online/PortalService",
 	"Online/CosmeticService",
@@ -94,7 +95,15 @@ local START_ORDER = {
 	"Online/ParagonService",
 	"Online/WeeklyChallengeService",
 	"Online/RiftService",
+	-- group content (ONLINE.md "Dungeon Finder" / "Raids"): the role queue + ready checks, the Halls of Erebus raid
+	"Online/FinderService",
+	"Online/RaidService",
+	"Online/ExchangeService", -- the Agora Exchange: player market (ONLINE.md "The Agora Exchange")
+	"Online/StoryService", -- the main story campaign: auto-accept, escorts, defends, story bosses, scenes (ONLINE.md "Main Story")
 	"Online/CombatFeelDebug", -- Studio debug commands for combat feel / telegraphs (ONLINE.md "Combat feel and telegraphs")
+	"Online/FactionService", -- the Faction War's banners, War Marks, PvP rank, quartermaster (ONLINE.md "Factions")
+	"Online/WarService", -- the Sundered Fields warzone: shrines, soldiers, the Titan, the weekly war (ONLINE.md "The Sundered Fields")
+	"Online/Telemetry", -- analytics: onboarding funnel + gold economy (ONLINE.md "Launch readiness"); last, it hooks the others' signals
 }
 -- Started if present (the VS AI bots; MatchService also requires it lazily). Its Start drives the bots every
 -- frame (the Godot server's per-frame bots.tick).
@@ -134,6 +143,7 @@ local OPTIONAL: { [string]: boolean } = {
 	["Online/SecretsService"] = true,
 	["Online/RareSpawnService"] = true,
 	["Online/MountService"] = true,
+	["Online/PetService"] = true,
 	["Online/AchievementService"] = true,
 	["Online/PortalService"] = true,
 	["Online/CosmeticService"] = true,
@@ -144,9 +154,16 @@ local OPTIONAL: { [string]: boolean } = {
 	["Online/ParagonService"] = true,
 	["Online/WeeklyChallengeService"] = true,
 	["Online/RiftService"] = true,
+	["Online/FinderService"] = true,
+	["Online/RaidService"] = true,
+	["Online/ExchangeService"] = true,
+	["Online/StoryService"] = true,
 	["Online/ProfessionService"] = true,
 	["Online/GatheringService"] = true,
 	["Online/FishingService"] = true,
+	["Online/FactionService"] = true,
+	["Online/WarService"] = true,
+	["Online/Telemetry"] = true,
 }
 
 local function findModule(name: string): Instance?

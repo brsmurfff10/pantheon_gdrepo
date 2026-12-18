@@ -35,6 +35,9 @@
 --     objective.Zone                       the objective's zone when it isn't the quest's Zone (cross-zone steps)
 --     objective.Replies = { { Text, Lines } }   Talk / Deliver: flavour answers offered after its Lines
 --
+--   Main story (ONLINE.md "Main Story"): def.Kind = "Main" defs come from Shared/Online/Story (merged below), with
+--     the objective types Choice / Escort / Defend / StoryBoss / Enter / Patron (see Story.lua's header).
+--   Quests.Main() -> { def }              the main story's quests in story order
 --   Quests.Story(zoneId) -> { def }       the zone's story chain in order
 --   Quests.Side(zoneId) -> { def }        the zone's side quests (by Line, then Order)
 --   Quests.Bounties -> { id }             every daily bounty id
@@ -4263,7 +4266,32 @@ local CHAPTERS = {
 	Asphodel = "Chapter III: The Pale Fields",
 }
 
+-- the main story (Shared/Online/Story, ONLINE.md "Main Story"): Kind = "Main" defs, run by QuestService like any quest
+do
+	local ok, Story = pcall(require, script.Parent:WaitForChild("Story"))
+	if ok and type(Story) == "table" and type(Story.Quests) == "table" then
+		for id, def in Story.Quests do
+			defs[id] = def
+		end
+	else
+		warn(`[Quests] Shared/Online/Story failed to load: {Story}`)
+	end
+end
+
+-- the Faction War's pledge quest (Shared/Online/Factions, ONLINE.md "Factions"): objective type Faction
+do
+	local ok, Factions = pcall(require, script.Parent:WaitForChild("Factions"))
+	if ok and type(Factions) == "table" and type(Factions.Quests) == "table" then
+		for id, def in Factions.Quests do
+			defs[id] = def
+		end
+	else
+		warn(`[Quests] Shared/Online/Factions failed to load: {Factions}`)
+	end
+end
+
 local bountyIds = {}
+local mainList: { any } = {}
 local storyByZone: { [string]: { any } } = {}
 local sideByZone: { [string]: { any } } = {}
 for id, def in defs do
@@ -4278,10 +4306,15 @@ for id, def in defs do
 			if objective.Type == "Interact" and objective.Count == nil and type(objective.Positions) == "table" then
 				objective.Count = #objective.Positions
 			end
+			if objective.Type == "Escort" and objective.Count == nil and type(objective.Path) == "table" then
+				objective.Count = math.max(#objective.Path - 1, 1) -- one per leg of the walk
+			end
 			objective.Count = objective.Count or 1
 		end
 	end
-	if def.Kind == "Bounty" then
+	if def.Kind == "Main" then
+		table.insert(mainList, def)
+	elseif def.Kind == "Bounty" then
 		table.insert(bountyIds, id)
 	elseif def.Kind == "Side" then
 		sideByZone[def.Zone] = sideByZone[def.Zone] or {}
@@ -4297,6 +4330,12 @@ for _, list in storyByZone do
 		return (a.Order or 0) < (b.Order or 0)
 	end)
 end
+table.sort(mainList, function(a, b)
+	if (a.Act or 0) ~= (b.Act or 0) then
+		return (a.Act or 0) < (b.Act or 0)
+	end
+	return (a.Order or 0) < (b.Order or 0)
+end)
 for _, list in sideByZone do
 	table.sort(list, function(a, b)
 		if (a.Line or "") ~= (b.Line or "") then
@@ -4328,6 +4367,11 @@ end
 
 function Quests.Story(zoneId: string?): { any }
 	return if zoneId then storyByZone[zoneId] or {} else {}
+end
+
+-- The main story's quests in story order (Kind = "Main"; Shared/Online/Story).
+function Quests.Main(): { any }
+	return mainList
 end
 
 function Quests.Side(zoneId: string?): { any }

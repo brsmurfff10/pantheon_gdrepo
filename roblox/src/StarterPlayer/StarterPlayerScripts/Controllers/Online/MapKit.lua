@@ -348,6 +348,11 @@ local MARKERS = {
 	Player = { Glyph = "▲", Color = Color3.fromRGB(120, 210, 255), Fill = Color3.fromRGB(14, 30, 50) },
 	Event = { Glyph = "★", Color = Color3.fromRGB(255, 214, 96), Fill = Color3.fromRGB(70, 40, 6) },
 	EventElite = { Glyph = "★", Color = Color3.fromRGB(255, 236, 150), Fill = Color3.fromRGB(150, 96, 10) },
+	-- the Faction War's shrines (WarHud): neutral, held by the Concord, held by the Pact; the Titan
+	Shrine = { Glyph = "◆", Color = Color3.fromRGB(226, 220, 204), Fill = Color3.fromRGB(44, 40, 36) },
+	ShrineConcord = { Glyph = "★", Color = Color3.fromRGB(255, 206, 96), Fill = Color3.fromRGB(70, 50, 10) },
+	ShrinePact = { Glyph = "▼", Color = Color3.fromRGB(196, 140, 255), Fill = Color3.fromRGB(40, 18, 64) },
+	Titan = { Glyph = "⚔", Color = Color3.fromRGB(255, 120, 90), Fill = Color3.fromRGB(70, 20, 14) },
 }
 MapKit.MarkerStyles = MARKERS
 -- the icon ids to try per kind (roblox/assets/icons/Marker: lowercase ids), first found wins
