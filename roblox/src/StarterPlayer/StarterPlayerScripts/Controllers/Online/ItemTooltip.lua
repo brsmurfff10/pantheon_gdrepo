@@ -13,6 +13,20 @@ local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChil
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
 
 local Theme = UiKit.Theme
+
+-- the bag / equipment (set progress), read lazily so the tooltip never waits on OnlineClient
+local onlineClient: any = nil
+local function setInventory(): any
+	if onlineClient == nil then
+		local module = script.Parent:FindFirstChild("OnlineClient")
+		local ok, result = false, nil
+		if module then
+			ok, result = pcall(require, module)
+		end
+		onlineClient = if ok and type(result) == "table" then result else false
+	end
+	return if onlineClient then onlineClient.Get("Inventory") else nil
+end
 local ItemTooltip = {}
 
 local player = Players.LocalPlayer
@@ -59,6 +73,16 @@ local function divider(parent: Instance, order: number, color: Color3)
 				NumberSequenceKeypoint.new(1, 1),
 			}),
 		}),
+		-- a small diamond at the middle of the rule
+		UiKit.Create("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(5, 5),
+			Rotation = 45,
+			BackgroundColor3 = color,
+			BackgroundTransparency = 0.15,
+			BorderSizePixel = 0,
+		}),
 	})
 end
 
@@ -67,17 +91,22 @@ local function newCard(name: string): Frame
 		Name = name,
 		Size = UDim2.fromOffset(WIDTH, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromRGB(10, 9, 16),
+		BackgroundColor3 = Color3.fromRGB(30, 24, 22),
 		BackgroundTransparency = 0.04,
 		Parent = holder,
-	}, { UiKit.Corner(10), UiKit.Stroke(Theme.PanelStroke, 1.5) })
+	}, {
+		UiKit.Corner(3),
+		UiKit.Stroke(Theme.PanelStroke, 1.5),
+		-- parchment-dark: warm at the top, lapis-black at the foot (Ui/Ornament)
+		UiKit.Create("UIGradient", { Color = OnlineUi.Ornament.Body, Rotation = 90 }),
+	})
 	return card
 end
 
 -- Fills a card with the item's lines; `deltas` (the compare lines) go at the bottom of the main card.
 local function fill(card: Frame, item: any, header: string?, deltas: { string }?, hint: string?)
 	for _, child in card:GetChildren() do
-		if not child:IsA("UICorner") and not child:IsA("UIStroke") then
+		if not child:IsA("UICorner") and not child:IsA("UIStroke") and not child:IsA("UIGradient") then
 			child:Destroy()
 		end
 	end
@@ -100,7 +129,7 @@ local function fill(card: Frame, item: any, header: string?, deltas: { string }?
 		ZIndex = 0,
 		Parent = card,
 	}, {
-		UiKit.Corner(10),
+		UiKit.Corner(3),
 		UiKit.Create("UIGradient", {
 			Rotation = 90,
 			Transparency = NumberSequence.new({
@@ -142,6 +171,7 @@ local function fill(card: Frame, item: any, header: string?, deltas: { string }?
 	})
 	name.TextStrokeColor3 = OnlineUi.Ink
 	name.TextStrokeTransparency = 0.4
+	name.FontFace = OnlineUi.Display
 	local slotText = OnlineUi.SlotLabel(item.Slot)
 	line(body, nextOrder(), {
 		Text = string.format("%s %s", rarity, slotText),
@@ -243,6 +273,69 @@ local function fill(card: Frame, item: any, header: string?, deltas: { string }?
 				TextColor3 = Color3.fromRGB(255, 200, 140),
 			})
 		end
+	end
+
+	-- set piece: the set's name and progress (pieces you wear), each piece, and its 2 / 4 piece bonuses (ItemSets)
+	local ItemSets = OnlineUi.SharedModule("ItemSets")
+	local set = ItemSets and type(item.Set) == "string" and ItemSets.Get(item.Set)
+	if set then
+		local inv = setInventory()
+		local equipment = type(inv) == "table" and type(inv.Equipment) == "table" and inv.Equipment or {}
+		local worn: { [string]: boolean } = {}
+		for _, equippedItem in equipment do
+			if type(equippedItem) == "table" and equippedItem.Set == set.Id then
+				worn[equippedItem.Slot] = true
+			end
+		end
+		local count = ItemSets.Counts(equipment)[set.Id] or 0
+		local setColor = OnlineUi.RarityColors.Set or set.Color
+		divider(body, nextOrder(), setColor)
+		line(body, nextOrder(), {
+			Text = string.format("◆ %s  (%d/%d)", OnlineUi.EscapeRich(set.Name), count, set.PieceCount or 0),
+			Font = Enum.Font.GothamBlack,
+			TextSize = 13,
+			TextColor3 = setColor,
+		})
+		local pieces = {}
+		for slot, pieceName in set.Pieces do
+			table.insert(pieces, { Slot = slot, Name = pieceName })
+		end
+		table.sort(pieces, function(x, y)
+			return x.Name < y.Name
+		end)
+		for _, piece in pieces do
+			local on = worn[piece.Slot] == true
+			line(body, nextOrder(), {
+				Text = (if on then "● " else "· ") .. OnlineUi.EscapeRich(piece.Name),
+				TextSize = 11,
+				TextColor3 = if on then setColor else Theme.Subtext,
+			})
+		end
+		for _, row in ItemSets.Describe(set.Id, count) do
+			line(body, nextOrder(), {
+				Text = string.format("(%d) %s", row.Pieces, OnlineUi.EscapeRich(table.concat(row.Lines, "\n     "))),
+				Font = Enum.Font.GothamBold,
+				TextSize = 12,
+				TextColor3 = if row.Active then Color3.fromRGB(150, 255, 175) else Theme.Subtext,
+			})
+		end
+		if set.Class then
+			line(body, nextOrder(), { Text = `{set.Class} set: its bonuses only work for a {set.Class}.`, TextSize = 10, TextColor3 = Theme.Subtext })
+		end
+	end
+
+	-- the Forge's marks (CraftService): reforges (and the affix they bind) and tempers
+	local rerolls = tonumber(item.Rerolls)
+	local tempers = tonumber(item.Upgrades)
+	if rerolls or tempers then
+		local parts = {}
+		if rerolls then
+			table.insert(parts, string.format("Reforged %d× (affix %d bound)", rerolls, tonumber(item.RerollIndex) or 0))
+		end
+		if tempers then
+			table.insert(parts, string.format("Tempered %d×", tempers))
+		end
+		line(body, nextOrder(), { Text = table.concat(parts, "  ·  "), TextSize = 11, TextColor3 = Color3.fromRGB(255, 170, 90) })
 	end
 
 	if deltas and #deltas > 0 then

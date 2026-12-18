@@ -108,8 +108,8 @@ local PLAYBOOKS = {
 		Secondary = { Use = "Heal", Range = 28.0, Below = 0.85 },
 		Q = { Use = "Cleanse", Range = 24.0 },
 		E = { Use = "Peel", Range = 27.0 },
-		R = { Use = "Escape", Below = 0.6 },
-		Space = { Use = "AllyShield", Below = 0.6, Range = 500.0 }, -- Sanctuary reaches any distance
+		R = { Use = "AllyShield", Below = 0.6, Range = 500.0 }, -- Sanctuary reaches any distance
+		Space = { Use = "Escape", Below = 0.6 },
 	},
 	Korrin = {
 		Primary = { Use = "Attack", Range = 5.0 },

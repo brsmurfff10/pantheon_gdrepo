@@ -30,6 +30,11 @@
 --   "MythBoss"    a Myth ARPG boss (BossRoster world / raid bosses): generated below from BossRoster.
 --   "WorldBoss"   not defined here: the service makes one per zone boss (WorldService's zone.Boss) with BossWarnings,
 --                 shared credit and BossRewardScale.
+-- Chains (wave 5b, any kind): NextOnSuccess / NextOnFail = a def id WorldEventService starts ChainDelay seconds (default
+-- 25) after this one ends, if heroes are still in the zone; ChainSuccessText / ChainFailText are toasted to the zone
+-- when it ends. Chain-only follow-ups (ChainOnly = true) are in Defs but not in ByZone, so the scheduler never rolls
+-- them on their own. NightOnly = true: raised only at night by Services/Online/RareSpawnService
+-- (Shared/Online/Secrets.NightEvents), never by the scheduler.
 
 local WorldEvents = {}
 
@@ -129,6 +134,12 @@ Defs.GoldenCaravan = {
 	EliteChance = 0.1,
 	MinRewardScale = 0.3,
 	RewardScale = 1.2,
+	-- chain (wave 5b): the jackals take revenge for a safe caravan; thieves run off with a lost one
+	NextOnSuccess = "JackalReprisal",
+	NextOnFail = "CaravanThieves",
+	ChainDelay = 30,
+	ChainSuccessText = "The jackal raiders want their gold back. They are massing on the Sphinx Crossing!",
+	ChainFailText = "Thieves drag the caravan's gold off toward the Hound Flats. Hunt them down!",
 }
 
 Defs.FallenStar = {
@@ -240,6 +251,10 @@ Defs.OniRaid = {
 	Captain = { MobId = "oni", Name = "Ibaraki", Title = "the Bridge-Burner", Elite = "Molten", Level = 25, HealthMult = 3, At = 45 },
 	CaptainTime = 200,
 	RewardScale = 1.3,
+	-- chain (wave 5b): with the war-band broken, its warlord comes down the Steps himself
+	NextOnSuccess = "OniWarlord",
+	ChainDelay = 30,
+	ChainSuccessText = "A war-drum booms on the Oni Steps. The war-band's lord is coming!",
 }
 
 ---------------------------------------- Fields of Asphodel (25-35; wave 4 was 16-24)
@@ -264,6 +279,12 @@ Defs.SoulTide = {
 	SealBlockRadius = 18,
 	TideRate = 0.0013,
 	RewardScale = 1.3,
+	-- chain (wave 5b): sealed or not, the tide's herald climbs out of the Styx
+	NextOnSuccess = "TideHerald",
+	NextOnFail = "TideHerald",
+	ChainDelay = 25,
+	ChainSuccessText = "The last rift slams shut, and something vast claws its way out of the Styx...",
+	ChainFailText = "The tide crests, and on it rides its herald!",
 }
 
 Defs.WeepingShade = {
@@ -397,6 +418,154 @@ Defs.HuntIra = {
 	Route = { "PlazaWrath", v(-230, -270), v(-140, -274), v(-70, -300) },
 	Adds = { Every = 30, Count = 2, Mobs = { { "hellspawn_v2", 2 }, { "manticore", 1 } } },
 	RewardScale = 1.4,
+}
+
+---------------------------------------- Chained follow-ups (wave 5b; ChainOnly: never scheduled on their own)
+-- The Golden Caravan -> (success) Jackal Reprisal -> (success) Hunt: the Jackal King; (fail) Hunt: the Caravan Thieves
+Defs.JackalReprisal = {
+	Name = "Jackal Reprisal",
+	Zone = "Outskirts",
+	Kind = "Assault",
+	ChainOnly = true,
+	Blurb = "The jackal raiders want their gold back. They are coming for the Sphinx Crossing waystone!",
+	Objective = "Hold the Sphinx Crossing waystone",
+	Level = { 5, 8 },
+	Center = v(-60, 30),
+	Radius = 80,
+	Duration = 280,
+	Announce = 12,
+	Target = v(-50, 40),
+	TargetName = "the waystone",
+	DrainRadius = 20,
+	DrainPerMob = 0.014,
+	EliteDrain = 3,
+	Spawns = { v(-318, -40), v(-250, 0), v(-200, 90) },
+	WaveTime = 120,
+	Waves = { Every = 20, Count = { 3, 4 }, PerPlayer = 1, Max = 9, Mobs = { { "anubite_jackal", 4 }, { "serpopard", 1 } }, EliteChance = 0.1 },
+	Captain = { MobId = "anubite_jackal", Name = "Khenti", Title = "Raid-Leader of the Ravine", Elite = "Hasted", Level = 8, HealthMult = 3, At = 120 },
+	CaptainTime = 110,
+	RewardScale = 1.15,
+	NextOnSuccess = "HuntJackalKing",
+	ChainDelay = 30,
+	ChainSuccessText = "The raid breaks! Deep in the Jackal Ravine, their king howls for blood...",
+}
+
+Defs.HuntJackalKing = {
+	Name = "Hunt: the Jackal King",
+	Zone = "Outskirts",
+	Kind = "Hunt",
+	ChainOnly = true,
+	Blurb = "Anput-Ka, King of the Ravine, leads the last of the raiders himself. End it!",
+	Objective = "Slay Anput-Ka in the Jackal Ravine",
+	Level = { 9, 10 },
+	Center = v(-328, -60),
+	Radius = 70,
+	Duration = 330,
+	Announce = 12,
+	Named = { MobId = "anubite_jackal", Name = "Anput-Ka", Title = "King of the Ravine", Elite = "Shielded", Level = 10, HealthMult = 3.4 },
+	Route = { "JackalRavine", v(-300, -110), v(-350, 0) },
+	Adds = { Every = 25, Count = 2, Mobs = { { "anubite_jackal", 3 } } },
+	RewardScale = 1.5,
+}
+
+Defs.CaravanThieves = {
+	Name = "Hunt: the Caravan Thieves",
+	Zone = "Outskirts",
+	Kind = "Hunt",
+	ChainOnly = true,
+	Blurb = "Sandclaw and his thieves are dragging the caravan's gold across the Hound Flats. Get it back!",
+	Objective = "Hunt down Sandclaw",
+	Level = { 7, 8 },
+	Center = v(150, -170),
+	Radius = 70,
+	Duration = 300,
+	Announce = 10,
+	Named = { MobId = "serpopard", Name = "Sandclaw", Title = "the Caravan-Thief", Elite = "Hasted", Level = 8, HealthMult = 2.6 },
+	Route = { "PriestsCauseway", "HoundFlats", v(200, -220) },
+	Adds = { Every = 30, Count = 2, Mobs = { { "anubite_jackal", 2 }, { "serpopard", 1 } } },
+	RewardScale = 1.1,
+}
+
+-- The Oni Raid -> (success) Hunt: the Oni Warlord
+Defs.OniWarlord = {
+	Name = "Hunt: the Oni Warlord",
+	Zone = "Yomi",
+	Kind = "Hunt",
+	ChainOnly = true,
+	Blurb = "Ibaraki failed. Shutenmaru, lord of the war-band, comes down the Oni Steps to finish the job himself!",
+	Objective = "Slay Shutenmaru",
+	Level = { 25, 25 },
+	Center = v(430, 85),
+	Radius = 70,
+	Duration = 330,
+	Announce = 12,
+	Named = { MobId = "oni", Name = "Shutenmaru", Title = "Lord of the War-Band", Elite = "Shielded", Level = 26, HealthMult = 3.6 },
+	Route = { "OniSteps", v(380, 60), v(300, 20) },
+	Adds = { Every = 25, Count = 2, Mobs = { { "oni", 1 }, { "tengu", 2 } } },
+	RewardScale = 1.5,
+}
+
+-- The Soul Tide -> (either way) Hunt: the Herald of the Tide
+Defs.TideHerald = {
+	Name = "Hunt: the Herald of the Tide",
+	Zone = "Asphodel",
+	Kind = "Hunt",
+	ChainOnly = true,
+	Blurb = "A ker swollen on drowned souls rides the Styx's tide into the meadows. Bring it down!",
+	Objective = "Destroy the Herald of the Tide",
+	Level = { 33, 34 },
+	Center = v(40, 40),
+	Radius = 70,
+	Duration = 330,
+	Announce = 10,
+	Named = { MobId = "keres", Name = "Ker Akhlys", Title = "Herald of the Tide", Elite = "Vampiric", Level = 35, HealthMult = 3.4 },
+	Route = { v(-60, 72), v(60, -52), v(190, -40), v(-200, 132) },
+	Adds = { Every = 25, Count = 3, Mobs = { { "shade", 2 }, { "lemure", 1 } } },
+	RewardScale = 1.5,
+}
+
+---------------------------------------- Night-only events (wave 5b; RareSpawnService raises them at night)
+Defs.NightOfTheRestless = {
+	Name = "Night of the Restless",
+	Zone = "Outskirts",
+	Kind = "Rifts",
+	NightOnly = true,
+	Blurb = "At midnight the tombs of the Priests' Causeway crack open, and the dead climb out!",
+	Objective = "Seal the open tombs before the dead overrun the road",
+	Level = { 5, 8 },
+	Center = v(105, 140),
+	Radius = 130,
+	Duration = 300,
+	Announce = 15,
+	Rifts = { v(40, 160), v(105, 120), v(170, 160) },
+	RiftMobs = { { "mummified_priest", 2 }, { "sand_wraith", 3 } },
+	EliteChance = 0.08,
+	PerSpawn = 2,
+	SpawnEvery = 15,
+	MaxPerRift = 4,
+	SealPresses = 3,
+	SealPerPlayers = 2,
+	SealBlockRadius = 16,
+	TideRate = 0.0018,
+	RewardScale = 1.35,
+}
+
+Defs.HyakkiYagyo = {
+	Name = "Hyakki Yagyō: the Night Parade",
+	Zone = "Yomi",
+	Kind = "Hunt",
+	NightOnly = true,
+	Blurb = "The Night Parade of a Hundred Demons marches down the Lantern Road! Stop its master before dawn.",
+	Objective = "Slay Nurarihyon, master of the parade",
+	Level = { 22, 24 },
+	Center = v(175, 190),
+	Radius = 75,
+	Duration = 300,
+	Announce = 15,
+	Named = { MobId = "oni", Name = "Nurarihyon", Title = "Master of the Night Parade", Elite = "Hasted", Level = 24, HealthMult = 3.4 },
+	Route = { "RestlessGraves", v(80, -84), "KappaShallows", v(-80, -28) },
+	Adds = { Every = 20, Count = 3, Mobs = { { "jiangshi", 2 }, { "kamaitachi", 2 }, { "tengu", 1 } } },
+	RewardScale = 1.5,
 }
 
 ---------------------------------------- Roaming golden-named elites (rare, any zone)

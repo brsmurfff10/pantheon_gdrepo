@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Agora: Pantheon Online's vanity shop</title>
+<meta name="claude:search" content="A showcase of The Agora, the cosmetic shop built for the Roblox game Pantheon Online: in-game screenshots of wings, halo, cape, footsteps and weapon trails on a hero, the shop window, and a filterable catalog of all 30 cosmetics with prices. Also lists the Ambrosia currency bundles and what was tested. Dark night-purple page with gold and pink-violet accents, like a game store page or patch notes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800;900&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#141022;--band:#1d1830;--cell:#241e3a;--ink:#f1eefa;--sub:#b3acc9;--gold:#f0c45c;--amb:#ec96ff;--green:#6ee68c;--line:#3a3158}
+:root[data-theme=light]{color-scheme:light;--bg:#f6f2ea;--band:#ece5d6;--cell:#fffdf8;--ink:#1c1530;--sub:#5b5270;--gold:#9a6b10;--amb:#9b2bb8;--green:#1f8a3e;--line:#d8cdb6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Montserrat,Inter,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:900}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:800;margin-bottom:10px}
+h3{font-size:17px;font-weight:800}
+p{margin:0 0 12px}
+img{display:block;width:100%;height:auto;border-radius:12px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+section{padding:56px 0}
+.band{background:var(--band)}
+.lede{color:var(--sub);font-size:17px;max-width:68ch}
+nav.scroll{display:flex;gap:18px;padding:14px 20px;max-width:1240px;margin:0 auto;font:600 14px Montserrat,sans-serif;white-space:nowrap}
+nav a{color:var(--sub);text-decoration:none}nav a:hover{color:var(--gold)}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}
+@media(min-width:900px){header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}}
+html{scroll-padding-top:60px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:center;padding:44px 0 56px}
+.hero .shot{box-shadow:0 20px 60px #0008;border:1px solid var(--line);border-radius:14px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:26px}
+.fact b{display:block;font:900 34px/1 Montserrat,sans-serif;color:var(--gold)}
+.fact span{color:var(--sub);font-size:14px}
+.fact.a b{color:var(--amb)}
+.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:24px}
+figure{margin:0;background:var(--cell);border:1px solid var(--line);border-radius:14px;padding:10px}
+figure img{aspect-ratio:4/3;object-fit:cover}
+figcaption{padding:10px 4px 4px;font-size:15px;color:var(--sub)}
+figcaption b{color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:24px}
+.two figure img{aspect-ratio:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+.tabs button{font:700 14px Montserrat,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--cell);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--gold);color:#1b1428;border-color:var(--gold)}
+.tabs button:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{background:var(--cell);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.art{aspect-ratio:1;border-radius:10px;background:#0f0c1a;overflow:hidden}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.rar{font:700 12px Montserrat,sans-serif}
+.card p{font-size:14px;color:var(--sub);margin:0;flex:1}
+.price{font:800 15px Montserrat,sans-serif;display:flex;align-items:center;gap:6px}
+.dia{width:12px;height:12px;transform:rotate(45deg);background:var(--amb);border-radius:2px;display:inline-block}
+.coin{width:12px;height:12px;border-radius:50%;background:#f0c45c;display:inline-block;border:2px solid #b0802c}
+.bars{display:grid;gap:12px;margin-top:22px}
+.bar{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center}
+.bar .r{font:800 16px Montserrat,sans-serif}
+.track{background:var(--cell);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.fill{background:var(--amb);height:38px;display:flex;align-items:center;padding:0 12px;font:800 15px Montserrat,sans-serif;color:#1b1428;white-space:nowrap}
+:root[data-theme=light] .fill{color:#fff}
+.fill em{font-style:normal;font-weight:600;margin-left:8px;opacity:.8}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
+.step{background:var(--cell);border:1px solid var(--line);border-radius:14px;padding:16px}
+.step b{display:block;font:900 15px Montserrat,sans-serif;color:var(--gold);margin-bottom:6px}
+.step p{font-size:15px;color:var(--sub);margin:0}
+.status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:22px}
+.status ul{margin:0;padding-left:18px}.status li{margin:6px 0;font-size:15px}
+.status h3{margin-bottom:6px}
+.ok h3{color:var(--green)}.no h3{color:var(--amb)}.next h3{color:var(--gold)}
+footer{padding:30px 0;color:var(--sub);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:860px){.hero,.two,.status{grid-template-columns:minmax(0,1fr)}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.gallery,.steps{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:80px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><nav class="scroll" aria-label="Sections">
+<a href="#looks">Wings, capes, trails</a><a href="#shop">The shop window</a><a href="#catalog">All 30 cosmetics</a><a href="#ambrosia">Ambrosia</a><a href="#buying">How buying works</a><a href="#status">Status</a>
+</nav></header>
+
+<main>
+<div class="wrap hero">
+  <div>
+    <h1>The Agora: wings, capes and trails for Pantheon Online</h1>
+    <p class="lede" style="margin-top:16px">A vanity shop that sells looks, never power. Heroes buy Ambrosia with Robux and spend it on wings, capes, auras, weapon trails and footsteps that everyone nearby sees. Press N in game, or click the AGORA button under the boss timer.</p>
+    <div class="facts">
+      <div class="fact"><b>30</b><span>cosmetics in 4 slots</span></div>
+      <div class="fact a"><b>5</b><span>Ambrosia bundles, 99 to 4,499 R$</span></div>
+      <div class="fact"><b>4</b><span>featured items a day at 25% off</span></div>
+      <div class="fact"><b>5</b><span>free: 2 for gold, 3 from achievements</span></div>
+    </div>
+  </div>
+  <img class="shot" src="shop2.jpg" alt="The Agora shop window on the Auras tab: cards for Golden Halo, Lantern Wisps and Sakura Drift, each with a rendered picture of the item on a dark hero silhouette, and Ambrosia prices">
+</div>
+
+<section id="looks" class="band"><div class="wrap">
+  <h2>Wings, rebuilt</h2>
+  <p class="lede">Every wing set except Erebus was rebuilt from scratch: long primaries over a row of short coverts, layered panes, glass sheaths and bone frames. Erebus keeps its original design. All shots are renders from a Studio playtest, taken in a dark booth with the hero hidden.</p>
+  <div class="gallery">
+    <figure><img src="g/seraph_wings.jpg" alt="White feathered wings with nine long primaries and a row of shorter coverts" loading="lazy"><figcaption><b>Seraph Wings.</b> Nine slim primaries over short coverts, fading from white to lilac at the tips.</figcaption></figure>
+    <figure><img src="g/phoenix_wings.jpg" alt="Fiery wings shading from deep red at the root to orange and gold at the tips" loading="lazy"><figcaption><b>Wings of the Phoenix.</b> Feathers ramp from ember red to flame orange, with glowing tips and rising fire.</figcaption></figure>
+    <figure><img src="g/void_wings.jpg" alt="Dark violet wings with glowing magenta tips" loading="lazy"><figcaption><b>Erebus Wings.</b> Unchanged, as asked.</figcaption></figure>
+    <figure><img src="g/psyche_wings.jpg" alt="Butterfly wings with pale sky-blue upper panes, rose lower panes, glowing eye spots and swallowtails" loading="lazy"><figcaption><b>Psyche&rsquo;s Wings.</b> Sky-blue upper panes, rose lower panes, glowing eye spots and swallowtails.</figcaption></figure>
+    <figure><img src="g/frost_wings.jpg" alt="Pale blue icicle wings with glowing tips inside a glass sheath" loading="lazy"><figcaption><b>Frostveil Shards.</b> Deep-ice cores with glowing tips inside wide glass sheaths.</figcaption></figure>
+    <figure><img src="g/bone_wings.jpg" alt="A bone wing frame with ashen membranes and glowing ember seams" loading="lazy"><figcaption><b>Gehenna Bonewings.</b> Bone struts and claws, ashen membranes, ember seams.</figcaption></figure>
+  </div>
+  <h2 style="margin-top:48px">Capes that hang clear of the body</h2>
+  <p class="lede">The Olympian Mantle used to cut into the hero. Capes are now seven pleated cloth strips that measure the hero&rsquo;s back from behind and always hang outside it, flaring wider toward the hem and fluttering separately.</p>
+  <div class="gallery">
+    <figure><img src="g/royal_cape.jpg" alt="A crimson cape with gold trim hanging behind a dark hero silhouette, seen from behind and to the side" loading="lazy"><figcaption><b>Olympian Mantle.</b> Crimson pleats with gold trim and clasps.</figcaption></figure>
+    <figure><img src="g/traveler_cloak.jpg" alt="A tan canvas cloak with pleats hanging behind the hero" loading="lazy"><figcaption><b>Traveller&rsquo;s Cloak.</b> Sun-faded canvas, bought with gold.</figcaption></figure>
+    <figure><img src="g/starfield_cape.jpg" alt="A midnight blue cape edged in glowing blue with stars" loading="lazy"><figcaption><b>Cloak of Nyx.</b> Night-sky cloth that sheds stars.</figcaption></figure>
+    <figure><img src="g/ashen_cape.jpg" alt="A charcoal cape with a glowing orange burning edge" loading="lazy"><figcaption><b>Ashen Mantle.</b> The hem never stops burning.</figcaption></figure>
+    <figure><img src="g/tide_cape.jpg" alt="A sea-green cape with a glowing teal edge" loading="lazy"><figcaption><b>Tidecloak.</b> Sea-green silk with a glowing edge.</figcaption></figure>
+    <figure><img src="g/cerberus_cape.jpg" alt="A black cape with a glowing red edge" loading="lazy"><figcaption><b>Hide of the Hound.</b> Earned by beating Cerberus.</figcaption></figure>
+  </div>
+  <h2 style="margin-top:48px">Weapon trails</h2>
+  <p class="lede">Trails show while you attack or cast. Each is a bright core streak that thins toward the end, a softer afterglow behind it, and a thin hot edge, plus sparks, flames or glints by style. Umbral Wake is a smear of shadow rather than light.</p>
+  <div class="gallery">
+    <figure><img src="g/solar_trail.jpg" alt="A golden crescent of light following the weapon during an attack" loading="lazy"><figcaption><b>Solar Arc.</b> A band of sunlight.</figcaption></figure>
+    <figure><img src="g/frost_trail.jpg" alt="A pale icy white streak behind the weapon" loading="lazy"><figcaption><b>Frostbite Edge.</b> Pale blue that frosts as it fades.</figcaption></figure>
+    <figure><img src="g/hellfire_trail.jpg" alt="An orange arc of fire with sparks trailing the weapon" loading="lazy"><figcaption><b>Hellfire Wake.</b> Fire that spits sparks.</figcaption></figure>
+    <figure><img src="g/thunder_trail.jpg" alt="A white-blue jagged streak with static sparks" loading="lazy"><figcaption><b>Thunderstroke.</b> White-blue with a crackle of static.</figcaption></figure>
+    <figure><img src="g/prism_trail.jpg" alt="A rainbow arc shading through gold and blue, with colored sparks" loading="lazy"><figcaption><b>Iris&rsquo;s Prism.</b> A rainbow split across the swing.</figcaption></figure>
+    <figure><img src="g/shadow_trail.jpg" alt="A dark violet smear of shadow behind the weapon" loading="lazy"><figcaption><b>Umbral Wake.</b> A smear of shadow.</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="shop"><div class="wrap">
+  <h2>The shop window</h2>
+  <p class="lede">Tabs for Featured, each slot and Get Ambrosia. Cards show a small drawing in the item's colours, its rarity, price and buttons. BUY asks for a second click to confirm; items you can't afford offer GET AMBROSIA instead.</p>
+  <div class="two">
+    <figure><img src="bought.jpg" alt="The shop after buying Seraph Wings: the card shows Owned and Wearing, the balance dropped to 350, and a toast says Seraph Wings is yours" loading="lazy"><figcaption><b>Right after buying.</b> 750 Ambrosia spent, the wings go straight on, and a toast confirms it.</figcaption></figure>
+    <figure><img src="bundles.jpg" alt="The Get Ambrosia tab with five bundle cards from 100 to 4,500 Ambrosia and bonus amounts" loading="lazy"><figcaption><b>Get Ambrosia.</b> Buttons say TEST in Studio, where a purchase is free.</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="catalog" class="band"><div class="wrap">
+  <h2>All 30 cosmetics</h2>
+  <p class="lede">Every icon is a render of the item itself, the same picture the shop cards use in game. Prices are set by rarity: Uncommon 150, Rare 350, Legendary 750, Mythic 1,400 Ambrosia.</p>
+  <div class="tabs" role="group" aria-label="Filter by slot">
+    <button id="f-all" data-s="" aria-pressed="true">All</button>
+    <button id="f-back" data-s="Back" aria-pressed="false">Wings &amp; capes</button>
+    <button id="f-aura" data-s="Aura" aria-pressed="false">Auras</button>
+    <button id="f-trail" data-s="Trail" aria-pressed="false">Weapon trails</button>
+    <button id="f-steps" data-s="Steps" aria-pressed="false">Footsteps</button>
+  </div>
+  <div class="grid" id="grid"></div>
+</div></section>
+
+<section id="ambrosia"><div class="wrap">
+  <h2>Bigger bundles give more Ambrosia per Robux</h2>
+  <p class="lede">Ambrosia is sold as five developer products. The bonus grows from nothing on the smallest bundle to a third extra on the largest.</p>
+  <div class="bars" id="bars"></div>
+</div></section>
+
+<section id="buying" class="band"><div class="wrap">
+  <h2>How buying works</h2>
+  <div class="steps">
+    <div class="step"><b>1. Get Ambrosia</b><p>Roblox shows its purchase prompt for the bundle. The server credits it only after the profile has been saved, and never twice for the same receipt.</p></div>
+    <div class="step"><b>2. Try it on</b><p>TRY ON shows the item on your own hero only. Nothing is spent.</p></div>
+    <div class="step"><b>3. Buy</b><p>Click BUY, then CONFIRM within five seconds. The server checks the price, including today's discount.</p></div>
+    <div class="step"><b>4. Wear it</b><p>Your first item in a slot goes straight on. Swap or take items off any time; everyone nearby sees what you wear.</p></div>
+  </div>
+  <p class="lede" style="margin-top:20px">No loot boxes: every item is a direct purchase, so Roblox's rules for paid random items don't apply. Players can hide other heroes' effects in Graphics settings.</p>
+</div></section>
+
+<section id="status"><div class="wrap">
+  <h2>Where it stands</h2>
+  <div class="status">
+    <div class="ok"><h3>Seen in a playtest</h3><ul>
+      <li>All 30 items rendered on the hero, one by one, for these icons</li>
+      <li>New icons showing on the shop cards (taller picture area)</li>
+      <li>Capes hang clear of the body from the side</li>
+      <li>Test bundle purchase, duplicate receipt credited once</li>
+      <li>Buying, auto-equip, try on</li>
+    </ul></div>
+    <div class="no"><h3>Not seen yet</h3><ul>
+      <li>Real Robux purchases (no products exist yet)</li>
+      <li>Tutorial tip cards still draw over the shop window</li>
+    </ul></div>
+    <div class="next"><h3>To go live</h3><ul>
+      <li>Create the 5 developer products on Roblox and add their ids</li>
+      <li>Commit and save the place (not done yet)</li>
+    </ul></div>
+  </div>
+</div></section>
+</main>
+<footer><div class="wrap">Pantheon Online · The Agora · screenshots from a Roblox Studio playtest</div></footer>
+
+<script>
+{
+const ITEMS = [{"id": "seraph_wings", "name": "Seraph Wings", "slot": "Back", "rarity": "Legendary", "style": "Feather", "desc": "Six long white pinions tipped in gold. They beat slowly when you stand and sweep back when you run.", "main": "#faf6ec", "accent": "#f0c45c", "gold": null, "ach": null, "order": 1}, {"id": "phoenix_wings", "name": "Wings of the Phoenix", "slot": "Back", "rarity": "Mythic", "style": "Ember", "desc": "Feathers of living flame that shed embers with every beat. Hephaestus swears he didn't make them.", "main": "#ff7828", "accent": "#ffd65a", "gold": null, "ach": null, "order": 2}, {"id": "void_wings", "name": "Erebus Wings", "slot": "Back", "rarity": "Mythic", "style": "Void", "desc": "Torn from the first darkness. Violet light leaks between the feathers like stars through a shroud.", "main": "#24143c", "accent": "#aa5aff", "gold": null, "ach": null, "order": 3}, {"id": "psyche_wings", "name": "Psyche's Wings", "slot": "Back", "rarity": "Legendary", "style": "Butterfly", "desc": "Glass-thin butterfly wings that shift from rose to sky as they catch the light.", "main": "#ff96c8", "accent": "#82c8ff", "gold": null, "ach": null, "order": 4}, {"id": "frost_wings", "name": "Frostveil Shards", "slot": "Back", "rarity": "Legendary", "style": "Crystal", "desc": "Ice that never melts, hung in a fan of blue shards. A cold mist falls from their edges.", "main": "#aae1ff", "accent": "#e6faff", "gold": null, "ach": null, "order": 5}, {"id": "bone_wings", "name": "Gehenna Bonewings", "slot": "Back", "rarity": "Rare", "style": "Bone", "desc": "The bare frame of a fallen thing's wings, wrapped in smoulder. They creak.", "main": "#e8dec8", "accent": "#ff6e32", "gold": null, "ach": null, "order": 6}, {"id": "traveler_cloak", "name": "Traveller's Cloak", "slot": "Back", "rarity": "Magic", "style": "Cape", "desc": "Sun-faded canvas and a brass clasp. Every road out of Helios' Rest starts under one.", "main": "#967048", "accent": "#d6ac70", "gold": 5000, "ach": null, "order": 10}, {"id": "royal_cape", "name": "Olympian Mantle", "slot": "Back", "rarity": "Rare", "style": "Cape", "desc": "Crimson wool edged with gold thread, the kind heralds wear before kings.", "main": "#961824", "accent": "#f0c45c", "gold": null, "ach": null, "order": 11}, {"id": "starfield_cape", "name": "Cloak of Nyx", "slot": "Back", "rarity": "Legendary", "style": "Cape", "desc": "A sweep of night sky that keeps its own stars. They drift loose as you walk.", "main": "#121434", "accent": "#788cff", "gold": null, "ach": null, "order": 12}, {"id": "ashen_cape", "name": "Ashen Mantle", "slot": "Back", "rarity": "Rare", "style": "Cape", "desc": "Charcoal cloth whose hem never stops burning, and never burns away.", "main": "#282426", "accent": "#ff6e28", "gold": null, "ach": null, "order": 13}, {"id": "tide_cape", "name": "Tidecloak", "slot": "Back", "rarity": "Rare", "style": "Cape", "desc": "Sea-green silk from the Labyrinth's drowned halls. It moves like water even in still air.", "main": "#186e78", "accent": "#78e6dc", "gold": null, "ach": null, "order": 14}, {"id": "cerberus_cape", "name": "Hide of the Hound", "slot": "Back", "rarity": "Rare", "style": "Cape", "desc": "Black fur from the court of Cerberus, still warm. Only those who beat him wear it.", "main": "#1c181a", "accent": "#c83c28", "gold": null, "ach": "boss_cerberus", "order": 15}, {"id": "golden_halo", "name": "Golden Halo", "slot": "Aura", "rarity": "Legendary", "style": "Halo", "desc": "A ring of light over your head. Insufferable. Beautiful.", "main": "#ffd66e", "accent": "#fff5c8", "gold": null, "ach": null, "order": 1}, {"id": "spirit_wisps", "name": "Lantern Wisps", "slot": "Aura", "rarity": "Rare", "style": "Wisps", "desc": "Three hitodama from the Lantern Road that decided they like you.", "main": "#78dcff", "accent": "#c8f5ff", "gold": null, "ach": null, "order": 2}, {"id": "sakura_drift", "name": "Sakura Drift", "slot": "Aura", "rarity": "Magic", "style": "Petals", "desc": "Pink petals fall around you wherever you stand.", "main": "#ffaac8", "accent": "#ffe1eb", "gold": null, "ach": null, "order": 3}, {"id": "storm_crown", "name": "Crown of Zeus", "slot": "Aura", "rarity": "Mythic", "style": "Storm", "desc": "Arcs of lightning crackle around your shoulders. Small thunder follows you.", "main": "#96c8ff", "accent": "#ffffff", "gold": null, "ach": null, "order": 4}, {"id": "cinder_aura", "name": "Cinder Veil", "slot": "Aura", "rarity": "Rare", "style": "Embers", "desc": "Embers rise off you like heat off a forge.", "main": "#ff7828", "accent": "#ffd278", "gold": null, "ach": null, "order": 5}, {"id": "winter_aura", "name": "Frostbreath", "slot": "Aura", "rarity": "Magic", "style": "Snow", "desc": "A private snowfall. Frostveil's spirits send their regards.", "main": "#ebf5ff", "accent": "#aadcff", "gold": null, "ach": "zones_5", "order": 6}, {"id": "solar_trail", "name": "Solar Arc", "slot": "Trail", "rarity": "Rare", "style": "Ribbon", "desc": "Every swing leaves a band of sunlight hanging in the air.", "main": "#ffd264", "accent": "#fffadc", "gold": null, "ach": null, "order": 1}, {"id": "frost_trail", "name": "Frostbite Edge", "slot": "Trail", "rarity": "Rare", "style": "Ribbon", "desc": "A pale blue wake that frosts over as it fades.", "main": "#8cd2ff", "accent": "#f0faff", "gold": null, "ach": null, "order": 2}, {"id": "hellfire_trail", "name": "Hellfire Wake", "slot": "Trail", "rarity": "Legendary", "style": "Fire", "desc": "Your blade drags fire behind it, and the fire spits sparks.", "main": "#ff5a1e", "accent": "#ffdc6e", "gold": null, "ach": null, "order": 3}, {"id": "thunder_trail", "name": "Thunderstroke", "slot": "Trail", "rarity": "Legendary", "style": "Spark", "desc": "A jagged white-blue streak, with a crackle of static at the end of every swing.", "main": "#aad2ff", "accent": "#ffffff", "gold": null, "ach": null, "order": 4}, {"id": "prism_trail", "name": "Iris's Prism", "slot": "Trail", "rarity": "Mythic", "style": "Prism", "desc": "The messenger goddess's rainbow, split across every strike.", "main": "#ff5078", "accent": "#78dcff", "gold": null, "ach": null, "order": 5}, {"id": "shadow_trail", "name": "Umbral Wake", "slot": "Trail", "rarity": "Magic", "style": "Ribbon", "desc": "A smear of shadow that clings a moment too long.", "main": "#3c1e5a", "accent": "#965adc", "gold": 8000, "ach": null, "order": 6}, {"id": "blossom_steps", "name": "Blossom Steps", "slot": "Steps", "rarity": "Magic", "style": "Prints", "desc": "Flowers open in your footprints and drop their petals.", "main": "#ffa0c8", "accent": "#ffe6f0", "gold": null, "ach": null, "order": 1}, {"id": "ember_steps", "name": "Smouldering Tread", "slot": "Steps", "rarity": "Rare", "style": "Prints", "desc": "Each step scorches the ground and kicks up sparks.", "main": "#ff6e28", "accent": "#ffc85a", "gold": null, "ach": null, "order": 2}, {"id": "frost_steps", "name": "Rimewalker", "slot": "Steps", "rarity": "Rare", "style": "Prints", "desc": "Frost blooms where you put your feet down.", "main": "#aae1ff", "accent": "#f0faff", "gold": null, "ach": null, "order": 3}, {"id": "star_steps", "name": "Stardust Path", "slot": "Steps", "rarity": "Legendary", "style": "Prints", "desc": "You walk on starlight, and a little of it stays behind.", "main": "#c8b4ff", "accent": "#ffffff", "gold": null, "ach": null, "order": 4}, {"id": "gold_steps", "name": "Plutus's Footsteps", "slot": "Steps", "rarity": "Legendary", "style": "Prints", "desc": "Gold coins spill from every step. They're not real. Don't try.", "main": "#ffcd50", "accent": "#fff0aa", "gold": null, "ach": "bosses_all", "order": 5}, {"id": "ripple_steps", "name": "Water-Strider", "slot": "Steps", "rarity": "Magic", "style": "Prints", "desc": "Rings of light spread out from your feet as if the ground were a pond.", "main": "#6ed2ff", "accent": "#dcfaff", "gold": null, "ach": null, "order": 6}];
+const RAR = {Magic:["Uncommon","#5a8cff",150],Rare:["Rare","#f2d14c",350],Legendary:["Legendary","#ff8a1e",750],Mythic:["Mythic","#e04cff",1400]};
+const SLOT = {Back:"Wings & capes",Aura:"Aura",Trail:"Weapon trail",Steps:"Footsteps"};
+const ACH = {boss_cerberus:"defeat Cerberus",zones_5:"set foot in five lands",bosses_all:"defeat 3 zone bosses"};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const order = {Back:1,Aura:2,Trail:3,Steps:4};
+ITEMS.sort((a,b)=>order[a.slot]-order[b.slot]||a.order-b.order);
+function icon(it){
+  return `<img src="ic/${esc(it.id)}.jpg" alt="" loading="lazy">`;
+}
+function price(it){
+  if(it.ach)return `<span style="color:var(--sub);font-weight:600">Earned: ${esc(ACH[it.ach]||"an achievement")}</span>`;
+  if(it.gold)return `<span class="coin"></span>${it.gold.toLocaleString()} gold`;
+  return `<span class="dia"></span><span style="color:var(--amb)">${RAR[it.rarity][2].toLocaleString()}</span>`;
+}
+const grid=document.getElementById("grid");
+function render(slot){
+  grid.innerHTML=ITEMS.filter(it=>!slot||it.slot===slot).map(it=>{const r=RAR[it.rarity];return `<article class="card"><div class="art">${icon(it)}</div><h3>${esc(it.name)}</h3><div class="rar" style="color:${r[1]}">${r[0]} · ${SLOT[it.slot]}</div><p>${esc(it.desc)}</p><div class="price">${price(it)}</div></article>`}).join("");
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  render(b.dataset.s);
+}));
+render("");
+const B=[[99,100,0,"A Sip of Ambrosia"],[399,400,50,"A Cup of Ambrosia"],[799,800,200,"An Amphora"],[1699,1700,500,"A Feast of the Gods"],[4499,4500,1500,"The Cup of Hebe"]];
+const max=Math.max(...B.map(b=>(b[1]+b[2])/b[0]));
+document.getElementById("bars").innerHTML=B.map(b=>{const t=b[1]+b[2],per=t/b[0];return `<div class="bar"><span class="r">${b[0].toLocaleString()} R$</span><div class="track"><div class="fill" style="width:${(per/max*100).toFixed(1)}%">${t.toLocaleString()}<em>${b[2]?"+"+Math.round(b[2]/b[1]*100)+"% bonus":"no bonus"}</em></div></div></div>`}).join("");
+}
+</script>
+</body>
+</html>

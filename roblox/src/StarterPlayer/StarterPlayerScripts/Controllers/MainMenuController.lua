@@ -302,7 +302,8 @@ local function refresh()
 		playEntrance()
 	end
 	menuWasVisible = menuRoot.Visible
-	practiceBar.Visible = (practicing() or inWorld()) and not MatchController.IsInMatch() and not MatchController.InVsMatch()
+	-- in the world the bar is gone (its LEAVE and key hints live in the MENU panel): the top of the screen stays clear
+	practiceBar.Visible = practicing() and not MatchController.IsInMatch() and not MatchController.InVsMatch()
 	-- in the world the same bar names the mode, and its LEAVE goes back to the menu (LeaveWorld)
 	local world = inWorld() and not practicing()
 	practiceBar:SetAttribute("World", world)
@@ -428,7 +429,11 @@ local function refreshPlayButton()
 	if playSubtitle then
 		if hero then
 			local name = if typeof(hero.Name) == "string" and hero.Name ~= "" then hero.Name else player.DisplayName
-			playSubtitle.Text = string.format("%s  ·  Level %d  ·  %s Vessel", name, tonumber(hero.Level) or 1, champion.DisplayName)
+			-- the class is the character (the body is cosmetic); older servers send no Class
+			local class = if typeof(hero.Class) == "string" then hero.Class else nil
+			playSubtitle.Text = if class
+				then string.format("%s  ·  Level %d %s", name, tonumber(hero.Level) or 1, class)
+				else string.format("%s  ·  Level %d", name, tonumber(hero.Level) or 1)
 		else
 			playSubtitle.Text = "Awaken your hero"
 		end
@@ -1095,6 +1100,7 @@ local function buildPracticeBar()
 end
 
 function MainMenuController.Start()
+	MenuController.SetLeaveHandler(leavePractice)
 	screen = UiKit.Create("ScreenGui", {
 		Name = "MainMenu",
 		ResetOnSpawn = false,

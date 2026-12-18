@@ -161,7 +161,7 @@ local function buildToast()
 		BackgroundTransparency = 0.82,
 		ZIndex = 5,
 		Parent = toast,
-	}, { UiKit.Corner(12) })
+	}, { UiKit.Corner(3) })
 	toastShine = UiKit.Create("UIGradient", {
 		Rotation = 20,
 		Transparency = NumberSequence.new({
@@ -451,7 +451,8 @@ local function buildLogin()
 			BackgroundColor3 = OnlineUi.Cell,
 			BackgroundTransparency = 0.1,
 			Parent = row,
-		}, { UiKit.Corner(10) })
+		}, { UiKit.Corner(3) })
+		OnlineUi.Well(box) -- an inset well
 		local stroke = UiKit.Stroke(Theme.PanelStroke, 1.5)
 		stroke.Parent = box
 		UiKit.Label({

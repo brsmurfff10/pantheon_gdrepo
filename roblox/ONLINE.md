@@ -367,6 +367,156 @@ time, build the entire game. This section supersedes "Owner decisions: Champion 
   attribute `Ability_<Slot>` if set, else the champion kit). LoadoutService sets the attributes on the hero's character
   while InWorld (and in Online dungeon runs). Arena / VS AI / practice / Trials / bots never set them: unchanged.
 
+## Classes (2026-12-16; supersedes the open loadout above and the "Vessel" of "The hero")
+**The class is the character** (`Hero.Class`, `Shared/Online/Classes.lua`): it decides which abilities the hero can
+equip and its **class resource**. The body the hero wears is **cosmetic**, shown to players as the **Appearance**:
+any of the playable champion bodies for any class, free, wherever the Vessel could be changed. It is still stored as
+`Hero.ChampionId` (the engine, look and nameplates read it) and the code still calls it the vessel internally
+(`ChangeVessel`). Level, gear, learned abilities, ranks, runes, gold and Essence are shared by every class.
+Each class has `Champions` (the champions whose kits make up its ability pool; they're ability **origins** only) and
+`DefaultBody` (its starter kit, and the look a new hero of that class starts in): Guardian→Khepri, Slayer→Korrin,
+Shadow→Nyx, Arcanist→Vex, Oracle→Ostra.
+**2026-12-17 (owner, option B)**: the class is the character, the champions are its **patron gods** (below), the
+champion bodies stay as the hero's look with customization on creation. Nothing reads the body for gameplay any more
+except its base health / move speed (ChampionDefinitions MaxHealth / MoveSpeed, a known leak): signatures and champion
+passives follow the **patron**. HeroSetup and ChangeClass use `DefaultBody` only for the starter kit.
+
+| Class | Role | Ability origins | Resource |
+|---|---|---|---|
+| Guardian ⛨ | Tank | Khepri, Plutus, Bront | **Resolve** 0-100: +1 per damage taken; a Skill/Ultimate cast spends it all on a shield = Resolve × 0.25 (4s) |
+| Slayer ⚔ | Melee | Korrin, Oren, Mammon | **Fury** 0-100: +8 per enemy hit (once per ability per target per 0.6s), decays 10/s after 4s out of combat; a Skill/Ultimate cast spends it: that ability +Fury × 0.5% damage (3s) |
+| Shadow ☾ | Assassin | Nyx, Tamamo, Ariadne | **Combo** 0-5 pips: +1 per Primary hit; a Secondary/Skill/Ultimate cast spends all: that ability +12% damage per pip (3s) |
+| Arcanist ✦ | Ranged | Vex, Thessa, Skadi | **Overload** 0-100: +15 per cast (+4 Primary), decays 8/s after 2s idle; all ability damage +Overload × 0.2%; at 100 it vents: 18 damage within 8 studs, reset, Silenced 1s |
+| Oracle ✚ | Healer | Liora, Maren, Ostra, Lyra | **Grace** 0-100: +1 per 2 healing/shielding done; full: the next healing ability cast spends it: +50% healing and a cleanse on each healed ally (3s) |
+
+- **Equip rule** (`Codex.ClassAllows`, inside `Codex.CanEquip`; reason `WrongClass`): an ability whose champion is in
+  another class fits only the **flex slot E**, and only if it's a Skill. Classless entries (no champion) fit any
+  class. The Signature rule still applies. The Codex UI lists only the class pool, plus every other class's Skill on
+  the Skill tab marked **FLEX**. Echo drops weight your class's abilities (other classes' Skills ×0.35, the rest ×0.12).
+- **Changing class**: free wherever the Appearance can be changed (shrine / safe zone; anywhere in Studio), from the
+  Abilities window (CHANGE CLASS) or `OnlineAction("ChangeClass", classId)`. The current loadout is parked in
+  `Hero.ClassLoadouts[class]`; the target class's is restored or, the first time, its DefaultBody's kit is learned
+  (rank 1) and equipped. The Appearance is kept.
+- **Appearance**: `OnlineAction("ChangeVessel", championId)`, any playable body, no class check; the body respawns in
+  place. **Signature** abilities (MirrorFox...) need their champion as the hero's **patron** (UI: "needs Tamamo as your
+  patron"), and champion **passives** follow the patron (see Patrons), not the body. The look's palette / glow:
+  `OnlineAction("SetLook", look)` (see Look).
+- **Migration**: a hero without a class takes its body's class once (LoadoutService.ensureHero) and keeps its body.
+  After that the body never changes the class. A slot emptied by the rules (not by the player) falls back to the
+  worn body's kit ability for that slot, else the class's starter kit. Unlocks are kept. Liora's kit now has
+  R = Sanctuary, Space = Tumble.
+- **First hero**: HeroSetup is CLASS -> LOOK -> name -> AWAKEN. The class step shows the five classes (class badge,
+  role, resource, the starter loadout; no champion wording); CONTINUE opens the LOOK step (LookPicker: any of the 16
+  bodies, default the class's DefaultBody, live 3D preview, palette and glow) with the name box and AWAKEN, which sends
+  `CreateHero(body, name?, classId, look)`. The first loadout is always the class's DefaultBody kit, whatever the body.
+- **Server**: `Services/Online/ClassService.lua` (after LoadoutService in Main's start order). LoadoutService.Apply
+  attaches the body (`ClassId`, `ClassResource`, `ClassResourceMax` attributes), Clear detaches it, so arena / VS AI /
+  practice / Trials / bots are untouched. Hooks: CombatService DamageFilters / DamagedListeners / StatListeners and
+  AbilityService CastListeners. CombatEvents `ClassSpend` and `ClassVent`. All numbers in ClassService `TUNING`.
+- **HUD**: `Controllers/Online/ClassResourceUi.lua`, a class-coloured bar (pips for Combo) inside CombatHUD's Root just
+  above the ability row; pulses when full, flashes on spend, draws the Arcanist's vent.
+- **Studio**: `ServerStorage.DebugCommand:Invoke("SetClass", playerName?, classId)` and
+  `("ClassResource", playerName?, value)`.
+- **Deferred**: talents, specializations, class main stats on loot, a class tag on party frames (class-only
+  abilities: below).
+
+### Class-only abilities (2026-12-17)
+One per class, in no champion kit: Codex `CLASS_ONLY` gives each its `Class` and `ClassOnly = true`; `ClassAllows` /
+`IsFlex` keep them in their own class (never another class's flex E; AbilitiesUi doesn't list other classes'). Unlock
+"Oracle" (bought at the Oracle at the tier price; they also drop as Echoes). Definitions (every number) in
+AbilityDefinitions (field `ClassAbility`); server `Services/Online/ClassAbilities.lua` (after ClassService); client
+`Controllers/Online/ClassAbilityFx.lua` (CombatEvent "ClassAbility" { Kind }). Icons fall back to the IconText glyph.
+
+| Ability | Class / group | What it does |
+|---|---|---|
+| **Taunt** | Guardian Skill (12s) | Monsters within 10 studs must attack you for 3s (`MobService.Taunt`: a chooseTarget override + threat); enemy players there are slowed 30% for 1.5s. +25 Resolve, banked after the Skill's Resolve shield. |
+| **Execute** | Slayer Skill (9s, Cone 0.35s wind-up) | 24 damage in front; targets under 30% health take +150% +1% per Fury held (read before the Skill spends it). A kill with it resets its cooldown. |
+| **Backstab** | Shadow Skill (8s) | Refused ("NoTarget", nothing paid) without an enemy within 12 studs. Blinks behind the enemy nearest the cursor (wall-clamped; else its side or near side), stabs for 20 (+50% from behind, +12% per Combo point; Melee: counters apply), then +2 Combo. |
+| **Vent** | Arcanist Skill (10s) | Spends all Overload now: a nova of 12 + 0.4 × Overload in 7 + 0.04 × Overload studs; Overload back to 0 (the cast's own gain too). No silence. |
+| **Resurrect** | Oracle Ultimate (60s, 2.5s channel) | A world player who dies leaves a **soul** where they fell for 20s (the world still respawns them at their waypoint). At the end of the channel the nearest other player's soul within 12 studs (same zone) is raised: their body, once back in the world, returns to that spot with at least 40% health and 1.5s invulnerable. No soul in reach: heals allies within 14 studs for 55. |
+
+- **Engine hooks** (generic): `AbilityService.CastChecks` (pre-cast refusals), the SelfBuff handler hands
+  `ClassAbility` definitions to `ClassAbilities.Cast`, CombatService DamageFilters / DiedListeners, AbilityService
+  CastListeners. Class resources are adjusted through `ClassService.Get` / `DebugSet` after the cast's listeners.
+- **Studio**: `ServerStorage.DebugCommand:Invoke("ClassAbility", playerName?, abilityId?)` (switches to its class if
+  needed, raises the level to the slot's, learns it, equips it in Q or R; no id: your class's) and
+  `("ClassKill", playerName?)` (kills a world player: leaves a soul to Resurrect; needs a second player).
+
+### Patrons (2026-12-17)
+At **level 25** a hero pledges its class to a **patron god**: one of the class's `Champions` (Guardian: Khepri, Plutus,
+Bront; Slayer: Korrin, Oren, Mammon; Shadow: Nyx, Tamamo, Ariadne; Arcanist: Vex, Thessa, Skadi; Oracle: Liora, Maren,
+Ostra, Lyra). Saved per class, `Hero.Patrons[classId] = championId` (like ClassLoadouts / Talents; a class change
+brings that class's own patron). Rules and numbers: `Shared/Online/Patrons.lua`; server `Services/Online/PatronService.lua`
+(after ClassAbilities); client `Controllers/Online/PatronUi.lua` (window, HUD chip, PATRON row) and `PatronFx.lua`.
+Online only: arena / VS AI / practice / Trials bodies never carry a patron.
+
+| Grant | Rule |
+|---|---|
+| **Gift** | The champion's `Passive` (Khepri Sand Armour, Skadi Chill ice speed, Lyra Tempo, Tamamo Nine Tails) follows the PATRON, not the worn body: `CombatService.PassiveOf(model)` = the body's ChampionId, except a hero body marked `PatronGate` (PatronService.Attach, from LoadoutService.Apply) whose passive is its `Patron` attribute (none below 25). KhepriService / SkadiService / TamamoService / AbilityService (Lyra's Judge) ask PassiveOf; Attach fixes `Tails` / `TempoStart` (set by Register from the body). The 12 champions without a Passive give a **patron passive**: a small unique mechanic (table below; text and numbers in `Patrons` PASSIVES / `Patrons.Tuning`, run by `Services/Online/PatronPassives.lua`). No stat blessings. |
+| **Favoured** | Abilities whose Codex origin is the patron: +15% damage (DamageFilters), -10% cooldown (DurationFilters), healing done x (1 + 15% x the share of the equipped healing abilities that are Favoured) (StatListeners carry no ability id). `Codex.IsFavoured(hero, id)`. |
+| **Signature** | `Codex.CanEquip` / `IsUnlocked` and LoadoutService: a Signature ability needs its champion as the patron (reason "Signature": "needs Tamamo as your patron god"); a new patron's signatures are unlocked by ensureHero. |
+| **Champion Form** | Any **Ultimate** cast (Codex group Ultimate, `AbilityService.CastListeners`, not Forced) while pledged: the body becomes the patron's champion for 8 s (+10% damage, +15% move speed via ExtraSources). A TEMPORARY body override: character attributes `FormBody` (championId) and `FormEnds`; ToonBody draws FormBody instead of ChampionId; the combatant's ChampionId, the saved appearance, class, loadout and abilities never change. It always ends: expiry (0.25 s sweep), death, Detach (leaving the world / run), a new body (respawn, zone change), a class or patron change. Another Ultimate extends it. CombatEvent `PatronForm` { Caster, Champion, Phase = Begin / Extend / End / Pledge, Duration?, Quiet? }: PatronFx draws a white-gold flash, a shockwave ring, a pillar and sparks, then an aura (strong 2.5 s, then calm) and, at the end, a void implosion. |
+
+**Patron passives** (2026-12-17). `PatronPassives.Attach(player, model, patron)` from PatronService.Attach (Detach with
+it, on a patron / class change, and when the body is destroyed; stacks reset on death). One handler per god with hooks:
+CombatService.DamageFilters (Outgoing / Incoming), `GearStatService.CritFilters` (new: force a crit + bonus crit damage),
+DamagedListeners (now also pass `periodic`; DoT ticks never count as hits), DiedListeners (kills, summons credit their
+owner), AbilityService.CastListeners, and the new `CombatService.HealFilters` / `HealListeners` (heals carry an optional
+`kind`: "Lifesteal", "Regen", "Potion", "Proc", "Patron"; passives react only to ability heals, kind nil and not nested
+inside another heal). Passive damage carries AbilityId `Patron_<Name>` (a proc: no crits, favoured bonus, talents or
+passive chains) and is divided by the level power GearStatService re-applies.
+
+| Class | God | Passive | Mechanic | Hook |
+|---|---|---|---|---|
+| Guardian | Plutus | Golden Hoard | kill: +1 Hoard (max 10, 20 s after the last kill), -1.5% damage taken each; a hit > 15% max health spends all into a 3%-per-stack shield (4 s) | Kill, Incoming, Hurt |
+| Guardian | Bront | Anvil Heart | every 4th Primary hit: thunder, 40% of the hit to enemies within 6 studs, 25% slow 1.5 s | Hit (Primary) |
+| Slayer | Korrin | Warpath | kill: +8% damage per stack (max 3), 5 s, refreshed | Kill, Outgoing |
+| Slayer | Oren | Steady Brush | first hit on each enemy above 90% health: a sure crit, +30% crit damage | CritFilters |
+| Slayer | Mammon | Greed | +1% damage per 2,000 gold carried (max 10%); +25% gold from kills (player attribute `PatronGoldFind`, LootService) | Outgoing, Tick |
+| Shadow | Nyx | Night's Edge | +20% damage from outside the target's front 120 degrees; the Mobility (Space) cast readies a sure crit for 3 s | Outgoing, Cast, CritFilters |
+| Shadow | Ariadne | Thread of Fate | 3rd hit on one enemy within 4 s: -1 s on every cooldown (`CooldownService.Reduce`, new), once per 2 s | Hit |
+| Arcanist | Vex | Arcane Hunger | a non-Primary cast within 4 s of the last: +1 Hunger (max 5), +4% damage each; gone after 4 s without a cast | Cast, Outgoing |
+| Arcanist | Thessa | Static Charge | every 6th non-Primary ability hit arcs to 2 enemies within 10 studs for 30% | Hit |
+| Oracle | Liora | Radiance | overheal becomes a shield on the target, up to 15% of its max health (6 s pieces) | HealListeners |
+| Oracle | Maren | Tidewell | heals on a target under 35% health: +40%, and remove its Slowed / Snared | HealFilters |
+| Oracle | Ostra | Dawnlight | every 8 s the next heal blooms: allies within 8 studs of the target healed 30% of it | HealListeners |
+
+Stacks show on the character attributes `PatronStacks` / `PatronStacksMax` / `PatronStacksLabel` (a gold chip beside the
+class resource bar, ClassResourceUi). Every proc fires CombatEvent `PatronProc` { Kind, Caster?, Target?, Position?,
+Targets?, Stacks? }; PatronFx draws it (coins, lightning, embers, ink / void slashes, a snapping gold thread, runes, light
+bubble, splash, sunburst ring).
+
+- **Pledging**: `OnlineAction("PatronPledge", championId)`. The first pledge of a class is free and anywhere (not mid-match);
+  changing costs `Patrons.ChangeCost(level)` = 30 x level + level^2 gold (1,375 at 25) in a safe zone (Helios' Rest);
+  Studio free and anywhere. OnlineEvent `Patron` { Class, Level, PledgeLevel, Patron | false, Patrons, ChangeCost, Free }
+  (also on GetState / `PatronGet`), `PatronPledged` { Champion, Class, First } (banner "KHEPRI ANSWERS"), `PatronReady`
+  (on reaching 25 without a patron: a banner + toast). LoadoutService's "Abilities" event carries `Patron`.
+- **Where it's opened**: the ★ PLEDGE A PATRON GOD HUD chip (world, 25+, no patron), the PATRON row in the Abilities
+  window's class panel (in place of the resource blurb), and Ithra at the shrine of Helios' Rest ("Pledge to a patron
+  god." / "Change patron.", via NPC flag `patron_pledged`, kept in step with the current class; "Who are the patron
+  gods?" lore). The window: one card per god (portrait medallion, epithet, the gift, the Favoured class abilities with
+  ● for equipped ones, the signature, Champion Form), PLEDGE asks to confirm.
+- **Codex labels**: cards and the detail read the origin as "GIFT OF KHEPRI"; "★ FAVOURED · KHEPRI" in gold when it's
+  the patron.
+- **Studio**: `ServerStorage.DebugCommand:Invoke("SetLevel", name?, 25)`, `("SetPatron", name?, championId?)` (no id:
+  clears), `("PatronForm", name?)` (starts the form without an Ultimate), `("PatronPassive", name?)` (the body's
+  passive state: stacks, counters, timers).
+
+### Look (2026-12-17)
+The body stays a champion body (any of the 16, `Hero.ChampionId`), plus `Hero.Look = { Palette, Glow }`
+(`Shared/Online/HeroLook.lua`; defaults Natural / None, filled in on load). What the skinned bodies support: each is
+vertex-coloured MeshParts whose `Color` multiplies the baked toon colours (ToonBody already tints them for stone /
+gilded), so a look is a **whole-body palette tint** (8 light presets; no per-region tint: cloth and skin share the mesh)
+and a **glow** colour (a soft PointLight and faint motes on the root, PatronFx; 6 colours + None). Body scale isn't
+supported (HeroBody ignores pose scale). PatronService.Attach sets the character attributes `LookPalette` /
+`LookGlow` on every world / Online-run body so every client draws it (ToonBody tints, except in Champion Form).
+- **Set**: on creation (`CreateHero(body, name?, classId, look)`) and later in the APPEARANCE window (AbilitiesUi ->
+  `Controllers/Online/LookPicker.lua`: body grid, palette and glow swatches, a live preview), which sends
+  `SetLook(look)` (anywhere: cosmetic) and / or `ChangeVessel(body)` (the shrine / a town, as before).
+- **Preview**: LookPicker drives `HeroBody.Draw` on a stand-in Model in a ViewportFrame's WorldModel with
+  `state.Preview = true` (always posed, placed directly instead of the workspace BulkMoveTo), framed from its bounding
+  box; drag to turn. The glow shows as a halo (ViewportFrames don't render lights).
+
 ## Presentation
 - **Icons**: every ability, item base, rune, currency and map marker gets a painted icon (Python-painted PNGs in
   `roblox/assets/icons/`, uploaded by the coordinator; ids in generated `Shared/Icons.lua`; `Controllers/Online/IconKit`
@@ -709,3 +859,433 @@ Wave 4 ids kept (zones and quests still use them), now standing on real models (
 - **Faceting fixed:** `mob_to_roblox.py` baked one toon colour per triangle (evaluated at its centre with the flat face normal), so neighbouring triangles differed by ~0.1 in brightness and the bodies read as faceted in game even though the mesh normals were smooth. It now evaluates the shader at every corner with the smooth normal (`SMOOTH_SHADE`), and the hard-edge angle is 80 degrees (`CREASE_DEG`, was 55). Measured shade jumps between neighbouring triangles dropped 7-30x in every pack.
 - **Golem inscription removed:** the Hebrew "emet" (GOL_Letter strokes in GOL_Cavity grooves) read as "NOX"; `DROP_MATS` drops the strokes and the new `drop_near` pre-pass option (`mob_decimate_blender.py`) drops the cavity faces on the tablet only. Also fixes the Golem Warden, Marble Sentinel and Rime Golem (same body).
 - **Rebuilt:** all 18 mesh packs (TrialsRealm1-10, 12, 13 Mobs; TrialsBosses1-6) with `tools/rebuild_mob_glbs.py` (GLBs only; kits untouched, triangle counts identical to the kits). Realm 4 no longer carries the old Gashadokuro. Applied in Studio with `MeshPart:ApplyMesh` onto the existing templates (re-centred on the root bone), place version 304. The duplicate effect models left in Workspace (TrialsRealm13Fx, TrialsRealm3Fx_a, already in VfxMeshes.Trials) were removed.
+
+## The Agora: vanity shop and Ambrosia
+
+Looks only, never power. Data: `Shared/Online/Cosmetics.lua` (30 cosmetics in four slots: Back = wings or a cape,
+Aura, Trail = weapon trail, Steps = footsteps; prices by rarity; 5 Ambrosia bundles; a daily featured rotation of 4
+items at 25% off, the same on every server). Server: `Services/Online/CosmeticService.lua` (account-wide
+`profile.Cosmetics`: Ambrosia, Owned, Equipped, purchase receipts; owns `MarketplaceService.ProcessReceipt`; mirrors
+the equipped set to player attributes `Cos_<slot>`). Client: `Controllers/Online/CosmeticFx.lua` (procedural parts,
+beams, trails and particles on every hero, hidden with the body; device setting OthersCosmetics) and
+`Controllers/Online/ShopUi.lua` (N; TRY ON previews on your own hero). A few cosmetics cost gold and a few come from
+achievements, so non-paying players can still earn some.
+
+Going live: create the 5 developer products on Roblox and put their ids in `Cosmetics.Bundles[i].ProductId`. Until
+then the bundles show "Coming soon" live, and Studio grants them for free as test purchases. The shop sells no random
+items, so PolicyService's paid-random-item rules don't apply. Keep it that way, or add the checks and odds display
+first.
+
+## Combat feel and telegraphs
+
+Cosmetic only: nothing here changes server timing, damage or movement.
+
+- **Telegraphs.** Every mob and boss attack already winds up (MobService `startAttack`, 0.4 s or more) and fires a
+  `TrialEvent "Telegraph"` (`{ Id, Shape = Circle|Cone|Line|Ring, Position, Direction, Radius, Length, Width, Angle,
+  Duration, Danger = Mob|Elite|Boss, At }`, `Cancel = true` when the mob is interrupted). World mobs, raiders and
+  world/Myth bosses all go through MobService, so the Online world gets them too. A world mob's telegraph (opts.World,
+  no run) goes only to players within 260 studs of it (`WORLD_TELEGRAPH_RANGE`). Cancels still go to everyone.
+  `Controllers/Trials/TelegraphController` draws them: the fill grows until impact, then flashes. Elites and bosses get
+  wider edges and a more solid base (`EMPHASIS`). Over the last 28% of every wind-up the edge flickers toward white.
+  Telegraphs more than 240 studs from the camera are skipped, and the floor parts are pooled.
+- **Damage numbers** (`Controllers/Trials/CombatFeelController`, pooled BillboardGuis): they fly out on an arc.
+  Crits (`Damage.Crit`) are gold with a red outline and the hardest pop. Heals are green "+N". DoT ticks are flagged
+  by `Damage.Dot = true` (CombatService `DamageRequest.Periodic`, set by the burn/poison loop) and add into one
+  running number per target and ability instead of spamming. Hit-stop (MobBody.Freeze) and knock (MobBody.Punch) on
+  your crits, big hits and kills. Every hit of yours that isn't a DoT tick knocks the mob a little.
+- **Moments** (`Controllers/Online/CombatFeelOnline`, started by ClientMain after the Online list):
+  - Kill cam: you, your summon or a party mate (`PartyId`) kills an elite or boss within 120 studs of you. The FOV
+    dips and eases back (0.32 s for an elite, 0.5 s for a boss), the screen edges tint, and the corpse holds its
+    pose for a beat.
+  - Crit micro-punch: a small FOV dip on your own crits.
+  - Multi-kill banner: 3 or more of your own mob kills, each within 1.5 s of the last, shows `MULTI-KILL ×N`, then
+    `MASSACRE ×N` from 6 kills. It sits right of centre and clicks pass through it (OnlineUi.PassThrough).
+  - All camera punches scale with the ScreenShake setting. The DamageNumbers setting hides numbers.
+- **Studio debug** (`Services/Online/CombatFeelDebug`, `ServerStorage.DebugCommand:Invoke(...)`):
+  - `"Telegraphs", playerName?, "Mob"|"Elite"|"Boss"` draws the four shapes around you.
+  - `"Feel", playerName?, "multi"|"massacre"|"elite"|"boss"|"crit", count?` plays a moment.
+  - `"FeelSwarm", playerName?, count?, "elite"|"boss"|nil, mobId?` spawns one-hit world mobs around you.
+
+## Elite affixes
+
+Diablo-style elites for the Online world and its dungeon runs. Data `Shared/Online/EliteAffixes`; server
+`Services/Online/EliteService`; client `Controllers/Online/EliteFx` (+ small hooks in MobPlates, HealthBarController,
+WorldService, LootService, MobService.EliteView).
+
+- **Spawning.** World camps roll elites through `EliteService.RollCampElite(camp, level, campChance)`: the camp's
+  `EliteChance` or a zone-tier floor (none under level 6, 2% rising to 8%), plus pity (a camp that went `2 / chance`
+  spawns without one makes the next mob an elite). The elite spawns with a MobService *base* (`Champion` = stats
+  only, or the Trials `Molten` / `Vampiric` / `Hasted` / `Shielded`): x1.6 size, x3.5 health, x1.25 damage. World
+  events and dungeon runs keep their own elite rolls; every Online elite (attribute `World` or `OnlineRun`, not
+  bosses) is decorated alike.
+- **Affixes.** The base's own affix (Molten, Vampiric, Fast = Hasted, Shielding = Shielded: MobService runs these)
+  plus extras run by EliteService, up to 1 (under Lv 12), 1-2 (to 30), 2-3 (above): **Frozen** (ice orbs freeze
+  after 1.8 s), **Mortar** (lobbed shells at anyone 9+ studs away), **Plagued** (poison pools under you),
+  **Shielding** (2.6 s invulnerable bubble every ~11 s), **Teleporter** (blinks to you, never through walls or out
+  of its camp), **Arcane** (a sentry sweeping a rotating beam for 8 s), **Waller** (stone walls behind you; a segment
+  never closes on someone). Each affix past the first: +20% health, +1 item roll, +25% magic find; 3 affixes make
+  the first drop at least Rare. Nameplates read "Lv 34  Vampiric Frozen Scarab" with coloured affix icons below.
+- **Telegraphs.** Every hazard sends a `Telegraph` TrialEvent (`Danger = "Elite"`, ids from 2^30 up) and its own
+  `Remotes.EliteEvent` marker (Orb / Mortar / Pool / Beam / BeamEnd / Wall / Blink / Burst) to players within 260
+  studs. Affixes only fire while the mob has a target (`MobService.EliteView`), never into safe zones, and stop while
+  it is stunned / frozen / petrified. One 10 Hz scheduler drives every elite, pending detonation and hazard.
+- **Attributes.** `EliteAffixes` ("Vampiric,Frozen"), `EliteAffixCount`, `EliteBubbleUntil`, `EliteHome`;
+  `Elite` keeps the base (truthy, so every existing elite check still works).
+- **Studio debug.** `ServerStorage.DebugCommand:Invoke("SpawnElite", playerName?, "Frozen,Mortar,Vampiric")`
+  spawns one of your zone's mobs as an elite 14 studs ahead (random affixes when nil; only one of Molten / Vampiric /
+  Fast at a time). `Invoke("EliteList")` lists live elites and the affixes EliteService runs.
+
+## Talents and specializations (2026-12-17)
+
+Per-class talent trees on top of the class kit (`Shared/Online/Talents.lua` data + rules, `Services/Online/TalentService.lua`,
+client `Controllers/Online/TalentsUi.lua`). Numbers are first-pass; balance later.
+
+- **Points.** 1 per hero level from level 2 (79 at level 80) + `hero.Talents.Bonus` (debug grants). Saved per class:
+  `hero.Talents[classId] = { Nodes = { [nodeId] = rank }, Spec = specId? }` (no Version bump; sanitized on every read:
+  unknown ids dropped, a tree that breaks the rules or overspends the level is refunded whole with a toast). Changing
+  class keeps every class's tree.
+- **Trees.** 3 branches x 9 nodes per class on 5 tiers (`TierGates` 0 / 3 / 6 / 10 / 14 points spent in that branch on
+  lower tiers), multi-rank nodes, some with a prerequisite (`Requires`, at full rank), a capstone at tier 5.
+  Guardian: Bastion / Sands / Vanguard. Slayer: Carnage / Ember Fist / Ink & Gold. Shadow: Umbra / Foxfire / Threads.
+  Arcanist: Starlore / Tempest / Rime. Oracle: Dawn / Tides / Verse. ~94 ranks per class (with a spec), so 79 points
+  force choices.
+- **Node effects** (all real, no bespoke code needed): stat sheet keys (via `GearStatService.ExtraSources`, so they show
+  on the character sheet), class resource multipliers (`ClassService.ModProviders`: Gain / Decay / Spend / Vent),
+  per-ability and per-Codex-group damage / cooldown (TalentService's own DamageFilter and CooldownService
+  DurationFilter), conditional damage (vs low health, vs full health, vs statuses, scaling with the class resource,
+  while you are low), damage reduction, and Trials boons through `BoonService.SetLayer(player, "Talents", ...)`.
+  The champion ability boons are the "ability modifier" talents (Ricochet Axe, Starburst, Returning Bolt, Long Winter,
+  Split Ray, Full Bloom...). A node naming an ability missing from AbilityDefinitions is drawn as "Later" and can't
+  be learned. Not done (need bespoke code): "lasts N s longer" duration talents; no node uses them.
+- **Specializations** (level 30, `Talents.SpecLevel`): Guardian Bulwark / Warlord, Slayer Berserker / Duelist, Shadow
+  Assassin / Trickster, Arcanist Stormcaller / Frostbinder, Oracle Lightbringer / Tidecaller. Each has a passive
+  package (e.g. Bulwark +20% max health, Resolve shields +30%, 5% less damage; Warlord up to +30% damage scaling with
+  Resolve) and opens a 4th branch of 5 nodes (`SpecGates` 0 / 3 / 7). First pick is free and anywhere; switching
+  refunds the old spec branch and costs a respec.
+- **Costs / where.** Learning: anywhere. Unlearning one rank (`UnlearnCost` = RespecCost / 10) and full respecs
+  (`RespecCost(level)` = 20 x level + level^2 gold) at the Oracle: any safe zone (town). Studio: free and anywhere.
+- **Net.** OnlineAction `GetTalents` (also `GetState`), `TalentLearn(nodeId)`, `TalentUnlearn(nodeId)`, `TalentRespec()`,
+  `TalentSpec(specId)`, Studio `DebugTalentPoints(n)`. OnlineEvent `Talents` { Class, Level, Points, Spent, Available,
+  Nodes, Spec | false, SpecLevel, RespecCost, UnlearnCost, Free, Bonus }. Level-ups toast "Talent point available"
+  (and "Specialization unlocked" at 30). Player attributes `OnlineClass` / `OnlineSpec` (read by SocialUi).
+- **Client.** T (Keybinds action `Talents`) or TALENTS in the K window's class panel. Three branch columns + the spec
+  column (cards before a spec is chosen), tier gates on each row, prerequisite lines, hover tooltips (current / next
+  rank, what's missing), click learns, right-click unlearns, RESPEC asks to confirm.
+- **Class tags.** SocialUi: party frames, every Social list row (party, nearby, finder, friends, invites, join
+  requests) and the inspect card show a badge in the class colour with its glyph plus "◆ Guardian · Bulwark" text.
+- **Debug.** `ServerStorage.DebugCommand:Invoke("GrantTalentPoints", playerName?, n)` (bonus points, negative takes
+  them away), `Invoke("SetLevel", playerName?, level)` (ProgressionService.SetLevel).
+
+## Loot that makes you shout: ability legendaries, sets, the Forge, transmog (2026-12-17)
+
+- **Class legendaries.** `Legendaries` entries with a `Champion` now carry `Class = Classes.ForChampion(Champion)`;
+  `CanUse` / `ForSlot` / `Eligible` (and ItemGen / StatSheet's `championId`) accept a class id (preferred) or a
+  champion id. GearStatService passes `Classes.Of(hero)` and LootService rolls drops with the hero's class, so a
+  legendary works for its class whatever body (appearance) the hero wears. New build-defining ones (new champion
+  ability boons in `Trials/Boons`, also offered in Trials): Scarab of the Noon Wall (Guardian, Belt: **Sandburst**,
+  Sandwall bursts for damage within 7 studs when it crumbles; KhepriService), Cinderheart Knuckles (Slayer, Gloves:
+  **Rising Flame**, Ember Jab's uppercut hurls a scorching fire wave), Inkwell of the Last Word (Slayer, Weapon:
+  **Ink Crescent**, Brushstroke's finisher flings an ink crescent), Spindle of the Fates (Shadow, Offhand: **Running
+  Stitch**, Needle bounces twice), Night's Open Hand (Shadow, Gloves: **Fan of Knives**, Umbral Dagger throws three).
+  Every class now has 2+ (Guardian 4, Slayer 2, Shadow 2, Arcanist 6, Oracle 3) on top of the 16 generic ones.
+  Hooks: AbilityHandlers (Cone finisher waves at ComboStep 3; DirectionalProjectile Needle Bounce / Dagger fan),
+  KhepriService (wall expiry). FX reuse BoonFx kinds (CleaveWave, Ricochet, Starburst, Explode).
+- **LEGENDARY! moment.** `Controllers/Online/LootMoment` shouts "LEGENDARY!" / "SET ITEM!" / "MYTHIC!" with the item
+  name near the top of the screen (13% down, never the centre, click-through), rims the screen edge in the rarity
+  colour and plays a fanfare, once per drop id; queued for multi-drops. LootController keeps the beam / chime / ping.
+- **Item sets** (`Shared/Online/ItemSets`): Regalia of the Dunewarden (Guardian), Emberfist Harness (Slayer),
+  Nightveil Raiment (Shadow), Starwoven Vestments (Arcanist), Dawnmantle of the First Light (Oracle), Wayfarer's Kit
+  of Hermes (anyone). 4-5 pieces each (`Pieces[baseSlot] = name`), 2-piece stat bonus, 4-piece build bonus (champion
+  ability boons + generic boons through the gear layer). A set item is rarity "Set" (green; 4 affixes, no legendary
+  power) with `Item.Set = setId`; ItemNames names it by piece. Drops: their own roll in LootService on elites
+  (3.5%) and bosses (15%) via `CraftService.RollSetDrop(player, level, { Boss?, Elite?, Rift?, Chance? })` (Rift 35%:
+  for RiftService rewards), weighted 3x to your class set, 1x generic, 0.5x others. Bonuses: CraftService registers
+  `ItemSets.BonusSheet(equipment, class)` in `GearStatService.ExtraSources` (class sets only work for that class;
+  distinct slots count, two rings of a set count once; flat stats scale with the best piece's level). Tooltip: set
+  name (n/N), worn pieces lit, (2) / (4) bonuses lit when active.
+- **Shards.** Salvage (right-click in the bag) still pays gold and now also shards into `Hero.Shards`
+  (`Crafting.SalvageYield`): Arcane Dust (Common / Magic / Rare, +1 per 20 item levels), Veiled Shards (Rare+),
+  Godforged Embers (Legendary / Set / Mythic). InventoryService fires `Salvaged(player, item)` and
+  `ItemGained(player, item)` (every Give).
+- **The Forge.** Hephaestia, Forgemaster (`Npcs.Forgemaster`, Helios' Rest at (-354, 272)), dialog "Open the Forge."
+  (OpenScreen "Craft") opens `Controllers/Online/CraftUi`: REFORGE (pick an item and one affix: it rerolls to a
+  fresh stat of the same kind, tier weighted like drops; the first reroll binds the item to that affix
+  (`Item.RerollIndex`), each reroll costs +50% (`Item.Rerolls`)), TEMPER (+5 item levels up to your level; flat
+  Armor / MaxHealth rescale; `Item.Upgrades`), CRAFT (pick a slot: Rare, Legendary (class powers 2x) or Set piece at
+  your level), WARDROBE. Costs: `Shared/Online/Crafting` (gold scales with level). Server: `Services/Online/
+  CraftService` validates everything (Guid + location, range to the Forgemaster: `Npcs.ShopRange + 4`, Studio
+  anywhere; affordability before anything is spent). Items keep Set / Rerolls / RerollIndex / Upgrades through
+  `ProfileService.SanitizeItem`.
+- **Transmog.** Every base ever given to the hero (loot, vendor, trade, craft; backfilled from bag / equipment / stash
+  on load) unlocks in `Hero.Wardrobe = { [baseId] = true }`; `Hero.Transmog[equipSlot] = baseId` picks a look per
+  slot (WARDROBE tab; "Default" clears). Gear has no mesh of its own (the body is the champion appearance and its
+  weapon is the body's prop), so a look is a style record only: replicated as player attributes
+  `Transmog_<EquipSlot>` = baseId for a future gear-visual pipeline. No stats change.
+- **Net.** OnlineAction `GetForge` (also `GetState`), `ForgeReroll(where, ref, affixIndex, guid)` (where "Bag" + bag
+  index | "Equip" + slot), `ForgeUpgrade(where, ref, guid)`, `ForgeCraft(recipe, baseSlot)`, `Transmog(slot,
+  baseId | false)`, Studio `DebugGiveSetItem(setId?, slot?)`, `DebugGiveMaterials(n?)`, `DebugGiveLegendary(id)`.
+  OnlineEvent `Forge` { Shards, Wardrobe = { baseId }, Transmog }, `ForgeResult` { Kind, Item, Old?, AffixIndex? }.
+- **Debug.** `ServerStorage.DebugCommand:Invoke("GiveSetItem", playerName?, setId?, slot?)`,
+  `Invoke("GiveMaterials", playerName?, n?)` (n of each shard + 100n gold), `Invoke("GiveLegendary", playerName?, id)`
+  (an unknown id lists them).
+
+## Duels, Coliseum, photo mode and the Season Pass (2026-12-17, section 6b)
+
+- **Duels.** `Shared/Online/Duels` (numbers), `Services/Online/DuelService`, `Controllers/Online/DuelUi`. Challenge from
+  the Social panel (DUEL beside a hero in your zone: PARTY / NEARBY rows) or `/duel <name>`; the other gets an
+  accept / decline card (`SocialUi.Prompt`, 20 s). Accept: a ring (radius 22) at the pair's midpoint, both placed
+  facing each other and healed, 3-2-1, FIGHT. Only the two are enemies: `CombatService.HostilityOverrides` (new hook
+  list; `CombatService.IsHostileOverride(source, target)`) flips `CanAffect`'s same-team check for exactly that pair
+  (summons count for their owner); WorldService's safe-zone filter and GearStatService's outgoing gear damage honour
+  it, so duels work in Helios' Rest too. The arena, VS AI and Trials are untouched (the list is empty there). Losing:
+  a blow from the opponent that would kill leaves you at 1 HP (`CombatService.LethalGuards`), leaving the ring for 3 s,
+  leaving the zone / world / game, dying to anything else, `/yield` (YIELD button); at 120 s the higher health
+  fraction wins (equal: draw). Afterwards both are cleansed and healed. Stats: AchievementService tallies
+  `DuelsFought` / `DuelsWon` (shown on the result banner; fed into the Season Pass). Every client draws every ring in
+  its zone (client parts in `Workspace.DuelRings`); bystanders within 110 studs get a WATCH chip (orbit camera).
+  Net: OnlineAction `DuelChallenge(userId)`, `DuelAccept(fromUserId)`, `DuelDecline(fromUserId)`, `DuelForfeit()`;
+  OnlineEvent `DuelInvite`, `Duel` (FireAll), `DuelGone`, `DuelList` (GetState), `DuelWarn`. Attribute `Dueling`.
+- **Coliseum.** NPC `Npcs.Coliseum` (Brennus, Lanista; Helios' Rest west side (-420, 258)), dialog OpenScreen
+  "Coliseum" -> DuelUi's panel -> `ColiseumJoin`: the hero leaves the world (`WorldService.LeaveWorld`) and is readied
+  for ranked in the same-server arena lobby (new `MatchService.SetReady(player, ready)`, the SetReady lobby action's
+  checks). When their match is over (attribute `MatchTeam` came and went, `MatchService.IsPlayerBusy` false) they go
+  back where they stood (`WorldService.ReturnToWorld`). `ColiseumLeave` (LEAVE QUEUE bar, over the main menu)
+  before the match starts. Attribute `ColiseumQueued`. Gap: the ranked match itself uses the arena's existing client
+  (MatchController / MatchHudController); live it needs `Config.Match.Mode` x2 humans queued (Studio fills with bots).
+- **Photo mode.** `Controllers/Online/PhotoMode`, key `PhotoMode` (default F6). Hides every PlayerGui gui and the core
+  UI, suppresses casting (`AbilityController.SetSuppressed`) and walking (new `InputController.SetBlocked(key, on)`),
+  free camera via `CameraController.SetOverride` (drag orbit, wheel zoom, WASD pan, Q/E height, within 40 studs of
+  the hero), FOV slider, depth of field + blur, filters (Warm / Cool / Noir / Vivid / Sepia: a ColorCorrectionEffect
+  on the camera), nameplates toggle, emote poses, SNAP (Space; CaptureService screenshot + save prompt when available,
+  white flash), H hides the panel. Restores everything on exit. Local attribute `PhotoMode`.
+- **Season Pass + weekly tasks.** `Shared/Online/BattlePass`, `Services/Online/BattlePassService`,
+  `Controllers/Online/BattlePassUi` (key `BattlePass`, default `.`; HUD button "★ PASS T<n>" right of the Agora
+  button). 30 tiers x 1000 pass XP. XP from the hero's achievement tallies (polled every 2 s; nothing retroactive):
+  kills 4, elites 16, bosses 150, bounties 100, quests 60, dungeons 200, world events 120 (+60 won), daily tasks 250,
+  duels won 60 / fought 20, weekly tasks 1500. Free track: gold (x level power), Essence, runes, 3 cosmetics; premium
+  track: Agora cosmetics + more Essence / runes, unlocked per season for 950 Ambrosia through the new
+  `CosmeticService.SpendAmbrosia(player, amount, reason)` (no Robux product of its own). An already owned cosmetic pays
+  40 Essence. Weekly tasks: 3 per player per UTC week (Monday) from a pool of 9 tally goals (`BattlePass.Weekly`),
+  each 1500 pass XP + gold + 60 Essence; the WEEKLY tab also lists today's existing daily tasks (AchievementService
+  "Journal"). Saved account-wide in `profile.BattlePass` (new opaque ProfileService field: default `{}`, load fill,
+  save). Season id: `BattlePass.Season()` reads `Shared/Online/Seasons.Current()` (the last started season between
+  seasons), else "S1"; a new id resets XP, claims and premium. Net: OnlineAction `GetPass`, `ClaimPassTier(track,
+  tier)`, `ClaimPassAll`, `BuyPremiumPass`; OnlineEvent `BattlePass`, `PassXp`.
+- **Debug** (`ServerStorage.DebugCommand:Invoke(...)`, Studio): `DuelBot(playerName?, championId?, difficulty?)` (a
+  duel against an AI bot at once; bot duels don't count for stats), `EndDuels()`, `PhotoMode(playerName?, on?)`,
+  `PassXp(playerName?, n)`, `PassReset(playerName?)`. OnlineAction `DebugDuelBot(championId?)`, `DebugPassXp(n)`.
+
+## Endgame loops: rifts, the weekly boss, Paragon, seasons (2026-12-17, section 4)
+
+- **Rifts** (`Shared/Online/Rifts`, `Services/Online/RiftService`, `Controllers/Online/RiftUi`). Timed, scaling
+  dungeon runs, Rift 1..150. Seshat, Warden of the Rift Obelisk (`Npcs.RiftWarden`, Helios' Rest at (-296, 322),
+  south of the armourer by the wall; RiftService builds the glowing obelisk beside her) opens the ASCENSION window
+  (OpenScreen "Rift"). Hero level >= `Rifts.MinLevel` (50), tier <= your unlocked max, at the obelisk. The opener's
+  party (PartyId / Roblox party) within 45 studs comes along (max 4). A rift is a `TrialService.StartOnlineRun` on a
+  random realm (Necropolis / Asphodel / Yomi) exactly like a dungeon gate (gear, level, loadout, boons, loot, back
+  in front of the obelisk at the end), plus:
+  - scaling: opts `MobHealthPower` / `MobDamagePower` = party level power x `Rifts.HealthScale(t)` (1.08^(t-1)) /
+    `DamageScale(t)` (1.045^(t-1)) (TrialService.scaling reads them).
+  - timer `Rifts.TimeLimit` (9 min) from the moment the dungeon is built; past it the rift goes on for half rewards and
+    no unlock; at 2x it collapses (a loss).
+  - progress: every run mob's kill adds MobCost (x5 elites, 0 summoned) to a bar of `Rifts.Goal(party)` (80, +35% per
+    extra player). Full: the **Rift Guardian** (a Myth boss from `Rifts.GuardianPool`, x5 health) is spawned beside the
+    party (RunId = the run, OnlineRun, BossName "<name>, Rift Guardian"). Killing it clears the rift and
+    `TrialService.EndOnlineRun(runId, true)` shows the usual results screen. The dungeon's own warden counts as the
+    guardian too (a party that reaches the boss room first).
+  - XP for every kill to everyone in the rift (as dungeon runs); at the level cap it is Paragon XP.
+  - clear rewards per player (`Rifts.Rewards(tier, inTime)`): a share of XpToNext, gold x Power, 2 + t/10 items (the
+    first Rare, Legendary from tier 20) dropped at the guardian and collected at the exit, a set-piece roll
+    (`CraftService.RollSetDrop(..., { Rift = true })`), Essence, Forge shards (`CraftService.AddShards`). In time:
+    +1 tier unlocked (+2 under half the time, +3 under a third), best clear, ladders, season milestones.
+  - player attributes during a rift: RiftTier, RiftEndsAt (server time), RiftStartedAt, RiftProgress (0..1),
+    RiftGuardian, RiftDone. RiftUi draws the tracker top-left (under the boss line; never the screen centre).
+- **Leaderboards.** OrderedDataStores `RiftLadder_v1` (all time) and `RiftLadder_v1_<seasonId>`, scope `All` or
+  `Class_<classId>`, key = user id, value `Rifts.Score(tier, seconds)` (tier x 100000 + 99999 - seconds). Written with
+  UpdateAsync (keeps the max; retries, budget checked) only on an in-time clear; read with GetSortedAsync(false, 50),
+  cached 60 s per board (`Config.Online.RiftLadderCacheTtl`). Studio without `PersistInStudio`: in-memory boards. The
+  LADDER tab: ALL + each class, ALL TIME / THIS SEASON.
+- **Weekly boss challenge** (`Shared/Online/WeeklyChallenge`, `Services/Online/WeeklyChallengeService`). Each UTC week
+  (Monday 00:00) one `MythBoss_*` event is featured (seeded by the week index: the same on every server) with 1-2 of
+  Enraged (x1.4 damage), Fortified (x1.35 health), Reinforced (3 adds every 25 s), Warded (invulnerable 5 s and 2 adds
+  at 75 / 50 / 25%). WorldEventService gained `MythBossSpawned` / `Rewarded` hook lists and
+  `SpawnEventMob(uid, mobId, position, opts)`. The first successful kill each week pays every rewarded hero a chest
+  (gold, 2 Legendary+ items, 150 Essence, shards; `Hero.Endgame.Weekly.Week`). ReplicatedStorage attributes
+  WeeklyWeek / WeeklyBoss / WeeklyBossName / WeeklyZone / WeeklyMods / WeeklyEndsAt; WorldBossUi's intro line shows
+  it; the WEEKLY tab has the details.
+- **Paragon** (`Shared/Online/Paragon`, `Services/Online/ParagonService`). `ProgressionService.OverflowXp`: XP at
+  `Leveling.MaxLevel` (and the leftover of the level-up that reaches it) fills Paragon levels (120000 x (1 + 0.02p)
+  XP each). One point per level into Might (+0.5% Damage, +0.2% vs Elites), Vitality (+0.6% Max Health, +2 Armour),
+  Precision (+0.1% Crit, +0.6% Crit Damage), Celerity (+0.15% CDR, +0.1% Move Speed); caps 400 / 400 / 400 / 200.
+  The boards' sheet joins the gear sheet through `GearStatService.ExtraSources` (StatSheet caps still apply). Free
+  respec. Player attributes ParagonLevel / ParagonXp / ParagonNext: the XP bar shows PARAGON n at the cap
+  (WorldHud), nameplates show "80 ◆12".
+- **Seasons** (`Shared/Online/Seasons`, a framework). `Seasons.List` (S1 "Season of the Dawn-Ember" 2026-12-01 to
+  2027-03-01, S2 after it), `Seasons.Current()` (also read by `BattlePass.Season()`: ids are "S1"...), its own rift
+  ladder, milestones (Rift 5 / 10 / 20 / 30 / 50 / 75 / 100 cleared in time: gold, Essence, cosmetics, a title)
+  granted once per season. **The cosmetic ids are placeholders** (existing Agora items) until seasonal cosmetics exist;
+  titles are stored in `Hero.Endgame.Titles` only. The season chip (top left) opens the SEASON tab.
+- **Data.** `Hero.Endgame` (ProfileService keeps it opaque and saves it; `Services/Online/EndgameData` sanitizes):
+  `Rift = { Max, Best, BestTime, Clears, Class }`, `Paragon = { Level, Xp, Points }`, `Weekly = { Week }`,
+  `Seasons = { S1 = { Best, BestTime, Claimed = { ["10"] = true } } }`, `Titles`.
+- **Protocol.** OnlineAction: `RiftInfo`, `RiftStart(tier)`, `RiftLeaderboard(board, season)`, `GetParagon`,
+  `ParagonSpend(boardId, n)`, `ParagonReset`, `GetWeekly`. OnlineEvent: `RiftInfo`, `RiftEntering`, `RiftStarted`,
+  `RiftGuardian`, `RiftResult`, `RiftLeaderboard`, `Paragon`, `Weekly`, `WeeklyChest`; XpGain carries `Paragon = true`
+  at the cap. Keybind `Ascension` (U).
+- **Debug** (`ServerStorage.DebugCommand:Invoke(...)`, Studio): `RiftStart(tier?, playerName?)` (anywhere, no level /
+  unlock / obelisk checks), `RiftComplete(playerName?, seconds?)`, `SetSeason(id | "clear")`,
+  `SetParagonXp(playerName?, xp?)`, `SetParagonLevel(playerName?, level)`, `SetWeek(week | "+n" | "-n" | "clear")`.
+
+## Guilds and housing (2026-12-17, section 6a)
+
+### Guilds
+- **Rules** `Shared/Online/Guilds.lua`: found for `CreateCost` (2,500) gold; name 3-24 chars (unique), tag 2-4 letters /
+  digits (both TextService-filtered for broadcast; anything the filter touches is refused); 50 members; ranks Leader >
+  Officer > Member (`Guilds.CanDo(rank, action)`: officers invite, remove lower ranks, take bank items, set the message
+  of the day; only the leader promotes / demotes / hands over the lead). Levels 1-10 (`XpToNext`), perks by level
+  (`PerkValues`: +XP %, +gold find %, bank slots 12 / 18 / 24, hall decoration tier).
+- **Server** `Services/Online/GuildService.lua`. DataStore `Guilds_v1` (Studio memory unless `PersistInStudio`):
+  `g_<id>` record, `m_<userId>` membership hint (the record's Members is the truth; stale hints are cleared on load),
+  `n_<lowername>` name reservation. Every write is an `UpdateAsync` that re-checks the rule on the stored record.
+  Cross-server: MessagingService topic `PantheonGuilds` (`U` reload, `C` chat, `D` disbanded).
+- **Contribution and weekly quests**: every 60 s each server adds its present members' achievement-tally deltas
+  (`Kills`, `EliteKills`, `BossKills`, `QuestsCompleted`, `WorldEvents`, `DungeonsCleared`; AchievementService feeds
+  them) to the week's progress and the guild XP (`Guilds.Contribution`), stamps the roster (online = seen within
+  150 s on any server). Three quests per guild per week (`Guilds.WeeklyQuests`, reset Monday 00:00 UTC), e.g. slay
+  2,000 monsters, defeat 5 world bosses; completing one pays guild XP and gold into the bank.
+- **Perk hooks** (one-line, guarded): player attributes `GuildXpBonus` (ProgressionService.AddXp multiplies the gain)
+  and `GuildGoldFind` (LootService gold piles). Also `GuildId`, `GuildName`, `GuildTag` (Nameplates show `[TAG]` after
+  the hero name), `GuildRank`.
+- **Bank**: shared gold (members deposit; officers withdraw up to 5,000 a UTC day; the leader freely) and item slots
+  (deposit = InventoryService.TakeItem then the record; withdraw = record then Give with a fresh Guid, like trades).
+- **Chat**: the panel's CHAT tab or `/g <text>` (`/guild`); `/ginvite <name>`. Filtered for broadcast on the sender's
+  server, relayed to members on every server as `GuildChat`, echoed into the Roblox chat window as a system line.
+- **Guild hall**: ENTER GUILD HALL (from a town) puts the member in an instanced room (HousingService.EnterRoom,
+  `hall_<id>`) furnished from the catalog by level, with the tag over the throne and the week's quest board.
+- **Client** `Controllers/Online/GuildUi.lua`, keybind `Guild` (G): found / invitations, ROSTER, BANK (opens the bag;
+  right-click / drag deposits), QUESTS (+ perks), CHAT, LOG. Invites pop a SocialUi.Prompt card.
+- OnlineAction: `GuildGet`, `GuildCreate(name, tag)`, `GuildInvite(userId | name)`, `GuildAccept(id)`,
+  `GuildDecline(id)`, `GuildLeave`, `GuildKick(userId)`, `GuildPromote(userId)`, `GuildDemote(userId)`,
+  `GuildMotd(text)`, `GuildChat(text)`, `GuildDeposit(bagIndex)`, `GuildWithdraw(slot)`, `GuildDepositGold(n)`,
+  `GuildWithdrawGold(n)`, `GuildHall`. OnlineEvent: `Guild`, `GuildInvite`, `GuildChat`.
+
+### Housing
+- **Rooms** `Services/Online/HousingService.lua`: an instanced 60 x 60 room per home / hall, built on first entry in
+  `Workspace.Housing.<key>` on a slot grid from (-6000, 300, 16000) (140 studs apart; far south of every zone, clear of
+  the arena and Trials) and torn down 60 s after it empties. Entering swaps the MovementValidation region to the room's
+  and remembers the way back; LEAVE / the glowing doorway goes back via WorldService.TravelToPoint. WorldService's
+  `teleport` now restores the zone region (one line), so a waypoint used from inside a room just works; a 0.25 s poll
+  forgets room state when something else moved the body. Entry needs: in the world, alive, out of combat, standing in a
+  town (safe zone) or already in a room. Player attributes `InHouse`, `HouseOwner`, `HouseOrigin`, `HouseKind`.
+- **Data** `Hero.Housing` (ProfileService: default `{}`, loaded / saved opaque) = `{ Owned = { [id] = n }, Layout =
+  { "id|x|z|r|trophy" }, Privacy = "Friends" | "Public" | "Private" }`, sanitized on use.
+- **Furniture** `Shared/Online/Furniture.lua`: 22 procedural Part-built pieces (tables, seating, rugs, banners,
+  braziers / lamps, plants, decor, the trophy pedestal), 15 x 15 grid of 4-stud cells, `Fits` (rugs on their own floor
+  layer, the doorway lane kept clear), shared by the server and the client ghost.
+- **Trophies**: any BossRoster boss or zone `Boss.MobId` with `Tally["Kill:<id>"] > 0` (AchievementService) can be set on
+  a trophy pedestal (glowing gem + name plaque).
+- **Visiting**: the owner must be on this server; Friends (default: Roblox friends + party), Public, Private. The owner
+  leaving sends visitors out.
+- **NPC** `Npcs.HousingSteward` (Djedi, Helios' Rest east gate, (-268, 298)): opens the housing panel and the guild panel.
+- **Client** `Controllers/Online/HousingUi.lua`: steward panel (enter, privacy, visit list, catalog), a slim room bar at
+  the top (BUILD / LEAVE), build mode (catalog left, ghost green / red, R turn, LMB place, RMB / Esc cancel, click a piece:
+  MOVE / TURN / STORE / trophy). Abilities are suppressed while building.
+- OnlineAction: `HousingGet`, `HousingEnter`, `HousingVisit(userId)`, `HousingLeave`, `HousingBuy(id, n?)`,
+  `HousingPlace(id, x, z, r)`, `HousingMove(index, x, z, r)`, `HousingRemove(index)`, `HousingTrophy(index, bossId | "")`,
+  `HousingPrivacy(mode)`. OnlineEvent: `Housing`.
+- **Debug** (`ServerStorage.DebugCommand:Invoke(...)`, Studio): `GuildCreate(name, tag, playerName?)` (free),
+  `GuildXp(amount, playerName?)`, `GuildProgress(statKey, amount, playerName?)`, `GuildFlush()`,
+  `HousingEnter(playerName?)` (no town check), `HousingVisit(playerName?, ownerName)`, `HousingLeave(playerName?)`,
+  `GiveFurniture(playerName?, id | "all", count?)`.
+- **Known gaps**: visiting needs the owner on the same server (no offline / cross-server visits); guild invites are
+  same-server; guild chat uses its own relay (not a TextChatService TextChannel) so it isn't in Roblox's chat history;
+  hall decoration is fixed per level (not player-arranged).
+
+## A living, interactive world (2026-12-17, section 5b)
+
+Secrets, rare named foes, chained and night-only events, and things in the world you can break, topple and lure monsters into.
+
+- **Data**: `Shared/Online/Secrets.lua`.
+  - Secrets per zone: 12 in the Outskirts, 9 in every other zone, 84 in all.
+  - Each one sits near a region landmark: the region centre plus a hashed angle and distance, nudged out of the zone collision on a fixed spiral. It lands in the same place on every server.
+  - The same file holds the rare named foes (3-5 per zone), the night settings and the night events.
+- **Secrets** (`Services/Online/SecretsService.lua`). Built when the zone is built, in `World.<Zone>.Secrets`. The F prompt reuses the `WorldEventObject` tag with `EventUid = "Secret"`, so WorldEventUi draws it and WorldEventService ignores it. Kinds:
+  - **Chest**: open it.
+  - **Wall**: a walled alcove. Break the cracked wall (3 hits), then open the chest.
+  - **Urns**: break the urns. The gold-marked one uncovers the chest.
+  - **Shrine** (puzzle): Braziers (light them in the order of their pips; a wrong order puts them all out), Plates (step on all 4 within 14 s) or Statues (turn them until all three face the sun dial). A solve pays every hero within 45 studs who hasn't solved it yet. The shrine resets after 45 s.
+  - **Lore**: a tablet. Reading it opens the reader and adds the page to the Journal's new LORE tab.
+  - **Cursed**: breaking the seal releases 2 waves of the region's mobs. Clear them within 100 s and every hero near is paid: in full if they hadn't found it, a gold share if they had.
+- **Found state** is per hero in `Hero.Secrets = { [id] = true }` (ProfileService: default, load fill and save). World state (a broken wall, lit braziers, a cursed chest's waves) is shared by everyone.
+- **Rewards** come from `Secrets.Config.Rewards`. Gold is 10 x Gold x Power(region level). Items use MinRarity, and the Xp share is of XpToNext.
+- **Tally stats** for achievements: SecretsFound, PuzzlesSolved, LorePages and CursedChests.
+- **Map**: the world map shows "◆ Secrets 3/12 · ♦ Lore 1/2" for your zone.
+- **Rare named foes** (`Services/Online/RareSpawnService.lua`):
+  - Each one rolls 12% every 60 s once off its 15-25 min cooldown, while a hero is in its zone.
+  - It rises in its region at that region's top level +2, as an elite base with x4 health and the golden plate (`WorldEventNamed` + EventNamed / EventTitle).
+  - Heroes in that region hear "A rare foe stirs nearby" (a notice on the right). The zone gets a map marker.
+  - Every hero who hurt it gets a Rare+ item, 10 Essence and RareKills.
+  - Alone for 4 min, it leaves.
+  - EliteService, if present, is offered the model (`Decorate`, `Apply` or `MakeElite`, guarded).
+- **Chained events** (WorldEvents + a small `finish` hook in WorldEventService):
+  - `NextOnSuccess` / `NextOnFail` name the follow-up event, `ChainDelay` the wait before it starts, and `ChainSuccessText` / `ChainFailText` the zone toast.
+  - A follow-up starts only while heroes are still in the zone. Follow-ups are `ChainOnly` and are never scheduled on their own.
+  - Chains:
+    - Golden Caravan success → Jackal Reprisal (Assault) → Hunt: the Jackal King.
+    - Golden Caravan failure → Hunt: the Caravan Thieves.
+    - Oni Raid success → Hunt: the Oni Warlord.
+    - Soul Tide (either result) → Hunt: the Herald of the Tide.
+- **Night** (reads `WorldClockService.Phase()`):
+  - Camps with a hero within 220 studs grow up to 2 spectral variants each per night, at most 10 per zone. They have x1.7 health, x1.3 damage and +1 level, and glow (a light and wisps on the root; SecretsUi tints the body). They pay +100% XP to everyone who hurt them (SpectralKills) and fade at dawn.
+  - Night-only events (`NightOnly`) rise once a night with a 70% chance, when no other scheduled event is running:
+    - Night of the Restless (Outskirts, Rifts on the Priests' Causeway).
+    - Hyakki Yagyō: the Night Parade (Yomi, a Hunt).
+- **Interactive environment** (`Services/Online/InteractablesService.lua`). Each camp outside a town gets 2 powder kegs, one trap (spike or fire), and a cracked pillar on about every other camp.
+  - Breakables are tiny combatants on team "Props" (`Objective = true`, so mobs ignore them). They exist only while a hero is within 170 studs.
+  - A DamageFilter makes every hit chip exactly 1. Click-to-attack, abilities and AoE all work. HealthBarController hides their bars.
+  - **Kegs** explode: 32% / 14% / 4% of a normal / elite / boss mob's max health within 14 studs, credited to the hero who broke the keg. Nearby kegs chain. Heroes take 5%.
+  - **Pillars** (3 hits) topple away from the hitter: 45% damage and a 1.5 s stun in a 17 x 7 strip.
+  - **Spike traps** arm when stepped on (0.6 s), then spike mobs hard and heroes lightly.
+  - **Fire vents** burn on a 6.5 s cycle, with a warning glow first.
+  - Lure mobs across them. Kills by the environment count as PropKills.
+- **Achievements**: secrets_1/25/60, puzzles_3, lore_8/16, cursed_1, rares_1/15, spectral_25, props_20.
+- **Client** (`Controllers/Online/SecretsUi.lua`, started after WorldEventUi):
+  - Found claimables go dark locally.
+  - Notice cards appear on the right and pass clicks through (OnlineUi.PassThrough).
+  - Also: the lore reader, the LORE tab builder (`JournalUi` calls `SecretsUi.BuildLore`), the map badge, rare and revealed map markers, prop health-bar suppression, and ghostly spectral bodies.
+- **Debug** (`ServerStorage.DebugCommand:Invoke(...)`, Studio):
+  - Secrets: `RevealSecrets(playerName?)` (light columns and map markers for your zone's secrets, 90 s), `SecretsState(zoneId?)`, `SecretsReset(playerName?)`, `SecretSolve(secretId)`.
+  - Rares and night: `SpawnRare(rareId?)`, `SetNight(false?)`, `RareState()`.
+  - Events: `WorldEventChain(defId, "Fail"?)` (ends a running event to fire its chain, else starts it).
+  - Props: `InteractablesState()`, `InteractablesRespawn()`.
+- **Known gaps**:
+  - Not tested in Studio (no Studio access this pass).
+  - Placement is computed, not hand-checked: some spots may sit in odd corners. Watch for this most in the Broken Maze (radius 270) and in heavily propped regions.
+  - Spectral tint is client-side and may be overridden by MobBody hit flashes.
+  - Explosions and pillars hit mobs, not other players' props.
+  - Night events rise only once per night per zone.
+
+## Gathering, fishing, professions (2026-12-17, section 5a)
+
+Five professions on the one hero: **Herbalism** ●, **Mining** ◆, **Fishing** ▼ (gathering), **Alchemy** ✚ and **Cooking** ★ (making). Levels 1-50, XP curve `floor(50 * level^1.35)` (Shared/Online/Professions).
+
+**Data.** `Shared/Online/Professions.lua` (skills, per-zone tiers + level requirements `TierReq = {1,6,12,18,24,30,37,44}`, materials, node kinds, consumables, recipes, stations) and `Shared/Online/Fish.lua` (~50 species: 2 junk + 6 per zone, rarities Common/Uncommon/Rare/Epic/Trophy with fight difficulty 1-5, time-of-day and weather conditions, weights, prices, `Fish.Roll`, `Fish.MinFight`).
+
+**Hero fields** (ProfileService defaults + load fill): `Materials = { [materialId] = count }` (herb_*, ore_*, gem_*, seed_*, fish_<speciesId>) and `Professions = { Skills = { [skill] = totalXp }, Journal = { [fishId] = { N, Best } }, Bag = { [consumableId] = n }, Buffs = { Elixir?, Meal? = { Id, Until } }, Daily = { Day, Fish, Need, Done } }` (validated once per session by ProfessionService).
+
+**Server.**
+- `Services/Online/ProfessionService` - owns the fields. API: `Level(player, skill)`, `AddXp`, `Count`, `GetMaterials`, `Give(player, id, n)`, `Take(player, { [id] = n })` (atomic), `GiveConsumable`, `SpendConsumable`, `BuffValue(player, stat)`, `RecordFish`, `RegisterStation`/`NearStation`. Actions: `ProfGetState`, `ProfCraft(recipeId, times)` (at an Alchemy Table / Cooking Fire), `ProfUse(id)`, `ProfQuickPotion`, `FishSell(fishId | "all", count)`, `FishDaily`, `FishBuyLure(count)` (the last three near the Fishmonger). Potions heal (30 s shared cooldown); elixirs + meals are timed buffs (one of each): Damage / Guard via a CombatService DamageFilter, Regen on a 2 s tick, ProfXp, FishLuck, GatherSpeed. Events: `Professions`, `ProfLevel`, `ProfCrafted`, `ProfUsed`.
+- `Services/Online/GatheringService` - per built zone, procedural herb / ore nodes per region (seeded by zone id, cap 70/zone; placement in `ProfessionPlacement` avoids props, waypoints, exits, gate, boss, safe zones, NPCs, camps and anything tagged with Secret/Hidden/Rare/Shrine/Chest/Interact/WorldEventObject/Treasure/Cache), plus an Alchemy Table and a Cooking Fire by each town waypoint. Tags: `GatherNode` (attrs NodeId, NodeKind, Skill, Req, Verb, NodeName, ZoneId, Tier), `ProfessionStation` (Station, StationName, ZoneId). Nodes deplete **per player** (respawn 75 s herbs / 110 s ore). `GatherStart(nodeId)` channels 2-2.8 s (cancelled by moving > 2.5 studs or taking damage, refused 3 s after a hit); yields 1-3 + skill bonus, rare finds (gems / seeds), XP. Events `GatherNodes`, `GatherChannel`, `GatherCancel`, `GatherDone`.
+- `Services/Online/FishingService` - spots at dock ends (`DockDeck` decor), terrain water banks (zone Terrain Water entries, raycast-checked) and, if a zone has fewer than two, a small built spring pool by the start waypoint; tag `FishingSpot` (SpotId, ZoneId, Water). Flow: `FishCast(spotId)` -> bite after 4-11 s (faster with level, x0.6 with a Glimmer Lure) -> `FishBite` window 1.25 s -> `FishHook` (early = spook, pushes the bite back) -> species rolled server-side (zone, skill, luck, lure, `WorldClockService.Phase` + `Weather`) -> `FishFight { Rarity, Difficulty, Known, Name? }` -> client tension minigame -> `FishLand(success, reason)`; the server rejects a landing faster than `Fish.MinFight(difficulty)`. Moving > 3 studs, damage, zone change or `FishStop` end it (`FishEnd { Reason }`). Player attributes `Fishing`, `FishingWater`, `FishingState` (Wait / Bite / Fight) drive everyone's rod visuals.
+
+**NPC.** `Fishmonger` (Old Hapu, by the oasis pool in Helios' Rest) - dialog `OpenScreen "Fishmonger"`: sell fish, buy lures, the daily catch (deliver N of a named fish for gold, XP and lures).
+
+**Client.** `Controllers/Online/GatheringUi` (one F prompt for nodes / stations / spots, yielding to NPCs, dialogs and event prompts; channel bar, per-player node hiding, sparkles), `FishingUi` (rod, line Beam, bobber, splashes, spot ripples + jumping fish, hook button, tension minigame: hold F / REEL, catch card, trophy burst), `ProfessionsUi` (window on **V**: Skills / Materials / Bag / Journal / Alchemy / Cooking; the Fishmonger window; HUD potion chip on **1** = keybind `QuickPotion`, buff chips).
+
+**Achievements.** Stats tallied: `Gathered`, `Gathered:Herb|Ore`, `FishCaught`, `Fish:<rarity>`, `TrophyFish`, `FishSpecies` (max), `Crafted`, `DailyCatches`, `Prof:<skill>` (max level). Achievements gather_50, gather_500, fish_1, fish_100, fish_species_20, trophy_fish, crafted_25.
+
+**Hooks for the Forge (CraftService).** Ores and gems are plain materials: read them with `ProfessionService.GetMaterials(player)` / `Count(player, id)` and spend them with `ProfessionService.Take(player, { ore_copper = 5, gem_sunopal = 1 })` (returns false and takes nothing if short). Ore ids by zone tier: ore_copper, ore_iron, ore_soulsilver, ore_orichalcum, ore_rimesteel, ore_daedal, ore_brimstone, ore_adamant; gems gem_sunopal, gem_moonstone, gem_frostsapphire, gem_hellruby.
+
+**Debug** (Studio, ServerStorage.DebugCommand): `GiveProfMaterials(id | "all" | "herbs" | "ores" | "fish", count?, playerName?)`, `SetProfession(skill, level, playerName?)`, `GiveConsumable(id | "all", count?, playerName?)`, `SpawnFishBite(playerName?)` (the current cast bites now), `RespawnNodes(playerName?)`, `GatherNodes(zoneId?)`, `FishSpots(zoneId?)`.
+
+**Known gaps.** No gathering / casting character animation (the rod is a client prop); the minigame is client-simulated, bounded only by the server's minimum fight time; placement is computed, not hand-checked (stations can fail to fit in crowded towns - a warning is printed); the Fishmonger only stands in Helios' Rest. Not tested in Studio.

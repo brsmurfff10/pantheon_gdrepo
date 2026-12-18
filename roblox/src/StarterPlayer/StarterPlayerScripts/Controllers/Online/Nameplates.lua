@@ -151,10 +151,13 @@ local function refreshText(plate: Plate)
 	local party = p ~= player and Nameplates.SameParty(p)
 	local title = p:GetAttribute("Title")
 	plate.Title.Text = if typeof(title) == "string" then OnlineUi.EscapeRich(title) else ""
-	plate.Name.Text = heroName(p)
+	local guildTag = p:GetAttribute("GuildTag") -- GuildService (ONLINE.md "Guilds and housing")
+	plate.Name.Text = heroName(p) .. (if typeof(guildTag) == "string" and guildTag ~= "" then ` [{guildTag}]` else "")
 	plate.Name.TextColor3 = if party then PARTY elseif p == player then GOLD else Color3.fromRGB(240, 238, 250)
 	local level = tonumber(p:GetAttribute("OnlineLevel"))
-	plate.Level.Text = if level then tostring(level) else "?"
+	-- endgame: the Paragon level beside the level (ParagonService's ParagonLevel attribute)
+	local paragonLevel = tonumber(p:GetAttribute("ParagonLevel"))
+	plate.Level.Text = if level then (if paragonLevel and paragonLevel > 0 then `{level} ◆{paragonLevel}` else tostring(level)) else "?"
 	plate.LevelChip.Visible = level ~= nil
 	local stroke = plate.LevelChip:FindFirstChildOfClass("UIStroke")
 	if stroke then
@@ -356,7 +359,7 @@ local function buildPlate(p: Player, model: Model)
 		Connections = {},
 	}
 	plates[p] = plate
-	for _, attribute in { "Title", "OnlineHero", "OnlineLevel", "PartyId", "Fighting" } do
+	for _, attribute in { "Title", "OnlineHero", "OnlineLevel", "ParagonLevel", "PartyId", "Fighting", "GuildTag" } do
 		table.insert(plate.Connections, p:GetAttributeChangedSignal(attribute):Connect(function()
 			refreshText(plate)
 			refreshHealth(plate)

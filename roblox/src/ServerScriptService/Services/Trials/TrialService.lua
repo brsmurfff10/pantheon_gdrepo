@@ -48,6 +48,9 @@
 --                with Online = true); leaving or closing goes through Online.Exit(player, member, run) instead of the
 --                lobby (it returns true when it has put the player back in the world; else they go to the lobby)
 -- Online.* hooks are pcall'd; RunState carries Online = true.
+-- Rifts (Services/Online/RiftService, ONLINE.md "Endgame loops"): opts.MobHealthPower / MobDamagePower (when given)
+-- replace MobPower for mob health / damage; TrialService.EndOnlineRun(runId, victory) ends an Online run early (the
+-- Rift Guardian's death).
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -740,7 +743,10 @@ local function scaling(run)
 		-- Pantheon Online: the party's level power (Leveling.MobPower) instead of the per-room scaling; the party-size
 		-- health scaling stays
 		local power = tonumber(run.Online.MobPower) or 1
-		return power * (1 + settings.HealthScalePerExtraPlayer * (partySize(run) - 1)), power
+		-- rifts (RiftService): MobHealthPower / MobDamagePower when given (the tier scales health and damage apart)
+		local healthPower = tonumber(run.Online.MobHealthPower) or power
+		local damagePower = tonumber(run.Online.MobDamagePower) or power
+		return healthPower * (1 + settings.HealthScalePerExtraPlayer * (partySize(run) - 1)), damagePower
 	end
 	local index = run.RoomIndex
 	local health = (1 + settings.HealthScalePerRoom * index) * (1 + settings.HealthScalePerExtraPlayer * (partySize(run) - 1))
@@ -2924,6 +2930,17 @@ function TrialService.StartOnlineRun(players: { Player }, realmId: string?, opts
 	local ok, reason = startRun(party, 0, nil, realmId, opts)
 	local run = party.Run
 	return ok, reason, if ok and run then run.Id else nil
+end
+
+-- Pantheon Online (rifts, RiftService): ends the Online run `runId` now (victory: its RunEnd results screen, then the
+-- usual EndDelay / LeaveRun exits). False when there is no such live Online run.
+function TrialService.EndOnlineRun(runId: number, victory: boolean): boolean
+	local run = runs[runId]
+	if not run or not run.Online or run.Phase == "Ended" then
+		return false
+	end
+	endRun(run, victory == true)
+	return true
 end
 
 function TrialService.State()

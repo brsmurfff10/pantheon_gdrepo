@@ -13,12 +13,14 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
 
 local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChild("UiKit"))
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
 local Keybinds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Keybinds")) -- rebindable hotkeys (settings window)
 local OnlineClient = require(script.Parent:WaitForChild("OnlineClient"))
 local ItemTooltip = require(script.Parent:WaitForChild("ItemTooltip"))
+local Classes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Online"):WaitForChild("Classes"))
 
 local Theme = UiKit.Theme
 local GOLD = OnlineUi.Gold
@@ -193,7 +195,8 @@ local function makeCell(kind: string, key: any, parent: Instance, size: number, 
 		AutoButtonColor = false,
 		Text = "",
 		Parent = parent,
-	}, { UiKit.Corner(7) })
+	}, { UiKit.Corner(3) })
+	OnlineUi.Well(button) -- an inset well: dark lip at the top
 	local stroke = UiKit.Stroke(Theme.PanelStroke, 1.5)
 	stroke.Parent = button
 	local strokeGradient = UiKit.Create("UIGradient", { Enabled = false, Parent = stroke })
@@ -204,7 +207,7 @@ local function makeCell(kind: string, key: any, parent: Instance, size: number, 
 		BorderSizePixel = 0,
 		Parent = button,
 	}, {
-		UiKit.Corner(7),
+		UiKit.Corner(3),
 		UiKit.Create("UIGradient", {
 			Rotation = -90,
 			Transparency = NumberSequence.new({
@@ -457,8 +460,16 @@ local function refreshSheet()
 			holder:ClearAllChildren()
 			OnlineUi.Medallion(holder, size, championId, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 		end
-		nameLabel.Text = string.upper(championName)
-		levelLabel.Text = string.format("LEVEL %d%s", level, if champion and champion.Role then "  ·  " .. string.upper(champion.Role) else "")
+		-- the hero, not the body: their name, class and (from 25) patron god; the medallion still shows the look
+		local classDef = Classes.Get(Classes.Of(character))
+		local model = player.Character
+		local patron = model and model:GetAttribute("Patron")
+		local patronDef = if type(patron) == "string" then OnlineUi.Champion(patron) else nil
+		local heroName = if type(character.Name) == "string" and character.Name ~= "" then character.Name else player.DisplayName
+		nameLabel.Text = string.upper(heroName or championName)
+		levelLabel.Text = string.format("LEVEL %d%s%s", level,
+			if classDef then "  ·  " .. string.upper(classDef.DisplayName) else "",
+			if patronDef then "  ·  " .. string.upper(patronDef.DisplayName) else "")
 	end
 	dollChampion = champion and champion.Id
 	local xp, toNext = tonumber(character.Xp) or 0, tonumber(character.XpToNext) or 0
@@ -742,7 +753,7 @@ local function startDrag(cell: Cell)
 		Rotation = -4,
 		ZIndex = 50,
 		Parent = gui,
-	}, { UiKit.Corner(7), UiKit.Stroke(OnlineUi.RarityColor(cell.Item.Rarity), 2) })
+	}, { UiKit.Corner(3), UiKit.Stroke(OnlineUi.RarityColor(cell.Item.Rarity), 2) })
 	local _, glyph = OnlineUi.ItemIcon(cell.Item)
 	UiKit.Label({
 		Size = UDim2.fromScale(1, 1),
@@ -847,10 +858,11 @@ local function buildInventory()
 		Name = "Doll",
 		Position = UDim2.fromOffset(WINDOW_PAD, 60),
 		Size = UDim2.fromOffset(BAG_WIDTH, 232),
-		BackgroundColor3 = Color3.fromRGB(8, 7, 14),
+		BackgroundColor3 = Color3.fromRGB(8, 7, 10),
 		BackgroundTransparency = 0.45,
 		Parent = invWindow,
-	}, { UiKit.Corner(10) })
+	}, { UiKit.Corner(3), UiKit.Stroke(OnlineUi.Bronze, 1) })
+	OnlineUi.Well(doll)
 	doll:SetAttribute("NoUiSound", true)
 	-- a soft gold halo behind the medallion
 	UiKit.Create("Frame", {
@@ -1058,14 +1070,14 @@ local function buildSheet()
 		Size = UDim2.new(1, -40, 0, 14),
 		BackgroundColor3 = Color3.fromRGB(8, 7, 14),
 		Parent = sheetWindow,
-	}, { UiKit.Corner(7), UiKit.Stroke(OnlineUi.GoldDeep, 1) })
+	}, { UiKit.Corner(2), UiKit.Stroke(OnlineUi.GoldDeep, 1) })
 	sheetRefs.XpFill = UiKit.Create("Frame", {
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = GOLD,
 		BorderSizePixel = 0,
 		Parent = xpBar,
 	}, {
-		UiKit.Corner(7),
+		UiKit.Corner(2),
 		UiKit.Create("UIGradient", { Color = ColorSequence.new(OnlineUi.GoldDeep, Color3.fromRGB(255, 230, 150)) }),
 	})
 	sheetRefs.XpText = UiKit.Label({
@@ -1247,7 +1259,56 @@ end
 -- Start
 ----------------------------------------------------------------------------------------------------
 
+-- The bag key is bound through ContextActionService above everything: Roblox's own camera binds I (zoom in), which
+-- would otherwise mark the key as processed and swallow it.
+local BAG_ACTION = "OnlineInventoryToggle"
+local lastBagToggle = 0
+-- Toggles the bag for a key press, from either path below (debounced, so one press toggles once). Returns whether it
+-- acted; when it can't, says why in the output (a press that does nothing is otherwise impossible to diagnose).
+local function bagPressed(input: InputObject?): boolean
+	if os.clock() - lastBagToggle < 0.15 then
+		return true -- the other path already handled this press
+	end
+	if not OnlineUi.InWorld() then
+		warn("[InventoryUi] I ignored: not in the world (InWorld / InOnlineRun attribute not set)")
+		return false
+	end
+	if not OnlineUi.KeysAllowed(input, false) then
+		local box = UserInputService:GetFocusedTextBox()
+		warn("[InventoryUi] I ignored: " .. (if box then "a text box has focus (" .. box:GetFullName() .. ")" else "the game menu or settings is open"))
+		return false
+	end
+	lastBagToggle = os.clock()
+	if not invWindow.Visible then
+		local ok, err = pcall(refreshSheet)
+		if not ok then
+			warn("[InventoryUi] sheet refresh failed: " .. tostring(err))
+		end
+	end
+	local ok, err = pcall(InventoryUi.ToggleInventory)
+	if not ok then
+		warn("[InventoryUi] bag toggle failed: " .. tostring(err))
+		invWindow.Visible = not invWindow.Visible -- still show the window
+	end
+	return true
+end
+
+local function bagAction(_: string, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
+	if state ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	return if bagPressed(input) then Enum.ContextActionResult.Sink else Enum.ContextActionResult.Pass
+end
+local function bindBag()
+	ContextActionService:UnbindAction(BAG_ACTION)
+	local ok, key = pcall(Keybinds.Get, Players.LocalPlayer, "Inventory")
+	ContextActionService:BindActionAtPriority(BAG_ACTION, bagAction, false, Enum.ContextActionPriority.High.Value + 50,
+		if ok and key then key else Enum.KeyCode.I)
+end
+
 function InventoryUi.Start()
+	bindBag()
+	Players.LocalPlayer:GetAttributeChangedSignal(Keybinds.AttributeName("Inventory")):Connect(bindBag)
 	gui = OnlineUi.Gui("OnlineInventory", 34) -- over the main menu (30) and Trials (32), under the game menu (40)
 	buildInventory()
 	buildSheet()
@@ -1280,15 +1341,15 @@ function InventoryUi.Start()
 		if input.UserInputType ~= Enum.UserInputType.Keyboard then
 			return
 		end
+		if Keybinds.Pressed("Inventory", input.KeyCode) then
+			-- backup for the bound action (bagAction): if something else took the key first, this still opens the bag
+			task.defer(bagPressed, input)
+			return
+		end
 		if not OnlineUi.InWorld() or not OnlineUi.KeysAllowed(input, gameProcessed) then
 			return
 		end
-		if Keybinds.Pressed("Inventory", input.KeyCode) then
-			if not invWindow.Visible then
-				refreshSheet()
-			end
-			InventoryUi.ToggleInventory()
-		elseif Keybinds.Pressed("CharacterSheet", input.KeyCode) then
+		if Keybinds.Pressed("CharacterSheet", input.KeyCode) then
 			InventoryUi.ToggleSheet()
 		end
 	end)

@@ -22,6 +22,7 @@ local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChil
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
 local OnlineClient = require(script.Parent:WaitForChild("OnlineClient"))
 local Leveling = require(Shared:WaitForChild("Online"):WaitForChild("Leveling"))
+local EliteAffixes = require(Shared:WaitForChild("Online"):WaitForChild("EliteAffixes")) -- elite affix prefix / icons
 
 local MobPlates = {}
 
@@ -90,6 +91,10 @@ local function inWorld(): boolean
 end
 
 local function eliteAffix(model: Model): string?
+	local online = model:GetAttribute("EliteAffixes") -- EliteService: "Vampiric,Frozen" (wins over the Trials base)
+	if type(online) == "string" and online ~= "" then
+		return online
+	end
 	local affix = model:GetAttribute("Elite")
 	return if affix ~= nil and affix ~= false and affix ~= "" then tostring(affix) else nil
 end
@@ -148,10 +153,14 @@ local function refreshName(plate: Plate)
 		label.Text = `<font color="#{levelHex}">{levelText}</font>`
 	else
 		local nameHex = if affix then GOLD:ToHex() else "F2EEE6"
-		label.Text = `<font color="#{levelHex}">{levelText}</font>  <font color="#{nameHex}">{OnlineUi.EscapeRich(displayName(model))}</font>`
+		local prefix = if affix then EliteAffixes.Prefix(EliteAffixes.Parse(affix)) else ""
+		local shown = if prefix ~= "" then `{prefix} {displayName(model)}` else displayName(model)
+		label.Text = `<font color="#{levelHex}">{levelText}</font>  <font color="#{nameHex}">{OnlineUi.EscapeRich(shown)}</font>`
 	end
 	local affixLabel = plate.Affix :: TextLabel
-	affixLabel.Text = if affix then string.upper(affix) else ""
+	local affixList = if affix then EliteAffixes.Parse(affix) else {}
+	affixLabel.RichText = #affixList > 0
+	affixLabel.Text = if #affixList > 0 then EliteAffixes.RichLine(affixList) elseif affix then string.upper(affix) else ""
 	affixLabel.Visible = affix ~= nil
 	local back = plate.Back :: Frame
 	local stroke = back:FindFirstChildOfClass("UIStroke")
@@ -264,7 +273,7 @@ local function build(plate: Plate)
 			refreshHealth(plate)
 		end))
 	end
-	for _, attribute in { "Elite", "MobLevel", "EventNamed" } do
+	for _, attribute in { "Elite", "EliteAffixes", "MobLevel", "EventNamed" } do
 		table.insert(plate.Connections, model:GetAttributeChangedSignal(attribute):Connect(function()
 			refreshName(plate)
 		end))

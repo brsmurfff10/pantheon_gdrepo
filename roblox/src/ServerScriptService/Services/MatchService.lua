@@ -1285,6 +1285,21 @@ function MatchService.ClearReady(player: Player)
 	end
 end
 
+-- Readies (or unreadies) a lobby player for ranked from another service (Pantheon Online's Coliseum NPC,
+-- Online/DuelService), with the SetReady lobby action's checks. True when the readiness was set.
+function MatchService.SetReady(player: Player, ready: boolean): boolean
+	local entry = lobby[player]
+	if not entry or participantOf(player) or vsParticipantOf(player) or isSpectator(player)
+		or PracticeService.IsPracticing(player) or player:GetAttribute("InTrial") or player:GetAttribute("InWorld")
+	then
+		return false
+	end
+	entry.Ready = ready == true
+	entry.ReadyAt = os.clock()
+	evaluateLobby()
+	return true
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Player actions
 ----------------------------------------------------------------------------------------------------

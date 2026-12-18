@@ -131,6 +131,47 @@ local function newId(): number
 	return nextId
 end
 
+-- Trials / Online gear boons (Services/Trials/BoonService, when present): the Sandburst legendary.
+local boonModule: any = nil
+local function boons(): any
+	if boonModule == nil then
+		local trials = Services:FindFirstChild("Trials")
+		local module = trials and trials:FindFirstChild("BoonService")
+		local ok, result = false, nil
+		if module then
+			ok, result = pcall(require, module)
+		end
+		boonModule = if ok and type(result) == "table" then result else false
+	end
+	return boonModule
+end
+
+-- Sandburst: a crumbling wall bursts for the boon's value on enemies within SANDBURST_RADIUS of its arc.
+local SANDBURST_RADIUS = 7
+local function sandburst(caster: Model, arc: Arc)
+	local module = boons()
+	if module == false or not CombatService.IsAlive(caster) or not module.Has(caster, "KhepriSandburst") then
+		return
+	end
+	local damage = module.Value(caster, "KhepriSandburst", 14)
+	local struck = {}
+	for model, combatant in CombatService.GetCombatants() do
+		if enemy(caster, model) and flat(combatant.Root.Position - arc.Position).Magnitude <= SANDBURST_RADIUS + CombatService.HitboxBonus(model) then
+			CombatService.ApplyDamage({
+				Target = model,
+				Amount = damage,
+				Source = caster,
+				AbilityId = "Sandwall",
+				DamageType = "Magic",
+			})
+			table.insert(struck, model)
+		end
+	end
+	if type(module.Fx) == "function" then
+		pcall(module.Fx, "KhepriSandburst", "Explode", caster, arc.Position, struck, { Radius = SANDBURST_RADIUS })
+	end
+end
+
 -- The AI bots' danger map (BotIntel), when that service exists.
 local function markDanger(caster: Model, position: Vector3, radius: number, duration: number)
 	local module = Services:FindFirstChild("BotIntel")
@@ -197,7 +238,8 @@ local function tickArmour(t: number)
 		end
 	end
 	for model, combatant in combatants do
-		if combatant.ChampionId ~= "Khepri" or not combatant.Alive then
+		-- Sand Armour follows the passive (an Online hero's patron, else the body: CombatService.PassiveOf)
+		if not combatant.Alive or CombatService.PassiveOf(model) ~= "Khepri" then
 			continue
 		end
 		local entry = armours[model]
@@ -222,7 +264,7 @@ end
 
 local function onDamaged(target: Model, amount: number, _source: Model?, _abilityId: string?)
 	local combatant = CombatService.Get(target)
-	if not combatant or combatant.ChampionId ~= "Khepri" or amount <= 0 then
+	if not combatant or amount <= 0 or CombatService.PassiveOf(target) ~= "Khepri" then
 		return
 	end
 	local entry = armours[target]
@@ -465,6 +507,7 @@ function KhepriService.Sandwall(context)
 		walls[id] = nil
 		body:Destroy()
 		CombatEvent:FireAllClients("SandwallLowered", { Id = id, Caster = caster })
+		sandburst(caster, arc)
 	end)
 end
 

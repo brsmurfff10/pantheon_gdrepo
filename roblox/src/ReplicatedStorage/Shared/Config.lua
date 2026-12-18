@@ -7,6 +7,10 @@ local Config = {}
 Config.Movement = table.freeze({
 	WalkSpeed = 18, -- studs/s, base planar move speed (per-character override: character attribute "MoveSpeed")
 	SpeedScale = 0.63, -- every champion's base MoveSpeed is scaled by this (dashes are not)
+	-- Melee basic attacks (a Cone in the Primary slot) step the hero forward as the swing winds up, stopping short of
+	-- the nearest enemy in front. Pantheon Online only (InWorld / InOnlineRun); arena modes keep planted swings.
+	MeleeLunge = table.freeze({ Distance = 2.6, Duration = 0.12, StopShort = 3.2 }),
+	WorldSpeedMult = 1.25, -- player heroes in Pantheon Online (InWorld / InOnlineRun) move this much faster; arena modes don't
 	-- Movement has no acceleration: starts, stops and turns are instant (MovementController).
 })
 
@@ -35,7 +39,7 @@ Config.Camera = table.freeze({
 	WorldYaw = 45,
 	WorldFieldOfView = 28,
 	-- Online only: the in-world view pulled back further than the arena's (user 2026-12-16: "zoom out a bit more").
-	WorldZoom = 1.22,
+	WorldZoom = 1.464, -- 1.22 x 1.2: the world view 20% further out
 	-- Roblox's orthographic projection (Camera.ProjectionType / OrthographicSize) is a Studio beta that published
 	-- games can't use yet (2026-12-15); true only for Studio tests. Falls back to perspective if the API is missing.
 	WorldOrthographic = false,
@@ -354,7 +358,7 @@ Config.Online = table.freeze({
 	-- Loot (LootService)
 	LootExpire = 120, -- seconds ground loot stays
 	PickupRange = 14, -- studs: Pickup is refused further away
-	GoldAutoPickup = 6, -- studs: gold piles are picked up by walking this close
+	GoldAutoPickup = 20, -- studs: gold piles within this range fly to you on their own (a magnet; settings: Auto-loot Gold)
 	-- Salvage (InventoryService): gold = SalvageGold[rarity] * (1 + SalvageLevelScale * (itemLevel - 1)), floored
 	SalvageGold = table.freeze({ Common = 2, Magic = 5, Rare = 12, Legendary = 40, Set = 40, Mythic = 150 }),
 	SalvageLevelScale = 0.15,

@@ -44,36 +44,128 @@ local function settingsOpen(): boolean
 	return s ~= nil and s.IsOpen()
 end
 
+local leaveHandler: (() -> ())? = nil -- MainMenuController's leave (LeaveWorld): the MENU panel's "Leave World"
+local leaveButton: TextButton? = nil
+local keysLabel: TextLabel? = nil
+
+local function inWorld(): boolean
+	return player:GetAttribute("InWorld") == true
+end
+
 local function showMenu(visible: boolean)
+	local world = inWorld()
+	if leaveButton then
+		leaveButton.Visible = world and leaveHandler ~= nil
+	end
+	if keysLabel then
+		keysLabel.Visible = world
+	end
+	menuPanel.Size = UDim2.fromOffset(280, if world then 310 else 190)
 	menuPanel.Visible = visible
 end
 
 local function buildMenu(gui: ScreenGui)
-	menuPanel = UiKit.Panel({
+	-- a gilded window (Ui/Ornament): umber body, double gold frame, corner diamonds, scale-in on open
+	local Ornament = UiKit.Ornament
+	menuPanel = UiKit.Create("Frame", {
 		Name = "Menu",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(280, 190),
+		BackgroundColor3 = Color3.fromRGB(52, 42, 36),
+		BackgroundTransparency = 0.05,
+		Active = true,
 		Visible = false,
 		Parent = gui,
 	})
+	local frameStroke = Ornament.Frame(menuPanel, { Compact = true })
 	UiKit.AutoScale(menuPanel, 820)
-	UiKit.Label({ Text = "MENU", Font = Enum.Font.GothamBlack, TextSize = 22, Size = UDim2.new(1, 0, 0, 48), Parent = menuPanel })
-	UiKit.Button({ Text = "Settings", TextSize = 18, Position = UDim2.fromOffset(30, 58), Size = UDim2.new(1, -60, 0, 44), Parent = menuPanel }, function()
+	Ornament.PopOnShow(menuPanel, frameStroke)
+	local title = UiKit.Label({ Text = "MENU", Font = Enum.Font.GothamBlack, TextSize = 22, Size = UDim2.new(1, 0, 0, 44), Parent = menuPanel })
+	Ornament.GoldText(title)
+	Ornament.Rule(menuPanel, 150, UDim2.fromOffset(140, 44))
+	UiKit.Button({ Text = "Settings", TextSize = 18, BackgroundColor3 = Ornament.Palette.Gold, Position = UDim2.fromOffset(30, 58), Size = UDim2.new(1, -60, 0, 44), Parent = menuPanel }, function()
 		showMenu(false)
 		MenuController.OpenSettings()
 	end)
+	-- in the world: leave (back to the main menu) and the key reminders (the old top bar's hint line)
+	leaveButton = UiKit.Button({
+		Text = "Leave World",
+		TextSize = 16,
+		BackgroundColor3 = Ornament.Palette.Crimson,
+		TextColor3 = Theme.Text,
+		Position = UDim2.new(0, 30, 1, -100),
+		Size = UDim2.new(1, -60, 0, 36),
+		Visible = false,
+		Parent = menuPanel,
+	}, function()
+		showMenu(false)
+		if leaveHandler then
+			leaveHandler()
+		end
+	end)
+	keysLabel = UiKit.Label({
+		Text = "I bag  ·  C hero  ·  K abilities  ·  L quests\nM map  ·  H bosses  ·  N shop  ·  F talk  ·  Z pick up",
+		TextSize = 12,
+		TextColor3 = Theme.TextDim or Theme.Text,
+		Position = UDim2.fromOffset(16, 160),
+		Size = UDim2.new(1, -32, 0, 40),
+		TextWrapped = true,
+		Visible = false,
+		Parent = menuPanel,
+	})
 	UiKit.Button({
 		Text = "Close",
 		TextSize = 16,
 		BackgroundColor3 = Theme.PanelLight,
 		TextColor3 = Theme.Text,
-		Position = UDim2.fromOffset(30, 116),
+		Position = UDim2.fromOffset(30, 108),
 		Size = UDim2.new(1, -60, 0, 40),
 		Parent = menuPanel,
 	}, function()
 		showMenu(false)
 	end)
+end
+
+function MenuController.SetLeaveHandler(handler: () -> ())
+	leaveHandler = handler
+end
+
+-- In the world the MENU button sits just left of the minimap (top right) instead of over it.
+local buttonWanted = true -- SetButtonVisible; placeButton also hides it under a big window
+local function placeButton()
+	local gui = player:FindFirstChild("PlayerGui")
+	local layer = gui and gui:FindFirstChild("OnlineMinimap")
+	local map = layer and layer:FindFirstChild("Minimap")
+	if inWorld() and map and map:IsA("GuiObject") and map.Visible and (layer :: ScreenGui).Enabled then
+		local left = map.AbsolutePosition.X - 10
+		menuButton.Position = UDim2.new(0, left, 0, 16)
+	else
+		menuButton.Position = UDim2.new(1, -16, 0, 16)
+	end
+	-- the button's layer draws above every window: step aside while a big window (the map, the bag...) covers its spot
+	local covered = false
+	if buttonWanted and gui and inWorld() then
+		local center = menuButton.AbsolutePosition + menuButton.AbsoluteSize / 2
+		local ownLayer = menuButton:FindFirstAncestorOfClass("ScreenGui")
+		for _, layerGui in gui:GetChildren() do
+			if layerGui ~= ownLayer and layerGui:IsA("ScreenGui") and layerGui.Enabled then
+				for _, window in layerGui:GetChildren() do
+					if window:IsA("GuiObject") and window.Visible and window.AbsoluteSize.X > 320 and window.AbsoluteSize.Y > 240 and window.BackgroundTransparency < 0.9 then
+						local at, size = window.AbsolutePosition, window.AbsoluteSize
+						if center.X >= at.X and center.X <= at.X + size.X and center.Y >= at.Y and center.Y <= at.Y + size.Y then
+							covered = true
+							break
+						end
+					end
+				end
+			end
+			if covered then
+				break
+			end
+		end
+	end
+	menuButton.Visible = buttonWanted and not covered
 end
 
 -- Opens the settings window (from the main menu's SETTINGS card or the MENU panel); tab = "Controls" | "Audio" |
@@ -86,6 +178,7 @@ function MenuController.OpenSettings(tab: string?)
 end
 
 function MenuController.SetButtonVisible(visible: boolean)
+	buttonWanted = visible
 	menuButton.Visible = visible
 	if not visible and menuPanel.Visible then
 		showMenu(false)
@@ -139,6 +232,12 @@ function MenuController.Start()
 		end
 	end)
 	buildMenu(gui)
+	task.spawn(function()
+		while menuButton.Parent do
+			placeButton()
+			task.wait(0.25)
+		end
+	end)
 
 	local s = settings()
 	if s then

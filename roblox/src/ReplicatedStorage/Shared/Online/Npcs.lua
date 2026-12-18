@@ -96,6 +96,10 @@ defs.Oracle = {
 			},
 			Choices = {
 				{ Id = "abilities", Text = "Show me the echoes. (Abilities)", Icon = "◆", Action = { Kind = "OpenScreen", Screen = "Abilities" } },
+				-- patron gods (ONLINE.md "Patrons"; PatronService keeps the flag in step with the current class)
+				{ Id = "patron", Text = "Pledge to a patron god.", Icon = "★", If = { MinLevel = 25, NotFlag = "patron_pledged" }, Action = { Kind = "OpenScreen", Screen = "Patron" } },
+				{ Id = "patron_change", Text = "Change patron.", Icon = "★", If = { MinLevel = 25, Flag = "patron_pledged" }, Action = { Kind = "OpenScreen", Screen = "Patron" } },
+				{ Id = "patrons", Text = "Who are the patron gods?", Goto = "patrons" },
 				{ Id = "vessel", Text = "What is a Vessel?", Goto = "vessel" },
 				{ Id = "ember", Text = "Tell me about the ember.", Goto = "ember", If = { Done = "os_bottled_light" } },
 			},
@@ -103,8 +107,18 @@ defs.Oracle = {
 		vessel = {
 			Lines = {
 				"A Vessel is a champion's shape: the body a god once wore into battle, left behind when they climbed out of it.",
-				"You wear one now. It remembers how it fought, and it will teach you, if you let it.",
+				"You wear one now, but a shape is only clothing: change it at the shrine whenever you like (your Appearance).",
+				"What you ARE is your calling: Guardian, Slayer, Shadow, Arcanist or Oracle. That decides how you fight.",
 				"Every ability you echo is a memory. Rank it up and it remembers harder.",
+			},
+			Choices = { { Id = "back", Text = "I have other questions.", Goto = "Root" } },
+		},
+		patrons = {
+			Lines = {
+				"The champions whose echoes you carry were gods once. Some still listen, if you are strong enough to be heard.",
+				"Reach your twenty-fifth trial of strength and pledge yourself to one god of your calling. Their gift becomes yours, their echoes answer you faster and harder.",
+				"And when you unleash your greatest power, you will wear their shape for a few breaths. Try not to enjoy it too much.",
+				"A pledge can be broken here, at the shrine. The gods want gold for their hurt feelings.",
 			},
 			Choices = { { Id = "back", Text = "I have other questions.", Goto = "Root" } },
 		},
@@ -206,6 +220,57 @@ defs.StashKeeper = {
 				"It has been running colder, lately. Don't tell Tamit I said so.",
 			},
 			Choices = { { Id = "stash", Text = "Open my vault.", Icon = "▣", Action = { Kind = "Stash" } } },
+		},
+	},
+}
+
+-- The Forge (ONLINE.md "Section 3"): reroll, upgrade, craft and transmog (CraftService / CraftUi, OpenScreen "Craft")
+defs.Forgemaster = {
+	Zone = "Outskirts",
+	Name = "Hephaestia",
+	Title = "Forgemaster",
+	Role = "Merchant",
+	Position = v(-354, 272),
+	Yaw = 0,
+	Look = "Hephaestia, a broad-shouldered Greek smith-priestess in a soot-stained leather apron over a red chiton, bronze vambraces, a braided copper crown of hair and a heavy forge hammer resting on her shoulder.",
+	Gender = "female",
+	Figure = {
+		Kind = "Figure", Skin = SKIN_MID, Robe = rgb(150, 52, 40), Trim = rgb(96, 66, 44), Accent = rgb(255, 138, 30),
+		Head = "Wrap", Prop = "WoodSword",
+	},
+	Portrait = { Kind = "Npc", Id = "Forgemaster", Glyph = "⚔", Color = rgb(255, 138, 30) },
+	Ambient = {
+		"Bring me your broken things. I'll break them better.",
+		"Every blade remembers the fire. Most of them want back in.",
+		"Shards, embers, dust: nothing a champion drops is ever truly scrap.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"Another Godforged. Good. My last customer melted.",
+				"I'm Hephaestia. Salvage what you don't need and bring me the shards: I can reforge a single virtue on any piece, temper it to your strength, or hammer out something new.",
+				"And whatever you've worn once, I can make anything else look like it. Vanity is the oldest craft.",
+			},
+			Lines = { "The fire's hot. What are we making?" },
+			Choices = {
+				{ Id = "forge", Text = "Open the Forge.", Icon = "◆", Action = { Kind = "OpenScreen", Screen = "Craft" } },
+				{ Id = "shards", Text = "Where do shards come from?", Goto = "shards" },
+				{ Id = "sets", Text = "Tell me about the sets.", Goto = "sets" },
+			},
+		},
+		shards = {
+			Lines = {
+				"Salvage anything in your bag (right-click it). Plain gear gives Arcane Dust, rares give Veiled Shards, and the legends give up their Godforged Embers.",
+				"Rerolling a virtue binds the piece to that virtue. Every reroll after costs more. The fire is patient; your purse isn't.",
+			},
+			Choices = { { Id = "forge", Text = "Let's forge.", Icon = "◆", Action = { Kind = "OpenScreen", Screen = "Craft" } } },
+		},
+		sets = {
+			Lines = {
+				"The old orders forged their harness in sets: the Dunewarden's Regalia, the Emberfist, the Nightveil, the Starwoven, the Dawnmantle. And Hermes' wayfarer kit, for the restless.",
+				"Wear two pieces and they hum. Wear four and they sing. Bosses and elites still carry them; or bring me enough embers and I'll forge you one.",
+			},
+			Choices = { { Id = "back", Text = "Something else.", Goto = "Root" } },
 		},
 	},
 }
@@ -1979,6 +2044,189 @@ defs.PandemoniumBoard = {
 				"Hunt the plazas, the proud and the Throne itself. Paid on return, to the Ledger. -- Beatrice, for the Haven",
 			},
 			Choices = {},
+		},
+	},
+}
+
+-- Endgame (ONLINE.md "Endgame loops"): the Rift Warden keeps the Rift Obelisk in Helios' Rest (south-east of the
+-- plaza, by the wall); RiftService builds the obelisk beside her and Controllers/Online/RiftUi opens on "Rift".
+defs.RiftWarden = {
+	Zone = "Outskirts",
+	Name = "Seshat",
+	Title = "Warden of the Rift Obelisk",
+	Role = "Flavour",
+	Position = v(-296, 322),
+	Yaw = 0,
+	Look = "Seshat, a tall Egyptian scribe-priestess in a violet leopard-spotted robe over white linen, a seven-pointed star crowning her headdress, a reed pen and a glowing star-chart scroll in her hands.",
+	Gender = "female",
+	Figure = {
+		Kind = "Figure", Skin = SKIN_WARM, Robe = rgb(76, 48, 128), Trim = rgb(214, 162, 52), Accent = rgb(190, 130, 255),
+		Head = "Nemes", Prop = "SunStaff", Glow = true,
+	},
+	Portrait = { Kind = "Npc", Id = "RiftWarden", Glyph = "◆", Color = rgb(190, 130, 255) },
+	Ambient = {
+		"The obelisk hums. Something on the other side is counting.",
+		"Every rift is a wound in the measure of things. I keep the tally.",
+		"Faster, champion. The rift closes whether you are done or not.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"You hear it too, then. The obelisk sings when the rifts open.",
+				"I am Seshat. I measure what cannot be measured: how deep a rift runs, and how fast a hero can run it.",
+			},
+			Lines = {
+				"The obelisk is awake. Will you open a rift?",
+			},
+			Choices = {
+				{ Id = "rift", Text = "Open the Rift Obelisk. (Rifts)", Icon = "◆", Action = { Kind = "OpenScreen", Screen = "Rift" } },
+				{ Id = "what", Text = "What are the rifts?", Goto = "what" },
+			},
+		},
+		what = {
+			Lines = {
+				"Tears in the dungeons under the world. Each one is a little deeper than the last.",
+				"Slay what lives there until the rift's guardian notices you, then slay the guardian. Do it before the obelisk's light runs out and a deeper rift opens for you.",
+				"Your name goes on the obelisk, for everyone to see. Each season the stone is wiped clean.",
+			},
+			Choices = { { Id = "back", Text = "I have other questions.", Goto = "Root" } },
+		},
+	},
+}
+
+-- Duels and the Coliseum (ONLINE.md "Duels, Coliseum, photo mode and the Season Pass"): the Lanista on the west side
+-- of Helios' Rest sends heroes to the ranked arena (DuelService ColiseumJoin; Controllers/Online/DuelUi opens on
+-- "Coliseum") and explains duels.
+defs.Coliseum = {
+	Zone = "Outskirts",
+	Name = "Brennus",
+	Title = "Lanista of the Coliseum",
+	Role = "Flavour",
+	Position = v(-420, 258),
+	Yaw = 60,
+	Look = "Brennus, a broad, scarred Gaulish lanista with a grey braided beard, a crimson cloak over a bronze muscle cuirass, a laurel crown of hammered gold and a wooden training sword tucked under his arm.",
+	Gender = "male",
+	Figure = {
+		Kind = "Figure", Skin = SKIN_MID, Robe = rgb(150, 36, 40), Trim = rgb(214, 162, 52), Accent = rgb(255, 120, 90),
+		Head = "Helm", Prop = "WoodSword",
+	},
+	Portrait = { Kind = "Npc", Id = "Coliseum", Glyph = "⚔", Color = rgb(255, 120, 90) },
+	Ambient = {
+		"The sand is raked, the crowd is restless. Who fights today?",
+		"Two heroes, one ring, no excuses. That's a duel.",
+		"Glory isn't found in the dunes, champion. It's found in front of a crowd.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"Ha! Look at those shoulders. You've the build of a crowd-pleaser.",
+				"I am Brennus. I send fighters to the Coliseum, where heroes test themselves against other heroes, and the crowd decides who is remembered.",
+			},
+			Lines = {
+				"Well, champion? The sand is waiting.",
+			},
+			Choices = {
+				{ Id = "coliseum", Text = "Send me to the Coliseum. (Ranked arena)", Icon = "⚔", Action = { Kind = "OpenScreen", Screen = "Coliseum" } },
+				{ Id = "duels", Text = "How do duels work?", Goto = "duels" },
+			},
+		},
+		duels = {
+			Lines = {
+				"Out here, any two heroes can settle a quarrel. Open the Social panel (P) and press DUEL beside a hero nearby, or type /duel and their name.",
+				"If they accept, a ring is drawn around you both. Three, two, one, fight! The first brought to their knees loses. Nobody dies: I won't have it.",
+				"Step out of the ring and you forfeit. Type /yield if your pride allows it.",
+			},
+			Choices = { { Id = "back", Text = "I have other questions.", Goto = "Root" } },
+		},
+	},
+}
+
+-- Housing and guilds (ONLINE.md "Guilds and housing"): the Housing Steward by the east gate of Helios' Rest opens the
+-- housing panel (Controllers/Online/HousingUi on "OpenScreen" { Screen = "Housing" }) and the guild panel (GuildUi).
+defs.HousingSteward = {
+	Zone = "Outskirts",
+	Name = "Djedi",
+	Title = "Steward of the Godforged Homes",
+	Role = "Flavour",
+	Position = v(-268, 298),
+	Yaw = -60,
+	Look = "Djedi, a portly, cheerful Egyptian steward in a striped blue-and-gold linen kilt and shawl, a heavy ring of bronze keys on his belt, a rolled papyrus floor plan under one arm and a reed pen behind his ear.",
+	Gender = "male",
+	Figure = {
+		Kind = "Figure", Skin = SKIN_MID, Robe = rgb(48, 78, 160), Trim = rgb(214, 162, 52), Accent = rgb(255, 200, 90),
+		Head = "Wrap", Prop = "Scroll",
+	},
+	Portrait = { Kind = "Npc", Id = "HousingSteward", Glyph = "◆", Color = rgb(255, 200, 90) },
+	Ambient = {
+		"Rooms beyond the waygate! Cool floors, warm braziers, no sand in your boots!",
+		"A home for every Godforged. Trophies not included. Slay those yourself.",
+		"Founding a guild? Every banner needs a hall to hang in.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"Ah, a Godforged without a roof! Djedi, steward of the homes beyond the waygate, at your service.",
+				"Every hero gets a room of their own. Bare stone at first, mind you. Furnish it as you please: I sell tables, rugs, banners, braziers... and pedestals for the trophies of the beasts you've slain.",
+			},
+			Lines = { "Home, sweet home? Or business?" },
+			Choices = {
+				{ Id = "home", Text = "Take me to my home. (Housing)", Icon = "◆", Action = { Kind = "OpenScreen", Screen = "Housing" } },
+				{ Id = "guild", Text = "I want to found or manage a guild.", Icon = "★", Action = { Kind = "OpenScreen", Screen = "Guild" } },
+				{ Id = "how", Text = "How do homes work?", Goto = "how" },
+			},
+		},
+		how = {
+			Lines = {
+				"From any town, step through to your home. Buy furniture, press BUILD and set each piece on the floor grid. R turns it.",
+				"Slay a world boss or a zone boss and its trophy is yours to set on a pedestal. Friends and party members may visit, unless you lock the door.",
+				"Walk out through the glowing doorway and you're back where you left.",
+			},
+			Choices = { { Id = "back", Text = "I have other questions.", Goto = "Root" } },
+		},
+	},
+}
+
+-- Fishing (ONLINE.md "Gathering, fishing, professions"): the fishmonger by the oasis pool of Helios' Rest buys fish,
+-- sells lures and hands out the daily catch (ProfessionService; Controllers/Online/ProfessionsUi opens on "Fishmonger").
+defs.Fishmonger = {
+	Zone = "Outskirts",
+	Name = "Old Hapu",
+	Title = "Fishmonger",
+	Role = "Merchant",
+	Position = v(-430, 236),
+	Yaw = 53,
+	Look = "Old Hapu, a wiry, sun-browned Egyptian fisherman with a white stubble beard, a faded reed sun hat, a rolled-up linen kilt, a woven fish basket on his hip and a long reed fishing pole over his shoulder.",
+	Gender = "male",
+	Figure = {
+		Kind = "Figure", Skin = SKIN_DARK, Robe = rgb(196, 182, 150), Trim = rgb(70, 130, 170), Accent = rgb(120, 200, 255),
+		Head = "Cap", Prop = "Spear",
+	},
+	Portrait = { Kind = "Npc", Id = "Fishmonger", Glyph = "▼", Color = rgb(120, 200, 255) },
+	Ambient = {
+		"Fresh from the pool! Well. Fresh-ish.",
+		"The koi bite at dawn. The whiskerfish at night. The sandals bite whenever they like.",
+		"Patience, champion. The water rewards patience. And lures. Mostly lures.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"Hm? Another Godforged. You lot fight everything that moves. Ever tried waiting for it to come to you?",
+				"Hapu. I've fished this pool since before the walls went up. Anywhere the water ripples, you can cast: stand at the bank and press the button. When the bobber goes under, strike!",
+				"Bring me what you catch. I pay fair, and I'll always want something particular for my table.",
+			},
+			Lines = { "Biting today?" },
+			Choices = {
+				{ Id = "trade", Text = "Let's trade fish. (Sell, lures, today's catch)", Icon = "▼", Action = { Kind = "OpenScreen", Screen = "Fishmonger" } },
+				{ Id = "how", Text = "How do I land the big ones?", Goto = "how" },
+			},
+		},
+		how = {
+			Lines = {
+				"When it bites, hook it fast. Then it fights: reel when it slackens, ease off when it pulls. Keep the line in the green.",
+				"Too much tension and the line snaps. Too little and it shakes free.",
+				"Some fish only rise at night, some at dawn or dusk, some in strange weather. And every water has one giant. Bring me a trophy and I'll buy you a drink.",
+			},
+			Choices = { { Id = "back", Text = "I have other questions.", Goto = "Root" } },
 		},
 	},
 }

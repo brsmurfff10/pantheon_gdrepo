@@ -15,6 +15,7 @@ CooldownService.DurationFilters = {} :: { (Model, string, number) -> number }
 
 local readyAt: { [Model]: { [string]: number } } = {}
 local chargesFullAt: { [Model]: { [string]: number } } = {}
+local lengths: { [Model]: { [string]: number } } = {} -- each running cooldown's full length (Reduce keeps the HUD sweep)
 
 local function slotsFor(model: Model): { [string]: number }
 	local slots = readyAt[model]
@@ -24,6 +25,7 @@ local function slotsFor(model: Model): { [string]: number }
 		model.Destroying:Connect(function()
 			readyAt[model] = nil
 			chargesFullAt[model] = nil
+			lengths[model] = nil
 		end)
 	end
 	return slots
@@ -47,6 +49,12 @@ function CooldownService.Start(model: Model, slot: string, duration: number, own
 	end
 	local endsAt = workspace:GetServerTimeNow() + duration
 	slotsFor(model)[slot] = endsAt
+	local own = lengths[model]
+	if not own then
+		own = {}
+		lengths[model] = own
+	end
+	own[slot] = duration
 	if owner then
 		CombatEvent:FireClient(owner, "Cooldown", { Slot = slot, EndsAt = endsAt, Duration = duration })
 	end
@@ -59,6 +67,39 @@ function CooldownService.Reset(model: Model, slot: string, owner: Player?)
 	if owner then
 		CombatEvent:FireClient(owner, "Cooldown", { Slot = slot, EndsAt = now, Duration = 0 })
 	end
+end
+
+-- Takes `seconds` off a running cooldown (and off a charged slot's recharge), never below now (Online
+-- PatronPassives: Ariadne's Thread of Fate). Returns whether anything changed.
+function CooldownService.Reduce(model: Model, slot: string, seconds: number, owner: Player?): boolean
+	if seconds <= 0 then
+		return false
+	end
+	local now = workspace:GetServerTimeNow()
+	local changed = false
+	local slots = readyAt[model]
+	local ready = slots and slots[slot]
+	if slots and ready and ready > now then
+		local endsAt = math.max(ready - seconds, now)
+		slots[slot] = endsAt
+		changed = true
+		if owner then
+			local own = lengths[model]
+			local length = own and own[slot] or (endsAt - now)
+			CombatEvent:FireClient(owner, "Cooldown", { Slot = slot, EndsAt = endsAt, Duration = length })
+		end
+	end
+	local charged = chargesFullAt[model]
+	local fullAt = charged and charged[slot]
+	if charged and fullAt and fullAt > now then
+		local newFull = math.max(fullAt - seconds, now)
+		charged[slot] = newFull
+		changed = true
+		if owner then
+			CombatEvent:FireClient(owner, "Charges", { Slot = slot, FullAt = newFull })
+		end
+	end
+	return changed
 end
 
 -- Charged slots: whether a charge is available (with the same tolerance as IsReady).
@@ -91,6 +132,7 @@ end
 function CooldownService.ResetAll(model: Model, owner: Player?)
 	readyAt[model] = nil
 	chargesFullAt[model] = nil
+	lengths[model] = nil
 	if owner then
 		CombatEvent:FireClient(owner, "CooldownsReset", {})
 	end

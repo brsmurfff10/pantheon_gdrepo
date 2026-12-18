@@ -15,7 +15,8 @@
 --   Damage, DamageVsElites, DamageVsBosses, CritChance, CritDamage
 --                             CombatService.DamageFilters (outgoing): x Power x (1 + Damage [+ VsElites on Elite
 --                             mobs, + VsBosses on bosses]) and a crit roll (x (1 + CritDamage), CombatService.HitCrit
---                             so the Damage event carries Crit = true). Proc damage ("Boon_*") scales but never crits.
+--                             so the Damage event carries Crit = true; CritFilters may force it). Proc damage ("Boon_*",
+--                             "Patron_*") scales but never crits.
 --                             Damage from the player's summons (SummonOwner ObjectValue) counts as theirs.
 --   Armor                     DamageFilters (incoming): x 100 / (100 + Armor x ArmorK / Power). Armor is normalised by
 --                             the player's level power, so a level-appropriate set keeps the same mitigation.
@@ -42,11 +43,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local ChampionDefinitions = require(ReplicatedStorage.Shared.ChampionDefinitions)
 local StatSheet = require(ReplicatedStorage.Shared.Online.StatSheet)
+local Classes = require(ReplicatedStorage.Shared.Online.Classes)
 
 local Services = script.Parent.Parent
 local CombatService = require(Services.CombatService)
 
 local GearStatService = {}
+-- fn(player, character?) -> sheet? added to every build (pcall'd); ParagonService registers its boards here, then
+-- calls Refresh(player) when they change
+GearStatService.ExtraSources = {} :: { (Player, any) -> { [string]: number }? }
+-- fn(attacker, target, abilityId?) -> (forceCrit: boolean?, bonusCritDamage: number?), pcall'd, asked on every
+-- non-proc gear hit before the crit roll: any forceCrit makes the hit a crit, bonusCritDamage (from a forcing filter)
+-- adds to CritDamage. Online/PatronPassives (Oren's Steady Brush, Nyx's Night's Edge).
+GearStatService.CritFilters = {} :: { (Model, Model, string?) -> (boolean?, number?) }
 
 local online = (Config :: any).Online or {}
 local ARMOR_K = if type(online.ArmorK) == "number" then online.ArmorK else 1
@@ -125,7 +134,15 @@ local function build(player: Player): Info
 	local sheets = {}
 	for _, item in equipmentOf(player, character) do
 		if type(item) == "table" then
-			table.insert(sheets, StatSheet.FromItem(item, championId))
+			-- class legendaries work for the hero's class (the body is cosmetic); Legendaries.CanUse takes a class id
+			table.insert(sheets, StatSheet.FromItem(item, (if character then Classes.Of(character) else nil) or championId))
+		end
+	end
+	-- extra sheets from other systems (ParagonService's boards, ...): fn(player, character?) -> sheet?
+	for _, source in GearStatService.ExtraSources do
+		local ok, extra = pcall(source, player, character)
+		if ok and type(extra) == "table" then
+			table.insert(sheets, extra)
 		end
 	end
 	return {
@@ -142,7 +159,8 @@ end
 
 local function applyHealth(model: Model, championId: string?, sheet: { [string]: number }, power: number)
 	local champion = if championId then ChampionDefinitions[championId] else nil
-	local base = if champion and champion.MaxHealth then champion.MaxHealth else model:GetAttribute("GearBaseHealth")
+	local classBase = model:GetAttribute("ClassMaxHealth") -- an Online hero: the class decides (PatronService.Attach)
+	local base = if type(classBase) == "number" then classBase elseif champion and champion.MaxHealth then champion.MaxHealth else model:GetAttribute("GearBaseHealth")
 	if type(base) ~= "number" then
 		base = model:GetAttribute("BaseMaxHealth") or 100
 		model:SetAttribute("GearBaseHealth", base)
@@ -302,7 +320,8 @@ local function filterDamage(target: Model, amount: number, source: Model?, abili
 	local entry = owner and applied[owner]
 	if entry and owner ~= target then
 		local a, b = CombatService.Get(owner), CombatService.Get(target)
-		if a and b and a.TeamId ~= b.TeamId then
+		-- a duel opponent (DuelService) shares team "World" but takes gear damage like any enemy
+		if a and b and (a.TeamId ~= b.TeamId or (CombatService.IsHostileOverride ~= nil and CombatService.IsHostileOverride(owner, target))) then
 			local sheet = entry.Sheet
 			local bonus = sheet.Damage or 0
 			if target:GetAttribute("Elite") ~= nil then
@@ -312,10 +331,20 @@ local function filterDamage(target: Model, amount: number, source: Model?, abili
 				bonus += sheet.DamageVsBosses or 0
 			end
 			amount *= entry.Power * math.max(1 + bonus, 0)
-			local isProc = abilityId ~= nil and string.sub(abilityId, 1, 5) == "Boon_"
-			if not isProc and rng:NextNumber() < (sheet.CritChance or 0) then
-				amount *= 1 + (sheet.CritDamage or 0)
-				CombatService.HitCrit = true
+			local isProc = abilityId ~= nil and (string.sub(abilityId, 1, 5) == "Boon_" or string.sub(abilityId, 1, 7) == "Patron_")
+			if not isProc then
+				local force, extra = false, 0
+				for _, crit in GearStatService.CritFilters do
+					local ok, forced, bonusDamage = pcall(crit, owner :: Model, target, abilityId)
+					if ok and forced == true then
+						force = true
+						extra += tonumber(bonusDamage) or 0
+					end
+				end
+				if force or rng:NextNumber() < (sheet.CritChance or 0) then
+					amount *= 1 + (sheet.CritDamage or 0) + extra
+					CombatService.HitCrit = true
+				end
 			end
 		end
 	end

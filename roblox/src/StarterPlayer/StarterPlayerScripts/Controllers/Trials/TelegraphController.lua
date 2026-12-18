@@ -12,6 +12,11 @@
 --
 -- Also draws the Molten elite's burning ground ("MobFx" Kind "Affix", Attack "MoltenPool", Radius, Duration).
 --
+-- Pantheon Online (ONLINE.md "Combat feel and telegraphs"): world mobs and world bosses use the same events (MobService
+-- sends a world mob's telegraphs only to players near it). Elite and boss telegraphs are drawn with wider, brighter
+-- edges (EMPHASIS), and over the last part of every wind-up (PULSE_FROM) the edge flickers toward white: "move now".
+-- Telegraphs farther than CULL_RANGE from the camera are skipped, and the parts are pooled (no Instance.new per attack).
+--
 -- Start() is called once by ClientMain.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +32,17 @@ local CANCEL_FADE = 0.2
 local EDGE = 0.22 -- Neon edge width
 local INK = 0.5 -- ink line width (under the edge, so it shows as a dark outline both sides)
 local LAYER = { Base = 0.04, Fill = 0.06, Ink = 0.075, Edge = 0.09 }
+-- Edge / ink width multipliers and the base's opacity boost by danger (elites and bosses read from further away).
+local EMPHASIS = {
+	Mob = { Width = 1, Base = 0 },
+	Elite = { Width = 1.45, Base = 0.08 },
+	Boss = { Width = 1.8, Base = 0.12 },
+}
+local PULSE_FROM = 0.72 -- wind-up progress after which the edge flickers toward white
+local PULSE_RATE = 22 -- radians per second
+local CULL_RANGE = 240 -- studs from the camera's focus
+local POOL_MAX = 900 -- parts kept for reuse (per class)
+local edgeW, inkW = EDGE, INK -- the widths the builders use (set per telegraph)
 
 local BLACK = Color3.new(0, 0, 0)
 local WHITE = Color3.new(1, 1, 1)
@@ -51,30 +67,53 @@ type Telegraph = {
 	FadeTime: number,
 	HoldUntil: number?, -- os.clock (persistent hazards)
 	Color: Color3,
+	Edges: { BasePart }, -- the Neon edge parts (the pre-impact flicker)
+	Pulsing: boolean,
 }
 
 local folder: Folder? = nil
 local active: { [any]: Telegraph } = {}
 local hazardId = 0
 local started = false
+local pools: { [string]: { BasePart } } = { Part = {}, WedgePart = {} }
 
 -- ------------------------------------------------------------------ parts
 
 local function newPart(className: string, color: Color3, material: Enum.Material): BasePart
-	local part = Instance.new(className) :: BasePart
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
+	local pool = pools[className]
+	local part: BasePart
+	if pool and #pool > 0 then
+		part = table.remove(pool) :: BasePart
+		if part:IsA("Part") then
+			(part :: Part).Shape = Enum.PartType.Block
+		end
+	else
+		part = Instance.new(className) :: BasePart
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+	end
 	part.Color = color
 	part.Material = material
 	part.Transparency = 1
 	part.Size = Vector3.one * 0.05
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = folder
 	return part
+end
+
+-- Back to the pool, hidden where it lies (parenting churn is what costs; a transparent part costs nothing to draw).
+local function freePart(part: BasePart)
+	local pool = pools[part.ClassName]
+	if pool and #pool < POOL_MAX and part.Parent == folder then
+		part.Transparency = 1
+		table.insert(pool, part)
+	else
+		part:Destroy()
+	end
 end
 
 local function add(list: { Entry }, part: BasePart, alpha: number): BasePart
@@ -180,8 +219,8 @@ local function buildCircle(t: Telegraph, center: Vector3, radius: number)
 	local count = math.clamp(math.floor(radius * 2.2), 16, 44)
 	local ink = newRing(t.Entries, count, pal.Ink, Enum.Material.SmoothPlastic, 0.05)
 	local edge = newRing(t.Entries, count, pal.Edge, Enum.Material.Neon, 0)
-	placeRing(ink, at(center, LAYER.Ink), radius, INK)
-	placeRing(edge, at(center, LAYER.Edge), radius, EDGE)
+	placeRing(ink, at(center, LAYER.Ink), radius, inkW)
+	placeRing(edge, at(center, LAYER.Edge), radius, edgeW)
 	return function(progress: number)
 		placeDisk(fill, at(center, LAYER.Fill), radius * progress)
 	end
@@ -205,8 +244,8 @@ local function buildRing(t: Telegraph, center: Vector3, outer: number, width: nu
 	end
 	for _, r in edges do
 		local n = math.clamp(math.floor(r * 1.4), 14, 64)
-		placeRing(newRing(t.Entries, n, pal.Ink, Enum.Material.SmoothPlastic, 0.05), at(center, LAYER.Ink), r, INK)
-		placeRing(newRing(t.Entries, n, pal.Edge, Enum.Material.Neon, 0), at(center, LAYER.Edge), r, EDGE)
+		placeRing(newRing(t.Entries, n, pal.Ink, Enum.Material.SmoothPlastic, 0.05), at(center, LAYER.Ink), r, inkW)
+		placeRing(newRing(t.Entries, n, pal.Edge, Enum.Material.Neon, 0), at(center, LAYER.Edge), r, edgeW)
 	end
 	return function(progress: number)
 		-- the band fills from its inner edge out to the outer one (the direction the wave travels)
@@ -217,6 +256,7 @@ end
 
 local function buildLine(t: Telegraph, start: Vector3, direction: Vector3, length: number, width: number)
 	local pal = palette(t.Color)
+	local lineEdge = edgeW -- captured: the fill's update runs every frame, after edgeW has moved on
 	local frame = CFrame.lookAt(start, start + direction)
 	local function point(x: number, z: number, layer: number): Vector3
 		return at((frame * CFrame.new(x, 0, -z)).Position, layer)
@@ -234,12 +274,12 @@ local function buildLine(t: Telegraph, start: Vector3, direction: Vector3, lengt
 	for _, rail in rails do
 		local a, b = rail[1], rail[2]
 		local ink = add(t.Entries, newPart("Part", pal.Ink, Enum.Material.SmoothPlastic), 0.05)
-		placeSegment(ink, at(a, LAYER.Ink), at(b, LAYER.Ink), INK)
+		placeSegment(ink, at(a, LAYER.Ink), at(b, LAYER.Ink), inkW)
 		local edge = add(t.Entries, newPart("Part", pal.Edge, Enum.Material.Neon), 0)
-		placeSegment(edge, at(a, LAYER.Edge), at(b, LAYER.Edge), EDGE)
+		placeSegment(edge, at(a, LAYER.Edge), at(b, LAYER.Edge), edgeW)
 	end
 	return function(progress: number)
-		placeSegment(fill, point(0, 0, LAYER.Fill), point(0, math.max(length * progress, 0.05), LAYER.Fill), math.max(width - EDGE, 0.1))
+		placeSegment(fill, point(0, 0, LAYER.Fill), point(0, math.max(length * progress, 0.05), LAYER.Fill), math.max(width - lineEdge, 0.1))
 	end
 end
 
@@ -283,9 +323,9 @@ local function buildCone(t: Telegraph, apex: Vector3, direction: Vector3, radius
 	end
 	for _, line in outline do
 		local ink = add(t.Entries, newPart("Part", pal.Ink, Enum.Material.SmoothPlastic), 0.05)
-		placeSegment(ink, at(line[1], LAYER.Ink), at(line[2], LAYER.Ink), INK)
+		placeSegment(ink, at(line[1], LAYER.Ink), at(line[2], LAYER.Ink), inkW)
 		local edge = add(t.Entries, newPart("Part", pal.Edge, Enum.Material.Neon), 0)
-		placeSegment(edge, at(line[1], LAYER.Edge), at(line[2], LAYER.Edge), EDGE)
+		placeSegment(edge, at(line[1], LAYER.Edge), at(line[2], LAYER.Edge), edgeW)
 	end
 	local fillApex = at(apex, LAYER.Fill)
 	return function(progress: number)
@@ -300,8 +340,9 @@ end
 
 local function destroy(t: Telegraph)
 	for _, entry in t.Entries do
-		entry.Part:Destroy()
+		freePart(entry.Part)
 	end
+	table.clear(t.Entries)
 end
 
 local function setVisibility(t: Telegraph, visibility: number)
@@ -324,7 +365,20 @@ local function newTelegraph(color: Color3, startsAt: number, duration: number): 
 		FadeTime = FADE_OUT,
 		HoldUntil = nil,
 		Color = color,
+		Edges = {},
+		Pulsing = false,
 	}
+end
+
+-- Whether a telegraph at `position` is too far from the view to matter (world mobs elsewhere on the map).
+local function culled(position: Vector3): boolean
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return false
+	end
+	local focus = camera.Focus.Position
+	local dx, dz = position.X - focus.X, position.Z - focus.Z
+	return dx * dx + dz * dz > CULL_RANGE * CULL_RANGE
 end
 
 local function onTelegraph(data)
@@ -342,17 +396,19 @@ local function onTelegraph(data)
 		return
 	end
 	local position = data.Position
-	if typeof(position) ~= "Vector3" or id == nil or active[id] then
+	if typeof(position) ~= "Vector3" or id == nil or active[id] or culled(position) then
 		return
 	end
 	local direction = data.Direction
 	direction = if typeof(direction) == "Vector3" then Vector3.new(direction.X, 0, direction.Z) else Vector3.new(0, 0, -1)
 	direction = if direction.Magnitude > 1e-3 then direction.Unit else Vector3.new(0, 0, -1)
 	local color = DANGER[data.Danger] or DANGER.Mob
+	local emphasis = EMPHASIS[data.Danger] or EMPHASIS.Mob
 	local now = workspace:GetServerTimeNow()
 	local startsAt = if type(data.At) == "number" then math.min(data.At, now) else now
 	local t = newTelegraph(color, startsAt, tonumber(data.Duration) or 1)
 	local shape = data.Shape
+	edgeW, inkW = EDGE * emphasis.Width, INK * emphasis.Width
 	local ok, update = pcall(function()
 		if shape == "Circle" then
 			return buildCircle(t, position, tonumber(data.Radius) or 3)
@@ -365,6 +421,7 @@ local function onTelegraph(data)
 		end
 		return nil
 	end)
+	edgeW, inkW = EDGE, INK
 	if not ok or not update then
 		if not ok then
 			warn("[TelegraphController]", update)
@@ -373,6 +430,14 @@ local function onTelegraph(data)
 		return
 	end
 	t.Update = update
+	for _, entry in t.Entries do
+		local part = entry.Part
+		if part.Material == Enum.Material.Neon then
+			table.insert(t.Edges, part) -- the edges (fills are SmoothPlastic until they flash)
+		elseif entry.Alpha >= 0.4 and entry.Alpha < 0.45 then
+			entry.Alpha -= emphasis.Base -- the dark base: more solid for elites and bosses
+		end
+	end
 	update(0)
 	setVisibility(t, 0)
 	active[id] = t
@@ -418,7 +483,20 @@ local function step()
 				t.Update(progress)
 			end
 			setVisibility(t, fadeIn)
+			if progress >= PULSE_FROM and progress < 1 then
+				-- about to land: the edge flickers toward white
+				t.Pulsing = true
+				local edgeColor = t.Color:Lerp(WHITE, 0.25 + 0.3 * (0.5 + 0.5 * math.sin(clock * PULSE_RATE)))
+				for _, part in t.Edges do
+					part.Color = edgeColor
+				end
+			end
 			if progress >= 1 then
+				if t.Pulsing then
+					for _, part in t.Edges do
+						part.Color = t.Color
+					end
+				end
 				-- the hit: the inner fill flashes hot, then everything fades
 				t.State = "Flash"
 				t.StateAt = clock

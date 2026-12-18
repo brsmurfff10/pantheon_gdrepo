@@ -18,6 +18,16 @@
 -- Data: Shared/Online/Codex (group, Signature, Unlock, Tier, Lore, costs; SlotUnlockLevel) and Shared/Online/Runes,
 -- both optional and read tolerantly through OnlineUi.SharedModule. Icons through Controllers/Online/IconKit ("Ability",
 -- "Rune", "Currency"), with the colour tile and glyph as the fallback.
+-- Classes (ONLINE.md "Classes"; Shared/Online/Classes): the Codex shows only the hero's class pool, except the Skill
+-- tab, which also lists every other class's Skill marked FLEX (those go only in E, the flex slot). The bottom-left
+-- panel shows the class (the character: glyph, name, role, resource) with CHANGE CLASS (a class grid that sends
+-- ChangeClass), and below it the cosmetic Appearance (the body, hero.ChampionId; internally still "vessel") with an
+-- APPEARANCE picker of every body that sends ChangeVessel. Champion names in the Codex are ability ORIGINS only.
+-- State "Abilities" carries Class and FlexSlot.
+-- Patrons (ONLINE.md "Patrons"): state Patron (championId | nil). Codex cards and the detail read an origin as a god's
+-- gift ("GIFT OF KHEPRI"), "★ FAVOURED" (gold) when it is the patron; signatures need their champion as the patron.
+-- The class panel's PATRON row is PatronUi.BuildRow (opens the PatronUi window). APPEARANCE opens LookPicker (body
+-- grid + palette / glow + live preview; sends SetLook and / or ChangeVessel); the old body grid is its fallback.
 -- Public: Start, Open, Close, Toggle, IsOpen, GetState, RankOf(abilityId), SlotLevel(slot), Essence(), Changed (Signal).
 
 local Players = game:GetService("Players")
@@ -30,6 +40,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChampionDefinitions = require(Shared:WaitForChild("ChampionDefinitions"))
 local AbilityDefinitions = require(Shared:WaitForChild("AbilityDefinitions"))
 local Loadout = require(Shared:WaitForChild("Loadout"))
+local Classes = require(Shared:WaitForChild("Online"):WaitForChild("Classes"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChild("UiKit"))
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
@@ -73,12 +84,12 @@ local UNLOCK_TEXT = {
 	Echo = "Echo: drops from elites and bosses",
 	Oracle = "Oracle: buy it in Helios' Rest",
 	Quest = "Quest reward",
-	Starter = "A Vessel's starting kit",
-	Vessel = "A Vessel's starting kit",
+	Starter = "A class's starting kit",
+	Vessel = "A class's starting kit",
 	Boss = "Echo: dropped by a boss",
 	Dungeon = "Echo: found in dungeons",
 }
-local UNLOCK_SHORT = { Echo = "ECHO", Oracle = "ORACLE", Quest = "QUEST", Starter = "VESSEL", Vessel = "VESSEL", Boss = "BOSS", Dungeon = "DUNGEON" }
+local UNLOCK_SHORT = { Echo = "ECHO", Oracle = "ORACLE", Quest = "QUEST", Starter = "STARTER", Vessel = "STARTER", Boss = "BOSS", Dungeon = "DUNGEON" }
 
 local W, H = 1260, 740
 local LEFT_X, LEFT_W = 20, 284
@@ -133,6 +144,10 @@ local levelLabel: TextLabel
 local vesselMedallionHolder: Frame
 local vesselName: TextLabel
 local vesselRole: TextLabel
+local classLabel: TextLabel
+local classBadge: Frame
+local classGlyph: TextLabel
+local classBlurb: TextLabel
 local toastFrame: Frame
 local toastLabel: TextLabel
 local modal: Frame
@@ -669,6 +684,56 @@ local function vessel(): string?
 	return nil
 end
 
+-- The hero's patron god (ONLINE.md "Patrons"): the Abilities state's Patron (the server's Patrons.Of), else nil.
+local function patron(): string?
+	local id = type(state) == "table" and state.Patron
+	return if typeof(id) == "string" and ChampionDefinitions[id] then id else nil
+end
+
+-- A lazily required sibling controller module (PatronUi, LookPicker), or nil.
+local function sibling(name: string): any
+	local module = script.Parent:FindFirstChild(name)
+	if not module or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module)
+	return if ok and type(result) == "table" then result else nil
+end
+
+-- The hero's class: the Abilities state's, the Profile's, else its Vessel's.
+local function heroClass(): string?
+	if type(state) == "table" and Classes.IsValid(state.Class) then
+		return state.Class
+	end
+	local p = profile()
+	local hero = p and type(p.Hero) == "table" and p.Hero
+	if hero and Classes.IsValid(hero.Class) then
+		return hero.Class
+	end
+	return Classes.ForChampion(vessel())
+end
+
+local function flexSlot(): string
+	local slot = type(state) == "table" and state.FlexSlot
+	return if typeof(slot) == "string" and SLOT_GROUP[slot] then slot else Classes.FlexSlot
+end
+
+-- The class an ability belongs to (its champion's), nil when it has none (any class may use it).
+local function abilityClass(abilityId: string): string?
+	-- a class-only ability (Taunt, Execute...) carries its class; the rest take their champion's
+	local entry = codexEntry(abilityId)
+	if type(entry) == "table" and Classes.IsValid(entry.Class) then
+		return entry.Class
+	end
+	return Classes.ForChampion(info(abilityId).Champion)
+end
+
+-- Another class's ability (shown only as a flex Skill).
+local function offClass(abilityId: string): boolean
+	local class, mine = abilityClass(abilityId), heroClass()
+	return class ~= nil and mine ~= nil and class ~= mine
+end
+
 function AbilitiesUi.SlotLevel(slot: string): number
 	local levels = type(state) == "table" and state.SlotLevels
 	if type(levels) == "table" and tonumber(levels[slot]) then
@@ -729,9 +794,9 @@ function AbilitiesUi.RankOf(abilityId: string): number?
 		elseif entry == true then
 			return 1
 		end
-		-- a signature of the hero's own Vessel comes with it (Codex.IsUnlocked)
+		-- a signature of the hero's patron comes with it (Codex.IsUnlocked)
 		local i = info(abilityId)
-		if i.Signature and i.Champion ~= nil and i.Champion == vessel() then
+		if i.Signature and i.Champion ~= nil and i.Champion == patron() then
 			return 1
 		end
 		return nil
@@ -791,9 +856,13 @@ local function canEquip(abilityId: string, slot: string): (boolean, string?)
 		end
 		return false, string.format("A %s ability goes in %s.", i.Group, table.concat(fits, " or "))
 	end
-	if i.Signature and i.Champion and vessel() ~= i.Champion then
+	if offClass(abilityId) and not (slot == flexSlot() and i.Group == "Skill") then
+		local class = Classes.Get(abilityClass(abilityId))
+		return false, string.format("%s is a %s ability: only the %s (flex) slot takes another class's Skill.", i.Definition.DisplayName, class and class.DisplayName or "another class's", SLOT_KEYS[flexSlot()] or "E")
+	end
+	if i.Signature and i.Champion and patron() ~= i.Champion then
 		local champion = ChampionDefinitions[i.Champion]
-		return false, string.format("Signature: needs the %s Vessel.", champion and champion.DisplayName or i.Champion)
+		return false, string.format("Signature: needs %s as your patron.", champion and champion.DisplayName or i.Champion)
 	end
 	return true, nil
 end
@@ -1003,7 +1072,11 @@ local function bestSlot(abilityId: string): string?
 	end
 	local group = info(abilityId).Group
 	local fallback: string? = nil
-	for _, slot in GROUP_SLOTS[group] or {} do
+	local slots = GROUP_SLOTS[group] or {}
+	if offClass(abilityId) then
+		slots = { flexSlot() }
+	end
+	for _, slot in slots do
 		if canEquip(abilityId, slot) then
 			if not slotAbility(slot) then
 				return slot
@@ -1264,17 +1337,37 @@ end
 ----------------------------------------------------------------------------------------------------
 
 local function openVesselPicker()
+	-- ONLINE.md "Look": the body grid + palette / glow + a live preview (LookPicker); the grid below is the fallback
+	local picker = sibling("LookPicker")
+	if picker and type(picker.Open) == "function" then
+		picker.Open({
+			Body = vessel(),
+			Look = type(state) == "table" and state.Look or nil,
+			OnConfirm = function(body: string, look: any, bodyChanged: boolean, lookChanged: boolean)
+				if lookChanged then
+					OnlineClient.Send("SetLook", look)
+				end
+				if bodyChanged then
+					OnlineClient.Send("ChangeVessel", body)
+					toast("Asking the shrine…", "Info")
+				end
+				OnlineUi.Sound("ui_aspect")
+			end,
+		})
+		return
+	end
 	local current = vessel()
 	local picked = current
+	local choices = PLAYABLE -- any body for any class: the appearance is cosmetic
 	local columns = 5
 	local cardSize = Vector2.new(124, 132)
-	local rows = math.ceil(#PLAYABLE / columns)
+	local rows = math.ceil(#choices / columns)
 	local gridW = columns * cardSize.X + (columns - 1) * 10
-	local box = openModal("CHANGE VESSEL", Vector2.new(gridW + 40, math.min(rows, 3) * (cardSize.Y + 10) + 196))
+	local box = openModal("APPEARANCE", Vector2.new(gridW + 40, math.min(rows, 3) * (cardSize.Y + 10) + 196))
 	UiKit.Label({
 		Position = UDim2.fromOffset(20, 50),
 		Size = UDim2.new(1, -40, 0, 30),
-		Text = "Wear another champion's body: its look, and its signature abilities. Your learned abilities, ranks and runes stay yours. Free at the shrine in Helios' Rest.",
+		Text = "Cosmetic: change how your hero looks, any body for any class. Your class, abilities, ranks and runes don't change (a ★ signature ability needs its champion as your patron god). Free at the shrine in Helios' Rest.",
 		Font = Enum.Font.Gotham,
 		TextSize = 12,
 		TextColor3 = Theme.Subtext,
@@ -1308,10 +1401,10 @@ local function openVesselPicker()
 			stroke.Thickness = if id == picked then 3 else 1.5
 		end
 		local champion = picked and ChampionDefinitions[picked]
-		confirm.Text = if picked == current then "YOUR VESSEL" else string.format("BECOME %s", string.upper(champion and champion.DisplayName or "?"))
+		confirm.Text = if picked == current then "CURRENT LOOK" else string.format("WEAR %s", string.upper(champion and champion.DisplayName or "?"))
 		OnlineUi.SetEnabled(confirm, picked ~= nil and picked ~= current)
 	end
-	for index, champion in PLAYABLE do
+	for index, champion in choices do
 		local look = champion.Appearance or {}
 		local card: TextButton = UiKit.Create("TextButton", {
 			LayoutOrder = index,
@@ -1338,17 +1431,8 @@ local function openVesselPicker()
 		})
 		OnlineUi.Medallion(card, 52, champion.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cardSize.X / 2, 44) })
 		UiKit.Label({ Position = UDim2.fromOffset(0, 78), Size = UDim2.new(1, 0, 0, 20), Text = champion.DisplayName, Font = Enum.Font.GothamBlack, TextSize = 16, Parent = card })
-		UiKit.Label({
-			Position = UDim2.fromOffset(4, 100),
-			Size = UDim2.new(1, -8, 0, 12),
-			Text = string.upper(champion.Role or ""),
-			TextSize = 9,
-			TextColor3 = look.Accent or Theme.Subtext,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			Parent = card,
-		})
 		if champion.Id == current then
-			UiKit.Label({ Position = UDim2.fromOffset(0, 114), Size = UDim2.new(1, 0, 0, 12), Text = "CURRENT", TextSize = 9, TextColor3 = GOLD, Parent = card })
+			UiKit.Label({ Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 0, 12), Text = "CURRENT", TextSize = 9, TextColor3 = GOLD, Parent = card })
 		end
 		card.Activated:Connect(function()
 			picked = champion.Id
@@ -1383,16 +1467,149 @@ local function openVesselPicker()
 	redraw()
 end
 
+-- The class grid: each class with its role, description and resource. CHANGE sends ChangeClass (free, at the shrine or
+-- in a town; each class keeps its own loadout; the appearance is kept).
+local function openClassPicker()
+	local current = heroClass()
+	local picked = current
+	local list = Classes.All()
+	local cardSize = Vector2.new(196, 232)
+	local gap = 10
+	local box = openModal("CHANGE CLASS", Vector2.new(#list * cardSize.X + (#list - 1) * gap + 40, cardSize.Y + 196))
+	UiKit.Label({
+		Position = UDim2.fromOffset(20, 50),
+		Size = UDim2.new(1, -40, 0, 30),
+		Text = "Your class decides which abilities you can equip (plus one flex Skill in E) and your class resource. Level, gear, learned abilities, ranks and runes are shared; each class remembers its own loadout. Your appearance stays. Free at the shrine in Helios' Rest.",
+		Font = Enum.Font.Gotham,
+		TextSize = 12,
+		TextColor3 = Theme.Subtext,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = modalBox.ZIndex,
+		Parent = box,
+	})
+	local row = UiKit.Create("Frame", {
+		Position = UDim2.fromOffset(20, 92),
+		Size = UDim2.new(1, -40, 0, cardSize.Y),
+		BackgroundTransparency = 1,
+		Parent = box,
+	}, {
+		UiKit.Create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, gap),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	local strokes: { [string]: UIStroke } = {}
+	local confirm: TextButton
+	local function redraw()
+		for id, stroke in strokes do
+			local def = Classes.Get(id)
+			stroke.Color = if id == picked then def.Color elseif id == current then OnlineUi.GoldDeep else Theme.PanelStroke
+			stroke.Thickness = if id == picked then 3 else 1.5
+		end
+		local def = Classes.Get(picked)
+		confirm.Text = if picked == current then "YOUR CLASS" else string.format("BECOME A %s", string.upper(def and def.DisplayName or "?"))
+		OnlineUi.SetEnabled(confirm, picked ~= nil and picked ~= current)
+	end
+	for index, def in list do
+		local card: TextButton = UiKit.Create("TextButton", {
+			LayoutOrder = index,
+			Size = UDim2.fromOffset(cardSize.X, cardSize.Y),
+			BackgroundColor3 = Color3.fromRGB(24, 22, 36),
+			AutoButtonColor = false,
+			Text = "",
+			Parent = row,
+		}, { UiKit.Corner(10) })
+		local stroke = UiKit.Stroke(Theme.PanelStroke, 1.5)
+		stroke.Parent = card
+		strokes[def.Id] = stroke
+		UiKit.Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 62),
+			BackgroundColor3 = def.Color,
+			BorderSizePixel = 0,
+			Parent = card,
+		}, { UiKit.Corner(10), UiKit.Create("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.3, 1) }) })
+		UiKit.Label({ Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 34), Text = def.Glyph, TextSize = 28, TextColor3 = Color3.new(1, 1, 1), Parent = card })
+		UiKit.Label({ Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 22), Text = string.upper(def.DisplayName), Font = Enum.Font.GothamBlack, TextSize = 18, Parent = card })
+		UiKit.Label({ Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 12), Text = string.upper(def.Role) .. "  ·  " .. string.upper(def.Resource.Name), TextSize = 10, TextColor3 = def.Color, Parent = card })
+		UiKit.Label({
+			Position = UDim2.fromOffset(10, 86),
+			Size = UDim2.new(1, -20, 0, 62),
+			Text = def.Description,
+			Font = Enum.Font.Gotham,
+			TextSize = 11,
+			TextColor3 = Theme.Subtext,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Parent = card,
+		})
+		UiKit.Label({
+			Position = UDim2.fromOffset(10, 152),
+			Size = UDim2.new(1, -20, 0, 48),
+			Text = def.Resource.Blurb,
+			Font = Enum.Font.GothamBold,
+			TextSize = 10,
+			TextColor3 = def.Color:Lerp(Color3.new(1, 1, 1), 0.4),
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Parent = card,
+		})
+		if def.Id == current then
+			UiKit.Label({ Position = UDim2.fromOffset(0, 206), Size = UDim2.new(1, 0, 0, 14), Text = "CURRENT", TextSize = 10, TextColor3 = GOLD, Parent = card })
+		end
+		card.Activated:Connect(function()
+			picked = def.Id
+			OnlineUi.Sound("ui_click")
+			redraw()
+		end)
+	end
+	confirm = OnlineUi.Button({
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -20, 1, -18),
+		Size = UDim2.fromOffset(280, 46),
+		Text = "",
+		TextSize = 17,
+		Parent = box,
+	}, true, function()
+		if confirm:GetAttribute("Enabled") ~= true or not picked then
+			return
+		end
+		OnlineClient.Send("ChangeClass", picked)
+		OnlineUi.Sound("ui_aspect")
+		toast("Asking the shrine…", "Info")
+		closeModal()
+	end)
+	OnlineUi.Button({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 20, 1, -18),
+		Size = UDim2.fromOffset(120, 46),
+		Text = "CANCEL",
+		TextSize = 16,
+		Parent = box,
+	}, false, closeModal)
+	redraw()
+end
+
 local function refreshVessel()
+	local class = Classes.Get(heroClass())
+	if classLabel then
+		classLabel.Text = if class then string.upper(class.DisplayName) else "NO CLASS"
+		classLabel.TextColor3 = if class then class.Color else Theme.Subtext
+		classBadge.BackgroundColor3 = if class then class.Color else Theme.PanelLight
+		classGlyph.Text = if class then class.Glyph else "?"
+		vesselRole.Text = if class then string.upper(string.format("%s  ·  %s", class.Role, class.Resource.Name)) else ""
+		vesselRole.TextColor3 = if class then class.Color:Lerp(Color3.new(1, 1, 1), 0.35) else Theme.Subtext
+		classBlurb.Text = if class then class.Resource.Blurb else "Pick a class at the shrine of Helios' Rest."
+	end
 	local id = vessel()
 	local champion = id and ChampionDefinitions[id]
 	for _, child in vesselMedallionHolder:GetChildren() do
 		child:Destroy()
 	end
-	OnlineUi.Medallion(vesselMedallionHolder, 64, id, {})
-	vesselName.Text = if champion then string.upper(champion.DisplayName) else "NO VESSEL"
-	vesselRole.Text = if champion then string.upper(champion.Role or "") else ""
-	vesselRole.TextColor3 = champion and champion.Appearance and champion.Appearance.Accent or Theme.Subtext
+	OnlineUi.Medallion(vesselMedallionHolder, 30, id, {})
+	vesselName.Text = if champion then champion.DisplayName else "None"
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1483,7 +1700,8 @@ local function buildCard(abilityId: string, order: number)
 	local champion = i.Champion and ChampionDefinitions[i.Champion]
 	local selected = abilityId == selectedAbility
 	local fitsArmed = armedSlot ~= nil and SLOT_GROUP[armedSlot] == i.Group
-	local signatureBlocked = i.Signature and i.Champion ~= nil and vessel() ~= i.Champion
+	local signatureBlocked = i.Signature and i.Champion ~= nil and patron() ~= i.Champion
+	local favoured = i.Champion ~= nil and i.Champion == patron() -- ONLINE.md "Patrons": +damage / healing, -cooldown
 
 	local card: TextButton = UiKit.Create("TextButton", {
 		Name = abilityId,
@@ -1534,6 +1752,19 @@ local function buildCard(abilityId: string, order: number)
 		}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }), UiKit.Stroke(OnlineUi.Ink, 1.5) })
 		UiKit.Label({ Size = UDim2.fromScale(1, 1), Text = "★", TextSize = 12, TextColor3 = if signatureBlocked then GOLD else OnlineUi.Ink, ZIndex = 5, Parent = badge })
 	end
+	if offClass(abilityId) then
+		-- another class's Skill: only the flex slot takes it
+		local classDef = Classes.Get(abilityClass(abilityId))
+		local flex = UiKit.Create("Frame", {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -6, 0, if i.Signature then 30 else 6),
+			Size = UDim2.fromOffset(38, 16),
+			BackgroundColor3 = classDef and classDef.Color or Theme.PanelLight,
+			ZIndex = 4,
+			Parent = card,
+		}, { UiKit.Corner(4), UiKit.Stroke(OnlineUi.Ink, 1) })
+		UiKit.Label({ Size = UDim2.fromScale(1, 1), Text = "FLEX", TextSize = 9, TextColor3 = OnlineUi.Ink, ZIndex = 5, Parent = flex })
+	end
 	if equippedIn then
 		local chip = UiKit.Create("Frame", {
 			Position = UDim2.fromOffset(6, 6),
@@ -1557,10 +1788,12 @@ local function buildCard(abilityId: string, order: number)
 	UiKit.Label({
 		Position = UDim2.fromOffset(6, 100),
 		Size = UDim2.new(1, -12, 0, 13),
-		Text = string.upper(champion and champion.DisplayName or "Wild"),
+		-- the origin as a god's gift; ★ when it is the hero's patron (Favoured)
+		Text = if favoured then string.upper("★ Favoured · " .. (champion and champion.DisplayName or "")) elseif champion then string.upper("Gift of " .. champion.DisplayName) else "WILD",
 		Font = Enum.Font.GothamBold,
 		TextSize = 10,
-		TextColor3 = look and look.Accent or Theme.Subtext,
+		TextColor3 = if favoured then GOLD elseif look then look.Accent else Theme.Subtext,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		Parent = card,
 	})
 	if owned then
@@ -1575,7 +1808,7 @@ local function buildCard(abilityId: string, order: number)
 		UiKit.Label({
 			Position = UDim2.fromOffset(0, 142),
 			Size = UDim2.new(1, 0, 0, 14),
-			Text = if signatureBlocked then "NEEDS ITS VESSEL" else string.format("RANK %d", rank :: number),
+			Text = if signatureBlocked then string.upper(string.format("needs %s patron", champion and champion.DisplayName or "its")) else string.format("RANK %d", rank :: number),
 			Font = Enum.Font.GothamBold,
 			TextSize = 10,
 			TextColor3 = if signatureBlocked then Theme.Warning else Theme.Subtext,
@@ -1620,19 +1853,34 @@ local function buildCard(abilityId: string, order: number)
 	end)
 end
 
+-- In the hero's class pool (or classless), or another class's Skill (the flex slot) on the Skill tab.
+local function inPool(abilityId: string): boolean
+	if not offClass(abilityId) then
+		return true
+	end
+	-- another class's class-only ability never fits the flex slot: not listed
+	local entry = codexEntry(abilityId)
+	return info(abilityId).Group == "Skill" and not (type(entry) == "table" and entry.ClassOnly == true)
+end
+
 local function visibleAbilities(): { string }
 	local list = {}
 	for _, abilityId in abilityList() do
 		local i = info(abilityId)
 		if i.Group == tab
+			and inPool(abilityId)
 			and (not ownedOnly or AbilitiesUi.RankOf(abilityId) ~= nil)
 			and (vesselFilter == nil or i.Champion == vesselFilter)
 		then
 			table.insert(list, abilityId)
 		end
 	end
-	-- learned first, then by origin
+	-- your class first, then learned first, then by origin
 	table.sort(list, function(a, b)
+		local fa, fb = offClass(a), offClass(b)
+		if fa ~= fb then
+			return fb
+		end
 		local oa, ob = AbilitiesUi.RankOf(a) ~= nil, AbilitiesUi.RankOf(b) ~= nil
 		if oa ~= ob then
 			return oa
@@ -1662,7 +1910,7 @@ local function refreshCodex()
 	local list = visibleAbilities()
 	local owned, total = 0, 0
 	for _, abilityId in abilityList() do
-		if info(abilityId).Group == tab then
+		if info(abilityId).Group == tab and inPool(abilityId) then
 			total += 1
 			if AbilitiesUi.RankOf(abilityId) then
 				owned += 1
@@ -1950,22 +2198,26 @@ local function refreshDetails()
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Parent = header,
 	})
-	UiKit.Label({
+	local originLabel = UiKit.Label({
 		Position = UDim2.fromOffset(102, 52),
-		Size = UDim2.new(1, -102, 0, 14),
+		Size = UDim2.new(1, -110, 0, 14),
 		Text = string.format(
 			'<font color="%s">%s</font>  ·  <font color="%s">%s</font>',
 			OnlineUi.Hex(GROUP_COLORS[i.Group] or GOLD),
 			string.upper(i.Group),
-			OnlineUi.Hex(champion and champion.Appearance and champion.Appearance.Accent or Theme.Subtext),
-			string.upper(champion and champion.DisplayName or "Wild")
+			OnlineUi.Hex(if i.Champion ~= nil and i.Champion == patron() then GOLD elseif champion and champion.Appearance then champion.Appearance.Accent else Theme.Subtext),
+			if i.Champion ~= nil and i.Champion == patron() then string.upper("★ Favoured · gift of " .. champion.DisplayName)
+				elseif champion then string.upper("Gift of " .. champion.DisplayName)
+				else "WILD"
 		),
 		RichText = true,
 		Font = Enum.Font.GothamBold,
 		TextSize = 11,
+		TextScaled = true, -- "PRIMARY · ★ FAVOURED · GIFT OF KHEPRI" must fit the header's width
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = header,
 	})
+	UiKit.Create("UITextSizeConstraint", { MaxTextSize = 11, MinTextSize = 8, Parent = originLabel })
 	local badges = {}
 	if equippedIn then
 		table.insert(badges, { Text = "EQUIPPED · " .. SLOT_KEYS[equippedIn], Color = GOLD })
@@ -2026,7 +2278,7 @@ local function refreshDetails()
 	end
 	if i.Signature and champion then
 		paragraph(
-			string.format("★ Signature: usable only while your Vessel is %s.%s", champion.DisplayName, if vessel() ~= i.Champion then " Change Vessel at the shrine to wield it." else ""),
+			string.format("★ Signature: usable only with %s as your patron god.%s", champion.DisplayName, if patron() ~= i.Champion then " Pledge to them (PATRON, bottom left) to wield it." else ""),
 			nextOrder(),
 			{ TextColor3 = Color3.fromRGB(255, 220, 140), Font = Enum.Font.GothamMedium, TextSize = 12 }
 		)
@@ -2399,25 +2651,33 @@ local function build()
 		BackgroundColor3 = Color3.fromRGB(14, 12, 22),
 		Parent = window,
 	}, { UiKit.Corner(10), UiKit.Stroke(OnlineUi.GoldDeep, 1.5) })
-	vesselMedallionHolder = UiKit.Create("Frame", {
-		Position = UDim2.fromOffset(12, 14),
-		Size = UDim2.fromOffset(64, 64),
-		BackgroundTransparency = 1,
+	-- the class (the character): badge, name, role and resource, its blurb, CHANGE CLASS
+	classBadge = UiKit.Create("Frame", {
+		Position = UDim2.fromOffset(12, 12),
+		Size = UDim2.fromOffset(52, 52),
+		BackgroundColor3 = Theme.PanelLight,
 		Parent = vesselPanel,
+	}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }), UiKit.Stroke(OnlineUi.Ink, 2) })
+	classGlyph = UiKit.Label({
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		TextSize = 26,
+		TextColor3 = OnlineUi.Ink,
+		Parent = classBadge,
 	})
 	UiKit.Label({
-		Position = UDim2.fromOffset(88, 12),
-		Size = UDim2.new(1, -96, 0, 12),
-		Text = "VESSEL",
+		Position = UDim2.fromOffset(74, 12),
+		Size = UDim2.fromOffset(100, 12),
+		Text = "CLASS",
 		Font = Enum.Font.GothamBlack,
 		TextSize = 10,
 		TextColor3 = GOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = vesselPanel,
 	})
-	vesselName = UiKit.Label({
-		Position = UDim2.fromOffset(88, 26),
-		Size = UDim2.new(1, -96, 0, 22),
+	classLabel = UiKit.Label({
+		Position = UDim2.fromOffset(74, 24),
+		Size = UDim2.new(1, -74 - 104, 0, 22),
 		Text = "",
 		Font = Enum.Font.GothamBlack,
 		TextSize = 19,
@@ -2426,20 +2686,105 @@ local function build()
 		Parent = vesselPanel,
 	})
 	vesselRole = UiKit.Label({
-		Position = UDim2.fromOffset(88, 50),
-		Size = UDim2.new(1, -96, 0, 12),
+		Position = UDim2.fromOffset(74, 48),
+		Size = UDim2.new(1, -86, 0, 12),
 		Text = "",
 		Font = Enum.Font.GothamBold,
 		TextSize = 10,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		Parent = vesselPanel,
 	})
 	OnlineUi.Button({
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -10),
-		Size = UDim2.new(1, -24, 0, 30),
-		Text = "CHANGE VESSEL",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 14),
+		Size = UDim2.fromOffset(96, 28),
+		Text = "CHANGE CLASS",
+		TextSize = 10,
+		Parent = vesselPanel,
+	}, true, function()
+		OnlineUi.Sound("ui_click")
+		openClassPicker()
+	end)
+	-- the class's talent trees (TalentsUi, ONLINE.md "Talents and specializations")
+	OnlineUi.Button({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 45),
+		Size = UDim2.fromOffset(96, 20),
+		Text = "TALENTS",
+		TextSize = 10,
+		Parent = vesselPanel,
+	}, false, function()
+		OnlineUi.Sound("ui_click")
+		local module = script.Parent:FindFirstChild("TalentsUi")
+		local ok, talentsUi = false, nil
+		if module then
+			ok, talentsUi = pcall(require, module)
+		end
+		if ok and type(talentsUi) == "table" and type(talentsUi.Toggle) == "function" then
+			talentsUi.Toggle(true)
+		end
+	end)
+	classBlurb = UiKit.Label({
+		Position = UDim2.fromOffset(12, 68),
+		Size = UDim2.new(1, -24, 0, 28),
+		Text = "",
+		Font = Enum.Font.Gotham,
+		TextSize = 10,
+		TextColor3 = Theme.Subtext,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = vesselPanel,
+	})
+	-- the patron god (ONLINE.md "Patrons"; PatronUi's row) in the resource blurb's place (the class bar explains it)
+	local patronUi = sibling("PatronUi")
+	if patronUi and type(patronUi.BuildRow) == "function" then
+		local ok = pcall(patronUi.BuildRow, vesselPanel, UDim2.fromOffset(12, 69), LEFT_W - 24)
+		if ok then
+			classBlurb.Visible = false
+		end
+	end
+	-- the appearance (cosmetic body): a small row with its portrait and the APPEARANCE picker
+	UiKit.Create("Frame", {
+		Position = UDim2.fromOffset(12, 100),
+		Size = UDim2.new(1, -24, 0, 1),
+		BackgroundColor3 = Theme.PanelStroke,
+		BorderSizePixel = 0,
+		Parent = vesselPanel,
+	})
+	vesselMedallionHolder = UiKit.Create("Frame", {
+		Position = UDim2.fromOffset(12, 106),
+		Size = UDim2.fromOffset(30, 30),
+		BackgroundTransparency = 1,
+		Parent = vesselPanel,
+	})
+	UiKit.Label({
+		Position = UDim2.fromOffset(50, 107),
+		Size = UDim2.new(1, -50 - 120, 0, 11),
+		Text = "APPEARANCE · COSMETIC",
+		Font = Enum.Font.GothamBold,
+		TextSize = 9,
+		TextColor3 = Theme.Subtext,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = vesselPanel,
+	})
+	vesselName = UiKit.Label({
+		Position = UDim2.fromOffset(50, 119),
+		Size = UDim2.new(1, -50 - 120, 0, 16),
+		Text = "",
+		Font = Enum.Font.GothamBlack,
 		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = vesselPanel,
+	})
+	OnlineUi.Button({
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -12, 1, -8),
+		Size = UDim2.fromOffset(108, 28),
+		Text = "APPEARANCE",
+		TextSize = 11,
 		Parent = vesselPanel,
 	}, false, function()
 		OnlineUi.Sound("ui_click")

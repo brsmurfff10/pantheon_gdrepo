@@ -566,6 +566,8 @@ local function fireProjectile(context: CastContext, direction: Vector3, origin: 
 				local to = flat(nextCombatant.Root.Position - position)
 				if definition.Id == "AxeThrow" then
 					boonFx("BrontRicochet", "Ricochet", caster, position, { nextTarget :: Model }, { To = nextCombatant.Root.Position })
+				elseif definition.Id == "AriadneNeedle" then
+					boonFx("AriadneThreadNeedle", "Ricochet", caster, position, { nextTarget :: Model }, { To = nextCombatant.Root.Position })
 				end
 				local bounceContext = table.clone(context) :: any
 				bounceContext.Bounced = struck
@@ -697,6 +699,23 @@ Handlers[T.DirectionalProjectile] = function(context)
 		context.Definition = setmetatable({
 			Bounce = { Count = math.floor(boonValue(context.Caster, "BrontRicochet", 1)), Range = 14 },
 		}, { __index = definition })
+	elseif id == "AriadneNeedle" and hasBoon(context.Caster, "AriadneThreadNeedle") then
+		-- Online legendary Running Stitch: the needle bounces on (fireProjectile's Bounce; each hit still stacks Mark)
+		context = table.clone(context)
+		context.Definition = setmetatable({
+			Bounce = { Count = math.floor(boonValue(context.Caster, "AriadneThreadNeedle", 1)), Range = 12 },
+		}, { __index = definition })
+	elseif id == "NyxDagger" and hasBoon(context.Caster, "NyxFanOfKnives") then
+		-- Online legendary Fan of Knives: two weaker side daggers (they keep the dagger's own Bounce)
+		local side = table.clone(context)
+		side.Definition = setmetatable({
+			Damage = definition.Damage * boonValue(context.Caster, "NyxFanOfKnives", 0.5),
+		}, { __index = definition })
+		for _, offset in { -1, 1 } do
+			local angle = baseAngle + math.rad(16) * offset
+			fireProjectile(side, Vector3.new(math.cos(angle), 0, math.sin(angle)), nil, nil, "Side")
+		end
+		boonFx("NyxFanOfKnives", "Starburst", context.Caster, context.Root.Position, nil, { Direction = context.Direction })
 	end
 	for i = 1, count do
 		local angle = if count > 1 then baseAngle - spread / 2 + spread * (i - 1) / (count - 1) else baseAngle
@@ -768,6 +787,27 @@ Handlers[T.Cone] = function(context)
 		return
 	end
 	strikeCone(context, context.Origin or context.Root.Position, context.Direction, context.Definition.Cone)
+	-- Online legendaries (Rising Flame / Ink Crescent): a combo finisher also flings a wave forward, like Rending Wave
+	local finisherBoon = if context.Definition.Id == "KorrinJab" then "KorrinFlameWave"
+		elseif context.Definition.Id == "OrenBrushstroke" then "OrenInkCrescent"
+		else nil
+	if finisherBoon and context.ComboStep == 3 and hasBoon(context.Caster, finisherBoon) then
+		local wave = table.clone(context)
+		wave.Definition = setmetatable({
+			Damage = boonValue(context.Caster, finisherBoon, 8),
+			Projectile = { Speed = 52, Radius = 1.6, Range = 20, Pierce = true },
+			OnHit = if finisherBoon == "KorrinFlameWave" then { Statuses = { { Status = "Scorched", Duration = 3 } } } else false,
+			Mark = false,
+			Combo = false,
+		}, { __index = context.Definition })
+		fireProjectile(wave, context.Direction, nil, nil, "Wave")
+		boonFx(finisherBoon, "CleaveWave", context.Caster, context.Root.Position, nil, {
+			Direction = context.Direction,
+			Speed = 52,
+			Range = 20,
+			StartTime = workspace:GetServerTimeNow(),
+		})
+	end
 	-- Trials boon Rending Wave: Cleaving Axe's heavy backswing also sends a shockwave forward
 	if context.Definition.Id == "BrontCleaves" and context.ComboStep == 2 and hasBoon(context.Caster, "BrontCleaveWave") then
 		local wave = table.clone(context)
@@ -1636,6 +1676,16 @@ Handlers[T.SelfBuff] = function(context)
 		CombatEvent:FireAllClients("StormCalled", { Caster = context.Caster, AbilityId = context.Definition.Id })
 		for _, rod in RodService.OwnedBy(context.Caster) do
 			detonateRod(context, rod, storm, true)
+		end
+		return
+	end
+	-- ClassAbility = "<Taunt | Backstab | Vent | Resurrect>": a Pantheon Online class-only ability, run by
+	-- Services/Online/ClassAbilities (Cast(context))
+	if context.Definition.ClassAbility then
+		local online = (script.Parent :: any):FindFirstChild("Online")
+		local module = online and online:FindFirstChild("ClassAbilities")
+		if module then
+			(require(module) :: any).Cast(context)
 		end
 		return
 	end

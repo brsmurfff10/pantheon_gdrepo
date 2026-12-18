@@ -25,6 +25,8 @@
 -- ability has Javelin.
 -- AbilityService.CastListeners: { (context) -> () }, called (pcall'd) after every ability fires, with the cast
 -- context (Caster, Player, Definition, Slot...); empty outside Pantheon Online (LoadoutService's rune OnCast effects).
+-- AbilityService.CastChecks: { (model, definition, aimPoint, player?) -> (allowed?, reason?) }, run after the
+-- cooldown check; false rejects the cast with that reason (Online ClassAbilities).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,6 +52,9 @@ local AbilityService = {}
 
 -- (context) -> (): run after an ability fires (header).
 AbilityService.CastListeners = {} :: { (any) -> () }
+-- (model, definition, aimPoint, player?) -> (allowed: boolean?, reason: string?): run before a cast is accepted;
+-- returning false rejects it with `reason` (nothing paid). Empty outside Pantheon Online (ClassAbilities).
+AbilityService.CastChecks = {} :: { (Model, any, Vector3, Player?) -> (boolean?, string?) }
 
 local VALID_SLOTS = {}
 for _, slot in CombatTypes.Slots do
@@ -394,6 +399,44 @@ local function championService(name: string): any
 end
 
 -- The AI bots read the wind-up of an area or a long cone as an area about to be hit (BotIntel).
+-- Pantheon Online: a melee basic attack steps the hero forward as it winds up (Config.Movement.MeleeLunge), so
+-- swings close small gaps and feel weighty. It stops StopShort studs before the nearest enemy ahead (never runs
+-- into or through them) and is driven by the caster's own client.
+local function meleeLunge(player: Player?, model: Model, root: BasePart, direction: Vector3, definition)
+	local tuning = Config.Movement.MeleeLunge
+	if not tuning or not player or not (player:GetAttribute("InWorld") == true or player:GetAttribute("InOnlineRun") == true) then
+		return
+	end
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	if flat.Magnitude < 1e-3 then
+		return
+	end
+	flat = flat.Unit
+	local distance = tuning.Distance
+	local reach = (definition.Cone and definition.Cone.Range or 7) + tuning.Distance
+	local origin = root.Position
+	for other, combatant in CombatService.GetCombatants() do
+		if other ~= model and combatant.Alive and CombatService.CanAffect(model, other, "Enemies") then
+			local offset = combatant.Root.Position - origin
+			local ahead = offset.X * flat.X + offset.Z * flat.Z
+			if ahead > 0 and ahead < reach then
+				local side = math.abs(offset.X * flat.Z - offset.Z * flat.X)
+				if side < 3.5 then
+					distance = math.min(distance, ahead - tuning.StopShort)
+				end
+			end
+		end
+	end
+	if distance >= 0.4 then
+		-- The caster's own client drives the step (DrivePush) and validation simply allows the extra travel. Not a
+		-- ForcedMovementService push: that pins the hero to the push's end point, which snapped them back when they
+		-- kept walking through the swing.
+		local duration = tuning.Duration * distance / tuning.Distance
+		MovementValidationService.GrantDisplacement(model, distance + 1.5, duration + 1)
+		CombatEvent:FireClient(player, "DrivePush", { Target = model, Velocity = flat * (distance / duration), Duration = duration })
+	end
+end
+
 local function markWindUp(model: Model, root: BasePart, definition, direction: Vector3, targetPoint: Vector3)
 	local intel = botIntel()
 	if not intel then
@@ -473,6 +516,15 @@ local function handleRequest(player: Player?, character: Model?, slot: any, aimP
 		reject(player, slot, "NoRods", model)
 		return outcome(false, "NoRods")
 	end
+	-- pre-cast checks (Online ClassAbilities: Backstab needs an enemy in reach); before any cost is paid
+	for _, check in AbilityService.CastChecks do
+		local okCheck, allowed, why = pcall(check, model, definition, aimPoint, player)
+		if okCheck and allowed == false then
+			local reasonText = if type(why) == "string" then why else "Invalid"
+			reject(player, slot, reasonText, model)
+			return outcome(false, reasonText)
+		end
+	end
 	if definition.Tails and paysTails(model) and not championService("Tamamo").CanPay(model, definition) then
 		-- Tamamo's Nine Tails
 		reject(player, slot, "NoTails", model)
@@ -536,8 +588,8 @@ local function handleRequest(player: Player?, character: Model?, slot: any, aimP
 		Hold = holdFor(player, model, slot, definition),
 		OnBeat = nil :: any,
 	}
-	if combatant.ChampionId == "Lyra" then
-		-- Tempo: judged at the request (LyraService.Judge)
+	if CombatService.PassiveOf(model) == "Lyra" then
+		-- Tempo: judged at the request (LyraService.Judge); an Online hero's passive follows its patron
 		context.OnBeat = championService("Lyra").Judge(model, player, bot, definition)
 	end
 	local handler = Handlers[definition.Targeting]
@@ -580,6 +632,9 @@ local function handleRequest(player: Player?, character: Model?, slot: any, aimP
 		Cone = definition.Cone, -- a combo step may change the cone
 	})
 	markWindUp(model, root, definition, direction, targetPoint)
+	if slot == "Primary" and definition.Targeting == CombatTypes.Targeting.Cone then
+		meleeLunge(player, model, root, direction, definition)
+	end
 	if slot ~= "Primary" and definition.Targeting == CombatTypes.Targeting.DirectionalProjectile and definition.Projectile then
 		-- a skillshot winding up (clients show its cast indicator to everyone): bots may side-step out of its lane
 		local intel = botIntel()
@@ -734,7 +789,7 @@ function AbilityService.ForceCast(model: Model, abilityId: string, aimPoint: Vec
 		Hold = holdFor(nil, model, "Forced", definition),
 		OnBeat = nil :: any,
 	}
-	if combatant.ChampionId == "Lyra" then
+	if CombatService.PassiveOf(model) == "Lyra" then
 		context.OnBeat = championService("Lyra").Judge(model, nil, true, definition)
 	end
 	local handler = Handlers[definition.Targeting]

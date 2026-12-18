@@ -28,10 +28,10 @@ local SLOT_ORDER = { "Primary", "Secondary", "Q", "E", "R", "Space" }
 local KEY_LABELS = { Primary = "LMB", Secondary = "RMB", Q = "Q", E = "E", R = "R", Space = "SPACE" }
 
 local THEME = {
-	Panel = Color3.fromRGB(16, 15, 26),
-	PanelStroke = Color3.fromRGB(70, 62, 110),
-	Text = Color3.fromRGB(240, 238, 250),
-	Subtext = Color3.fromRGB(170, 165, 200),
+	Panel = Color3.fromRGB(18, 15, 17),
+	PanelStroke = Color3.fromRGB(116, 88, 52),
+	Text = Color3.fromRGB(246, 239, 226),
+	Subtext = Color3.fromRGB(186, 174, 152),
 	Ready = Color3.fromRGB(255, 255, 255),
 	Rejected = Color3.fromRGB(255, 80, 80),
 	Blocked = Color3.fromRGB(255, 160, 60),
@@ -40,6 +40,9 @@ local THEME = {
 	GoldDeep = Color3.fromRGB(176, 128, 44),
 	Locked = Color3.fromRGB(30, 28, 40),
 }
+
+-- the carved look shared by every screen (Ui/Ornament)
+local Ornament = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Ornament"))
 
 -- Slot unlock levels for the padlock (Shared/Online/Codex.SlotUnlockLevel when it has them).
 local SLOT_LEVEL_FALLBACK = { Primary = 1, Secondary = 1, Space = 1, Q = 2, E = 4, R = 6 }
@@ -338,7 +341,8 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		BackgroundColor3 = THEME.Panel,
 		LayoutOrder = order,
 		Parent = parent,
-	}, { corner(8) }) :: Frame
+	}, { corner(3) }) :: Frame
+	Ornament.Well(frame)
 	local slotStroke = stroke(THEME.PanelStroke, 2)
 	slotStroke.Parent = frame
 
@@ -348,7 +352,7 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		Size = UDim2.new(1, -8, 1, -8),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		Parent = frame,
-	}, { corner(6) }) :: Frame
+	}, { corner(2) }) :: Frame
 	create("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(110, 110, 130)),
@@ -363,7 +367,7 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		Image = "",
 		Visible = false,
 		Parent = icon,
-	}, { corner(6) }) :: ImageLabel
+	}, { corner(2) }) :: ImageLabel
 	local glyph = label({
 		Name = "Glyph",
 		Size = UDim2.fromScale(1, 1),
@@ -390,7 +394,7 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		BorderSizePixel = 0,
 		ZIndex = 2,
 		Parent = icon,
-	}, { corner(6) }) :: Frame
+	}, { corner(2) }) :: Frame
 
 	local countdown = label({
 		Name = "Countdown",
@@ -445,7 +449,7 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		Visible = false,
 		ZIndex = 6,
 		Parent = frame,
-	}, { corner(8) }) :: Frame
+	}, { corner(3) }) :: Frame
 	label({
 		Position = UDim2.fromScale(0, 0.12),
 		Size = UDim2.fromScale(1, 0.46),
@@ -470,15 +474,16 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 1, 0),
 		Size = UDim2.fromOffset(if #KEY_LABELS[slotName] > 1 then 44 else 22, 16),
-		BackgroundColor3 = THEME.Panel,
+		BackgroundColor3 = Color3.fromRGB(40, 32, 28),
 		ZIndex = 4,
 		Parent = frame,
-	}, { corner(4), stroke(THEME.PanelStroke, 1) })
+	}, { corner(2), stroke(THEME.PanelStroke, 1) })
+	Ornament.Plate(keyChip, THEME.GoldDeep, 2)
 	label({
 		Size = UDim2.fromScale(1, 1),
 		Text = KEY_LABELS[slotName],
 		TextSize = 11,
-		TextColor3 = THEME.Subtext,
+		TextColor3 = THEME.Gold,
 		ZIndex = 5,
 		Parent = keyChip,
 	})
@@ -560,6 +565,30 @@ local function build()
 		Parent = castBar,
 	})
 
+	-- Carved base: a bronze-rimmed plinth under the slots with a gold rule along its top and a diamond at each end
+	-- (decoration only: inactive, under the row, sized to the row so nothing else moves)
+	local base = create("Frame", {
+		Name = "Base",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, 8),
+		Size = UDim2.new(1, 28, 0, SLOT_SIZE + 18),
+		BackgroundColor3 = Color3.fromRGB(46, 36, 30),
+		BackgroundTransparency = 0.12,
+		BorderSizePixel = 0,
+		Parent = root,
+	}, { corner(3) }) :: Frame
+	create("UIGradient", { Color = Ornament.Body, Rotation = 90, Parent = base })
+	Ornament.MetalStroke(base, THEME.GoldDeep, 1.5, 0.15)
+	Ornament.Line(base, {
+		Name = "TopRule",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 3),
+		Size = UDim2.new(1, -24, 0, 1),
+		BackgroundColor3 = THEME.Gold,
+	})
+	Ornament.Diamond(base, 10, UDim2.new(0, 0, 0.5, 0), THEME.Gold)
+	Ornament.Diamond(base, 10, UDim2.new(1, 0, 0.5, 0), THEME.Gold)
+
 	-- Ability row ---------------------------------------------------------------------------
 	local abilityRow = create("Frame", {
 		Name = "Abilities",
@@ -579,6 +608,10 @@ local function build()
 	for index, slotName in SLOT_ORDER do
 		slots[slotName] = buildSlot(slotName, index, abilityRow)
 	end
+	-- the plinth goes with the row (MobileControls hides the row while its own buttons show)
+	abilityRow:GetPropertyChangedSignal("Visible"):Connect(function()
+		base.Visible = (abilityRow :: Frame).Visible
+	end)
 
 	-- Tooltip -------------------------------------------------------------------------------
 	tooltip = create("Frame", {
@@ -590,7 +623,8 @@ local function build()
 		Visible = false,
 		ZIndex = 10,
 		Parent = root,
-	}, { corner(8), stroke(THEME.PanelStroke, 2) }) :: Frame
+	}, { corner(3), create("UIGradient", { Color = Ornament.Body, Rotation = 90 }) }) :: Frame
+	Ornament.MetalStroke(tooltip, THEME.GoldDeep, 1.5)
 	create("UIPadding", {
 		PaddingTop = UDim.new(0, 8),
 		PaddingBottom = UDim.new(0, 8),
@@ -607,10 +641,12 @@ local function build()
 		LayoutOrder = 1,
 		Size = UDim2.new(1, 0, 0, 16),
 		TextSize = 14,
+		TextColor3 = THEME.Gold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 11,
 		Parent = tooltip,
 	})
+	tooltipTitle.FontFace = Ornament.Display
 	tooltipBody = label({
 		LayoutOrder = 2,
 		Size = UDim2.new(1, 0, 0, 0),
@@ -648,7 +684,8 @@ local function build()
 		Text = "",
 		Visible = false,
 		Parent = root,
-	}, { corner(10) }) :: TextButton
+	}, { corner(3) }) :: TextButton
+	Ornament.Well(button)
 	local buttonStroke = stroke(THEME.GoldDeep, 2)
 	buttonStroke.Parent = button
 	-- the painted Essence glyph (Shared/Icons), else a Geometric Shapes diamond (Roblox fonts render those; ◆ is tofu)
@@ -679,15 +716,16 @@ local function build()
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 1, 0),
 		Size = UDim2.fromOffset(22, 16),
-		BackgroundColor3 = THEME.Panel,
+		BackgroundColor3 = Color3.fromRGB(40, 32, 28),
 		ZIndex = 2,
 		Parent = button,
-	}, { corner(4), stroke(THEME.PanelStroke, 1) })
-	label({ Size = UDim2.fromScale(1, 1), Text = "K", TextSize = 11, TextColor3 = THEME.Subtext, ZIndex = 3, Parent = chip })
+	}, { corner(2), stroke(THEME.PanelStroke, 1) })
+	Ornament.Plate(chip, THEME.GoldDeep, 2)
+	label({ Size = UDim2.fromScale(1, 1), Text = "K", TextSize = 11, TextColor3 = THEME.Gold, ZIndex = 3, Parent = chip })
 	button.MouseEnter:Connect(function()
 		buttonStroke.Color = THEME.Gold
 		tooltipTitle.Text = "Abilities  [K]"
-		tooltipBody.Text = "Your loadout, the Codex, ranks, runes and your Vessel."
+		tooltipBody.Text = "Your loadout, the Codex, ranks, runes, your class and appearance."
 		tooltipBody.Size = UDim2.new(1, 0, 0, 32)
 		tooltipStats.Text = ""
 		tooltipStats.Size = UDim2.new(1, 0, 0, 0)

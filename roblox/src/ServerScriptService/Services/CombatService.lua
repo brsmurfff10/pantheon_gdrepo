@@ -35,8 +35,9 @@ CombatService.Damaged = Signal.new() -- (target, amount, source: Model?, ability
 -- Hook arrays (the Godot build's listener lists); champion services table.insert into them from Start().
 -- DiedListeners: (victim, killer?), called just before the Died signal fires.
 CombatService.DiedListeners = {} :: { (Model, Model?) -> () }
--- DamagedListeners: (target, amount, source?, abilityId?), called just before the Damaged signal fires.
-CombatService.DamagedListeners = {} :: { (Model, number, Model?, string?) -> () }
+-- DamagedListeners: (target, amount, source?, abilityId?, periodic), called just before the Damaged signal fires
+-- (periodic: a Burn / Poison tick).
+CombatService.DamagedListeners = {} :: { (Model, number, Model?, string?, boolean) -> () }
 -- Scoreboard stats (MatchService / TrainingService tally them): (source, stat, amount, target?).
 -- stat is one of "Damage" (effective damage to an enemy fighter: shield absorbed plus health lost, no
 -- overkill), "Objective" (the same against the centre orb), "Healing" (health restored, no overheal),
@@ -50,6 +51,18 @@ CombatService.DamageFilters = {} :: { (Model, number, Model?, string?) -> number
 -- (target, source?) -> boolean: a blow that would kill the target leaves it at 1 health instead when any
 -- returns true (Ostra's Second Sunrise).
 CombatService.LethalGuards = {} :: { (Model, Model?) -> boolean }
+-- (source, target) -> boolean: two combatants of the SAME team count as enemies (not allies) for CanAffect when any
+-- returns true (Pantheon Online duels, Online/DuelService: world players share team "World"). Empty everywhere
+-- else, so the arena, VS AI and Trials are unchanged. Hooks resolve summon owners themselves.
+CombatService.HostilityOverrides = {} :: { (Model, Model) -> boolean }
+-- (source?, target, amount, kind?, nested) -> number: may change a heal before it lands (Pantheon Online patron
+-- passives, Online/PatronPassives). kind: the Heal caller's tag ("Lifesteal", "Regen", "Potion", "Proc", "Patron"; nil
+-- for an ability's heal); nested: a heal made while another heal is landing (the bonus heals Healing StatListeners
+-- add). Empty outside Pantheon Online. Run in order.
+CombatService.HealFilters = {} :: { (Model?, Model, number, string?, boolean) -> number }
+-- (source?, target, amount, healed, kind?, nested): after every heal of amount > 0, also one that restored nothing
+-- (overheal = amount - healed). Empty outside Pantheon Online.
+CombatService.HealListeners = {} :: { (Model?, Model, number, number, string?, boolean) -> () }
 -- A DamageFilter sets this true to mark the hit it is filtering as a critical strike (Pantheon Online gear crits,
 -- GearStatService); that hit's "Damage" event then carries Crit = true. Reset around every hit, so it stays false
 -- (and the event unchanged) when nothing sets it.
@@ -223,6 +236,21 @@ function CombatService.Get(model: Model?): Combatant?
 	return if model then combatants[model] else nil
 end
 
+-- Whose champion PASSIVE this body has (Sand Armour, Chill ice speed, Tempo, Nine Tails): its own ChampionId, except
+-- a Pantheon Online hero body (attribute PatronGate, set by Online/PatronService), whose passive follows its patron
+-- god (attribute Patron; none before level 25). Arena / VS AI / practice / Trials bodies never carry PatronGate.
+function CombatService.PassiveOf(model: Model?): string?
+	local combatant = if model then combatants[model] else nil
+	if not combatant then
+		return nil
+	end
+	if combatant.Model:GetAttribute("PatronGate") == true then
+		local patron = combatant.Model:GetAttribute("Patron")
+		return if typeof(patron) == "string" and patron ~= "" then patron else nil
+	end
+	return combatant.ChampionId
+end
+
 function CombatService.GetCombatants(): { [Model]: Combatant }
 	return combatants
 end
@@ -243,6 +271,19 @@ function CombatService.IsAlive(model: Model): boolean
 	return combatant ~= nil and combatant.Alive
 end
 
+-- Whether any HostilityOverrides hook makes `source` and `target` enemies (a duel pair) right now.
+function CombatService.IsHostileOverride(source: Model?, target: Model?): boolean
+	if source == nil or target == nil or source == target or #CombatService.HostilityOverrides == 0 then
+		return false
+	end
+	for _, hook in CombatService.HostilityOverrides do
+		if hook(source, target) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Whether an effect from `source` with the given Affects rule ("Enemies" | "Allies" | "All") may touch `target`.
 function CombatService.CanAffect(source: Model, target: Model, affects: string): boolean
 	local a, b = combatants[source], combatants[target]
@@ -250,6 +291,9 @@ function CombatService.CanAffect(source: Model, target: Model, affects: string):
 		return false
 	end
 	local allied = a.TeamId == b.TeamId
+	if allied and source ~= target and #CombatService.HostilityOverrides > 0 and CombatService.IsHostileOverride(source, target) then
+		allied = false -- a duel (Online/DuelService)
+	end
 	if affects == "Allies" then
 		return allied
 	elseif affects == "All" then
@@ -269,6 +313,7 @@ export type DamageRequest = {
 	Source: Model?,
 	AbilityId: string?,
 	DamageType: string?,
+	Periodic: boolean?, -- a damage-over-time tick (Burn / Poison): the "Damage" event carries Dot = true (client numbers merge)
 }
 
 -- Returns the damage actually applied (after shields count as applied; immunity returns 0).
@@ -340,9 +385,10 @@ function CombatService.ApplyDamage(request: DamageRequest): number
 		Absorbed = absorbed,
 		AbilityId = request.AbilityId,
 		Crit = if crit then true else nil,
+		Dot = if request.Periodic then true else nil,
 	})
 	for _, fn in CombatService.DamagedListeners do
-		fn(model, amount, source, request.AbilityId)
+		fn(model, amount, source, request.AbilityId, request.Periodic == true)
 	end
 	CombatService.Damaged:Fire(model, amount, source, request.AbilityId)
 	if source ~= model and model:GetAttribute("Summon") ~= true then
@@ -357,20 +403,39 @@ function CombatService.ApplyDamage(request: DamageRequest): number
 	return amount
 end
 
-function CombatService.Heal(source: Model?, targetModel: Model, amount: number): number
+-- kind (optional): what the heal is when it isn't an ability's ("Lifesteal", "Regen", "Potion", "Proc", "Patron"), for
+-- HealFilters / HealListeners.
+local healDepth = 0
+function CombatService.Heal(source: Model?, targetModel: Model, amount: number, kind: string?): number
 	local target = combatants[targetModel]
 	if not target or not target.Alive or not sourceCanAct(source) then
 		return 0
 	end
+	local nested = healDepth > 0
+	amount = math.max(amount, 0)
+	if amount > 0 then
+		for _, filter in CombatService.HealFilters do
+			amount = math.max(filter(source, targetModel, amount, kind, nested), 0)
+		end
+	end
 	local health = targetModel:GetAttribute("Health") or 0
 	local maxHealth = targetModel:GetAttribute("MaxHealth") or health
-	local healed = math.min(math.max(amount, 0), maxHealth - health)
-	if healed <= 0 then
-		return 0
+	local healed = math.max(math.min(amount, maxHealth - health), 0)
+	if healed > 0 then
+		targetModel:SetAttribute("Health", health + healed)
+		CombatEvent:FireAllClients("Heal", { Target = targetModel, Source = source, Amount = healed })
+		healDepth += 1
+		local ok, err = pcall(stat, source, "Healing", healed, targetModel)
+		healDepth -= 1
+		if not ok then
+			warn(`[CombatService] heal listener failed: {err}`)
+		end
 	end
-	targetModel:SetAttribute("Health", health + healed)
-	CombatEvent:FireAllClients("Heal", { Target = targetModel, Source = source, Amount = healed })
-	stat(source, "Healing", healed, targetModel)
+	if amount > 0 and #CombatService.HealListeners > 0 then
+		for _, fn in CombatService.HealListeners do
+			fn(source, targetModel, amount, healed, kind, nested)
+		end
+	end
 	return healed
 end
 
@@ -454,6 +519,7 @@ local function applyDot(status: string, source: Model?, targetModel: Model, dama
 				Amount = dot.Damage,
 				AbilityId = dot.AbilityId,
 				DamageType = CombatTypes.DamageType.Magic,
+				Periodic = true,
 			})
 		end
 		if active[targetModel] == dot then

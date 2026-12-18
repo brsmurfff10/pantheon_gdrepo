@@ -184,6 +184,23 @@ local list = {
 	{ Id = "SkadiLongWinter", God = "Winter", Champion = "Skadi", Name = "Long Winter", Kind = "Ability",
 		Description = "Fimbulwinter: the blizzard rages {v}s longer.",
 		Effect = { Ability = "Fimbulwinter", Change = "LongWinter" }, Values = v(2, 3, 4) },
+	-- Khepri (KhepriService), Korrin / Oren / Ariadne / Nyx (AbilityHandlers): Pantheon Online legendaries grant these
+	-- through the gear layer (Shared/Online/Legendaries, ItemSets); Trials offers them to those champions as well.
+	{ Id = "KhepriSandburst", God = "Helios", Champion = "Khepri", Name = "Sandburst", Kind = "Ability",
+		Description = "Sandwall: when it crumbles it bursts, dealing {v} to enemies within 7 studs of it.",
+		Effect = { Ability = "Sandwall", Change = "Burst" }, Values = v(14, 20, 28) },
+	{ Id = "KorrinFlameWave", God = "Helios", Champion = "Korrin", Name = "Rising Flame", Kind = "Ability",
+		Description = "Ember Jab: the uppercut hurls a wave of fire forward, dealing {v} to every enemy it passes and Scorching them.",
+		Effect = { Ability = "KorrinJab", Change = "Wave" }, Values = v(8, 12, 16) },
+	{ Id = "OrenInkCrescent", God = "Ares", Champion = "Oren", Name = "Ink Crescent", Kind = "Ability",
+		Description = "Brushstroke: the overhead finisher flings an ink crescent forward, dealing {v} to every enemy it passes.",
+		Effect = { Ability = "OrenBrushstroke", Change = "Crescent" }, Values = v(10, 15, 21) },
+	{ Id = "AriadneThreadNeedle", God = "Hermes", Champion = "Ariadne", Name = "Running Stitch", Kind = "Ability",
+		Description = "Needle: bounces on to up to {v} more enemies within 12 studs.",
+		Effect = { Ability = "AriadneNeedle", Change = "Ricochet" }, Values = v(1, 2, 3) },
+	{ Id = "NyxFanOfKnives", God = "Zeus", Champion = "Nyx", Name = "Fan of Knives", Kind = "Ability", Percent = true,
+		Description = "Umbral Dagger: throws three daggers in a fan; the side daggers deal {v} damage and bounce too.",
+		Effect = { Ability = "NyxDagger", Change = "Fan" }, Values = v(0.5, 0.7, 1) },
 }
 
 local byId = {}

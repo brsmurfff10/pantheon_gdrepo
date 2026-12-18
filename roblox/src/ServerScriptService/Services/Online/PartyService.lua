@@ -21,7 +21,11 @@
 --   built-in /w (TextChatService.CreateDefaultCommands).
 --
 -- OnlineAction handled: PartyInvite(userId), PartyAccept(fromUserId), PartyDecline(fromUserId), PartyLeave(),
---   PartyKick(userId), PartyPromote(userId), Inspect(userId), GetState (re-sends "Party").
+--   PartyKick(userId), PartyPromote(userId), Inspect(userId), GetState (re-sends "Party" and "Finder").
+-- Group finder: FinderList(activity | "" to unlist; Questing / WorldBoss / Events / Dungeon), FinderJoin(listerUserId),
+--   FinderAnswer(fromUserId, accept: boolean), FinderGet. Fires "Finder" { Listings = {{ UserId, Name, ChampionId,
+--   Level, Zone, Activity, Size, Max, Since }} } (to everyone in the world when it changes) and "PartyJoinRequest"
+--   { FromUserId, FromName, Level, Expires } (to the lister).
 -- OnlineEvent fired:
 --   "Party"        { Id = string | false, Leader = userId?, Members = {{ UserId, Name, Hero, ChampionId, Level }},
 --                   Invites = {{ FromUserId, FromName, Expires }} }   (roster; clients read live HP / zone / level from
@@ -47,6 +51,7 @@ local TextChatService = game:GetService("TextChatService")
 
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
+local Classes = require(ReplicatedStorage.Shared.Online.Classes)
 local OnlineNet = require(script.Parent.OnlineNet)
 
 local getProfileService = OnlineNet.Lazy("Online/ProfileService")
@@ -183,6 +188,7 @@ local function snapshot(party: Party?): any
 			Name = member.DisplayName,
 			Hero = heroName(member),
 			ChampionId = member:GetAttribute("ChampionId") or (h and h.ChampionId) or nil,
+			Class = Classes.Of(h), -- the class is the character; ChampionId is only its appearance
 			Level = member:GetAttribute("OnlineLevel") or (h and h.Level) or 1,
 		})
 	end
@@ -404,6 +410,175 @@ local function onPromote(player: Player, userId: any)
 	publishParty(party)
 end
 
+-- Group finder -----------------------------------------------------------------------------------------------
+-- A hero (solo, or a party's leader) lists themselves under one of ACTIVITIES (no typed text); everyone in the world
+-- sees the board (OnlineEvent "Finder"). Anyone not in a party may ASK TO JOIN a listing: the lister gets a request
+-- ("PartyJoinRequest") and ACCEPT adds them (a solo lister becomes the leader of a new party). Listings drop on their
+-- own when the lister leaves the world, joins someone else's party, loses the lead, or the party fills.
+
+local ACTIVITIES = { Questing = true, WorldBoss = true, Events = true, Dungeon = true }
+local REQUEST_TTL = 60
+
+type Listing = { Activity: string, Since: number }
+local listings: { [Player]: Listing } = {}
+local joinRequests: { [Player]: { [Player]: number } } = {} -- lister -> requester -> expires (os.time)
+local finderDirty = false
+
+local function listingValid(player: Player): boolean
+	if player.Parent ~= Players or player:GetAttribute("InWorld") ~= true or not hero(player) then
+		return false
+	end
+	local party = partyOf[player]
+	return party == nil or (party.Leader == player and #party.Members < MAX_PARTY)
+end
+
+local function finderView(): any
+	local out = {}
+	for player, listing in listings do
+		if listingValid(player) then
+			local party = partyOf[player]
+			table.insert(out, {
+				UserId = player.UserId,
+				Name = heroName(player),
+				ChampionId = player:GetAttribute("ChampionId"),
+				Class = Classes.Of(hero(player)),
+				Level = player:GetAttribute("OnlineLevel") or 1,
+				Zone = player:GetAttribute("OnlineZone"),
+				Activity = listing.Activity,
+				Size = if party then #party.Members else 1,
+				Max = MAX_PARTY,
+				Since = listing.Since,
+			})
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.Since < b.Since
+	end)
+	return { Listings = out }
+end
+
+local function publishFinder(player: Player?)
+	local data = finderView()
+	if player then
+		OnlineNet.Fire(player, "Finder", data)
+		return
+	end
+	for _, p in Players:GetPlayers() do
+		if p:GetAttribute("InWorld") == true then
+			OnlineNet.Fire(p, "Finder", data)
+		end
+	end
+end
+
+local function onFinderList(player: Player, activity: any)
+	if not cooldown(player, "Finder", 1) then
+		return
+	end
+	if activity == nil or activity == "" or activity == false then
+		if listings[player] then
+			listings[player] = nil
+			finderDirty = true
+			OnlineNet.Toast(player, "You left the group finder.", "Info")
+		end
+		return
+	end
+	if type(activity) ~= "string" or not ACTIVITIES[activity] then
+		return
+	end
+	local party = partyOf[player]
+	if party and party.Leader ~= player then
+		OnlineNet.Toast(player, "Only the party leader can list the party.", "Warn")
+		return
+	end
+	if party and #party.Members >= MAX_PARTY then
+		OnlineNet.Toast(player, "Your party is full.", "Warn")
+		return
+	end
+	if not listingValid(player) then
+		return
+	end
+	local old = listings[player]
+	listings[player] = { Activity = activity, Since = if old then old.Since else os.time() }
+	finderDirty = true
+	if not old then
+		OnlineNet.Toast(player, if party then "Your party is listed in the group finder." else "You're listed in the group finder.", "Info")
+	end
+end
+
+local function onFinderJoin(player: Player, userId: any)
+	if not cooldown(player, "FinderJoin", 2) then
+		return
+	end
+	local lister = byUserId(userId)
+	if not lister or lister == player or not listings[lister] or not listingValid(lister) then
+		OnlineNet.Toast(player, "That listing is gone.", "Warn")
+		return
+	end
+	if partyOf[player] then
+		OnlineNet.Toast(player, "Leave your party first.", "Warn")
+		return
+	end
+	if not hero(player) then
+		return
+	end
+	local list = joinRequests[lister]
+	if not list then
+		list = {}
+		joinRequests[lister] = list
+	end
+	local expires = os.time() + REQUEST_TTL
+	list[player] = expires
+	OnlineNet.Fire(lister, "PartyJoinRequest", {
+		FromUserId = player.UserId,
+		FromName = heroName(player),
+		Level = player:GetAttribute("OnlineLevel") or 1,
+		Expires = expires,
+	})
+	OnlineNet.Toast(player, `Asked {heroName(lister)} to join their group.`, "Info")
+end
+
+local function onFinderAnswer(player: Player, fromUserId: any, accept: any)
+	local from = byUserId(fromUserId)
+	local list = joinRequests[player]
+	local expires = from and list and list[from]
+	if not (from and expires) then
+		return
+	end
+	list[from] = nil
+	if accept ~= true then
+		OnlineNet.Toast(from, `{heroName(player)} turned down your request.`, "Info")
+		return
+	end
+	if expires < os.time() then
+		OnlineNet.Toast(player, "That request has expired.", "Warn")
+		return
+	end
+	if partyOf[from] then
+		OnlineNet.Toast(player, `{heroName(from)} already joined a party.`, "Warn")
+		return
+	end
+	local party = partyOf[player]
+	if party and party.Leader ~= player then
+		OnlineNet.Toast(player, "Only the party leader can accept.", "Warn")
+		return
+	end
+	if party and #party.Members >= MAX_PARTY then
+		OnlineNet.Toast(player, "Your party is full.", "Warn")
+		return
+	end
+	party = party or newParty(player)
+	table.insert(party.Members, from)
+	partyOf[from] = party
+	setAttribute(from, party)
+	invites[from] = nil
+	listings[from] = nil
+	finderDirty = true
+	for _, member in party.Members do
+		OnlineNet.Toast(member, if member == from then "You joined the party." else `{heroName(from)} joined the party.`, "Info")
+	end
+	publishParty(party)
+end
+
 -- Inspect ----------------------------------------------------------------------------------------------------
 
 local function inspect(player: Player, target: Player?)
@@ -454,6 +629,7 @@ local function inspect(player: Player, target: Player?)
 		Hero = heroName(target),
 		Level = h.Level,
 		ChampionId = h.ChampionId,
+		Class = Classes.Of(h),
 		Title = if typeof(title) == "string" and title ~= "" then title else nil,
 		Zone = target:GetAttribute("OnlineZone"),
 		Equipment = equipment,
@@ -654,7 +830,21 @@ function PartyService.Start()
 	OnlineNet.On("PartyKick", onKick)
 	OnlineNet.On("PartyPromote", onPromote)
 	OnlineNet.On("Inspect", onInspect)
-	OnlineNet.On("GetState", publish)
+	OnlineNet.On("GetState", function(player: Player)
+		publish(player)
+		publishFinder(player)
+	end)
+	OnlineNet.On("FinderList", onFinderList)
+	OnlineNet.On("FinderJoin", onFinderJoin)
+	OnlineNet.On("FinderAnswer", onFinderAnswer)
+	OnlineNet.On("FinderGet", function(player: Player)
+		if cooldown(player, "FinderGet", 1) then
+			publishFinder(player)
+		end
+	end)
+	PartyService.Changed:Connect(function()
+		finderDirty = true -- party sizes on the board
+	end)
 
 	local combat = getCombatService()
 	if combat and type(combat.DamagedListeners) == "table" then
@@ -676,6 +866,14 @@ function PartyService.Start()
 		end
 		lastUse[player] = nil
 		combatUntil[player] = nil
+		if listings[player] then
+			listings[player] = nil
+			finderDirty = true
+		end
+		joinRequests[player] = nil
+		for _, list in joinRequests do
+			list[player] = nil
+		end
 	end)
 
 	-- expire invites and the combat flag
@@ -692,6 +890,27 @@ function PartyService.Start()
 				end
 			end
 			local wall = os.time()
+			-- group finder: drop stale listings, then send the board if anything moved
+			for lister in listings do
+				if not listingValid(lister) then
+					listings[lister] = nil
+					finderDirty = true
+				end
+			end
+			for lister, list in joinRequests do
+				for from, expires in list do
+					if expires < wall or from.Parent ~= Players then
+						list[from] = nil
+					end
+				end
+				if next(list) == nil then
+					joinRequests[lister] = nil
+				end
+			end
+			if finderDirty then
+				finderDirty = false
+				publishFinder()
+			end
 			for target, list in invites do
 				local changed = false
 				for from, entry in list do

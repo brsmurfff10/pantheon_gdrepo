@@ -3,8 +3,9 @@
 --  * "LootDrop" { Id, Kind = "Item" | "Gold" | "Echo" | "Rune", Item?, Amount?, AbilityId? (Echo), RuneId?, Count? (Rune), Position }: an item is a small rarity-coloured gem with a
 --    light pillar (a Beam, taller for better rarities; Legendary+ also pulses, rings, chimes and pings the screen
 --    edge) and a ground label (BillboardGui) with its name; gold is a little coin pile with an amount label.
---  * Labels show for Magic and better; hold LeftAlt to show every label. Click a label to pick it up (hover shows the
---    item tooltip with the compare column); Z picks up the nearest drop in reach.
+--  * Labels show for Magic and better; hold LeftAlt to show every label. With the bag open (I), click a label to pick
+--    it up (hover shows the item tooltip with the compare column); closed, the labels let clicks through to the world
+--    (attacks) and Z picks up the nearest drop in reach. Labels hang on a still anchor above the drop (the gem spins).
 --  * "LootGone" { Id }: the drop pops away (picked up, or expired). Everything clears when leaving the world.
 
 local Players = game:GetService("Players")
@@ -38,6 +39,7 @@ type Drop = {
 	Rank: number,
 	Model: Model,
 	Base: BasePart,
+	Anchor: BasePart, -- still, invisible: the label's adornee (a label on the spinning gem would orbit with it)
 	Beam: Beam?,
 	Light: PointLight?,
 	Label: BillboardGui,
@@ -52,6 +54,19 @@ local folder: Folder? = nil
 local labelFolder: Folder? = nil
 local edgeGui: ScreenGui? = nil
 local altHeld = false
+local bagOpen = false -- the inventory window is up: labels take clicks (pick up) and hovers
+local inventoryUi: any = nil
+local function isBagOpen(): boolean
+	if inventoryUi == nil then
+		local module = script.Parent:FindFirstChild("InventoryUi")
+		local ok, result = false, nil
+		if module then
+			ok, result = pcall(require, module)
+		end
+		inventoryUi = if ok and type(result) == "table" then result else false
+	end
+	return inventoryUi ~= false and type(inventoryUi.IsOpen) == "function" and inventoryUi.IsOpen() == true
+end
 
 local function getFolder(): Folder
 	if folder and folder.Parent then
@@ -123,6 +138,10 @@ local function refreshLabel(drop: Drop)
 	local shown = labelVisible(drop)
 	drop.Label.Enabled = shown
 	drop.Label.StudsOffsetWorldSpace = Vector3.new(0, 1.6 + drop.Stack * LABEL_STACK + (if altHeld then 0.4 else 0), 0)
+	drop.Label.Active = bagOpen
+	if drop.Button then
+		drop.Button.Interactable = bagOpen
+	end
 end
 
 local function refreshAll()
@@ -319,13 +338,21 @@ local function removeDrop(id: any, picked: boolean)
 	if picked then
 		OnlineUi.Sound(if drop.Kind == "Gold" then "obol_pickup" else "boon_pickup", drop.Position)
 	end
-	-- pop: everything shrinks and rises away
+	-- pop: everything shrinks and rises away; picked-up gold flies into the hero instead (the gold magnet)
+	local magnetTo = if picked and drop.Kind == "Gold" then rootPosition() else nil
 	for _, child in model:GetDescendants() do
 		if child:IsA("BasePart") then
-			TweenService:Create(child, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
-				Size = child.Size * 0.05,
-				CFrame = child.CFrame + Vector3.new(0, if picked then 2 else 0, 0),
-			}):Play()
+			if magnetTo then
+				TweenService:Create(child, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Size = child.Size * 0.3,
+					CFrame = CFrame.new(magnetTo + Vector3.new(0, 1, 0)) * child.CFrame.Rotation,
+				}):Play()
+			else
+				TweenService:Create(child, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+					Size = child.Size * 0.05,
+					CFrame = child.CFrame + Vector3.new(0, if picked then 2 else 0, 0),
+				}):Play()
+			end
 		elseif child:IsA("Beam") then
 			local width0, width1 = child.Width0, child.Width1
 			task.spawn(function()
@@ -403,6 +430,7 @@ local function addDrop(data: any)
 		Rank = rank,
 		Model = model,
 		Base = nil :: any,
+		Anchor = nil :: any,
 		Beam = nil,
 		Light = nil,
 		Label = nil :: any,
@@ -416,6 +444,18 @@ local function addDrop(data: any)
 	else
 		buildItem(drop, color)
 	end
+	local anchor = Instance.new("Part")
+	anchor.Name = "LabelAnchor"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.CastShadow = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.CFrame = CFrame.new(position + Vector3.new(0, 0.7, 0))
+	anchor.Parent = model
+	drop.Anchor = anchor
 	model.Parent = getFolder()
 
 	-- the ground label
@@ -425,7 +465,7 @@ local function addDrop(data: any)
 	local width = math.clamp(#text * 8 + 28, 80, 260)
 	local label = UiKit.Create("BillboardGui", {
 		Name = "LootLabel_" .. tostring(data.Id),
-		Adornee = drop.Base,
+		Adornee = drop.Anchor,
 		Size = UDim2.fromOffset(width, 24),
 		AlwaysOnTop = true,
 		LightInfluence = 0,
@@ -478,7 +518,9 @@ local function addDrop(data: any)
 		end
 	end)
 	button.Activated:Connect(function()
-		requestPickup(drop)
+		if bagOpen then
+			requestPickup(drop)
+		end
 	end)
 	drop.Label = label
 	drop.Button = button
@@ -505,7 +547,7 @@ local function clearAll()
 	end
 end
 
-local function pickupNearest()
+local function pickupNearest(itemsOnly: boolean?)
 	local root = rootPosition()
 	if not root then
 		return
@@ -513,6 +555,9 @@ local function pickupNearest()
 	local best: Drop? = nil
 	local bestDistance = PICKUP_RANGE
 	for _, drop in drops do
+		if itemsOnly and drop.Kind == "Gold" then
+			continue
+		end
 		local distance = flatDistance(drop.Position, root)
 		-- items before gold (gold is picked up by walking over it anyway); then the closest
 		if distance <= PICKUP_RANGE and (not best or (drop.Kind ~= "Gold" and best.Kind == "Gold") or (drop.Kind == best.Kind and distance < bestDistance)) then
@@ -572,6 +617,8 @@ function LootController.Start()
 		end
 		if Keybinds.Pressed("PickUp", input.KeyCode) and OnlineUi.InWorld() and OnlineUi.KeysAllowed(input, gameProcessed) then
 			pickupNearest()
+		elseif Keybinds.Pressed("Interact", input.KeyCode) and OnlineUi.InWorld() and OnlineUi.KeysAllowed(input, gameProcessed) then
+			pickupNearest(true) -- F (Interact) also picks up the nearest item in reach (not gold: that's walked over)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
@@ -591,6 +638,14 @@ function LootController.Start()
 	RunService.RenderStepped:Connect(function()
 		if not next(drops) then
 			return
+		end
+		local open = isBagOpen()
+		if open ~= bagOpen then
+			bagOpen = open
+			if not open then
+				ItemTooltip.Hide()
+			end
+			refreshAll()
 		end
 		local now = os.clock()
 		for _, drop in drops do

@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChampionDefinitions = require(Shared:WaitForChild("ChampionDefinitions"))
 local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChild("UiKit"))
+local Ornament = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChild("Ornament"))
 
 local OnlineUi = {}
 
@@ -21,11 +22,17 @@ local Theme = UiKit.Theme
 -- Look
 ----------------------------------------------------------------------------------------------------
 
+-- The mythic look lives in Ui/Ornament (gilded frames, plates, wells, rules, the display face); these are its colours.
+OnlineUi.Ornament = Ornament
 OnlineUi.Gold = Color3.fromRGB(240, 196, 92)
+OnlineUi.GoldPale = Ornament.Palette.GoldPale
 OnlineUi.GoldDeep = Color3.fromRGB(176, 128, 44)
-OnlineUi.Ink = Color3.fromRGB(16, 12, 30)
-OnlineUi.Panel = Color3.fromRGB(12, 11, 20)
-OnlineUi.Cell = Color3.fromRGB(22, 20, 34)
+OnlineUi.Bronze = Ornament.Palette.Bronze
+OnlineUi.Lapis = Ornament.Palette.Lapis
+OnlineUi.Ink = Color3.fromRGB(24, 15, 8)
+OnlineUi.Panel = Color3.fromRGB(16, 13, 15)
+OnlineUi.Cell = Color3.fromRGB(28, 23, 24)
+OnlineUi.Display = Ornament.Display
 OnlineUi.FAST = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 OnlineUi.FADE = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 OnlineUi.POP = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -91,26 +98,40 @@ function OnlineUi.Gui(name: string, displayOrder: number): ScreenGui
 	})
 end
 
--- A dark translucent window with a gold hairline and a soft top sheen.
+-- HUD notices (trackers, banners, toasts) must never eat a click meant for the world (an attack aimed up the screen):
+-- every GuiObject under `root` (and any added later) that isn't a button is made inactive, so clicks pass through.
+function OnlineUi.PassThrough(root: Instance)
+	local function clear(o: Instance)
+		if o:IsA("GuiObject") and not o:IsA("GuiButton") then
+			o.Active = false
+		end
+	end
+	clear(root)
+	for _, o in root:GetDescendants() do
+		clear(o)
+	end
+	root.DescendantAdded:Connect(function(o)
+		task.defer(clear, o) -- after the creator has set its properties
+	end)
+end
+
+-- A window: warm umber body falling to lapis-black, a gilded double frame with corner brackets and diamonds, a crest
+-- on the top edge (Ornament.Frame). Small windows (cards, toasts) get the compact frame. It scales in when shown.
 function OnlineUi.Window(props: { [string]: any }): Frame
 	-- a lifted top fading to near-black (the gradient multiplies the base colour)
-	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromRGB(30, 26, 46)
-	props.BackgroundTransparency = props.BackgroundTransparency or 0.08
+	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromRGB(52, 42, 36)
+	props.BackgroundTransparency = props.BackgroundTransparency or 0.05
 	props.Active = true
-	local frame = UiKit.Create("Frame", props, {
-		UiKit.Corner(12),
-		UiKit.Create("UIGradient", {
-			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(110, 108, 130)),
-			Rotation = 90,
-		}),
-	})
-	local stroke = UiKit.Stroke(OnlineUi.GoldDeep, 1.5)
-	stroke.Transparency = 0.25
-	stroke.Parent = frame
+	local frame = UiKit.Create("Frame", props)
+	local size = frame.Size
+	local compact = (size.X.Scale == 0 and size.X.Offset > 0 and size.X.Offset < 300)
+		or (size.Y.Scale == 0 and size.Y.Offset > 0 and size.Y.Offset < 130)
+	local stroke = Ornament.Frame(frame, { Compact = compact })
+	Ornament.PopOnShow(frame, stroke)
 	return frame
 end
 
--- Window title: caps label, a short gold rule under it.
+-- Window title: gold-leaf caps in the display face over an ornamental rule (a diamond, then a line fading out).
 function OnlineUi.Title(parent: Instance, text: string, position: UDim2?): TextLabel
 	local label = UiKit.Label({
 		Position = position or UDim2.fromOffset(20, 14),
@@ -118,41 +139,83 @@ function OnlineUi.Title(parent: Instance, text: string, position: UDim2?): TextL
 		Text = text,
 		Font = Enum.Font.GothamBlack,
 		TextSize = 22,
-		TextColor3 = OnlineUi.Gold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = parent,
 	})
-	UiKit.Create("Frame", {
-		Position = UDim2.new(0, 0, 1, 3),
-		Size = UDim2.fromOffset(46, 3),
-		BackgroundColor3 = OnlineUi.Gold,
-		BorderSizePixel = 0,
+	Ornament.GoldText(label)
+	local rule = UiKit.Create("Frame", {
+		Name = "Rule",
+		Position = UDim2.new(0, 0, 1, 5),
+		Size = UDim2.fromOffset(140, 9),
+		BackgroundTransparency = 1,
 		Parent = label,
 	})
+	Ornament.Diamond(rule, 7, UDim2.fromOffset(4, 4))
+	local line = Ornament.Line(rule, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.new(1, -12, 0, 1),
+	}, false)
+	line.Name = "Line"
+	local function fit()
+		rule.Size = UDim2.fromOffset(math.clamp(label.TextBounds.X + 36, 80, 460), 9)
+	end
+	fit()
+	label:GetPropertyChangedSignal("TextBounds"):Connect(fit)
 	return label
 end
 
--- A round "×" close button in a window's top-right corner.
+-- A square "×" close button in a window's top-right corner: a dark bronze plate that warms to crimson on hover.
 function OnlineUi.CloseButton(parent: Instance, onClose: () -> ()): TextButton
+	local rest = Color3.fromRGB(40, 30, 26)
 	local button = UiKit.Button({
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -12, 0, 12),
 		Size = UDim2.fromOffset(30, 30),
 		Text = "×",
-		TextSize = 16,
-		BackgroundColor3 = Theme.PanelLight,
-		TextColor3 = Theme.Subtext,
+		TextSize = 18,
+		BackgroundColor3 = rest,
+		TextColor3 = OnlineUi.GoldPale,
 		Parent = parent,
 	}, onClose)
+	button.MouseEnter:Connect(function()
+		button.BackgroundColor3 = Ornament.Palette.Crimson
+	end)
+	button.MouseLeave:Connect(function()
+		button.BackgroundColor3 = rest
+	end)
 	return button
 end
 
--- Gold button (primary actions) or a muted one.
+-- Gilded plate (primary actions: gold with dark text) or a dark bronze-edged plate (secondary). Both get the bevel,
+-- the top light line, the hover edge and the press squash from UiKit.Button.
 function OnlineUi.Button(props: { [string]: any }, primary: boolean, onActivated: () -> ()): TextButton
 	props.BackgroundColor3 = props.BackgroundColor3 or (if primary then OnlineUi.Gold else Theme.PanelLight)
 	props.TextColor3 = props.TextColor3 or (if primary then OnlineUi.Ink else Theme.Text)
 	props.TextSize = props.TextSize or 16
-	return UiKit.Button(props, onActivated)
+	local button = UiKit.Button(props, onActivated)
+	if primary then
+		local stroke = button:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Color = OnlineUi.GoldDeep
+		end
+	end
+	return button
+end
+
+-- A small carved plate for chips and badges (Ornament.Plate); `edge` colours its rim.
+function OnlineUi.Plate(frame: GuiObject, edge: Color3?)
+	Ornament.Plate(frame, edge)
+end
+
+-- An inset well for slots and item cells (Ornament.Well).
+function OnlineUi.Well(frame: GuiObject)
+	Ornament.Well(frame)
+end
+
+-- A centred ornamental rule (two fading gold lines and a diamond) `width` px wide at `position`.
+function OnlineUi.Rule(parent: Instance, width: number, position: UDim2, zIndex: number?): Frame
+	return Ornament.Rule(parent, width, position, zIndex)
 end
 
 function OnlineUi.SetEnabled(button: TextButton, enabled: boolean, color: Color3?)

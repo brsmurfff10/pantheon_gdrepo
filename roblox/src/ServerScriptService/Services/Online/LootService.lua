@@ -51,6 +51,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local StatSheet = require(ReplicatedStorage.Shared.Online.StatSheet)
 local ItemNames = require(ReplicatedStorage.Shared.Online.ItemNames)
 local Leveling = require(ReplicatedStorage.Shared.Online.Leveling)
+local Classes = require(ReplicatedStorage.Shared.Online.Classes)
 
 local Services = script.Parent.Parent
 local CombatService = require(Services.CombatService)
@@ -104,6 +105,7 @@ local getProfile = lazy("Online/ProfileService")
 local getGear = lazy("Online/GearStatService")
 local getMobs = lazy("Trials/MobService")
 local getLoadout = lazy("Online/LoadoutService")
+local getCraft = lazy("Online/CraftService") -- set pieces (ONLINE.md "Section 3")
 
 type Loot = {
 	Id: string,
@@ -353,7 +355,9 @@ local function rollFor(player: Player, model: Model, center: Vector3)
 	local boss = model:GetAttribute("Boss") == true
 	local summoned = model:GetAttribute("MobSummoned") ~= nil
 	local stats = statsOf(player)
-	local championId = player:GetAttribute("ChampionId")
+	-- class legendaries drop for the hero's class (the body is cosmetic): Legendaries take a class id here
+	local okHero, hero = call(getProfile(), "Active", player)
+	local championId = (if okHero and type(hero) == "table" then Classes.Of(hero) else nil) or player:GetAttribute("ChampionId")
 	local base = {
 		MagicFind = stats.MagicFind or 0,
 		Elite = elite,
@@ -368,8 +372,12 @@ local function rollFor(player: Player, model: Model, center: Vector3)
 			table.insert(rolls, if i == 1 then "Rare" else false :: any)
 		end
 	elseif elite then
-		for i = 1, ELITE_DROPS do
-			table.insert(rolls, if i == 1 then "Magic" else false :: any)
+		-- EliteService: each Online affix past the first adds a drop and magic find; 3 affixes guarantee a Rare
+		local affixes = tonumber(model:GetAttribute("EliteAffixCount")) or 1
+		local extra = math.clamp(math.floor(affixes) - 1, 0, 2)
+		base.MagicFind += extra * 0.25
+		for i = 1, ELITE_DROPS + extra do
+			table.insert(rolls, if i == 1 then (if extra >= 2 then "Rare" else "Magic") else false :: any)
 		end
 	end
 	local chance = if summoned then DROP_CHANCE * 0.25 else DROP_CHANCE
@@ -390,6 +398,14 @@ local function rollFor(player: Player, model: Model, center: Vector3)
 				if item.Rarity == "Legendary" or item.Rarity == "Mythic" then
 					toast(player, `{ItemNames.Get(item)} dropped!`, "Loot")
 				end
+			end
+		end
+		-- set pieces: their own roll on elites and bosses (CraftService.RollSetDrop, ItemSets.DropChance)
+		if elite or boss then
+			local okSet, setItem = call(getCraft(), "RollSetDrop", player, level, { Boss = boss, Elite = elite })
+			if okSet and type(setItem) == "table" then
+				LootService.Drop(player, "Item", setItem, scatter(center))
+				toast(player, `{ItemNames.Get(setItem)} dropped!`, "Loot")
 			end
 		end
 	end
@@ -419,7 +435,7 @@ local function rollFor(player: Player, model: Model, center: Vector3)
 		piles = 1
 	end
 	for _ = 1, piles do
-		local amount = GOLD_BASE * StatSheet.Power(level) * (0.6 + rng:NextNumber() * 0.8) * mult * (1 + (stats.GoldFind or 0))
+		local amount = GOLD_BASE * StatSheet.Power(level) * (0.6 + rng:NextNumber() * 0.8) * mult * (1 + (stats.GoldFind or 0) + (tonumber(player:GetAttribute("GuildGoldFind")) or 0) + (tonumber(player:GetAttribute("PatronGoldFind")) or 0)) -- + guild perk (GuildService), Mammon's Greed (PatronPassives)
 		LootService.Drop(player, "Gold", math.max(math.round(amount), 1), scatter(center))
 	end
 end
@@ -526,6 +542,29 @@ function LootService.Start()
 		return
 	end
 	started = true
+	if RunService:IsStudio() then
+		-- Studio: game.ServerStorage.DebugCommand:Invoke("DropLoot", playerName?, count?) drops real items around you
+		local okTraining, training = pcall(require, Services.TrainingService)
+		if okTraining and type(training) == "table" and training.RegisterDebugCommand then
+			training.RegisterDebugCommand("DropLoot", function(playerName: string?, count: number?)
+				local player = if playerName then Players:FindFirstChild(playerName) else Players:GetPlayers()[1]
+				local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				local items = getItems()
+				if not root or not items then
+					return "no hero in the world"
+				end
+				local dropped = 0
+				for i = 1, math.clamp(count or 3, 1, 12) do
+					local item = items.RollDrop(math.max(1, tonumber(player:GetAttribute("Level")) or 1))
+					local angle = i * 2.1
+					if item and LootService.Drop(player, "Item", item, (root :: BasePart).Position + Vector3.new(math.cos(angle) * 5, 0, math.sin(angle) * 5)) then
+						dropped += 1
+					end
+				end
+				return `dropped {dropped} items`
+			end)
+		end
+	end
 	table.insert(CombatService.DamagedListeners, onDamaged)
 	local mobs = getMobs()
 	if mobs and type(mobs.Died) == "table" and type(mobs.Died.Connect) == "function" then

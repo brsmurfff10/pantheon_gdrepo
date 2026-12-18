@@ -23,12 +23,26 @@
 -- Abilities = { [abilityId] = { Rank } }, Runes = { [runeId] = count }, Sockets = { [abilityId] = { runeId | false,
 -- runeId | false } }, Essence, Discovered = { [zoneId] = { cell index } }, Npcs = {}, Unlocks = {}. A new hero starts
 -- with its Vessel's kit unlocked at rank 1 and loaded into its slots (LoadoutService owns them afterwards).
+-- Classes (ONLINE.md "Classes"): Hero.Class (Shared/Online/Classes) is the character: chosen at creation (else the
+-- class of the creation body; an older hero gets its body's class from LoadoutService), and
+-- Hero.ClassLoadouts = { [classId] = { [slot] = abilityId } } (the loadouts parked by a class change). The body
+-- (Hero.ChampionId, shown to players as the "Appearance") is cosmetic and shared by every class. No Version bump: the
+-- fields are optional and filled in on load.
+-- Patrons and looks (ONLINE.md "Patrons" / "Look"; no Version bump, filled in on load): Hero.Patrons = { [classId] =
+-- championId } (Shared/Online/Patrons; PatronService owns it; an entry outside its class is dropped) and Hero.Look =
+-- { Palette, Glow } (Shared/Online/HeroLook; unknown ids -> defaults). CreateHero takes the look and, when the chosen
+-- body isn't the class's DefaultBody, starts the hero with the CLASS's starter kit (not the body's).
 -- Progression toys (Version 3, wave 3 stream E: MountService / AchievementService own them): Hero.Mounts = { [mountId]
 -- = true }, Hero.Mount = mountId? (the default mount), Hero.Achievements = { [achievementId] = unlock unix time },
 -- Hero.Tally = { [statKey] = number } (achievement stats), Hero.Title = achievementId? (the equipped title),
 -- Hero.Login = { Last = utc day, Streak = n, Claimed = utc day }, Hero.Dailies = { Day = utc day, Tasks = { taskId },
 -- Base = { [statKey] = number }, Done = { [taskId] = true } }. Migration 2 -> 3 seeds Tally from what the hero has
 -- already done (story quests completed, abilities learned, waypoints) so old heroes get their achievements.
+-- Gathering and professions (ProfessionService owns them; no Version bump, filled in on load): Hero.Materials =
+-- { [materialId] = count }, Hero.Professions = { Skills, Journal, Bag, Daily, ... } (opaque here, validated there).
+-- The Forge (CraftService owns them; no Version bump, filled in on load): Hero.Shards = { [shardId] = count },
+-- Hero.Wardrobe = { [baseId] = true }, Hero.Transmog = { [equipSlot] = baseId }; items keep Set, Rerolls, RerollIndex
+-- and Upgrades through SanitizeItem.
 -- Migration 1 -> 2: the highest-level wave-1 character (then most Xp, then most played) becomes the hero; the other
 -- characters' bags and equipment go to the stash where they fit (then the hero's bag; anything left is dropped with
 -- a warning) and a "Toast" explains it on load. profile.Characters is a runtime-only alias { [1] = hero } (or {})
@@ -42,10 +56,13 @@
 --   ProfileService.ActiveSlot(player) -> number?        1 while a hero exists (wave-1 callers)
 --   ProfileService.SetActive(player, slot?) -> boolean   ignores the slot: true when the hero exists (and its Vessel is
 --                                                        valid); kept for WorldService's EnterWorld
---   ProfileService.CreateHero(player, championId, name?) -> boolean   first time only (yields: name filtering)
+--   ProfileService.CreateHero(player, championId, name?, classId?, look?) -> boolean   first time only (yields: name
+--                                                        filtering); look = { Palette, Glow } (HeroLook)
 --   ProfileService.FilterName(player, raw) -> (name?, reason?)        validated + TextService-filtered (yields)
 --   ProfileService.MarkDirty(player)                     saved at the next autosave / release
 --   ProfileService.SaveSoon(player)                      saved within ~6 s (important changes)
+--   ProfileService.SaveNow(player) -> boolean             saves now (yields); true only when it landed (purchases)
+--   ProfileService.CanSave(player) -> boolean             this session's changes can be persisted
 --   ProfileService.PublishProfile(player), PublishCharacter(player)
 --   ProfileService.RefreshAttributes(player)             re-sets OnlineSlot / OnlineLevel / OnlineHero from the hero
 --   ProfileService.SanitizeItem(raw) -> Item?            a clean copy of an Item, or nil when malformed
@@ -53,7 +70,7 @@
 --   ProfileService.EquipSlots, ProfileService.Rarities   frozen arrays (in display / rarity order)
 --   Signals (Shared/Util/Signal): Loaded(player, profile), ActiveChanged(player, slot?, hero?) (fires when the hero is
 --   created), CharacterDeleted(player, slot, character) (never fires now: heroes can't be deleted)
--- OnlineAction handled: GetState, CreateHero(championId, name?), RenameHero(name),
+-- OnlineAction handled: GetState, CreateHero(championId, name?, classId?, look?), RenameHero(name),
 --   CreateCharacter(championId) (wave-1 alias: CreateHero without a name when no hero exists),
 --   DeleteCharacter(slot, typedName) (refused with a Toast: heroes can't be deleted).
 -- OnlineEvent fired: "Profile" { Hero = { Name, ChampionId, Level }?, Gold, Essence } (plus the wave-1 fields
@@ -75,6 +92,8 @@ local AbilityDefinitions = require(ReplicatedStorage.Shared.AbilityDefinitions)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Leveling = require(ReplicatedStorage.Shared.Online.Leveling)
+local Classes = require(ReplicatedStorage.Shared.Online.Classes)
+local HeroLook = require(ReplicatedStorage.Shared.Online.HeroLook)
 local OnlineNet = require(script.Parent.OnlineNet)
 
 local settings = (Config :: any).Online
@@ -228,6 +247,11 @@ export type Item = {
 	Affixes: { { Id: string, Tier: number, Value: number } },
 	Legendary: string?,
 	Seed: number,
+	-- the Forge (CraftService; ONLINE.md "Section 3"): set id, affix rerolls (count + the one affix they're locked to)
+	Set: string?,
+	Rerolls: number?,
+	RerollIndex: number?,
+	Upgrades: number?,
 }
 export type Character = {
 	Id: string,
@@ -245,6 +269,8 @@ export type Character = {
 	Created: number,
 	-- the hero (wave 2)
 	Name: string?,
+	Class: string?,
+	ClassLoadouts: { [string]: { [string]: string } },
 	Loadout: { [string]: string },
 	Abilities: { [string]: { Rank: number } },
 	Runes: { [string]: number },
@@ -253,6 +279,7 @@ export type Character = {
 	Discovered: { [string]: { number } },
 	Npcs: { [any]: any },
 	Unlocks: { [any]: any },
+	Secrets: { [string]: boolean }, -- wave 5b: found secrets (SecretsService; Shared/Online/Secrets ids)
 	-- progression toys (wave 3; Version 3)
 	Mounts: { [string]: boolean },
 	Mount: string?,
@@ -261,6 +288,20 @@ export type Character = {
 	Title: string?,
 	Login: { Last: number, Streak: number, Claimed: number },
 	Dailies: { Day: number, Tasks: { string }, Base: { [string]: number }, Done: { [string]: boolean } },
+	-- gathering, fishing and professions (ProfessionService owns them; ONLINE.md "Gathering, fishing, professions")
+	Materials: { [string]: number },
+	Professions: { [any]: any },
+	-- housing (HousingService owns it; ONLINE.md "Guilds and housing")
+	Housing: { [any]: any },
+	-- endgame loops (RiftService / ParagonService / WeeklyChallengeService own it; ONLINE.md "Endgame loops")
+	Endgame: { [string]: any },
+	-- the Forge (CraftService owns them; ONLINE.md "Section 3"): salvage shards, transmog wardrobe + per-slot looks
+	Shards: { [string]: number },
+	Wardrobe: { [string]: boolean },
+	Transmog: { [string]: string },
+	-- patron gods and the look (PatronService owns them; ONLINE.md "Patrons" / "Look")
+	Patrons: { [string]: string },
+	Look: { Palette: string, Glow: string },
 }
 export type Hero = Character
 export type Profile = {
@@ -270,6 +311,7 @@ export type Profile = {
 	Stash: { Tabs: number, Items: { [number]: Item } },
 	Gold: number,
 	Cosmetics: { [any]: any },
+	BattlePass: { [any]: any }, -- account-wide Season Pass (BattlePassService owns it; opaque here)
 	Settings: { [any]: any },
 	Created: number,
 	LastSeen: number,
@@ -407,6 +449,15 @@ function ProfileService.SanitizeItem(raw: any): Item?
 		end
 	end
 	item.Legendary = str(raw.Legendary, 64)
+	-- the Forge (CraftService): set pieces and reroll / upgrade history survive copies and saves
+	item.Set = str(raw.Set, 64)
+	if finite(raw.Rerolls) and raw.Rerolls >= 1 then
+		item.Rerolls = int(raw.Rerolls, 0, 0, 999)
+		item.RerollIndex = if finite(raw.RerollIndex) then int(raw.RerollIndex, 1, 1, MAX_AFFIXES) else nil
+	end
+	if finite(raw.Upgrades) and raw.Upgrades >= 1 then
+		item.Upgrades = int(raw.Upgrades, 0, 0, 999)
+	end
 	return item
 end
 
@@ -456,6 +507,8 @@ local function blankCharacter(championId: string): Character
 		Played = 0,
 		Created = os.time(),
 		Name = nil,
+		Class = Classes.ForChampion(championId),
+		ClassLoadouts = {},
 		Loadout = kit,
 		Abilities = abilities,
 		Runes = {},
@@ -464,6 +517,7 @@ local function blankCharacter(championId: string): Character
 		Discovered = {},
 		Npcs = {},
 		Unlocks = {},
+		Secrets = {},
 		Mounts = {},
 		Mount = nil,
 		Achievements = {},
@@ -471,6 +525,15 @@ local function blankCharacter(championId: string): Character
 		Title = nil,
 		Login = { Last = 0, Streak = 0, Claimed = 0 },
 		Dailies = { Day = 0, Tasks = {}, Base = {}, Done = {} },
+		Housing = {}, -- HousingService (ONLINE.md "Guilds and housing"): { Owned, Layout = { "id|x|z|r|t" }, Privacy }
+		Materials = {},
+		Professions = {},
+		Endgame = {},
+		Shards = {}, -- CraftService (ONLINE.md "Section 3"): { [shardId] = count }
+		Wardrobe = {}, -- { [baseId] = true }: every base ever looted
+		Transmog = {}, -- { [equipSlot] = baseId }: the look shown for that slot
+		Patrons = {}, -- { [classId] = championId } (PatronService)
+		Look = HeroLook.Default(), -- { Palette, Glow } (HeroLook)
 	}
 end
 
@@ -482,6 +545,7 @@ local function blankProfile(): Profile
 		Stash = { Tabs = settings.StashTabsDefault, Items = {} },
 		Gold = 0,
 		Cosmetics = {},
+		BattlePass = {},
 		Settings = {},
 		Created = os.time(),
 		LastSeen = os.time(),
@@ -573,7 +637,44 @@ local function sanitizeAbilityFields(character: Character, raw: any)
 	end
 	character.Npcs = tableOr(raw.Npcs)
 	character.Unlocks = tableOr(raw.Unlocks)
+	-- wave 5b: found secrets (string ids -> true; SecretsService ignores ids it doesn't know)
+	character.Secrets = {}
+	if type(raw.Secrets) == "table" then
+		local n = 0
+		for id, on in raw.Secrets do
+			if typeof(id) == "string" and #id > 0 and #id <= 48 and on == true and n < 1000 then
+				character.Secrets[id] = true
+				n += 1
+			end
+		end
+	end
 	character.Name = str(raw.Name, 64)
+	-- classes (LoadoutService validates the parked loadouts like the live one when they come back)
+	local class = str(raw.Class, 32)
+	character.Class = if Classes.IsValid(class) then class else Classes.ForChampion(character.ChampionId)
+	if type(raw.ClassLoadouts) == "table" then
+		for classId, parked in raw.ClassLoadouts do
+			if Classes.IsValid(classId) and type(parked) == "table" then
+				local loadout = {}
+				for _, slot in Loadout.Slots do
+					local id = str(parked[slot], 64)
+					if id and AbilityDefinitions[id] then
+						loadout[slot] = id
+					end
+				end
+				character.ClassLoadouts[classId] = loadout
+			end
+		end
+	end
+	-- patron gods: one per class, from that class's champions
+	if type(raw.Patrons) == "table" then
+		for classId, championId in raw.Patrons do
+			if Classes.IsValid(classId) and Classes.HasChampion(classId, championId) then
+				character.Patrons[classId] = championId
+			end
+		end
+	end
+	character.Look = HeroLook.Sanitize(raw.Look)
 end
 
 -- Wave 3 progression toys (MountService / AchievementService validate ids against their own definitions).
@@ -643,6 +744,17 @@ local function sanitizeToyFields(character: Character, raw: any)
 		end
 	end
 	character.Dailies = { Day = int(dailies.Day, 0, 0, 1e7), Tasks = tasks, Base = base, Done = done }
+	-- materials bag (ProfessionService; string ids -> whole counts) and the opaque professions table it validates
+	n = 0
+	if type(raw.Materials) == "table" then
+		for id, count in raw.Materials do
+			if idKey(id) and finite(count) and count >= 1 and n < MAX_TOY_KEYS then
+				character.Materials[id] = math.clamp(math.floor(count), 1, 1e6)
+				n += 1
+			end
+		end
+	end
+	character.Professions = tableOr(raw.Professions)
 end
 
 local function sanitizeCharacter(raw: any, seen: { [string]: boolean }, userId: number): Character?
@@ -676,6 +788,11 @@ local function sanitizeCharacter(raw: any, seen: { [string]: boolean }, userId: 
 	character.Created = int(raw.Created, os.time(), 0, 1e12)
 	sanitizeAbilityFields(character, raw)
 	sanitizeToyFields(character, raw)
+	character.Housing = tableOr(raw.Housing) -- HousingService validates its contents
+	character.Endgame = tableOr(raw.Endgame) -- opaque; RiftService / ParagonService sanitize their parts on use
+	character.Shards = tableOr(raw.Shards) -- CraftService validates ids / counts on use
+	character.Wardrobe = tableOr(raw.Wardrobe)
+	character.Transmog = tableOr(raw.Transmog)
 
 	local overflow: { Item } = {}
 	local function accept(rawItem: any): Item?
@@ -727,6 +844,7 @@ local function sanitizeProfile(raw: any, userId: number): Profile
 	end
 	profile.Gold = int(raw.Gold, 0, 0, settings.MaxGold)
 	profile.Cosmetics = tableOr(raw.Cosmetics)
+	profile.BattlePass = tableOr(raw.BattlePass)
 	profile.Settings = tableOr(raw.Settings)
 	profile.Created = int(raw.Created, os.time(), 0, 1e12)
 	profile.LastSeen = int(raw.LastSeen, os.time(), 0, 1e12)
@@ -848,6 +966,8 @@ local function serializeCharacter(character: Character)
 		Played = character.Played,
 		Created = character.Created,
 		Name = character.Name,
+		Class = character.Class,
+		ClassLoadouts = jsonSafe(character.ClassLoadouts) or {},
 		Loadout = loadout,
 		Abilities = jsonSafe(character.Abilities) or {},
 		Runes = jsonSafe(character.Runes) or {},
@@ -856,6 +976,7 @@ local function serializeCharacter(character: Character)
 		Discovered = jsonSafe(character.Discovered) or {},
 		Npcs = jsonSafe(character.Npcs) or {},
 		Unlocks = jsonSafe(character.Unlocks) or {},
+		Secrets = jsonSafe(character.Secrets) or {},
 		Mounts = jsonSafe(character.Mounts) or {},
 		Mount = character.Mount,
 		Achievements = jsonSafe(character.Achievements) or {},
@@ -863,6 +984,15 @@ local function serializeCharacter(character: Character)
 		Title = character.Title,
 		Login = jsonSafe(character.Login) or {},
 		Dailies = jsonSafe(character.Dailies) or {},
+		Housing = jsonSafe(character.Housing) or {},
+		Materials = jsonSafe(character.Materials) or {},
+		Professions = jsonSafe(character.Professions) or {},
+		Endgame = jsonSafe(character.Endgame) or {},
+		Shards = jsonSafe(character.Shards) or {},
+		Wardrobe = jsonSafe(character.Wardrobe) or {},
+		Transmog = jsonSafe(character.Transmog) or {},
+		Patrons = jsonSafe(character.Patrons) or {},
+		Look = HeroLook.Sanitize(character.Look),
 	}
 end
 
@@ -873,6 +1003,7 @@ local function serialize(profile: Profile)
 		Stash = { Tabs = profile.Stash.Tabs, Items = encodeSparse(profile.Stash.Items, copyItem) },
 		Gold = profile.Gold,
 		Cosmetics = jsonSafe(profile.Cosmetics) or {},
+		BattlePass = jsonSafe(profile.BattlePass) or {},
 		Settings = jsonSafe(profile.Settings) or {},
 		Created = profile.Created,
 		LastSeen = profile.LastSeen,
@@ -908,7 +1039,7 @@ function ProfileService.PublishProfile(player: Player)
 	end
 	local hero = profile.Hero
 	OnlineNet.Fire(player, "Profile", {
-		Hero = if hero then { Name = hero.Name or player.DisplayName, ChampionId = hero.ChampionId, Level = hero.Level } else nil,
+		Hero = if hero then { Name = hero.Name or player.DisplayName, ChampionId = hero.ChampionId, Class = Classes.Of(hero), Level = hero.Level } else nil,
 		Gold = profile.Gold,
 		Essence = if hero then hero.Essence else 0,
 		-- wave-1 fields (the old CharacterSelect reads these until HeroSetup replaces it)
@@ -940,6 +1071,7 @@ function ProfileService.PublishCharacter(player: Player)
 		Id = character.Id,
 		Name = character.Name or player.DisplayName,
 		ChampionId = character.ChampionId,
+		Class = Classes.Of(character),
 		Level = character.Level,
 		Xp = character.Xp,
 		XpToNext = Leveling.XpToNext(character.Level),
@@ -1035,6 +1167,32 @@ function ProfileService.SaveSoon(player: Player)
 			save(player, false)
 		end
 	end)
+end
+
+-- True when this session's changes to the profile can be persisted (loaded, not a session-only outage profile, the
+-- lock still ours). Studio without a data store counts as saveable (memory profiles).
+function ProfileService.CanSave(player: Player): boolean
+	if not profiles[player] then
+		return false
+	end
+	if not store then
+		return OnlineNet.IsStudio
+	end
+	return canSave[player] == true
+end
+
+-- Saves now (yields) and returns true only when the write landed with our lock: purchases (CosmeticService's
+-- ProcessReceipt) grant only after this succeeds.
+function ProfileService.SaveNow(player: Player): boolean
+	if not ProfileService.CanSave(player) then
+		return false
+	end
+	if not store then
+		return true
+	end
+	dirty[player] = true
+	local ok = save(player, false)
+	return ok and canSave[player] == true
 end
 
 -- Saves with release (retried a few times), once per player even when PlayerRemoving and BindToClose both ask.
@@ -1236,7 +1394,7 @@ function ProfileService.SetActive(player: Player, _slot: number?): boolean
 		return false
 	end
 	if not championValid(hero.ChampionId) then
-		OnlineNet.Toast(player, "Your hero's Vessel is not available.", "Warn")
+		OnlineNet.Toast(player, "Your hero's appearance is not available.", "Warn")
 		return false
 	end
 	if not activeSince[player] then
@@ -1272,7 +1430,7 @@ function ProfileService.FilterName(player: Player, raw: any): (string?, string?)
 	return result, nil
 end
 
-function ProfileService.CreateHero(player: Player, championId: any, name: any?): boolean
+function ProfileService.CreateHero(player: Player, championId: any, name: any?, classId: any?, look: any?): boolean
 	local profile = profiles[player]
 	if not profile or releases[player] or creating[player] then
 		return false
@@ -1282,7 +1440,7 @@ function ProfileService.CreateHero(player: Player, championId: any, name: any?):
 		return false
 	end
 	if not (OnlineNet.IsString(championId, 40) and championValid(championId)) then
-		OnlineNet.Toast(player, "Unknown Vessel.", "Warn")
+		OnlineNet.Toast(player, "Unknown appearance.", "Warn")
 		return false
 	end
 	creating[player] = true
@@ -1304,6 +1462,20 @@ function ProfileService.CreateHero(player: Player, championId: any, name: any?):
 	end
 	local hero = blankCharacter(championId)
 	hero.Name = heroName
+	if Classes.IsValid(classId) then
+		hero.Class = classId -- the class is the character; the body is only its starting appearance
+		-- any body for any class: the first loadout is the CLASS's starter kit, whatever the body
+		local starter = Classes.DefaultBody(classId)
+		if starter and starter ~= championId then
+			local kit = kitOf(starter)
+			hero.Loadout = kit
+			hero.Abilities = {}
+			for _, id in kit do
+				hero.Abilities[id] = { Rank = 1 }
+			end
+		end
+	end
+	hero.Look = HeroLook.Sanitize(look)
 	profile.Hero = hero
 	profile.Characters = { [1] = hero }
 	activeSince[player] = os.time()
@@ -1312,8 +1484,8 @@ function ProfileService.CreateHero(player: Player, championId: any, name: any?):
 	ProfileService.PublishCharacter(player)
 	ProfileService.ActiveChanged:Fire(player, 1, hero)
 	ProfileService.SaveSoon(player)
-	local def = ChampionDefinitions[championId] :: any
-	OnlineNet.Toast(player, `{heroName} awakens in the Vessel of {def.DisplayName or championId}.`, "Info")
+	local class = Classes.Get(Classes.Of(hero))
+	OnlineNet.Toast(player, `{heroName} the {if class then class.DisplayName else "hero"} awakens.`, "Info")
 	return true
 end
 
@@ -1326,11 +1498,17 @@ local function onGetState(player: Player)
 	ProfileService.PublishCharacter(player)
 end
 
-local function onCreateHero(player: Player, championId: any, name: any)
+local function onCreateHero(player: Player, championId: any, name: any, classId: any, look: any)
 	if name ~= nil and not OnlineNet.IsString(name, 64, 0) then
 		return
 	end
-	ProfileService.CreateHero(player, championId, name)
+	if classId ~= nil and not OnlineNet.IsString(classId, 32) then
+		return
+	end
+	if look ~= nil and type(look) ~= "table" then
+		look = nil
+	end
+	ProfileService.CreateHero(player, championId, name, classId, look)
 end
 
 local function onRenameHero(player: Player, name: any)
@@ -1370,7 +1548,7 @@ end
 -- Wave-1 alias: heroes can't be deleted.
 local function onDeleteCharacter(player: Player, _slot: any, _typedName: any)
 	if profiles[player] then
-		OnlineNet.Toast(player, "Your hero can't be deleted. Change Vessel at the shrine of Helios' Rest instead.", "Warn")
+		OnlineNet.Toast(player, "Your hero can't be deleted. Change class or appearance at the shrine of Helios' Rest instead.", "Warn")
 	end
 end
 

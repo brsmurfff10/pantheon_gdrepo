@@ -22,8 +22,14 @@
 --   Legendaries.Describe(id) -> { string }                               lines for a tooltip
 
 local Boons = require(script.Parent.Parent.Trials.Boons)
+local Classes = require(script.Parent.Classes)
 
 local Legendaries = {}
+
+-- Classes (ONLINE.md "Classes"): a champion legendary belongs to the class whose pool holds that champion's kit
+-- (Class = Classes.ForChampion(Champion)); the body a hero wears is cosmetic. Every `who` below (CanUse, ForSlot,
+-- Eligible, and ItemGen / StatSheet's championId) may be a class id (preferred: matches entry.Class) or, for older
+-- callers, a champion id (matches entry.Champion, or the class that champion's kit belongs to).
 
 local function legendary(id: string, name: string, slot: string, minLevel: number, boons, stats, flavor: string, champion: string?)
 	return {
@@ -32,6 +38,7 @@ local function legendary(id: string, name: string, slot: string, minLevel: numbe
 		Slot = slot,
 		MinLevel = minLevel,
 		Champion = champion,
+		Class = if champion then Classes.ForChampion(champion) else nil,
 		Power = table.freeze({ Boons = table.freeze(boons or {}), Stats = table.freeze(stats or {}) }),
 		Flavor = flavor,
 	}
@@ -131,6 +138,24 @@ local list = {
 	legendary("crown_long_winter", "Crown of the Long Winter", "Helm", 15,
 		{ SkadiLongWinter = "Epic" }, { CooldownReduction = 0.04 },
 		"Snow never melts beneath it.", "Skadi"),
+
+	-- ------------------------------------------------------------------ Section 3 "loot that makes you shout":
+	-- build-defining ability legendaries for the classes that had none (Slayer, Shadow) and a second Guardian kit
+	legendary("scarab_of_the_noon_wall", "Scarab of the Noon Wall", "Belt", 5,
+		{ KhepriSandburst = "Epic" }, { Armor = 5 },
+		"Khepri's walls were never meant to stand. They were meant to fall on someone.", "Khepri"),
+	legendary("cinderheart_knuckles", "Cinderheart Knuckles", "Gloves", 5,
+		{ KorrinFlameWave = "Epic" }, { Damage = 0.05 },
+		"Every uppercut lights a road for the next one.", "Korrin"),
+	legendary("inkwell_of_the_last_word", "Inkwell of the Last Word", "Weapon", 10,
+		{ OrenInkCrescent = "Epic" }, { CritDamage = 0.12 },
+		"The final stroke of a calligraphy carries the whole poem.", "Oren"),
+	legendary("spindle_of_the_fates", "Spindle of the Fates", "Offhand", 5,
+		{ AriadneThreadNeedle = "Rare" }, { CritChance = 0.03 },
+		"Two more lives on the thread, and then the snip.", "Ariadne"),
+	legendary("nights_open_hand", "Night's Open Hand", "Gloves", 10,
+		{ NyxFanOfKnives = "Epic" }, { MoveSpeed = 0.04 },
+		"Nyx never throws one knife when the dark has three.", "Nyx"),
 }
 
 local byId: { [string]: any } = {}
@@ -153,17 +178,39 @@ function Legendaries.Get(id: string?): any
 	return if id then byId[id] else nil
 end
 
+-- Whether `entry` works for `who` (a class id, a champion id, or nil = anyone; see the Classes note at the top).
+local function fits(entry, who: string?): boolean
+	if entry.Champion == nil or who == nil then
+		return true
+	end
+	if Classes.IsValid(who) then
+		return entry.Class == who
+	end
+	return entry.Champion == who or (entry.Class ~= nil and Classes.ForChampion(who) == entry.Class)
+end
+
 function Legendaries.CanUse(id: string?, championId: string?): boolean
 	local entry = Legendaries.Get(id)
-	return entry ~= nil and (entry.Champion == nil or championId == nil or entry.Champion == championId)
+	return entry ~= nil and fits(entry, championId)
 end
 
 local function eligible(entry, itemLevel: number, championId: string?): boolean
 	if itemLevel < entry.MinLevel then
 		return false
 	end
-	-- champion legendaries only drop for their champion (any champion when championId is nil: debug grants)
-	return entry.Champion == nil or championId == nil or entry.Champion == championId
+	-- class legendaries only drop for their class (anyone when championId is nil: debug grants)
+	return fits(entry, championId)
+end
+
+-- The class legendaries of `classId` (stable order): the Forge / debug tools list them.
+function Legendaries.ForClass(classId: string): { any }
+	local out = {}
+	for _, entry in list do
+		if entry.Class == classId then
+			table.insert(out, entry)
+		end
+	end
+	return out
 end
 
 function Legendaries.ForSlot(slot: string, itemLevel: number, championId: string?): { any }

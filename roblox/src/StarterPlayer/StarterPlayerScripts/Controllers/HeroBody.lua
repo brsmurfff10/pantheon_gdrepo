@@ -22,7 +22,10 @@
 --
 -- API (ToonBody calls the first four; the rest are for FX):
 --   HeroBody.Available(champ) -> boolean         a HeroKit and its imported mesh exist
---   HeroBody.Draw(model, champ, state)           one frame (state: Feet, Yaw, Pose, Alive, Downed, Opacity, Tint)
+--   HeroBody.Draw(model, champ, state)           one frame (state: Feet, Yaw, Pose, Alive, Downed, Opacity, Tint;
+--                                                Preview = true: a UI preview body (LookPicker's ViewportFrame): always
+--                                                posed, whatever the camera distance, and placed at once instead of
+--                                                through Flush's workspace BulkMoveTo)
 --   HeroBody.Flush()                             BulkMoves every drawn body (end of ToonBody's step)
 --   HeroBody.Release(model)                      drops the body (character gone, or the champion changed)
 --   HeroBody.Has(model) -> boolean
@@ -30,6 +33,7 @@
 --                                                grip, bone +Y along the grip), "Head", "Chest". Bones are
 --                                                Attachments: parent effects or Beams to them.
 --   HeroBody.HandPosition(model, role) -> Vector3?   that bone's world position (WorldPosition)
+--   HeroBody.Look(model) -> { Feet, Speed, Opacity, Acting, Main, Dead }?   this frame's body state (CosmeticFx)
 --   HeroBody.Play(model, role, rate?)            plays a HeroClips role once (cosmetic: "Cheer", "Emote_bow", ...)
 --   HeroBody.Proxy(model)                        what ToonBody.Get returns for a skinned body: SetNodeRotation is
 --                                                a no-op (the clips own the arms), GetModel gives the body model
@@ -69,6 +73,13 @@ local RUN_CLIP_SPEED = 17 -- studs/s the Run clip's stride is authored for
 local TURN_RATE = 14 -- 1/s: how fast the body turns onto its facing (exponential)
 local AIM_HOLD = 0.35 -- s after an attack or cast: keep facing the aim before turning back to the run
 local BACKPEDAL_ANGLE = math.rad(110) -- moving this far off the aim while acting: the legs play the stride backwards
+-- Strafing while acting (the body keeps facing the aim): there is only a forward stride, so the hips turn the legs
+-- onto the way the hero is going (TWIST_LEGS of the angle, at most TWIST_MAX) and the spine turns the chest back
+-- onto the aim, spread over its three bones. Backpedalling, the legs turn onto the reverse of the motion instead.
+local TWIST_LEGS = 0.85
+local TWIST_MAX = math.rad(80)
+local TWIST_RATE = 12
+local UP = Vector3.yAxis
 -- actions that go the way the body moves (not at the aim)
 local MOVE_FACING = { Dash = true, Roll = true, Hit = true, Knockdown = true, GetUp = true }
 local MOVING_LEGS = 0.35 -- locomotion weight above which an action plays on the upper body only
@@ -480,12 +491,24 @@ local function apply(body, now: number)
 	end
 end
 
+-- Turns a posed bone about the world's up axis by `angle` (on top of the clip's pose), its children with it.
+local function twistBone(body, name: string, angle: number)
+	local i = clipBoneIndex[name]
+	local bone = i and body.Bones[i]
+	if not bone then
+		return
+	end
+	local axis = bone.TransformedWorldCFrame.Rotation:VectorToObjectSpace(UP)
+	bone.Transform = bone.Transform * CFrame.fromAxisAngle(axis, angle)
+end
+
 local function setLook(body, opacity: number, tint: Color3)
 	local key = string.format("%.2f/%s", opacity, tostring(tint))
 	if key == body.Look then
 		return
 	end
 	body.Look = key
+	body.Opacity = opacity
 	for _, p in body.Parts do
 		p.Transparency = math.max(1 - opacity, body.Base[p] or 0)
 		if p:IsA("MeshPart") then
@@ -646,6 +669,16 @@ function HeroBody.Draw(model: Model, champ: string, state: any)
 		yaw = body.VisYaw or yaw
 	end
 	local stride = if backpedal then -1 else 1
+	-- the strafe twist: the signed angle (about up) from where the body faces to where the legs should run
+	local twistTarget = 0
+	if moving and body.MoveDir and not mounted and not state.Downed and (state.Alive or state.Downed) then
+		local m = Vector3.new(body.MoveDir.X, 0, body.MoveDir.Z) * stride
+		if m.Magnitude > 1e-3 then
+			-- yaw turns about +Y like CFrame.fromAxisAngle(UP, angle), so the yaw difference is the twist
+			twistTarget = math.clamp(wrapAngle(yawOfDir(m.Unit) - yaw) * TWIST_LEGS, -TWIST_MAX, TWIST_MAX)
+		end
+	end
+	body.Twist = (body.Twist or 0) + (twistTarget - (body.Twist or 0)) * (1 - math.exp(-dt * TWIST_RATE))
 	if mounted then
 		loco, locoT = clipOf("Mounted") or "Ride", clock
 	elseif moving then
@@ -695,7 +728,7 @@ function HeroBody.Draw(model: Model, champ: string, state: any)
 
 	-- pose the bones (skipped far away and while frozen: the last pose holds)
 	local camera = workspace.CurrentCamera
-	local near = not camera or (camera.CFrame.Position - feet).Magnitude < FAR_DISTANCE
+	local near = state.Preview == true or not camera or (camera.CFrame.Position - feet).Magnitude < FAR_DISTANCE
 	if near and not frozen and clipName then
 		setClip(body, if upper then "U:" .. key else key, clock, if key:sub(1, 2) == "A:" then ACTION_BLEND else BLEND_TIME)
 		if upper and loco then
@@ -710,6 +743,13 @@ function HeroBody.Draw(model: Model, champ: string, state: any)
 			sample(body, clipName, t, scratch)
 		end
 		apply(body, clock)
+		local twist = body.Twist or 0
+		if math.abs(twist) > 0.01 then
+			twistBone(body, "Hips", twist)
+			twistBone(body, "Spine", -twist / 3)
+			twistBone(body, "Spine1", -twist / 3)
+			twistBone(body, "Spine2", -twist / 3)
+		end
 	end
 
 	-- look: status (from ToonBody), then the death fade
@@ -730,6 +770,13 @@ function HeroBody.Draw(model: Model, champ: string, state: any)
 		frame *= pose.Offset
 	end
 	local base = frame * FACE_X * HALF_TURN * body.GInv
+	if state.Preview == true then
+		-- a preview lives in a ViewportFrame's WorldModel, not the workspace: no BulkMoveTo
+		for i, p in body.Parts do
+			p.CFrame = base * body.Offsets[i]
+		end
+		return true
+	end
 	for i, p in body.Parts do
 		table.insert(moveParts, p)
 		table.insert(moveCFrames, base * body.Offsets[i])
@@ -765,6 +812,24 @@ end
 function HeroBody.GetBone(model: Model, role: string): Bone?
 	local body = bodies[model]
 	return body and body.Grips[role] or nil
+end
+
+-- For cosmetics (CosmeticFx): where the body stands and how it moves this frame, or nil without a body.
+--   Feet (Vector3), Speed (studs/s, smoothed), Opacity (0..1: hidden / see-through statuses), Acting (an attack or
+--   cast clip of an ability is playing), Main (the body's main MeshPart: its CFrame is the body's facing frame).
+local lookOut: any = {}
+function HeroBody.Look(model: Model): any?
+	local body = bodies[model]
+	if not body or not body.Feet then
+		return nil
+	end
+	lookOut.Feet = body.Feet
+	lookOut.Speed = body.Speed or 0
+	lookOut.Opacity = body.Opacity or 1
+	lookOut.Acting = body.Action ~= nil and body.Action.Ability ~= nil -- attacks and casts, not emotes or hits
+	lookOut.Main = body.Main
+	lookOut.Dead = body.DeathAt ~= nil
+	return lookOut
 end
 
 function HeroBody.HandPosition(model: Model, role: string): Vector3?

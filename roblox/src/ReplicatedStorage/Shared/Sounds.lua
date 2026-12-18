@@ -108,6 +108,12 @@ Sounds.Registry = {
 	music_world_Outskirts = { Id = "rbxassetid://9045929119", Volume = 0.3, Looped = true, Group = "Music", Fallback = "music_world" },
 	music_world_Yomi = { Id = "rbxassetid://84436213039065", Volume = 0.3, Looped = true, Group = "Music", Fallback = "music_world" },
 	music_world_Asphodel = { Id = "rbxassetid://9043359059", Volume = 0.3, Looped = true, Group = "Music", Fallback = "music_world" },
+	-- the Waygate worlds (APM / DistroKid library tracks, verified to load 2026-12-16)
+	music_world_Olympus = { Id = "rbxassetid://1840506030", Volume = 0.3, Looped = true, Group = "Music", Fallback = "music_world" }, -- Imagine A World
+	music_world_Frostveil = { Id = "rbxassetid://114244226713542", Volume = 0.3, Looped = true, Group = "Music", Fallback = "music_world" }, -- Hunt Beneath the Northern Sky
+	music_world_Labyrinth = { Id = "rbxassetid://1843241677", Volume = 0.3, Looped = true, Group = "Music", Fallback = "music_world" }, -- Mysterious Traveler
+	music_world_Gehenna = { Id = "rbxassetid://1845241827", Volume = 0.3, Looped = true, Group = "Music", Fallback = "music_world" }, -- Tortured Souls
+	music_world_Pandemonium = { Id = "rbxassetid://1848159364", Volume = 0.32, Looped = true, Group = "Music", Fallback = "music_world" }, -- Darkness On The Edge Of Time
 	music_world_combat = { Id = "rbxassetid://1836104000", Volume = 0.32, Looped = true, Group = "Music", Fallback = "music_room" },
 	-- Ambience = natural sound only (wind, leaves, insects, rain): never anything tonal or musical, which reads as a
 	-- second soundtrack under the zone music. Zone beds are light wind; weather and night layers sit on top.
@@ -115,6 +121,11 @@ Sounds.Registry = {
 	amb_world_Outskirts = { Id = "rbxassetid://9114057104", Volume = 0.16, Looped = true, Group = "Ambience", Fallback = "amb_world" },
 	amb_world_Yomi = { Id = "rbxassetid://9116258071", Volume = 0.22, Looped = true, Group = "Ambience", Fallback = "amb_world" },
 	amb_world_Asphodel = { Id = "rbxassetid://9116258282", Volume = 0.16, Looped = true, Group = "Ambience", Fallback = "amb_world" },
+	amb_world_Olympus = { Id = "rbxassetid://5799870105", Volume = 0.2, Looped = true, Group = "Ambience", Fallback = "amb_world" }, -- high wind
+	amb_world_Frostveil = { Id = "rbxassetid://81404060588532", Volume = 0.14, Looped = true, Group = "Ambience", Fallback = "amb_world" }, -- howling wind
+	amb_world_Labyrinth = { Id = "rbxassetid://102792276036682", Volume = 0.22, Looped = true, Group = "Ambience", Fallback = "amb_world" }, -- waves on the shore
+	amb_world_Gehenna = { Id = "rbxassetid://9112822924", Volume = 0.2, Looped = true, Group = "Ambience", Fallback = "amb_world" }, -- lava rumble
+	amb_world_Pandemonium = { Id = "rbxassetid://9120018861", Volume = 0.2, Looped = true, Group = "Ambience", Fallback = "amb_world" }, -- distant thunder
 	amb_dungeon = { Id = "rbxassetid://110113224115269", Volume = 0.4, Looped = true, Group = "Ambience", LoopStart = 0.8, LoopEnd = 48.4, LoopFade = 2.5 },
 	-- Pantheon Online living world (wave 3, Controllers/Online/Weather via SoundController.SetLayer): weather beds
 	-- (amb_weather_<state>) and night beds (amb_night_<zone>). Roblox-licensed Pro Sound Effects / DistroKid library
@@ -124,11 +135,15 @@ Sounds.Registry = {
 	amb_weather_Rain = { Id = "rbxassetid://9112852671", Volume = 0.35, Looped = true, Group = "Ambience" },
 	amb_weather_SoulTide = { Id = "rbxassetid://9114625552", Volume = 0.3, Looped = true, Group = "Ambience" },
 	-- the wave 5 worlds' storms reuse the beds above (swap for their own when picked)
-	amb_weather_Squall = { Id = "rbxassetid://9112852671", Volume = 0.4, Looped = true, Group = "Ambience" },
+	amb_weather_Squall = { Id = "rbxassetid://9120016022", Volume = 0.4, Looped = true, Group = "Ambience" },
 	amb_weather_Brimstone = { Id = "rbxassetid://81404060588532", Volume = 0.3, Looped = true, Group = "Ambience" },
 	amb_weather_SoulStorm = { Id = "rbxassetid://9114625552", Volume = 0.38, Looped = true, Group = "Ambience" },
+	amb_weather_Ashfall = { Id = "rbxassetid://81404060588532", Volume = 0.22, Looped = true, Group = "Ambience" },
+	amb_weather_Eclipse = { Id = "rbxassetid://9120021267", Volume = 0.25, Looped = true, Group = "Ambience" },
 	amb_night_Outskirts = { Id = "rbxassetid://9112764040", Volume = 0.22, Looped = true, Group = "Ambience" },
 	amb_night_Yomi = { Id = "rbxassetid://9117114084", Volume = 0.22, Looped = true, Group = "Ambience" },
+	amb_night_Olympus = { Id = "rbxassetid://9112764040", Volume = 0.16, Looped = true, Group = "Ambience" },
+	amb_night_Labyrinth = { Id = "rbxassetid://9117114084", Volume = 0.18, Looped = true, Group = "Ambience" },
 	amb_night_Asphodel = { Id = "rbxassetid://9112764040", Volume = 0.16, Looped = true, Group = "Ambience" },
 }
 -- stylua: ignore end

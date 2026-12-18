@@ -45,6 +45,8 @@ local getWorldService = OnlineNet.Lazy("Online/WorldService")
 
 local InventoryService = {}
 InventoryService.EquipmentChanged = Signal.new() -- (player)
+InventoryService.ItemGained = Signal.new() -- (player, item): an item entered the bag through Give (CraftService: wardrobe)
+InventoryService.Salvaged = Signal.new() -- (player, item): an item was salvaged (CraftService: materials)
 
 local BAG_SIZE = settings.BagSize
 local TAB_SIZE = settings.StashTabSize
@@ -253,6 +255,7 @@ function InventoryService.Give(player: Player, item: any): boolean
 	guidSeen[clean.Guid] = true
 	log(player, clean.Guid, "Give", "Loot", "Bag:" .. index, clean.Rarity .. " " .. clean.Base)
 	changed(player)
+	InventoryService.ItemGained:Fire(player, clean)
 	return true
 end
 
@@ -433,6 +436,7 @@ local function onSalvage(player: Player, bagIndex: any)
 	profile.Gold = math.min(profile.Gold + gold, settings.MaxGold)
 	log(player, item.Guid, "Salvage", "Bag:" .. bagIndex, "Gold", gold)
 	changed(player)
+	InventoryService.Salvaged:Fire(player, item)
 end
 
 local function onSortBag(player: Player)

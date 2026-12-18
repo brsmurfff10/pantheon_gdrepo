@@ -4,15 +4,19 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ranks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Ranks"))
+local Ornament = require(script.Parent:WaitForChild("Ornament"))
 
 local UiKit = {}
 
+UiKit.Ornament = Ornament
+
+-- Warm, carved-bronze palette (see Ui/Ornament): umber panels, bronze edges, ivory text, parchment subtext.
 UiKit.Theme = table.freeze({
-	Panel = Color3.fromRGB(16, 15, 26),
-	PanelLight = Color3.fromRGB(28, 26, 44),
-	PanelStroke = Color3.fromRGB(70, 62, 110),
-	Text = Color3.fromRGB(240, 238, 250),
-	Subtext = Color3.fromRGB(170, 165, 200),
+	Panel = Color3.fromRGB(18, 15, 17),
+	PanelLight = Color3.fromRGB(44, 36, 33),
+	PanelStroke = Color3.fromRGB(116, 88, 52),
+	Text = Color3.fromRGB(246, 239, 226),
+	Subtext = Color3.fromRGB(186, 174, 152),
 	Accent = Color3.fromRGB(170, 130, 255),
 	Ally = Color3.fromRGB(90, 185, 255),
 	Enemy = Color3.fromRGB(255, 90, 90),
@@ -62,23 +66,56 @@ end
 function UiKit.Panel(props: { [string]: any }): Frame
 	props.BackgroundColor3 = props.BackgroundColor3 or Theme.Panel
 	props.BackgroundTransparency = props.BackgroundTransparency or 0.08
-	return UiKit.Create("Frame", props, { UiKit.Corner(10), UiKit.Stroke(Theme.PanelStroke, 2) })
+	local panel = UiKit.Create("Frame", props, { UiKit.Corner(4), UiKit.Stroke(Theme.PanelStroke, 2) })
+	local body = UiKit.Create("UIGradient", { Name = "Body", Color = Ornament.Body, Rotation = 90, Parent = panel })
+	panel.ChildAdded:Connect(function(child) -- a screen that brings its own gradient wins
+		if child:IsA("UIGradient") and child ~= body and body.Parent then
+			body:Destroy()
+		end
+	end)
+	return panel
 end
 
--- Styled button with hover feedback. `onActivated` runs on click.
+-- Styled button: a carved plate (a bevel over its colour, so screens that recolour it keep their colour), a bronze
+-- edge that lights up on hover, a light line along the top and a squash when pressed. Text-only buttons (background
+-- transparent) get no edge or top line at rest, only the hover outline. `onActivated` runs on click.
+local HOVER = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local PRESS = TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local RELEASE = TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
 function UiKit.Button(props: { [string]: any }, onActivated: () -> ()): TextButton
 	props.BackgroundColor3 = props.BackgroundColor3 or Theme.Accent
 	props.Font = props.Font or Enum.Font.GothamBlack
-	props.TextColor3 = props.TextColor3 or Color3.fromRGB(16, 12, 30)
+	props.TextColor3 = props.TextColor3 or Color3.fromRGB(24, 14, 6)
 	props.AutoButtonColor = false
-	local button: TextButton = UiKit.Create("TextButton", props, { UiKit.Corner(8) })
-	local stroke = UiKit.Stroke(Color3.new(1, 1, 1), 0)
+	local bare = (props.BackgroundTransparency or 0) >= 0.9
+	local button: TextButton = UiKit.Create("TextButton", props, { UiKit.Corner(3) })
+	local bevel = UiKit.Create("UIGradient", { Name = "Bevel", Color = Ornament.Bevel, Rotation = 90, Parent = button })
+	-- a screen that brings its own gradient wins
+	button.ChildAdded:Connect(function(child)
+		if child:IsA("UIGradient") and child ~= bevel and bevel.Parent then
+			bevel:Destroy()
+		end
+	end)
+	local restThickness = if bare then 0 else 1
+	local restTransparency = 0.3
+	local stroke = UiKit.Stroke(Ornament.Palette.Bronze, restThickness)
+	stroke.Transparency = restTransparency
 	stroke.Parent = button
+	Ornament.Highlight(button)
+	local scale = UiKit.Create("UIScale", { Name = "Press", Parent = button })
 	button.MouseEnter:Connect(function()
-		TweenService:Create(stroke, TweenInfo.new(0.1), { Thickness = 2 }):Play()
+		TweenService:Create(stroke, HOVER, { Thickness = 2, Transparency = 0 }):Play()
 	end)
 	button.MouseLeave:Connect(function()
-		TweenService:Create(stroke, TweenInfo.new(0.1), { Thickness = 0 }):Play()
+		TweenService:Create(stroke, HOVER, { Thickness = restThickness, Transparency = restTransparency }):Play()
+		TweenService:Create(scale, RELEASE, { Scale = 1 }):Play()
+	end)
+	button.MouseButton1Down:Connect(function()
+		TweenService:Create(scale, PRESS, { Scale = 0.95 }):Play()
+	end)
+	button.MouseButton1Up:Connect(function()
+		TweenService:Create(scale, RELEASE, { Scale = 1 }):Play()
 	end)
 	button.Activated:Connect(onActivated)
 	return button
@@ -120,7 +157,8 @@ function UiKit.AutoScale(root: GuiObject, referenceHeight: number)
 	local camera = workspace.CurrentCamera
 	local function available(): Vector2
 		local layer = root:FindFirstAncestorWhichIsA("LayerCollector")
-		if layer and layer:IsA("ScreenGui") and layer.AbsoluteSize.Magnitude > 0 then
+		-- a disabled ScreenGui reports a stale size (windows are built hidden): measure the viewport instead
+		if layer and layer:IsA("ScreenGui") and layer.Enabled and layer.AbsoluteSize.Magnitude > 0 then
 			return layer.AbsoluteSize
 		end
 		return if camera then camera.ViewportSize else Vector2.new(referenceHeight * 16 / 9, referenceHeight)
@@ -143,7 +181,9 @@ function UiKit.AutoScale(root: GuiObject, referenceHeight: number)
 		if height > 0 then
 			fit = math.min(fit, (screen.Y - FIT_MARGIN * 2) / height)
 		end
-		scale.Scale = math.max(math.min(base, fit), 0.2)
+		local value = math.max(math.min(base, fit), 0.2)
+		scale:SetAttribute("Fit", value) -- Ornament.Pop scales in towards this
+		scale.Scale = value
 	end
 	update()
 	if camera then

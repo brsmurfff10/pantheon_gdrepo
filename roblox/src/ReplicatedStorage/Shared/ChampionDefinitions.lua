@@ -86,8 +86,8 @@ local champions = {
 			Secondary = "MendingFlask",
 			Q = "PurifyingFlash",
 			E = "Petrify",
-			R = "Tumble",
-			Space = "Sanctuary",
+			R = "Sanctuary", -- the ultimate is the long-range shield, the roll is her mobility (classes: Oracle)
+			Space = "Tumble",
 		},
 	},
 	Korrin = {

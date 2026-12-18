@@ -39,7 +39,7 @@ local INK = OnlineUi.Ink
 local GOOD = Color3.fromRGB(110, 230, 120)
 local TEAL = Color3.fromRGB(120, 220, 200)
 local WINDOW = Vector2.new(880, 570)
-local TABS = { { "Achievements", "ACHIEVEMENTS" }, { "Titles", "TITLES" }, { "Stable", "STABLE" }, { "Daily", "DAILY" } }
+local TABS = { { "Achievements", "ACHIEVEMENTS" }, { "Titles", "TITLES" }, { "Stable", "STABLE" }, { "Daily", "DAILY" }, { "Lore", "LORE" } }
 
 local gui: ScreenGui
 local window: Frame
@@ -909,6 +909,13 @@ refresh = function()
 		buildStable()
 	elseif currentTab == "Daily" then
 		buildDaily()
+	elseif currentTab == "Lore" then
+		-- wave 5b: the lore pages (Controllers/Online/SecretsUi owns the found list)
+		local module = script.Parent:FindFirstChild("SecretsUi")
+		local ok, secretsUi = pcall(require, module)
+		if ok and type(secretsUi) == "table" and type(secretsUi.BuildLore) == "function" then
+			secretsUi.BuildLore(content)
+		end
 	end
 end
 

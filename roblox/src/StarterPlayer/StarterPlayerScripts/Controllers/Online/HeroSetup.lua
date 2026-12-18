@@ -2,10 +2,16 @@
 --  * Adventure() (the main menu's ADVENTURE card): with a hero, sends EnterWorld at once behind an "entering" veil;
 --    without one, opens the first-time creation screen. Before the Profile has arrived it asks for it (GetState) and
 --    decides when it lands.
---  * "Choose your Vessel": a grid of champion cards (colours, monogram, name, role); the chosen Vessel's panel shows
---    its stats and its 6 ability icons (hover / tap for a tooltip), an optional hero name (the server filters it and
---    defaults to the Roblox name) and AWAKEN, which sends CreateHero(championId, name?) and, once the Profile names
---    the hero, EnterWorld().
+--  * "Choose your class" (ONLINE.md "Classes"; Shared/Online/Classes): the class IS the character. Five class cards
+--    (glyph, name, role, resource, description); the picked class's panel previews its starting look (its
+--    DefaultBody), its resource and its 6 starter abilities (hover / tap for a tooltip), an optional hero name (the
+--    server filters it and defaults to the Roblox name) and AWAKEN, which sends CreateHero(defaultBody, name?, classId)
+--    and, once the Profile names the hero, EnterWorld(). The body is cosmetic ("Appearance", changed later in the
+--    Abilities window, K); no champion is chosen here, so per-class bodies can replace DefaultBody later.
+--  * Creation is CLASS -> LOOK -> name -> AWAKEN (ONLINE.md "Look"): the class step's button continues to the LOOK
+--    step (a LookPicker over the window: any of the 16 champion bodies, default the class's DefaultBody, with a live
+--    3D preview, a palette tint and a glow colour), which takes the name and AWAKENs:
+--    CreateHero(body, name?, classId, look). The first loadout is always the CLASS's starter kit, whatever the body.
 -- Protocol (builder A1): "Profile" = { Hero = {Name, ChampionId, Level} | nil, Gold, Essence }. Wave-1 profiles
 -- ({ Characters = {...} } with no Hero) are tolerated: Characters[1] is the hero and EnterWorld gets its Slot. A "Warn" toast while waiting ends the wait and is shown here.
 -- MainMenuController hides its column while IsOpen() (VisibilityChanged); the screen closes itself once the server
@@ -20,6 +26,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChampionDefinitions = require(Shared:WaitForChild("ChampionDefinitions"))
 local AbilityDefinitions = require(Shared:WaitForChild("AbilityDefinitions"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
+local Classes = require(Shared:WaitForChild("Online"):WaitForChild("Classes"))
 local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChild("UiKit"))
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
 local OnlineClient = require(script.Parent:WaitForChild("OnlineClient"))
@@ -63,13 +70,26 @@ local statusLabel: TextLabel
 local veil: Frame
 local veilText: TextLabel
 local veilSub: TextLabel
-local cards: { [string]: { Button: TextButton, Stroke: UIStroke, Medallion: Frame } } = {}
 
 local open = false
 local mode: "Create" | "Entering" | "Waiting" | nil = nil
-local picked: string? = nil
+local picked: string? = nil -- the previewed body: the picked class's DefaultBody
+local pickedClass: string? = nil
+local classButtons: { [string]: { Button: TextButton, Stroke: UIStroke } } = {}
+local CLASS_CARD_H = 104
+local CLASS_CARD_GAP = 8
 local busy = false
 local token = 0
+-- the LOOK step (ONLINE.md "Look"; Controllers/Online/LookPicker)
+local step: "Class" | "Look" = "Class"
+local lookPanel: Frame? = nil
+local lookPicker: any = nil
+local lookClass: string? = nil -- the class the picker's default body was set for
+local nameLabel: TextLabel
+local lookHidden: { GuiObject } = {}
+local homes: { [Instance]: { Parent: Instance?, Position: UDim2, Size: UDim2, AnchorPoint: Vector2, Visible: boolean } } = {}
+local setStep: (value: "Class" | "Look") -> ()
+local buildLookStep: () -> ()
 
 ----------------------------------------------------------------------------------------------------
 -- Data
@@ -104,19 +124,6 @@ end
 local function legacyProfile(): boolean
 	local data = profile()
 	return data ~= nil and data.Hero == nil and data.Essence == nil and type(data.Characters) == "table"
-end
-
-local function playableChampions(): { any }
-	local list = {}
-	for _, champion in ChampionDefinitions do
-		if champion.Playable ~= false and type(champion.Abilities) == "table" and champion.Id then
-			table.insert(list, champion)
-		end
-	end
-	table.sort(list, function(a, b)
-		return a.DisplayName < b.DisplayName
-	end)
-	return list
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -240,12 +247,13 @@ function HeroSetup.Open()
 	busy = false
 	veil.Visible = false
 	root.Visible = true
-	picked = picked or (HeroSetup.Hero() and HeroSetup.Hero().ChampionId) or nil
-	if not (picked and ChampionDefinitions[picked]) then
-		local list = playableChampions()
-		picked = list[1] and list[1].Id
+	local hero = HeroSetup.Hero()
+	pickedClass = pickedClass or (hero and Classes.Of(hero)) or nil
+	picked = Classes.DefaultBody(pickedClass)
+	setStatus("Pick a class, then choose your look.")
+	if lookPanel then
+		setStep("Class")
 	end
-	setStatus("Pick a Vessel, name your hero, and awaken.")
 	setOpen(true)
 	refresh()
 	window.Position = UDim2.new(0.5, 0, 0.5, 30)
@@ -315,10 +323,23 @@ local function cleanName(text: string): string?
 end
 
 local function awaken()
-	if busy or mode ~= "Create" or not picked then
+	if busy or mode ~= "Create" or not picked or not pickedClass then
+		return
+	end
+	if step ~= "Look" and lookPanel then
+		-- the class is chosen: on to the look (then the name and AWAKEN)
+		OnlineUi.Sound("ui_click")
+		setStep("Look")
 		return
 	end
 	local championId = picked :: string
+	local look = nil
+	if lookPicker then
+		local body, chosen = lookPicker.Get()
+		championId = body or championId
+		look = chosen
+	end
+	local classId = pickedClass :: string
 	local name = cleanName(nameBox.Text)
 	token += 1
 	local mine = token
@@ -326,7 +347,7 @@ local function awaken()
 	OnlineUi.SetEnabled(awakenButton, false)
 	showVeil("AWAKENING…", nil)
 	OnlineUi.Sound("ui_aspect")
-	OnlineClient.Send("CreateHero", championId, name)
+	OnlineClient.Send("CreateHero", championId, name, classId, look)
 	task.spawn(function()
 		local started = os.clock()
 		while token == mine and not HeroSetup.Hero() and os.clock() - started < CREATE_TIMEOUT do
@@ -344,31 +365,64 @@ end
 -- Drawing
 ----------------------------------------------------------------------------------------------------
 
+local function article(word: string): string
+	return if string.find(string.lower(string.sub(word, 1, 1)), "[aeiou]") then "an" else "a"
+end
+
 refresh = function()
-	for id, card in cards do
-		local on = id == picked
-		card.Stroke.Color = if on then GOLD else Theme.PanelStroke
-		card.Stroke.Thickness = if on then 3 else 1.5
-		card.Button.BackgroundColor3 = if on then Color3.fromRGB(48, 40, 66) else Color3.fromRGB(24, 22, 36)
+	for id, entry in classButtons do
+		local def = Classes.Get(id)
+		local on = id == pickedClass
+		entry.Stroke.Color = if on then def.Color else Theme.PanelStroke
+		entry.Stroke.Thickness = if on then 3 else 1.5
+		entry.Button.BackgroundColor3 = if on then Color3.fromRGB(48, 40, 66) else Color3.fromRGB(24, 22, 36)
 	end
+	local class = Classes.Get(pickedClass)
 	local champion = picked and ChampionDefinitions[picked]
-	if not champion then
+	if not (class and champion) then
+		-- nothing picked yet: an empty panel that asks for a class
+		OnlineUi.SetMedallion(detailMedallion, nil)
+		detailName.Text = "CHOOSE A CLASS"
+		detailRole.Text = ""
+		detailStats.Text = ""
+		detailBlurb.Text = "Pick one of the five classes on the left. Your look is cosmetic: change it any time under Appearance (K)."
+		for _, tile in abilityTiles do
+			tile.AbilityId = nil
+			tile.Tile.Visible = false
+		end
+		if mode == "Create" and not busy then
+			OnlineUi.SetEnabled(awakenButton, false)
+		end
 		return
 	end
-	local look = champion.Appearance or {}
-	detailBand.BackgroundColor3 = look.Body or Theme.PanelLight
+	detailBand.BackgroundColor3 = class.Color
 	local gradient = detailBand:FindFirstChildOfClass("UIGradient")
 	if gradient then
-		gradient.Color = ColorSequence.new(look.Trim or Theme.PanelLight, look.Body or Theme.Panel)
+		gradient.Color = ColorSequence.new(class.Color:Lerp(Color3.new(1, 1, 1), 0.25), class.Color:Lerp(Color3.new(0, 0, 0), 0.5))
 	end
-	OnlineUi.SetMedallion(detailMedallion, champion.Id)
-	detailName.Text = string.upper(champion.DisplayName)
-	detailRole.Text = string.upper(champion.Role or "")
-	detailRole.TextColor3 = look.Accent or Theme.Subtext
-	detailStats.Text = string.format("%d HEALTH   ·   %s SPEED", tonumber(champion.MaxHealth) or 0, tostring(champion.MoveSpeed or "?"))
+	-- the class's own badge (its glyph in its colour), not a champion portrait: the body is picked on the LOOK step
+	OnlineUi.SetMedallion(detailMedallion, nil)
+	detailMedallion.BackgroundColor3 = class.Color
+	local badgeStroke = detailMedallion:FindFirstChildOfClass("UIStroke")
+	if badgeStroke then
+		badgeStroke.Color = OnlineUi.Ink
+	end
+	local monogram = detailMedallion:FindFirstChild("Monogram") :: TextLabel?
+	if monogram then
+		monogram.Visible = true
+		monogram.Text = class.Glyph
+		monogram.TextColor3 = OnlineUi.Ink
+	end
+	detailName.Text = string.upper(class.DisplayName)
+	detailRole.Text = string.upper(string.format("%s %s  ·  %s", class.Glyph, class.Role, class.Resource.Name))
+	detailRole.TextColor3 = class.Color
+	detailStats.Text = string.format("%s  ·  6 STARTING ABILITIES  ·  A PATRON GOD AT LEVEL 25", string.upper(class.Resource.Name))
 	detailBlurb.Text = string.format(
-		"Wake in %s's body. Its six abilities are your first loadout; Echoes, the Oracle and quests teach you the rest of the Codex, and its signature abilities stay tied to this Vessel. You can change Vessel later at the shrine in Helios' Rest.",
-		champion.DisplayName
+		"Awaken as %s %s. %s These six abilities are your first loadout; Echoes, the Oracle and quests teach you the rest of the %s Codex (plus one flex Skill from any class in E).\nNext: choose your look.",
+		article(class.DisplayName),
+		class.DisplayName,
+		class.Resource.Blurb,
+		class.DisplayName
 	)
 	for index, slot in SLOT_ORDER do
 		local tile = abilityTiles[index]
@@ -384,6 +438,9 @@ refresh = function()
 	end
 	if mode == "Create" and not busy then
 		OnlineUi.SetEnabled(awakenButton, true)
+	end
+	if lookPanel then
+		awakenButton.Text = if step == "Look" then "AWAKEN" else "CONTINUE  ◆  YOUR LOOK"
 	end
 end
 
@@ -402,87 +459,9 @@ local function showAbilityTip(index: number)
 	abilityTip.Visible = true
 end
 
-local function buildCard(champion: any, order: number, grid: Instance)
-	local look = champion.Appearance or {}
-	local button: TextButton = UiKit.Create("TextButton", {
-		Name = champion.Id,
-		LayoutOrder = order,
-		BackgroundColor3 = Color3.fromRGB(24, 22, 36),
-		AutoButtonColor = false,
-		Text = "",
-		Parent = grid,
-	}, { UiKit.Corner(10) })
-	local stroke = UiKit.Stroke(Theme.PanelStroke, 1.5)
-	stroke.Parent = button
-	UiKit.Create("Frame", {
-		Size = UDim2.new(1, 0, 0, 78),
-		BackgroundColor3 = look.Body or Theme.PanelLight,
-		BorderSizePixel = 0,
-		Parent = button,
-	}, {
-		UiKit.Corner(10),
-		UiKit.Create("UIGradient", {
-			Color = ColorSequence.new(look.Trim or Theme.PanelLight, look.Body or Theme.Panel),
-			Rotation = 90,
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0),
-				NumberSequenceKeypoint.new(0.75, 0.15),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-		}),
-	})
-	local medallion = OnlineUi.Medallion(button, 58, champion.Id, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(CARD.X / 2, 52),
-	})
-	UiKit.Label({
-		Position = UDim2.fromOffset(0, 90),
-		Size = UDim2.new(1, 0, 0, 24),
-		Text = champion.DisplayName,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 19,
-		Parent = button,
-	})
-	UiKit.Label({
-		Position = UDim2.fromOffset(4, 116),
-		Size = UDim2.new(1, -8, 0, 14),
-		Text = string.upper(champion.Role or ""),
-		Font = Enum.Font.GothamBold,
-		TextSize = 10,
-		TextColor3 = look.Accent or Theme.Subtext,
-		TextScaled = false,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		Parent = button,
-	})
-	button.MouseEnter:Connect(function()
-		TweenService:Create(medallion, OnlineUi.FAST, { Size = UDim2.fromOffset(64, 64) }):Play()
-		if picked ~= champion.Id then
-			stroke.Color = OnlineUi.GoldDeep
-		end
-	end)
-	button.MouseLeave:Connect(function()
-		TweenService:Create(medallion, OnlineUi.FAST, { Size = UDim2.fromOffset(58, 58) }):Play()
-		if picked ~= champion.Id then
-			stroke.Color = Theme.PanelStroke
-		end
-	end)
-	button.Activated:Connect(function()
-		if busy then
-			return
-		end
-		if picked ~= champion.Id then
-			picked = champion.Id
-			OnlineUi.Sound("ui_click")
-			abilityTip.Visible = false
-			refresh()
-		end
-	end)
-	cards[champion.Id] = { Button = button, Stroke = stroke, Medallion = medallion }
-end
-
 local function buildDetail()
 	detail = UiKit.Create("Frame", {
-		Name = "Vessel",
+		Name = "ClassDetail",
 		Position = UDim2.fromOffset(24 + GRID_WIDTH + 28, 112),
 		Size = UDim2.fromOffset(WINDOW.X - (24 + GRID_WIDTH + 28) - 24, WINDOW.Y - 112 - 24),
 		BackgroundColor3 = Color3.fromRGB(14, 12, 22),
@@ -674,8 +653,8 @@ local function buildDetail()
 		Parent = detail,
 	})
 
-	-- the name
-	UiKit.Label({
+	-- the name (shown on the LOOK step: setStep moves it there)
+	nameLabel = UiKit.Label({
 		Position = UDim2.fromOffset(20, 392),
 		Size = UDim2.new(1, -40, 0, 14),
 		Text = "HERO NAME  ·  OPTIONAL",
@@ -742,6 +721,148 @@ local function buildDetail()
 	})
 end
 
+-- The LOOK step ------------------------------------------------------------------------------------------------
+
+-- Moves a control into `parent` (remembering where it lived) or back home (parent nil).
+local function place(control: GuiObject, parent: Instance?, position: UDim2?, size: UDim2?, anchor: Vector2?)
+	if not homes[control] then
+		homes[control] = { Parent = control.Parent, Position = control.Position, Size = control.Size, AnchorPoint = control.AnchorPoint, Visible = control.Visible }
+	end
+	local home = homes[control]
+	if parent then
+		control.Parent = parent
+		control.Position = position or control.Position
+		control.Size = size or control.Size
+		control.AnchorPoint = anchor or Vector2.zero
+		control.Visible = true
+	else
+		control.Parent = home.Parent
+		control.Position = home.Position
+		control.Size = home.Size
+		control.AnchorPoint = home.AnchorPoint
+	end
+end
+
+setStep = function(value: "Class" | "Look")
+	local panel = lookPanel
+	if not panel then
+		return
+	end
+	step = value
+	if value == "Look" then
+		-- hide the class step (remembering what was shown), show the look step
+		table.clear(lookHidden)
+		for _, child in window:GetChildren() do
+			if child ~= panel and child:IsA("GuiObject") and child.Visible then
+				child.Visible = false
+				table.insert(lookHidden, child)
+			end
+		end
+		panel.Visible = true
+		if lookPicker and lookClass ~= pickedClass then
+			lookClass = pickedClass
+			lookPicker.Set(Classes.DefaultBody(pickedClass), nil)
+		end
+		local footerY = WINDOW.Y - 104
+		place(nameLabel, panel, UDim2.fromOffset(24, footerY), UDim2.fromOffset(520, 14))
+		place(nameBox, panel, UDim2.fromOffset(24, footerY + 20), UDim2.fromOffset(520, 42))
+		place(statusLabel, panel, UDim2.fromOffset(24, footerY + 70), UDim2.fromOffset(520, 16))
+		place(awakenButton, panel, UDim2.new(1, -24, 0, footerY + 6), UDim2.fromOffset(420, 56), Vector2.new(1, 0))
+		statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+		setStatus("Any body, any colours: your class decides how you fight. Name your hero and awaken.")
+	else
+		panel.Visible = false
+		for _, child in lookHidden do
+			if child.Parent then
+				child.Visible = true
+			end
+		end
+		table.clear(lookHidden)
+		place(nameLabel, nil)
+		place(nameBox, nil)
+		place(statusLabel, nil)
+		place(awakenButton, nil)
+		statusLabel.TextXAlignment = Enum.TextXAlignment.Center
+		-- the name is asked on the LOOK step
+		nameLabel.Visible = false
+		nameBox.Visible = false
+	end
+	refresh()
+end
+
+buildLookStep = function()
+	local module = script.Parent:FindFirstChild("LookPicker")
+	local ok, picker = false, nil
+	if module then
+		ok, picker = pcall(require, module)
+	end
+	if not ok or type(picker) ~= "table" or type(picker.Build) ~= "function" then
+		return -- no picker: the class step keeps its name box and AWAKEN (the class's default body)
+	end
+	local panel = UiKit.Create("Frame", {
+		Name = "LookStep",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = window,
+	})
+	lookPanel = panel
+	UiKit.Label({
+		Position = UDim2.fromOffset(24, 0),
+		Size = UDim2.new(1, -48, 0, 16),
+		Text = "PANTHEON ONLINE  ·  A NEW HERO",
+		Font = Enum.Font.GothamBold,
+		TextSize = 14,
+		TextColor3 = GOLD,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = panel,
+	})
+	local title = UiKit.Label({
+		Position = UDim2.fromOffset(22, 16),
+		Size = UDim2.new(1, -48, 0, 58),
+		Text = "CHOOSE YOUR LOOK",
+		Font = Enum.Font.GothamBlack,
+		TextSize = 52,
+		TextColor3 = Color3.fromRGB(255, 236, 196),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = panel,
+	})
+	UiKit.Create("UIStroke", { Color = OnlineUi.Ink, Thickness = 3, Parent = title })
+	UiKit.Create("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 244, 214), GOLD), Rotation = 90, Parent = title })
+	UiKit.Label({
+		Position = UDim2.fromOffset(24, 78),
+		Size = UDim2.new(1, -48, 0, 18),
+		Text = "Wear any champion's body, tinted your way. It is only a look: change it later under Appearance (K).",
+		Font = Enum.Font.GothamMedium,
+		TextSize = 15,
+		TextColor3 = Theme.Subtext,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = panel,
+	})
+	OnlineUi.Button({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -24, 0, 30),
+		Size = UDim2.fromOffset(120, 40),
+		Text = "BACK",
+		TextSize = 16,
+		Parent = panel,
+	}, false, function()
+		if mode == "Create" and not busy then
+			OnlineUi.Sound("ui_click")
+			setStep("Class")
+		end
+	end)
+	lookPicker = picker.Build(panel, {
+		Position = UDim2.fromOffset(24, 112),
+		Size = Vector2.new(WINDOW.X - 48, WINDOW.Y - 112 - 122),
+		Body = picked,
+		Note = "Cosmetic: your class, abilities and (from level 25) your patron god decide how you fight. Other players see your look.",
+	})
+	-- the class step asks no name: it is asked here
+	nameLabel.Visible = false
+	nameBox.Visible = false
+end
+
 local function build()
 	gui = OnlineUi.Gui("OnlineHeroSetup", 32) -- over the main menu (30), under the game menu (40)
 	gui.Enabled = false
@@ -784,7 +905,7 @@ local function build()
 	local title = UiKit.Label({
 		Position = UDim2.fromOffset(22, 16),
 		Size = UDim2.new(1, -48, 0, 58),
-		Text = "CHOOSE YOUR VESSEL",
+		Text = "CHOOSE YOUR CLASS",
 		Font = Enum.Font.GothamBlack,
 		TextSize = 52,
 		TextColor3 = Color3.fromRGB(255, 236, 196),
@@ -796,7 +917,7 @@ local function build()
 	UiKit.Label({
 		Position = UDim2.fromOffset(24, 78),
 		Size = UDim2.new(1, -48, 0, 18),
-		Text = "A shattered divine world. You wake in a god's body: its form, and the abilities only it can wield.",
+		Text = "A shattered divine world. Choose what you are: your class decides your abilities and how you fight.",
 		Font = Enum.Font.GothamMedium,
 		TextSize = 15,
 		TextColor3 = Theme.Subtext,
@@ -804,30 +925,92 @@ local function build()
 		Parent = window,
 	})
 
-	local champions = playableChampions()
-	local rows = math.ceil(#champions / COLUMNS)
-	local grid = UiKit.Create("ScrollingFrame", {
-		Name = "Vessels",
-		Position = UDim2.fromOffset(24, 112),
-		Size = UDim2.fromOffset(GRID_WIDTH + 12, WINDOW.Y - 112 - 24),
-		CanvasSize = UDim2.fromOffset(0, rows * CARD.Y + (rows - 1) * CARD_GAP + 4),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 5,
-		ScrollBarImageColor3 = OnlineUi.GoldDeep,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		Parent = window,
-	}, {
-		UiKit.Create("UIGridLayout", {
-			CellSize = UDim2.fromOffset(CARD.X, CARD.Y),
-			CellPadding = UDim2.fromOffset(CARD_GAP, CARD_GAP),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-	})
-	for index, champion in champions do
-		buildCard(champion, index, grid)
+	-- the classes: one card each (the class is the character; its look is picked later under Appearance)
+	local classes = Classes.All()
+	for index, def in classes do
+		local button: TextButton = UiKit.Create("TextButton", {
+			Name = def.Id,
+			Position = UDim2.fromOffset(24, 112 + (index - 1) * (CLASS_CARD_H + CLASS_CARD_GAP)),
+			Size = UDim2.fromOffset(GRID_WIDTH, CLASS_CARD_H),
+			BackgroundColor3 = Color3.fromRGB(24, 22, 36),
+			AutoButtonColor = false,
+			Text = "",
+			Parent = window,
+		}, { UiKit.Corner(12) })
+		local stroke = UiKit.Stroke(Theme.PanelStroke, 1.5)
+		stroke.Parent = button
+		UiKit.Create("Frame", {
+			Size = UDim2.new(0, 220, 1, 0),
+			BackgroundColor3 = def.Color,
+			BorderSizePixel = 0,
+			Parent = button,
+		}, {
+			UiKit.Corner(12),
+			UiKit.Create("UIGradient", { Transparency = NumberSequence.new(0.55, 1) }),
+		})
+		local badge = UiKit.Create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 18, 0.5, 0),
+			Size = UDim2.fromOffset(68, 68),
+			BackgroundColor3 = def.Color,
+			Parent = button,
+		}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }), UiKit.Stroke(OnlineUi.Ink, 2.5) })
+		UiKit.Label({ Size = UDim2.fromScale(1, 1), Text = def.Glyph, TextSize = 34, TextColor3 = OnlineUi.Ink, Parent = badge })
+		UiKit.Label({
+			Position = UDim2.fromOffset(102, 14),
+			Size = UDim2.fromOffset(220, 30),
+			Text = string.upper(def.DisplayName),
+			Font = Enum.Font.GothamBlack,
+			TextSize = 26,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = button,
+		})
+		UiKit.Label({
+			Position = UDim2.fromOffset(102, 46),
+			Size = UDim2.fromOffset(220, 14),
+			Text = string.upper(def.Role) .. "  ·  " .. string.upper(def.Resource.Name),
+			Font = Enum.Font.GothamBold,
+			TextSize = 12,
+			TextColor3 = def.Color,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = button,
+		})
+		UiKit.Label({
+			Position = UDim2.fromOffset(330, 14),
+			Size = UDim2.new(1, -346, 1, -28),
+			Text = def.Description .. "\n" .. def.Resource.Blurb,
+			Font = Enum.Font.Gotham,
+			TextSize = 12,
+			TextColor3 = Theme.Subtext,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Center,
+			Parent = button,
+		})
+		button.MouseEnter:Connect(function()
+			if pickedClass ~= def.Id then
+				stroke.Color = OnlineUi.GoldDeep
+			end
+		end)
+		button.MouseLeave:Connect(function()
+			if pickedClass ~= def.Id then
+				stroke.Color = Theme.PanelStroke
+			end
+		end)
+		button.Activated:Connect(function()
+			if busy or pickedClass == def.Id then
+				return
+			end
+			pickedClass = def.Id
+			picked = Classes.DefaultBody(def.Id)
+			OnlineUi.Sound("ui_click")
+			abilityTip.Visible = false
+			refresh()
+		end)
+		classButtons[def.Id] = { Button = button, Stroke = stroke }
 	end
 	buildDetail()
+	buildLookStep()
 
 	OnlineUi.Button({
 		AnchorPoint = Vector2.new(1, 0),

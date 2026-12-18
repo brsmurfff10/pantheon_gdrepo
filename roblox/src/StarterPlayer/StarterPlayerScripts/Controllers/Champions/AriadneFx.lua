@@ -855,10 +855,12 @@ type Flight = {
 	Ended: boolean,
 	EndedAt: number,
 	EndAt: Vector3?,
+	Coast: boolean?, -- ended on a miss: glides on while fading
 	Target: any,
 	HookedAt: number,
 	PulledAt: number?,
 }
+local NEEDLE_COAST = 0.3 -- seconds a missed needle glides on while it fades
 local needles: { [any]: Flight } = {}
 local hooks: { [any]: Flight } = {} -- by projectile id while flying
 local reels: { [any]: Flight } = {} -- by caster once hooked
@@ -904,10 +906,15 @@ local function stepNeedles()
 	local t = now()
 	for id, n in needles do
 		local dir = n.Direction
-		local head = if n.Ended then (n.EndAt or headOf(n)) else headOf(n)
-		local side = dir:Cross(UP)
 		local age = t - n.Born
 		local after = if n.Ended then t - n.EndedAt else 0
+		local head = if n.Ended then (n.EndAt or headOf(n)) else headOf(n)
+		if n.Coast then
+			-- glide on at flight speed, easing to a stop over NEEDLE_COAST seconds
+			local u = math.clamp(after / NEEDLE_COAST, 0, 1)
+			head += dir * (n.Speed * NEEDLE_COAST * 0.5 * (1 - (1 - u) ^ 2))
+		end
+		local side = dir:Cross(UP)
 		if n.Parts[1].Parent then
 			placeNeedle(n.Parts, head, dir)
 		end
@@ -916,12 +923,15 @@ local function stepNeedles()
 		local pts = table.create(7)
 		for i = 0, 6 do
 			local s = i / 6
-			local w = 0.4 * s ^ 1.2 * math.sin(age * 57 - s * 5.5) * math.exp(-after * 6)
-			local droop = 0.66 * s * s * (1 - math.exp(-after * 7.5))
+			local w = 0.4 * s ^ 1.2 * math.sin(age * 57 - s * 5.5) * math.exp(-after * (if n.Coast then 2 else 6))
+			local droop = if n.Coast then 0 else 0.66 * s * s * (1 - math.exp(-after * 7.5))
 			pts[i + 1] = head - dir * (1.86 + 2.85 * s * grow) + side * w + UP * (w * 0.35 - droop)
 		end
-		poseSilk(n.Line, pts, 0, if after < 0.18 then 1 else math.max(0.15, 1 - (after - 0.18) * 5))
-		if n.Ended and after > 0.35 then
+		local strength = if n.Coast then math.max(0, 1 - after / NEEDLE_COAST)
+			elseif after < 0.18 then 1
+			else math.max(0.15, 1 - (after - 0.18) * 5)
+		poseSilk(n.Line, pts, 0, strength)
+		if n.Ended and after > (if n.Coast then NEEDLE_COAST else 0.35) then
 			destroySilk(n.Line)
 			destroyParts(n.Parts)
 			needles[id] = nil
@@ -1037,6 +1047,17 @@ local function projectileEnded(data): boolean
 		n.Ended = true
 		n.EndedAt = now()
 		n.EndAt = if typeof(data.Position) == "Vector3" then ground(data.Position, Config.Combat.ProjectileHeight) else headOf(n)
+		-- a miss (out of range) doesn't stop dead: the needle glides on, slowing, while it and its thread fade
+		n.Coast = data.Reason == "Expired" or data.Reason == "Cancelled"
+		if n.Coast then
+			for _, p in n.Parts do
+				if p.Parent then
+					tween(p, NEEDLE_COAST, { Transparency = 1 })
+					Debris:AddItem(p, NEEDLE_COAST)
+				end
+			end
+			return true
+		end
 		local root = rootOf(data.Target)
 		if data.Reason == "Hit" and root then
 			local at = root.Position + UP * 0.4

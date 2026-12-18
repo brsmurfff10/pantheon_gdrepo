@@ -22,6 +22,10 @@
 -- module still owns the character: it hides the avatar, works out the status look and hands HeroBody the feet,
 -- facing and HeroAnimator's pose each frame. Get returns HeroBody's proxy for such a body (SetNodeRotation is a
 -- no-op: the clips own the arms); IsSkinned tells HeroAnimator to keep to root motion (lean, recoil, level-up spin).
+--
+-- Pantheon Online (ONLINE.md "Patrons" / "Look"): a character's FormBody attribute (Champion Form, PatronService: a
+-- temporary patron body) is drawn instead of its ChampionId while set; LookPalette (Shared/Online/HeroLook) tints a
+-- skinned body when no status look applies (and not in Champion Form).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +33,13 @@ local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local HeroLook: any = nil
+do
+	local ok, module = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Online"):WaitForChild("HeroLook", 5))
+	end)
+	HeroLook = if ok then module else nil
+end
 local ToonEffect = require(script.Parent.ToonEffect)
 local HeroBody = require(script.Parent.HeroBody)
 
@@ -181,6 +192,12 @@ local skinnedState: any = {}
 local function drawSkinned(model: Model, spec, root: BasePart, serverNow: number)
 	local downed = model:GetAttribute("Downed") == true
 	local opacity, tint = statusLook(model, serverNow, downed)
+	if tint == WHITE and HeroLook and model:GetAttribute("FormBody") == nil then
+		local palette = model:GetAttribute("LookPalette")
+		if typeof(palette) == "string" then
+			tint = HeroLook.Tint(palette) -- the hero's look (a whole-body tint)
+		end
+	end
 	local st = skinnedState
 	st.Feet = if downed then Vector3.new(root.Position.X, Config.Arena.FloorY or feetOf(model, root).Y, root.Position.Z) else feetOf(model, root)
 	st.Yaw = yawOf(root.CFrame.LookVector)
@@ -201,7 +218,9 @@ local function step()
 			restoreAvatar(model)
 			continue
 		end
-		local champion = model:GetAttribute("ChampionId")
+		-- Champion Form (Pantheon Online): the patron's body while FormBody is set, else the character's own
+		local form = model:GetAttribute("FormBody")
+		local champion = if typeof(form) == "string" and BODIES[form] then form else model:GetAttribute("ChampionId")
 		local spec = typeof(champion) == "string" and BODIES[champion] or nil
 		if spec and HeroBody.Available(spec.Kit) then
 			local root = rootOf(model)

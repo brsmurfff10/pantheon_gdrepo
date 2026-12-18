@@ -470,8 +470,8 @@ local function buildBanner()
 	bannerRoot = UiKit.Create("Frame", {
 		Name = "EventBanner",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.32),
-		Size = UDim2.new(1, 0, 0, 130),
+		Position = UDim2.fromScale(0.5, 0.2),
+		Size = UDim2.new(1, 0, 0, 104),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = bannerGui,
@@ -500,7 +500,7 @@ local function buildBanner()
 		BackgroundTransparency = 1,
 		Parent = bannerRoot,
 	})
-	UiKit.AutoScale(content, 820)
+	UiKit.AutoScale(content, 1000)
 	bannerKind = UiKit.Label({
 		Position = UDim2.fromOffset(0, 10),
 		Size = UDim2.new(1, 0, 0, 16),
@@ -558,13 +558,13 @@ local function showBanner(kindText: string, title: string, subtitle: string, acc
 	bannerTitle.Text = string.upper(title)
 	bannerSub.Text = subtitle
 	bannerRoot.Visible = true
-	bannerRoot.Position = UDim2.fromScale(0.5, 0.34)
+	bannerRoot.Position = UDim2.fromScale(0.5, 0.22)
 	bannerBand.BackgroundTransparency = 1
 	for _, label in { bannerKind, bannerTitle, bannerSub } do
 		label.TextTransparency = 1
 	end
 	bannerTitle.TextStrokeTransparency = 1
-	TweenService:Create(bannerRoot, TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.32) }):Play()
+	TweenService:Create(bannerRoot, TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.2) }):Play()
 	TweenService:Create(bannerBand, TweenInfo.new(0.4), { BackgroundTransparency = 0 }):Play()
 	TweenService:Create(bannerKind, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
 	TweenService:Create(bannerTitle, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.1), { TextTransparency = 0, TextStrokeTransparency = 0.3 }):Play()
@@ -577,7 +577,7 @@ local function showBanner(kindText: string, title: string, subtitle: string, acc
 	if sound then
 		OnlineUi.Sound(sound)
 	end
-	task.delay(4.2, function()
+	task.delay(3, function()
 		if token ~= bannerToken then
 			return
 		end
@@ -1204,16 +1204,19 @@ function WorldEventUi.Start()
 	local gui = OnlineUi.Gui("OnlineEvents", 7)
 	trackerRoot = UiKit.Create("Frame", {
 		Name = "EventTracker",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 84), -- under the in-world ADVENTURE bar (MainMenu, ~72 px tall)
+		-- the left column under the boss line and the Agora button: the centre of the screen stays clear for aiming
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0, 16, 0, 136),
 		Size = UDim2.fromOffset(CARD_WIDTH, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
-	}, { UiKit.Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
-	UiKit.AutoScale(trackerRoot, 900)
+	}, { UiKit.Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Left }) })
+	UiKit.AutoScale(trackerRoot, 1200) -- compact (about three quarters of the old size)
+	OnlineUi.PassThrough(gui)
 	buildBanner()
+	OnlineUi.PassThrough(bannerGui)
 	popupGui = OnlineUi.Gui("OnlineEventReward", 34)
 	buildPrompt()
 

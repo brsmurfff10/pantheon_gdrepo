@@ -756,7 +756,7 @@ local function tick()
 	local ice_ = SkadiService.Passive().Ice
 	local selfSpeed = ice_ and ice_.SelfSpeed or SkadiLogic.SELF_SPEED
 	for model, combatant in CombatService.GetCombatants() do
-		local isSkadi = combatant.ChampionId == "Skadi"
+		local isSkadi = CombatService.PassiveOf(model) == "Skadi" -- the ice self-speed passive (an Online hero: its patron)
 		if not isSkadi and not charges[model] and not primed[model] then
 			continue
 		end

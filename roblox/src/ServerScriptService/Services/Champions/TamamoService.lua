@@ -283,7 +283,7 @@ local function tickRegen(t: number)
 	local maxTails = TamamoLogic.MaxTails()
 	local period = TamamoLogic.RegenTime()
 	for model, combatant in CombatService.GetCombatants() do
-		if combatant.ChampionId ~= "Tamamo" or not combatant.Alive then
+		if not combatant.Alive or CombatService.PassiveOf(model) ~= "Tamamo" then -- Nine Tails (Online: the patron's)
 			continue
 		end
 		local n = TamamoLogic.Tails(model)

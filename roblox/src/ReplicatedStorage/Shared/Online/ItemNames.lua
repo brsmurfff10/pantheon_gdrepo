@@ -6,13 +6,14 @@
 --     Magic      prefix word + base + suffix phrase        "Keen Bronze Kopis of Precision"
 --     Rare       two words picked from the item's Seed     "Storm Fang" (the second word suits the slot)
 --     Legendary  the legendary's name                      "Eye of Horus"
---     Set        the legendary's name, else as Rare
+--     Set        the set piece's name (Shared/Online/ItemSets, by Item.Set + slot), else as Rare
 --     Mythic     "Ascended " + the legendary's name
 --   ItemNames.BaseName(item) -> string
 
 local ItemBases = require(script.Parent.ItemBases)
 local Affixes = require(script.Parent.Affixes)
 local Legendaries = require(script.Parent.Legendaries)
+local ItemSets = require(script.Parent.ItemSets)
 
 local ItemNames = {}
 
@@ -80,7 +81,9 @@ function ItemNames.Get(item: any): string
 	local rarity = item.Rarity
 	if rarity == "Mythic" then
 		return if legendary then "Ascended " .. legendary.Name else "Ascended " .. rareName(item)
-	elseif rarity == "Legendary" or rarity == "Set" then
+	elseif rarity == "Set" then
+		return ItemSets.PieceName(item) or (if legendary then legendary.Name else rareName(item))
+	elseif rarity == "Legendary" then
 		return if legendary then legendary.Name else rareName(item)
 	elseif rarity == "Rare" then
 		return rareName(item)

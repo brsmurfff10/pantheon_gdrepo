@@ -83,6 +83,12 @@ local function isLyra(model: any): boolean
 	return typeof(model) == "Instance" and model:GetAttribute("ChampionId") == "Lyra"
 end
 
+-- Whose feet get the beat ring: a Lyra body, or a Pantheon Online hero pledged to Lyra (her Tempo passive follows the
+-- patron; PatronService gives such a body TempoStart and takes it from an unpledged Lyra body).
+local function hasTempo(model: any): boolean
+	return isLyra(model) or (typeof(model) == "Instance" and model:GetAttribute("Patron") == "Lyra")
+end
+
 local function facingOf(root: BasePart): Vector3
 	return flat(root.CFrame.LookVector)
 end
@@ -376,7 +382,7 @@ local function stepTempo()
 	if now >= nextScan then
 		nextScan = now + 0.25
 		for _, instance in CollectionService:GetTagged("Combatant") do
-			if instance:IsA("Model") and isLyra(instance) and not rings[instance] and wearsRing(instance) then
+			if instance:IsA("Model") and hasTempo(instance) and not rings[instance] and wearsRing(instance) then
 				rings[instance] = newRing(instance)
 			end
 		end
@@ -385,7 +391,7 @@ local function stepTempo()
 	local period = LyraLogic.Period()
 	for model, entry in rings do
 		local root = rootOf(model)
-		if not root or not wearsRing(model) or not isLyra(model) then
+		if not root or not wearsRing(model) or not hasTempo(model) then
 			dropRing(model)
 			continue
 		end

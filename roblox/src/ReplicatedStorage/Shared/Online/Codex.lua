@@ -7,7 +7,9 @@
 --   Group,       "Primary" | "Secondary" | "Skill" | "Ultimate" | "Mobility" (from the kit slot it comes from:
 --                Q and E -> Skill (fits Q or E), R -> Ultimate, Space -> Mobility)
 --   Champion,    the champion whose kit it belongs to (legacy abilities: the champion they were cut from)
---   Signature,   true: needs its champion's own machinery, so it is only usable with that Vessel (audit below)
+--   Class,       the class of that champion (Shared/Online/Classes); nil for an ability with no champion (any class)
+--   Signature,   true: needs its champion's own machinery, so it is only usable with that champion as the hero's
+--                PATRON (Shared/Online/Patrons; was: the worn Vessel; audit below)
 --   Unlock,      how it is earned: "Starter" (comes with its Vessel: signatures), "Oracle" (bought; also drops as an
 --                Echo), "Echo" (mainly drops; the Oracle sells it dearer), "Quest" (legacy techniques, quest rewards)
 --   OracleCost,  { Gold, Essence } to buy it at the Oracle, nil when it can't be bought
@@ -15,6 +17,8 @@
 --   Heals,       true when the ability heals (rank bonus to healing, see LoadoutService)
 --   Synergy,     optional { abilityId }: what it plays off (Seal needs ink strokes...), for the UI
 --   Lore,        one or two evocative lines
+--   ClassOnly,   true for a class-only ability (CLASS_ONLY: Taunt, Execute, Backstab, Vent, Resurrect): no champion,
+--                Class set directly, equippable only by that class (never in another class's flex slot)
 -- }
 -- Every kit ability is also a starting ability for a hero created with that Vessel (Codex.KitLoadout).
 --
@@ -28,9 +32,17 @@
 --   Codex.SlotGroup(slot) -> group?                  Codex.FitsSlot(id, slot) -> boolean
 --   Codex.SlotUnlockLevel(slot) -> number            (Primary / Secondary / Space 1, Q 2, E 4, R 6)
 --   Codex.KitLoadout(championId) -> { [slot] = id }  the Vessel's kit
---   Codex.IsUnlocked(hero, id) -> boolean            hero.Abilities[id], or a signature of the hero's Vessel
+--   Codex.IsUnlocked(hero, id) -> boolean            hero.Abilities[id], or a signature of the hero's patron
 --   Codex.CanEquip(hero, id, slot) -> (ok, reason?)  reasons: "Unknown", "BadSlot", "WrongGroup", "SlotLocked",
---                                                    "Signature" (needs another Vessel), "Locked" (not unlocked)
+--                                                    "WrongClass" (another class's ability outside the flex slot),
+--                                                    "Signature" (needs its champion as patron), "Locked" (not unlocked)
+--   Codex.IsFavoured(hero, id) -> boolean            its origin champion is the hero's patron (Patrons: +damage /
+--                                                    healing, -cooldown)
+--   Codex.ClassAllows(hero, id, slot) -> boolean     the class rule alone: the ability is the hero's class's (or
+--                                                    classless), or it is a Skill going into the flex slot (E)
+--   Codex.IsFlex(hero, id) -> boolean                another class's Skill (only the flex slot takes it; never a
+--                                                    ClassOnly one: those only fit their own class)
+--   Codex.ForClass(classId) -> { Entry }             the class's pool (its champions' kits, legacy ones included)
 --   Codex.RankCost(id, rank) -> { Gold, Essence }?   the price of rank -> rank + 1 (nil at MaxRank)
 --   Codex.RankDamage(rank) -> number                 1 + 0.07 (rank - 1): damage / healing multiplier
 --   Codex.RankCooldown(rank) -> number               1 - 0.015 (rank - 1): cooldown multiplier
@@ -71,6 +83,9 @@
 --   Vex, Bront, Nyx, Liora, Korrin, Maren, Mammon, Plutus   Generic handlers only (Mark, Combo, Counter, Toggle,
 --                                                           Burrow, Barrier...): work anywhere.
 --   CombatService.Register sets TempoStart (Lyra) and Tails (Tamamo): Vessel passives, unchanged.
+-- Patrons (2026-12-17, Shared/Online/Patrons): for a Pantheon Online hero every "Vessel passive" above now follows the
+-- hero's PATRON instead of the worn body (CombatService.PassiveOf; PatronService fixes TempoStart / Tails), and
+-- signatures need their champion as the patron. Arena / VS AI / Trials bodies keep their own passives.
 -- Result: Signature = { MirrorFox }. Champion-tied visuals in client FX modules (BrontFx, KhepriFx, OrenFx, LyraFx,
 -- AriadneFx, TamamoFx, PlutusFx, EffectsController's Korrin / Maren stuns) check ChampionId for cosmetic extras.
 
@@ -79,6 +94,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AbilityDefinitions = require(Shared:WaitForChild("AbilityDefinitions")) :: any
 local ChampionDefinitions = require(Shared:WaitForChild("ChampionDefinitions")) :: any
+local Classes = require(script.Parent:WaitForChild("Classes")) :: any
+local Patrons = require(script.Parent:WaitForChild("Patrons")) :: any
 
 local Codex = {}
 
@@ -111,6 +128,16 @@ local ECHO_ESSENCE = { [1] = 10, [2] = 20, [3] = 40 }
 
 local SIGNATURE: { [string]: boolean } = {
 	MirrorFox = true,
+}
+
+-- Class-only abilities (ONLINE.md "Class-only abilities"; server: Services/Online/ClassAbilities): no champion, the
+-- class given here. Bought at the Oracle (also drop as Echoes), like any kit ability of their group.
+local CLASS_ONLY: { [string]: { Group: string, Class: string } } = {
+	Taunt = { Group = "Skill", Class = "Guardian" },
+	Execute = { Group = "Skill", Class = "Slayer" },
+	Backstab = { Group = "Skill", Class = "Shadow" },
+	Vent = { Group = "Skill", Class = "Arcanist" },
+	Resurrect = { Group = "Ultimate", Class = "Oracle" },
 }
 
 -- Abilities in AbilityDefinitions that no current kit uses (older drafts of Vex, Bront and Nyx): earned by quests.
@@ -259,6 +286,12 @@ local LORE: { [string]: string } = {
 	FoxMaskCharm = "Put on the mask and walk toward the trickster, smiling.",
 	ShrineGates = "Seven torii in a row: walk through them for blessings, stand in them for ruin.",
 	SwapStep = "A hop, a giggle, and the fox is suddenly where her copy was.",
+	-- Class-only
+	Taunt = "A Guardian's oath, shouted loud enough that every beast in earshot takes it personally.",
+	Execute = "The Slayer's last lesson: the weaker they get, the heavier the blade.",
+	Backstab = "A Shadow is never in front of you. That is the whole trick.",
+	Vent = "Every Arcanist learns to open the valve before the vessel cracks.",
+	Resurrect = "The Oracle catches a soul on its way out and politely insists it stay.",
 }
 
 local entries: { [string]: any } = {}
@@ -295,14 +328,20 @@ local function add(id: string, group: string, championId: string?, slotIndex: nu
 		return
 	end
 	local signature = SIGNATURE[id] == true
+	local classOnly = CLASS_ONLY[id]
 	local tier = GROUP_TIER[group] or 1
-	local unlock = if signature then "Starter" elseif legacy then "Quest" else GROUP_UNLOCK[group] or "Oracle"
+	local unlock = if signature then "Starter"
+		elseif legacy then "Quest"
+		elseif classOnly then "Oracle"
+		else GROUP_UNLOCK[group] or "Oracle"
 	local entry = table.freeze({
 		Id = id,
 		Name = definition.DisplayName or id,
 		Description = definition.Description or "",
 		Group = group,
 		Champion = championId,
+		Class = if classOnly then classOnly.Class else Classes.ForChampion(championId),
+		ClassOnly = classOnly ~= nil,
 		Signature = signature,
 		Unlock = unlock,
 		OracleCost = costOf(tier, unlock),
@@ -332,6 +371,19 @@ for _, championId in championIds do
 		if type(id) == "string" then
 			add(id, SLOT_GROUP[slot], championId, index, false)
 		end
+	end
+end
+-- Class-only abilities, class by class (Classes.Order).
+for classIndex, classId in Classes.Order do
+	local ids = {}
+	for id, info in CLASS_ONLY do
+		if info.Class == classId then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	for _, id in ids do
+		add(id, CLASS_ONLY[id].Group, nil, 50 + classIndex, false)
 	end
 end
 -- Legacy abilities, then anything else (a definition added later without a kit or a LEGACY entry: a Skill).
@@ -384,6 +436,34 @@ function Codex.ForChampion(championId: string): { any }
 	return out
 end
 
+function Codex.ForClass(classId: string): { any }
+	local out = {}
+	for _, entry in order do
+		if entry.Class ~= nil and entry.Class == classId then
+			table.insert(out, entry)
+		end
+	end
+	return out
+end
+
+function Codex.IsFlex(hero: any, id: any): boolean
+	local entry = Codex.Get(id)
+	local class = Classes.Of(hero)
+	return entry ~= nil and entry.Group == "Skill" and not entry.ClassOnly and entry.Class ~= nil and class ~= nil and entry.Class ~= class
+end
+
+function Codex.ClassAllows(hero: any, id: any, slot: any): boolean
+	local entry = Codex.Get(id)
+	if not entry then
+		return false
+	end
+	local class = Classes.Of(hero)
+	if entry.Class == nil or class == nil or entry.Class == class then
+		return true
+	end
+	return slot == Classes.FlexSlot and entry.Group == "Skill" and not entry.ClassOnly
+end
+
 function Codex.SlotGroup(slot: any): string?
 	return if type(slot) == "string" then SLOT_GROUP[slot] else nil
 end
@@ -416,7 +496,7 @@ function Codex.IsUnlocked(hero: any, id: string): boolean
 		return false
 	end
 	if entry.Signature then
-		return hero.ChampionId == entry.Champion
+		return entry.Champion ~= nil and Patrons.Of(hero) == entry.Champion
 	end
 	return type(hero.Abilities) == "table" and hero.Abilities[id] ~= nil
 end
@@ -437,13 +517,21 @@ function Codex.CanEquip(hero: any, id: any, slot: any): (boolean, string?)
 	if level < Codex.SlotUnlockLevel(slot) then
 		return false, "SlotLocked"
 	end
-	if entry.Signature and (type(hero) ~= "table" or hero.ChampionId ~= entry.Champion) then
+	if not Codex.ClassAllows(hero, id, slot) then
+		return false, "WrongClass"
+	end
+	if entry.Signature and (type(hero) ~= "table" or entry.Champion == nil or Patrons.Of(hero) ~= entry.Champion) then
 		return false, "Signature"
 	end
 	if not Codex.IsUnlocked(hero, id) then
 		return false, "Locked"
 	end
 	return true, nil
+end
+
+function Codex.IsFavoured(hero: any, id: any): boolean
+	local entry = Codex.Get(id)
+	return entry ~= nil and entry.Champion ~= nil and Patrons.Of(hero) == entry.Champion
 end
 
 function Codex.RankCost(id: any, rank: number): { Gold: number, Essence: number }?

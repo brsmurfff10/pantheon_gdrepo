@@ -121,9 +121,9 @@ local function refresh(bar: Bar)
 	bar.Back.Position = UDim2.new((1 - width) / 2, 0, 0, 16)
 	local boss = bar.Mob and isBoss(model)
 	if bar.Mob then
-		local affix = model:GetAttribute("Elite")
+		local affix = model:GetAttribute("EliteAffixes") or model:GetAttribute("Elite") -- EliteService: "Vampiric,Frozen"
 		local elite = affix ~= nil and affix ~= false and affix ~= ""
-		bar.Name.Text = if elite then string.upper(tostring(affix)) else ""
+		bar.Name.Text = if elite then string.upper((string.gsub(tostring(affix), ",", "  "))) else ""
 		bar.Name.Visible = elite
 	end
 

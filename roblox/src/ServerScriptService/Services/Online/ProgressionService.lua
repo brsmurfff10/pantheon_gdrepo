@@ -15,6 +15,9 @@
 --   ProgressionService.Level(player) -> number?                    the active character's level
 --   ProgressionService.LevelStats(player) -> sheet                 the level part of the stat sheet (Leveling.LevelStats)
 --   ProgressionService.LevelChanged                                Signal (player, level)
+--   ProgressionService.OverflowXp                                  fn(player, xp) -> taken: XP at the level cap goes
+--                                                                  to Paragon (ParagonService sets it; ONLINE.md
+--                                                                  "Endgame loops"); XpGain then carries Paragon = true
 -- Wave 4 (stream C, "con" system; numbers in Shared/Online/Leveling): XP is scaled by the mob's con against the hero
 -- (Grey 0 ... Skull x1.6, Leveling.LevelDiffScale), and a CombatService.DamageFilters hook makes Red / Skull world mobs
 -- (5+ levels above the hero) dangerous: their hits on the hero deal x Leveling.LevelDiffDamage, and the hero's hits on
@@ -39,6 +42,8 @@ local getPartyService = OnlineNet.Lazy("Online/PartyService") -- wave 3: shared 
 
 local ProgressionService = {}
 ProgressionService.LevelChanged = Signal.new() -- (player, level)
+-- fn(player, xp) -> xp taken: XP earned at Leveling.MaxLevel goes here (ParagonService sets it at Start)
+ProgressionService.OverflowXp = nil :: ((Player, number) -> number)?
 
 local MAX_DEBUG_XP = 10_000_000
 local started = false
@@ -125,9 +130,22 @@ function ProgressionService.AddXp(player: Player, amount: number, position: Vect
 	if not character or not OnlineNet.IsNumber(amount, 0) then
 		return 0
 	end
-	local gain = math.floor(amount)
-	if gain <= 0 or character.Level >= Leveling.MaxLevel then
+	local gain = math.floor(amount * (1 + (tonumber(player:GetAttribute("GuildXpBonus")) or 0))) -- guild perk (GuildService)
+	if gain <= 0 then
 		return 0
+	end
+	if character.Level >= Leveling.MaxLevel then
+		-- Paragon (Services/Online/ParagonService): XP past the level cap fills Paragon levels
+		local overflow = ProgressionService.OverflowXp
+		local ok, taken = false, 0
+		if type(overflow) == "function" then
+			ok, taken = pcall(overflow, player, gain)
+		end
+		taken = if ok and type(taken) == "number" then math.floor(taken) else 0
+		if taken > 0 then
+			OnlineNet.Fire(player, "XpGain", { Amount = taken, Position = if typeof(position) == "Vector3" then position else nil, Paragon = true })
+		end
+		return taken
 	end
 	local startLevel = character.Level
 	local added = 0
@@ -144,6 +162,11 @@ function ProgressionService.AddXp(player: Player, amount: number, position: Vect
 			added += remaining
 			remaining = 0
 		end
+	end
+	if remaining > 0 and type(ProgressionService.OverflowXp) == "function" then
+		-- reached the cap with XP to spare: the rest starts the Paragon bar (ParagonService)
+		local ok, taken = pcall(ProgressionService.OverflowXp :: any, player, remaining)
+		added += if ok and type(taken) == "number" then math.floor(taken) else 0
 	end
 	OnlineNet.Fire(player, "XpGain", { Amount = added, Position = if typeof(position) == "Vector3" then position else nil })
 	local leveled = character.Level > startLevel
@@ -178,6 +201,23 @@ local function rootPosition(model: Model): Vector3?
 	return if root and root:IsA("BasePart") then root.Position else nil
 end
 
+-- Grouping pays: +PARTY_XP_BONUS of the kill's XP per other party member who shares the kill (up to +30% in a full
+-- party of 4).
+local PARTY_XP_BONUS = 0.1
+local function partyBonus(player: Player, set: { [Player]: boolean }): number
+	local partyId = player:GetAttribute("PartyId")
+	if typeof(partyId) ~= "string" or partyId == "" then
+		return 1
+	end
+	local mates = 0
+	for other in set do
+		if other ~= player and other:GetAttribute("PartyId") == partyId then
+			mates += 1
+		end
+	end
+	return 1 + PARTY_XP_BONUS * math.min(mates, 3)
+end
+
 local function onMobDied(model: Model, killer: Model?, mobId: string?)
 	if typeof(model) ~= "Instance" then
 		return
@@ -210,7 +250,8 @@ local function onMobDied(model: Model, killer: Model?, mobId: string?)
 			local character = activeCharacter(player)
 			if character then
 				local level = if typeof(mobLevel) == "number" then mobLevel else character.Level
-				ProgressionService.AddXp(player, Leveling.MobXp(cost, level, character.Level, opts), position)
+				local xp = Leveling.MobXp(cost, level, character.Level, opts) * partyBonus(player, set)
+				ProgressionService.AddXp(player, xp, position)
 			end
 		end
 	end

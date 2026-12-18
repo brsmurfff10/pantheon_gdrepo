@@ -94,6 +94,13 @@ Mobs.Affixes = table.freeze({
 		DeathDamage = 26,
 		Color = Color3.fromRGB(255, 120, 30),
 	}),
+	-- Pantheon Online only (Services/Online/EliteService): an elite's size / health / damage with no Trials
+	-- mechanic of its own; EliteService gives it its Shared/Online/EliteAffixes (Frozen, Mortar, ...). Trials
+	-- realms list their affixes explicitly, so they never roll it.
+	Champion = table.freeze({
+		Name = "Champion",
+		Color = Color3.fromRGB(255, 205, 90),
+	}),
 })
 
 Mobs.Defs = {

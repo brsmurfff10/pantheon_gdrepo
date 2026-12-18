@@ -803,7 +803,8 @@ local function build()
 			AutoButtonColor = false,
 			Text = "",
 			Parent = window,
-		}, { UiKit.Corner(8) })
+		}, { UiKit.Corner(3) })
+		OnlineUi.Plate(button) -- an engraved tab plate (bevel, bronze rim, top light)
 		UiKit.Label({
 			Name = "Main",
 			Position = UDim2.fromOffset(14, 8),

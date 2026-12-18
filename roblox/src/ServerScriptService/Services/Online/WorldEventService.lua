@@ -36,10 +36,16 @@
 --   List() -> debug summary, IsEventMob(model) -> boolean.
 -- Debug (ServerStorage.DebugCommand:Invoke, Studio): WorldEventStart(defId?, skipAnnounce?, zoneId?),
 --   WorldEventEnd(uid|defId|"all", "Success"|"Fail"?), WorldEventState(), WorldBossSoon(zoneId, seconds?),
---   MythBossStart(bossId | mythId, skipAnnounce?).
+--   MythBossStart(bossId | mythId, skipAnnounce?), MythBossSoon(zoneId, seconds?),
+--   WorldEventChain(defId, "Fail"?) (wave 5b: end a running event to fire its chain, else start it).
+-- Chains (wave 5b): a def's NextOnSuccess / NextOnFail starts ChainDelay s after it ends (see finish); ChainOnly and
+-- NightOnly defs are never in WorldEvents.ByZone, so the scheduler leaves them alone.
+-- World Bosses panel (Controllers/Online/WorldBossUi): the Myth boss timetable runs for every zone all the time (see
+-- bossTimetable: ReplicatedStorage attributes BossNext_<zone> / BossNextId_<zone> / BossLive_<zone>); OnlineAction
+-- BossJoin(defId) sends a hero to a boss that is announced or up (level >= its level - 10, out of combat).
 --
 -- Myth bosses (ONLINE.md wave 5, boss stream): "MythBoss" events (WorldEvents.BossesByZone, generated from
--- Shared/Online/BossRoster) roll on their own per-zone timer (WorldEvents.BossEvent) while heroes are in the zone. The
+-- Shared/Online/BossRoster) run on a public per-zone timetable (WorldEvents.BossEvent); one due rises once a hero is there. The
 -- announce goes to every hero in the world; the boss (a MobService world boss at its roster level, golden name plate,
 -- BossName attribute) rises at the event centre with health scaled by the heroes there (and raised as more arrive);
 -- killing it in time is a success. Rewards: the usual tiers x RewardScale, plus a guaranteed item (Def.Loot.MinRarity
@@ -71,6 +77,10 @@ local getGear = OnlineNet.Lazy("Online/GearStatService")
 local getTraining = OnlineNet.Lazy("TrainingService")
 
 local WorldEventService = {}
+-- Endgame hooks (ONLINE.md "Endgame loops"; WeeklyChallengeService), each pcall'd:
+--   MythBossSpawned: fn(defId, model, ev) when a Myth boss rises; Rewarded: fn(player, defId, kind, tierId, success, ev)
+WorldEventService.MythBossSpawned = {} :: { (string, Model, any) -> () }
+WorldEventService.Rewarded = {} :: { (Player, string, string, string, boolean, any) -> () }
 
 local OBJECT_TAG = "WorldEventObject"
 local NAMED_TAG = "WorldEventNamed"
@@ -89,7 +99,7 @@ local started = false
 
 local events: { [string]: any } = {} -- uid -> event
 local mobEvent: { [Model]: any } = {} -- event mob (and live world boss) -> event
-local zoneSched: { [string]: { NextAt: number?, RoamAt: number?, Last: string?, BossAt: number?, LastBoss: string? } } = {}
+local zoneSched: { [string]: { NextAt: number?, RoamAt: number?, Last: string?, BossAt: number?, LastBoss: string?, NextBoss: string? } } = {}
 local bossState: { [string]: { Warned: { [number]: boolean }, Ev: any? } } = {}
 local sent: { [Player]: { [string]: string } } = {} -- uid -> last signature sent
 local lastUse: { [Player]: number } = {}
@@ -1435,6 +1445,10 @@ Kinds.MythBoss = {
 		model:SetAttribute("BossName", boss.Name)
 		model:SetAttribute("WorldBoss", def.Id)
 		s.Model, s.Heroes = model, heroes
+		-- endgame (WeeklyChallengeService): the week's featured boss gets its modifiers
+		for _, hook in WorldEventService.MythBossSpawned do
+			task.spawn(pcall, hook, def.Id, model, ev)
+		end
 		fireZone(ev.ZoneId, "WorldEventAnnounce", { Title = boss.Name, Subtitle = if boss.Title ~= "" then boss.Title else `has risen in the {ev.Zone.Name}`, Kind = "Boss", ZoneId = ev.ZoneId, Uid = ev.Uid })
 	end,
 	Tick = function(ev: any, _dt: number)
@@ -1667,6 +1681,10 @@ local function rewardAll(ev: any, success: boolean)
 				if not ok then
 					warn(`[WorldEventService] reward for {player.Name} failed: {err}`)
 				end
+				-- endgame (WeeklyChallengeService): the weekly first-kill chest
+				for _, hook in WorldEventService.Rewarded do
+					pcall(hook, player, ev.DefId or ev.Id, ev.Kind, tier.Id, success, ev)
+				end
 				-- achievements and the event-only mount (wave 3 stream E)
 				local okAch, Achievements = pcall(require, script.Parent:FindFirstChild("AchievementService"))
 				if okAch and Achievements and Achievements.Progress then
@@ -1700,6 +1718,25 @@ finish = function(ev: any, success: boolean, text: string?)
 	task.delay(if success then 2 else 4, function()
 		despawnMobs(ev)
 	end)
+	-- chains (wave 5b, WorldEvents "Chains"): the follow-up starts ChainDelay s later if heroes are still in the zone
+	local def = ev.Def or {}
+	local nextId = if success then def.NextOnSuccess else def.NextOnFail
+	if type(nextId) == "string" and WorldEvents.Get(nextId) then
+		local chainText = if success then def.ChainSuccessText else def.ChainFailText
+		if type(chainText) == "string" then
+			toastZone(ev.ZoneId, chainText, "Warn")
+		end
+		local zoneId = ev.ZoneId
+		task.delay(tonumber(def.ChainDelay) or 25, function()
+			if #playersInZone(zoneId) == 0 then
+				return
+			end
+			local _, reason = WorldEventService.Begin(nextId, { Chain = ev.DefId })
+			if reason then
+				warnOnce("chain:" .. nextId, `chain {ev.DefId} -> {nextId} did not start: {reason}`)
+			end
+		end)
+	end
 end
 
 local function remove(ev: any)
@@ -1789,6 +1826,16 @@ end
 
 function WorldEventService.IsEventMob(model: Model?): boolean
 	return model ~= nil and mobEvent[model] ~= nil
+end
+
+-- Endgame (WeeklyChallengeService's boss adds): spawns a mob into the live event `uid` (an event mob: despawned with
+-- it, its damage counts for the event). opts: { Level?, HealthMult?, Elite? }. Nil when the event is gone or ended.
+function WorldEventService.SpawnEventMob(uid: string, mobId: string, position: Vector3, opts: any?): Model?
+	local ev = events[uid]
+	if not ev or ev.Phase == "Ended" then
+		return nil
+	end
+	return spawnMob(ev, mobId, position, opts)
 end
 
 function WorldEventService.List(): { any }
@@ -1894,9 +1941,82 @@ end
 -- Scheduler
 ----------------------------------------------------------------------------------------------------
 
+-- Myth boss timetable (public, every zone with bosses, whether or not anyone is there): each zone's next boss is
+-- picked ahead and its time runs on regardless; due while nobody is in the zone (or it isn't built yet) it waits,
+-- "ready", and rises when a hero arrives. Published as ReplicatedStorage attributes for the World Bosses panel:
+-- BossNext_<zone> (server time it is due), BossNextId_<zone> (event def id), BossLive_<zone> (def id while one is
+-- announced / up, else "").
+local function pickBoss(list: { string }, last: string?): string?
+	local pool = {}
+	for _, id in list do
+		if id ~= last or #list == 1 then
+			table.insert(pool, id)
+		end
+	end
+	return pool[rng:NextInteger(1, math.max(#pool, 1))]
+end
+
+local function publishAttr(name: string, value: any)
+	if ReplicatedStorage:GetAttribute(name) ~= value then
+		ReplicatedStorage:SetAttribute(name, value)
+	end
+end
+
+local function bossTimetable(t: number, index: number, zoneId: string, sched: any)
+	local list = WorldEvents.BossesByZone and WorldEvents.BossesByZone[zoneId]
+	if not list or #list == 0 then
+		return
+	end
+	local cfg = WorldEvents.BossEvent
+	if not sched.BossAt then
+		sched.BossAt = t + rng:NextNumber(cfg.FirstMin, cfg.FirstMax) + Schedule.Stagger * (index - 1)
+	end
+	if not sched.NextBoss then
+		sched.NextBoss = pickBoss(list, sched.LastBoss)
+	end
+	local live = activeIn(zoneId, function(ev)
+		return ev.Kind == "MythBoss"
+	end)
+	if live then
+		sched.BossAt = math.max(sched.BossAt, t + cfg.Min) -- the next one counts from this one's end
+	elseif t >= sched.BossAt and sched.NextBoss and zoneRecord(zoneId) and #playersInZone(zoneId) > 0 then
+		local pick = sched.NextBoss
+		local uid, reason = WorldEventService.Begin(pick)
+		if uid then
+			sched.LastBoss = pick
+			sched.NextBoss = pickBoss(list, pick)
+			sched.BossAt = t + rng:NextNumber(cfg.Min, cfg.Max)
+			live = events[uid]
+		else
+			warnOnce("boss:" .. pick, `could not start {pick}: {reason}`)
+			sched.BossAt = t + 60
+		end
+	end
+	-- whole seconds, so the attribute only changes when the schedule does
+	publishAttr("BossNext_" .. zoneId, math.floor(serverNow() + math.max(sched.BossAt - t, 0) + 0.5))
+	publishAttr("BossNextId_" .. zoneId, sched.NextBoss or "")
+	publishAttr("BossLive_" .. zoneId, if live then live.DefId else "")
+end
+
+-- Moves the debug / admin clock: the zone's next Myth boss is due in `seconds`.
+function WorldEventService.SetBossTimer(zoneId: string, seconds: number)
+	local sched = zoneSched[zoneId]
+	if not sched then
+		sched = {}
+		zoneSched[zoneId] = sched
+	end
+	sched.BossAt = os.clock() + math.max(0, seconds)
+end
+
 local function scheduleTick()
 	local t = os.clock()
 	for index, zoneId in zoneIds() do
+		local sched0 = zoneSched[zoneId]
+		if not sched0 then
+			sched0 = {}
+			zoneSched[zoneId] = sched0
+		end
+		bossTimetable(t, index, zoneId, sched0)
 		local zone = zoneRecord(zoneId)
 		if not zone then
 			continue
@@ -1910,7 +2030,6 @@ local function scheduleTick()
 			-- only while heroes are here: the clock starts again when they come back
 			sched.NextAt = nil
 			sched.RoamAt = nil
-			sched.BossAt = nil
 			continue
 		end
 		if not sched.NextAt then
@@ -1939,36 +2058,6 @@ local function scheduleTick()
 					local _, reason = WorldEventService.Begin(pick)
 					if reason then
 						warnOnce("sched:" .. pick, `could not start {pick}: {reason}`)
-					end
-				end
-			end
-		end
-		local bossList = WorldEvents.BossesByZone and WorldEvents.BossesByZone[zoneId]
-		if bossList and #bossList > 0 then
-			local cfg = WorldEvents.BossEvent
-			if not sched.BossAt then
-				sched.BossAt = t + rng:NextNumber(cfg.FirstMin, cfg.FirstMax) + Schedule.Stagger * (index - 1)
-			elseif t >= sched.BossAt then
-				local up = activeIn(zoneId, function(ev)
-					return ev.Kind == "MythBoss"
-				end)
-				if up then
-					sched.BossAt = t + 60
-				else
-					sched.BossAt = t + rng:NextNumber(cfg.Min, cfg.Max)
-					local pool = {}
-					for _, id in bossList do
-						if id ~= sched.LastBoss or #bossList == 1 then
-							table.insert(pool, id)
-						end
-					end
-					local pick = pool[rng:NextInteger(1, math.max(#pool, 1))]
-					if pick then
-						sched.LastBoss = pick
-						local _, reason = WorldEventService.Begin(pick)
-						if reason then
-							warnOnce("boss:" .. pick, `could not start {pick}: {reason}`)
-						end
 					end
 				end
 			end
@@ -2194,6 +2283,64 @@ local function onInteract(player: Player, uid: any, objectId: any)
 	end
 end
 
+-- World Bosses panel JOIN: while a Myth boss is announced or up, a hero of at least its level - JOIN_LEVEL_GAP, out
+-- of combat and not in a run or dungeon, is sent to the edge of its arena (any zone).
+local JOIN_LEVEL_GAP = 10
+local JOIN_COOLDOWN = 4
+local getGates = OnlineNet.Lazy("Online/DungeonGateService")
+
+local function onBossJoin(player: Player, defId: any)
+	if not OnlineNet.IsString(defId, 60) then
+		return
+	end
+	local t = os.clock()
+	if (lastUse[player] or 0) > t - JOIN_COOLDOWN then
+		return
+	end
+	lastUse[player] = t
+	local ev
+	for _, e in events do
+		if e.DefId == defId and e.Kind == "MythBoss" and e.Phase ~= "Ended" then
+			ev = e
+		end
+	end
+	if not ev then
+		OnlineNet.Toast(player, "That boss isn't up right now.", "Warn")
+		return
+	end
+	if player:GetAttribute("InWorld") ~= true then
+		return
+	end
+	local run = player:GetAttribute("InOnlineRun")
+	local okGate, inDungeon = call(getGates(), "IsInDungeon", player)
+	if player:GetAttribute("InTrial") or (run ~= nil and run ~= false and run ~= "") or (okGate and inDungeon == true) then
+		OnlineNet.Toast(player, "Finish your run first.", "Warn")
+		return
+	end
+	local okCombat, fighting = call(getWorld(), "InCombat", player)
+	if okCombat and fighting == true then
+		OnlineNet.Toast(player, "You can't travel in combat.", "Warn")
+		return
+	end
+	local level = player:GetAttribute("OnlineLevel")
+	local need = ((ev.Def.Level and ev.Def.Level[1]) or ev.Level or 1) - JOIN_LEVEL_GAP
+	if typeof(level) == "number" and level < need then
+		OnlineNet.Toast(player, `You need level {need} to join this fight.`, "Warn")
+		return
+	end
+	if not rootOf(player) then
+		return
+	end
+	local angle = rng:NextNumber(0, math.pi * 2)
+	local edge = ev.Center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * (ev.Radius * 0.75)
+	local ok, moved = call(getWorld(), "TravelToPoint", player, ev.ZoneId, edge, ev.Center - edge)
+	if not (ok and moved) then
+		OnlineNet.Toast(player, "Couldn't reach the fight. Try again.", "Warn")
+		return
+	end
+	OnlineNet.Toast(player, `Joining the fight against {ev.Def.Boss and ev.Def.Boss.Name or ev.Name}!`, "Info")
+end
+
 local function findPlayer(name: any): Player?
 	if typeof(name) == "string" and name ~= "" then
 		return Players:FindFirstChild(name) :: Player?
@@ -2240,12 +2387,39 @@ local function registerDebug()
 	register("WorldEventState", function()
 		return { Events = WorldEventService.List(), Schedule = zoneSched }
 	end)
+	-- WorldEventChain(defId, "Fail"?) (wave 5b): when defId is running, ends it now with Success (or Fail), which starts
+	-- its chained follow-up after its ChainDelay; otherwise starts defId at once (no announce). Returns what happened.
+	register("WorldEventChain", function(defId: any, result: any)
+		local def = WorldEvents.Get(defId)
+		if not def then
+			return "WorldEventChain(defId, 'Fail'?): unknown event"
+		end
+		local success = result ~= "Fail"
+		for uid, ev in events do
+			if ev.DefId == defId and ev.Phase ~= "Ended" then
+				if ev.Phase == "Announce" then
+					ev.PhaseEndsAt = os.clock()
+				end
+				finish(ev, success, if success then "Ended by an admin." else "Called off.")
+				local nextId = if success then def.NextOnSuccess else def.NextOnFail
+				return `{uid} ended ({if success then "Success" else "Fail"}); next: {nextId or "none"} in {def.ChainDelay or 25} s`
+			end
+		end
+		local uid, reason = WorldEventService.Begin(defId, { SkipAnnounce = true })
+		return uid or reason
+	end)
 	-- MythBossStart(bossId | mythId, skipAnnounce?): a Myth boss event now (boss_zodd / zodd; its zone must be built).
 	register("MythBossStart", function(which: any, skipAnnounce: any)
 		local id = tostring(which or "")
 		id = string.gsub(id, "^boss_", "")
 		local uid, reason = WorldEventService.Begin("MythBoss_" .. id, { SkipAnnounce = skipAnnounce == true })
 		return uid or reason
+	end)
+	-- MythBossSoon(zoneId, seconds?): that zone's next Myth boss (timetable) is due in `seconds` (default 5).
+	register("MythBossSoon", function(zoneId: any, seconds: any)
+		local id = if type(zoneId) == "string" then zoneId else "Outskirts"
+		WorldEventService.SetBossTimer(id, if type(seconds) == "number" then seconds else 5)
+		return `next boss in {id}: {zoneSched[id] and zoneSched[id].NextBoss or "?"}`
 	end)
 	-- WorldBossSoon(zoneId, seconds?): the zone boss (if down) respawns in `seconds` (default 125: both warnings play).
 	register("WorldBossSoon", function(zoneId: any, seconds: any)
@@ -2272,6 +2446,7 @@ function WorldEventService.Start()
 	started = true
 
 	OnlineNet.On("EventInteract", onInteract)
+	OnlineNet.On("BossJoin", onBossJoin)
 	OnlineNet.On("GetState", function(player: Player)
 		sent[player] = {}
 	end)

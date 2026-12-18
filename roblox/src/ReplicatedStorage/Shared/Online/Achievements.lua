@@ -154,7 +154,28 @@ add("gold_10k", "Collection", "Gilded", "Earn 10,000 gold.", "GoldEarned", 10000
 add("gold_100k", "Collection", "Midas Touch", "Earn 100,000 gold.", "GoldEarned", 100000, 30, { Title = "Midas-Touched", Rewards = { Essence = 100 } })
 add("streak_7", "Collection", "Devoted", "Log in 7 days in a row.", "LoginStreak", 7, 20, { Title = "the Devoted", Rewards = { Rune = { Id = "Echo", Count = 1 } } })
 add("dailies_10", "Collection", "Dutiful", "Finish 10 daily tasks.", "DailiesDone", 10, 15, { Rewards = { Essence = 40 } })
+-- gathering, fishing, professions (ProfessionService / GatheringService / FishingService tally these)
+add("gather_50", "Collection", "Green Thumb", "Gather 50 herbs or ore veins.", "Gathered", 50, 10, { Rewards = { Gold = 150 } })
+add("gather_500", "Collection", "Prospector", "Gather 500 herbs or ore veins.", "Gathered", 500, 25, { Title = "the Prospector", Rewards = { Essence = 40 } })
+add("fish_1", "Collection", "First Bite", "Catch a fish.", "FishCaught", 1, 5, { Rewards = { Gold = 30 } })
+add("fish_100", "Collection", "Angler", "Catch 100 fish.", "FishCaught", 100, 20, { Title = "the Angler", Rewards = { Essence = 30 } })
+add("fish_species_20", "Collection", "Ichthyologist", "Catch 20 different species of fish.", "FishSpecies", 20, 25, { Title = "Ichthyologist", Rewards = { Essence = 60 } })
+add("trophy_fish", "Collection", "Trophy Hunter", "Land a Trophy fish.", "TrophyFish", 1, 25, { Title = "Trophy Hunter", Rewards = { Gold = 1000 } })
+add("crafted_25", "Collection", "Kitchen and Cauldron", "Brew or cook 25 times.", "Crafted", 25, 15, { Rewards = { Essence = 25 } })
 add("godforged", "Collection", "Godforged", "Unlock 25 other achievements.", "Achievements", 25, 50, { Title = "Godforged", Rewards = { Essence = 200, Gold = 2000 } })
+
+-- A living, interactive world (wave 5b: SecretsService, RareSpawnService, InteractablesService)
+add("secrets_1", "Exploration", "Treasure Hunter", "Find a hidden secret.", "SecretsFound", 1, 10, { Rewards = { Gold = 100 } })
+add("secrets_25", "Exploration", "Seeker of Secrets", "Find 25 hidden secrets.", "SecretsFound", 25, 30, { Title = "the Seeker", Rewards = { Essence = 80 } })
+add("secrets_60", "Exploration", "Nothing Stays Hidden", "Find 60 hidden secrets.", "SecretsFound", 60, 50, { Title = "the All-Seeing", Rewards = { Essence = 200 } })
+add("puzzles_3", "Exploration", "Riddle-Breaker", "Solve 3 puzzle shrines.", "PuzzlesSolved", 3, 20, { Title = "Riddle-Breaker", Rewards = { Essence = 40 } })
+add("lore_8", "Exploration", "Lorekeeper", "Read 8 lore tablets.", "LorePages", 8, 20, { Rewards = { Essence = 50 } })
+add("lore_16", "Exploration", "Loremaster", "Read every lore tablet in the world.", "LorePages", 16, 40, { Title = "the Loremaster", Rewards = { Essence = 150 } })
+add("cursed_1", "Exploration", "Tempting Fate", "Break the seal of a cursed chest and survive.", "CursedChests", 1, 15, { Rewards = { Gold = 300 } })
+add("rares_1", "Combat", "Rare Find", "Slay a rare named foe.", "RareKills", 1, 10, { Rewards = { Gold = 150 } })
+add("rares_15", "Combat", "Rare-Slayer", "Slay 15 rare named foes.", "RareKills", 15, 30, { Title = "the Rare-Slayer", Rewards = { Essence = 100 } })
+add("spectral_25", "Combat", "Ghostbane", "Slay 25 spectral foes by night.", "SpectralKills", 25, 20, { Title = "Ghostbane", Rewards = { Essence = 60 } })
+add("props_20", "Combat", "Demolitionist", "Kill 20 monsters with barrels, pillars and traps.", "PropKills", 20, 20, { Title = "the Demolitionist", Rewards = { Gold = 500 } })
 
 local categoryOrder: { [string]: number } = {}
 for index, category in Achievements.Categories do

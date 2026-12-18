@@ -10,8 +10,8 @@
 --                         shedding sparkles; FlaskShatter: splash crown, glass, ring, rising + signs
 --   Petrify (E)           Spawn("Arrow"): the stone arrow spinning with speed lines, grey spiral trails
 --                         and a dust wake; shatters into rock and dust; StoneCrumble when it ends
---   Tumble (R)            DustPop where the roll starts, RollTrail along it, HasteSwirl afterwards
---   Sanctuary (Space)     NewBubble: the yellow honeycomb bubble; Pop bursts it into sparkles
+--   Tumble (Space)        DustPop where the roll starts, RollTrail along it, HasteSwirl afterwards
+--   Sanctuary (R)         NewBubble: the yellow honeycomb bubble; Pop bursts it into sparkles
 -- Casts: NewCast(kind) forms the orb, or draws the arrow back, at Liora's hand.
 
 local RunService = game:GetService("RunService")

@@ -6,13 +6,17 @@
 --        charge), then crumbling to sand once he rests. (Godot poses the arms + maul of his model; Roblox bodies
 --        have no such rig, so the maul is drawn on its own.)
 --   LMB  CastStarted: wind-up; ConeStrike #1 a heavy horizontal sweep, #2 an overhead slam that cracks the floor
---   Passive SandArmour: sandstone plates on his body (level 1: chest plates, level 2: + pauldrons and a back
---        plate), turned with his facing; a level lost crumbles off
+--   Passive SandArmour: visible stacks of sandstone plates (bronze-gold rims, lapis glyphs) orbiting the body, one
+--        per quarter layer: an inner ring at level 1, an outer counter-turning ring + a sun-disc on the floor at
+--        level 2; plates spiral up out of the floor on sand ribbons and click in, crack off as chips on absorbed
+--        hits, and the last goes in a sand burst (see the section)
 --   RMB  SandwallRaised: a sand wave runs out to the point and a curved sandstone wall (bronze cap, turquoise
 --        inlay) bursts up along the arc; SandwallLowered: it sinks back into the floor; KnockedUp: a sand geyser
 --        under whoever stood on its line; ProjectileEnded on the wall: sand spray off its face
---   Q    DuneShell: bronze elytra plates clamp shut round him + a bronze shimmer; a sand link to each ally in
---        range, then a sand coat on them; Damage on him while shelled: a bronze ping toward the attacker
+--   Q    DuneShell: a sand vortex, then two bronze scarab elytra rise from the floor and clamp shut over him (gold
+--        seam, scarab glyph turning on the floor, sand trickling), sand ribbons + a golden grain coat on allies in
+--        range; at the end the case cracks along the seam and folds back into sand; Damage on him while shelled:
+--        a bronze ping toward the attacker and the seam flares (see the section)
 --   E    SinkholeMarked: cracks spreading in a ring as the disc fills over the delay; SinkholeOpened: the pit
 --        caves in (dark sand discs, a sandstone rim, spiral arms of sand turning toward the centre);
 --        SinkholeClosed: it fills back in
@@ -33,6 +37,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local ChampionDefinitions = require(Shared:WaitForChild("ChampionDefinitions"))
 local Controllers = script.Parent.Parent
 local ToonFx = require(Controllers:WaitForChild("ToonFx"))
 local GlowFx = require(Controllers:WaitForChild("GlowFx"))
@@ -409,83 +414,465 @@ local function coneStrike(data): boolean
 end
 
 -- ----------------------------------------------------------------------- Sand Armour (passive)
+-- Visible stacks. Every quarter of a passive layer (Passive.Amount / 4 shield) is one plate: curved-looking
+-- sandstone (bronze-gold rim on its top edge, a lapis glyph on its face) leaning in against the body and orbiting
+-- it. Layer 1 is an inner ring of 4 plates at mid-torso; layer 2 an outer, counter-turning ring of 4 bigger plates
+-- at the shoulders plus a faint golden sun-disc (wash, ring, rays) on the ground.
+--   gain: each new plate spirals up out of the floor on a sand ribbon (its Trail) with grains puffing off the
+--         ground, growing as it climbs; when the last one lands the set CLICKS in (plates kick inward and back,
+--         a glint sweeps gold across the glyphs, a few gold sparks)
+--   hit:  a hit the armour absorbs jolts the plates with a dull stone clack; each plate it costs cracks off as
+--         chips that spray out and fall to the floor, with sand grains and dust
+--   break: the last plate goes in a sand burst (grains, dust, a sand ring on the floor) and the set is removed
+-- What is drawn follows the server: min(Shield attribute, SandArmour level x Amount), read every frame (so the
+-- regen that does not change the level is seen too); Damage events (Absorbed) give the clack and the hit side.
+-- Cheap: one pool of 8 plates (3 parts) + the halo per armoured body, made when it first gains a plate; one loop
+-- (stepArmours, from the render step) places every set with BulkMoveTo; nothing is made per frame.
 
-type Plates = { Stop: (crumble: boolean) -> () }
-local armour: { [Model]: { [number]: Plates } } = {}
+local PASSIVE = ((ChampionDefinitions :: any).Khepri and (ChampionDefinitions :: any).Khepri.Passive) or { Amount = 20, Max = 40 }
+local PER_PLATE = PASSIVE.Amount / 4
+local MAX_PLATES = 8
+local RISE = 0.5 -- a new plate's climb from the floor
+local STAGGER = 0.08 -- between plates called up together
+local GOLD = Color3.fromRGB(240, 186, 82)
+local LAPIS = Color3.fromRGB(34, 74, 178)
+local SHELL_BRONZE = Color3.fromRGB(184, 116, 54)
+local GRAIN_TEXTURE = "rbxassetid://110902944443310" -- GlowFx's spark sprite (white; tinted)
+local SMOKE_TEXTURE = "rbxassetid://85978123583046" -- GlowFx's smoke, a 4x4 flipbook
 
--- Plate layouts in his body frame: { offset CFrame, size }.
-local PLATES = {
-	[1] = {
-		{ CFrame.new(0, 0.35, -0.95) * CFrame.Angles(math.rad(-8), 0, 0), Vector3.new(1.1, 1.2, 0.22) },
-		{ CFrame.Angles(0, math.rad(62), 0) * CFrame.new(0, 0.3, -1.0) * CFrame.Angles(math.rad(-6), 0, 0), Vector3.new(0.85, 1.05, 0.22) },
-		{ CFrame.Angles(0, math.rad(-62), 0) * CFrame.new(0, 0.3, -1.0) * CFrame.Angles(math.rad(-6), 0, 0), Vector3.new(0.85, 1.05, 0.22) },
-	},
-	[2] = {
-		{ CFrame.new(1.05, 1.25, 0) * CFrame.Angles(0, 0, math.rad(-28)), Vector3.new(0.95, 0.24, 1.15) },
-		{ CFrame.new(-1.05, 1.25, 0) * CFrame.Angles(0, 0, math.rad(28)), Vector3.new(0.95, 0.24, 1.15) },
-		{ CFrame.new(0, 0.5, 0.95) * CFrame.Angles(math.rad(8), 0, 0), Vector3.new(1.2, 1.4, 0.22) },
-	},
+-- The floor under a body (the open world's ground is not the arena's FloorY): the root rides HipHeight + half its
+-- height above the feet.
+local function feetY(model: Model, root: BasePart): number
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then
+		return root.Position.Y - (humanoid.HipHeight + root.Size.Y / 2)
+	end
+	return root.Position.Y - root.Size.Y / 2 - 2
+end
+
+-- The root's height over the feet (3 for a default R15 body): what the riders here scale with.
+local function hipOf(model: Model, root: BasePart): number
+	return math.clamp(root.Position.Y - feetY(model, root), 1.5, 6)
+end
+
+local function sequence(...: number): NumberSequence
+	local points = {}
+	local values = { ... }
+	for i = 1, #values, 2 do
+		table.insert(points, NumberSequenceKeypoint.new(values[i], values[i + 1]))
+	end
+	return NumberSequence.new(points)
+end
+
+-- An invisible box the sand emitters below sit on (they emit from its volume, toward its top by default).
+local function holderPart(size: Vector3): Part
+	return part({ Name = "KhepriEmitter", Transparency = 1, Size = size })
+end
+
+-- Sand grains (the spark sprite, tinted, barely glowing: sand, not light).
+local function grains(parent: BasePart, props: { [string]: any }): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = GRAIN_TEXTURE
+	e.LightEmission = 0.1
+	e.LightInfluence = 0.5
+	e.Rate = 0
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-180, 180)
+	e.Color = ColorSequence.new(SAND, DUST)
+	for key, value in props do
+		(e :: any)[key] = value
+	end
+	e.Parent = parent
+	return e
+end
+
+-- Dust clouds (the smoke flipbook, unlit-additive off: it should read as dust from above).
+local function dust(parent: BasePart, props: { [string]: any }): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = SMOKE_TEXTURE
+	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+	e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+	e.LightEmission = 0
+	e.LightInfluence = 0.8
+	e.Rate = 0
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-30, 30)
+	e.Color = ColorSequence.new(DUST)
+	e.Lifetime = NumberRange.new(0.6, 0.9)
+	e.Speed = NumberRange.new(1, 3)
+	e.SpreadAngle = Vector2.new(60, 60)
+	e.Size = sequence(0, 1.2, 1, 2.6)
+	e.Transparency = sequence(0, 0.45, 1, 1)
+	for key, value in props do
+		(e :: any)[key] = value
+	end
+	e.Parent = parent
+	return e
+end
+
+-- A sand ribbon behind a moving part (off until enabled).
+local function ribbon(p: BasePart, width: number, life: number): Trail
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, width / 2, 0)
+	a0.Parent = p
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -width / 2, 0)
+	a1.Parent = p
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Color = ColorSequence.new(SAND, DUST)
+	trail.Transparency = sequence(0, 0.15, 1, 1)
+	trail.WidthScale = sequence(0, 1, 1, 0.3)
+	trail.Lifetime = life
+	trail.LightEmission = 0.1
+	trail.FaceCamera = true
+	trail.Enabled = false
+	trail.Parent = p
+	return trail
+end
+
+-- Sandstone chips knocked off: thrown out along `dir` and up, they land on the floor and shrink away.
+local function chips(at: Vector3, dir: Vector3, count: number, floor: number, scale: number)
+	for _ = 1, count do
+		local out = flat(dir + Vector3.new(rng:NextNumber(-0.8, 0.8), 0, rng:NextNumber(-0.8, 0.8)))
+		local size = rng:NextNumber(0.22, 0.42) * scale
+		local spin = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6))
+		local chip = part({
+			Name = "KhepriChip",
+			Material = Enum.Material.Sandstone,
+			Color = SANDSTONE:Lerp(SANDSTONE_DARK, rng:NextNumber(0, 0.7)),
+			Size = Vector3.new(size, size * 0.5, size * 1.3),
+			CFrame = CFrame.new(at) * spin,
+		})
+		local landing = Vector3.new(at.X, floor + size * 0.25, at.Z) + out * rng:NextNumber(1.2, 2.6) * scale
+		local peak = (at + landing) / 2 + UP * rng:NextNumber(0.6, 1.4)
+		local up, down = 0.14, 0.2
+		tween(chip, up, { CFrame = CFrame.new(peak) * spin * CFrame.Angles(2, 1, 0) })
+		task.delay(up, function()
+			if chip.Parent then
+				tween(chip, down, { CFrame = CFrame.new(landing) * spin * CFrame.Angles(4, 2, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			end
+		end)
+		task.delay(up + down + 0.25, shrinkOut, chip, 0.3)
+	end
+end
+
+-- The dull stone "clack": a quick pale pop, not a glow.
+local function clack(at: Vector3, size: number)
+	local p = part({
+		Name = "KhepriClack",
+		Shape = Enum.PartType.Ball,
+		Material = Enum.Material.SmoothPlastic,
+		Color = IVORY,
+		Transparency = 0.3,
+		Size = Vector3.one * size * 0.5,
+		Position = at,
+	})
+	tween(p, 0.14, { Size = Vector3.one * size, Transparency = 1 })
+	Debris:AddItem(p, 0.15)
+end
+
+-- Rings in units of the hip height (radius, height over the feet), lean in degrees (top tipped in), plate size at
+-- hip 3, turn speed in rad/s, and the angle offset of its 4 plates.
+local RINGS = {
+	{ Radius = 0.58, Height = 1.15, Lean = 32, Size = Vector3.new(1.05, 1.15, 0.2), Speed = 0.55, Offset = 0 },
+	{ Radius = 0.8, Height = 1.42, Lean = 42, Size = Vector3.new(1.3, 1.3, 0.22), Speed = -0.4, Offset = math.pi / 4 },
+}
+local HALO_RAYS = 8
+local HALO_SEGMENTS = 12
+
+type Plate = {
+	Body: BasePart,
+	Rim: BasePart,
+	Glyph: BasePart,
+	Trail: Trail,
+	Ring: number,
+	Slot: number,
+	Shown: boolean,
+	Born: number,
+	Scale: number, -- the size factor last written (-1: write it)
+	Alpha: number, -- the body transparency last written
+	TrailOn: boolean,
+	Gold: boolean, -- glyph lit
 }
 
-local function newPlates(model: Model, level: number): Plates?
+type Armour = {
+	Model: Model,
+	Root: BasePart,
+	Hip: number,
+	Scale: number,
+	Level: number,
+	SeenLevel: any, -- the SandArmour attribute last read (a change overrides Level)
+	Count: number, -- plates shown
+	Plates: { Plate },
+	Halo: { BasePart },
+	HaloFrames: { CFrame },
+	HaloBase: { number },
+	HaloAlpha: number,
+	HaloSet: number, -- the alpha last written
+	Feet: BasePart,
+	Torso: BasePart,
+	Rise: ParticleEmitter,
+	Dust: ParticleEmitter,
+	Burst: ParticleEmitter,
+	Trickle: ParticleEmitter,
+	Spin1: number,
+	Spin2: number,
+	SpinHalo: number,
+	SnapAt: number?,
+	Kick: number,
+	Jolt: number,
+	Glint: number,
+	HitDir: Vector3?,
+	LastClack: number,
+}
+local armours: { [Model]: Armour } = {}
+local bulkParts: { BasePart } = {}
+local bulkFrames: { CFrame } = {}
+local armourWarned = false
+
+local function newArmour(model: Model, root: BasePart): Armour
+	local hip = hipOf(model, root)
+	local scale = hip / 3
+	local plates = {}
+	for ring = 1, 2 do
+		local size = RINGS[ring].Size * scale
+		for slot = 1, 4 do
+			local body = part({
+				Name = "KhepriPlate",
+				Material = Enum.Material.Sandstone,
+				Color = if ring == 1 then SANDSTONE else SANDSTONE:Lerp(SANDSTONE_DARK, 0.25),
+				Size = size,
+				Transparency = 1,
+			})
+			local rim = part({
+				Name = "KhepriPlateRim",
+				Material = Enum.Material.Metal,
+				Color = GOLD,
+				Size = Vector3.new(size.X * 1.04, 0.14 * scale, size.Z * 1.6),
+				Transparency = 1,
+			})
+			local glyph = part({
+				Name = "KhepriPlateGlyph",
+				Color = LAPIS,
+				Size = Vector3.new(0.34, 0.34, 0.06) * scale,
+				Transparency = 1,
+			})
+			table.insert(plates, {
+				Body = body,
+				Rim = rim,
+				Glyph = glyph,
+				Trail = ribbon(body, 0.45 * scale, 0.3),
+				Ring = ring,
+				Slot = slot,
+				Shown = false,
+				Born = 0,
+				Scale = -1,
+				Alpha = 1,
+				TrailOn = false,
+				Gold = false,
+			})
+		end
+	end
+	-- the sun-disc: a wash, a ring and rays (local frames about the centre, made once)
+	local radius = 0.95 * hip
+	local halo, frames, base = {}, {}, {}
+	local wash = part({
+		Name = "KhepriSunDisc",
+		Shape = Enum.PartType.Cylinder,
+		Color = GOLD,
+		Transparency = 1,
+		Size = Vector3.new(0.05, radius * 2, radius * 2),
+	})
+	table.insert(halo, wash)
+	table.insert(frames, CFrame.Angles(0, 0, math.rad(90)))
+	table.insert(base, 0.9)
+	local length = 2 * math.pi * radius / HALO_SEGMENTS * 1.08
+	for i = 1, HALO_SEGMENTS do
+		table.insert(halo, part({ Name = "KhepriSunRing", Color = GOLD, Transparency = 1, Size = Vector3.new(length, 0.06, 0.2 * scale) }))
+		table.insert(frames, CFrame.Angles(0, i / HALO_SEGMENTS * math.pi * 2, 0) * CFrame.new(0, 0.01, -radius))
+		table.insert(base, 0.5)
+	end
+	for i = 1, HALO_RAYS do
+		table.insert(halo, part({ Name = "KhepriSunRay", Color = GOLD, Transparency = 1, Size = Vector3.new(0.14 * scale, 0.06, 0.6 * scale) }))
+		table.insert(frames, CFrame.Angles(0, (i + 0.5) / HALO_RAYS * math.pi * 2, 0) * CFrame.new(0, 0.01, -(radius + 0.55 * scale)))
+		table.insert(base, 0.55)
+	end
+	local floor = Vector3.new(root.Position.X, root.Position.Y - hip, root.Position.Z)
+	local feet = holderPart(Vector3.new(2.4, 0.2, 2.4) * scale)
+	feet.CFrame = CFrame.new(floor + UP * 0.2)
+	local torso = holderPart(Vector3.new(1.8, 0.2, 1.8) * scale)
+	torso.CFrame = CFrame.new(floor + UP * hip * 1.2)
+	local entry: Armour = {
+		Model = model,
+		Root = root,
+		Hip = hip,
+		Scale = scale,
+		Level = 0,
+		SeenLevel = model:GetAttribute("SandArmour"),
+		Count = 0,
+		Plates = plates,
+		Halo = halo,
+		HaloFrames = frames,
+		HaloBase = base,
+		HaloAlpha = 0,
+		HaloSet = 0,
+		Feet = feet,
+		Torso = torso,
+		-- grains blasting up off the floor as plates are called up
+		Rise = grains(feet, {
+			Lifetime = NumberRange.new(0.5, 0.8),
+			Speed = NumberRange.new(6, 10),
+			SpreadAngle = Vector2.new(25, 25),
+			Acceleration = Vector3.new(0, -14, 0),
+			Drag = 1.5,
+			Size = sequence(0, 0.3 * scale, 1, 0.06),
+		}),
+		Dust = dust(feet, {}),
+		-- grains sprayed off a cracked plate / the final burst
+		Burst = grains(torso, {
+			Lifetime = NumberRange.new(0.45, 0.75),
+			Speed = NumberRange.new(6, 11),
+			SpreadAngle = Vector2.new(80, 80),
+			Acceleration = Vector3.new(0, -30, 0),
+			Size = sequence(0, 0.32 * scale, 1, 0.08),
+		}),
+		-- a little sand always sloughing off the plates
+		Trickle = grains(torso, {
+			EmissionDirection = Enum.NormalId.Bottom,
+			Lifetime = NumberRange.new(0.5, 0.7),
+			Speed = NumberRange.new(0.5, 1),
+			Acceleration = Vector3.new(0, -10, 0),
+			Size = sequence(0, 0.18 * scale, 1, 0.04),
+			Transparency = sequence(0, 0.2, 1, 1),
+		}),
+		Spin1 = rng:NextNumber(0, math.pi * 2),
+		Spin2 = rng:NextNumber(0, math.pi * 2),
+		SpinHalo = 0,
+		SnapAt = nil,
+		Kick = 0,
+		Jolt = 0,
+		Glint = os.clock(),
+		HitDir = nil,
+		LastClack = 0,
+	}
+	return entry
+end
+
+local function setPlateAlpha(plate: Plate, alpha: number)
+	if plate.Alpha == alpha then
+		return
+	end
+	plate.Alpha = alpha
+	plate.Body.Transparency = alpha
+	local trim = if alpha >= 1 then 1 else math.clamp(alpha * 1.6, 0, 1)
+	plate.Rim.Transparency = trim
+	plate.Glyph.Transparency = if alpha >= 1 then 1 else math.clamp(0.15 + trim, 0, 1)
+end
+
+local function setTrail(plate: Plate, on: boolean)
+	if plate.TrailOn ~= on then
+		plate.TrailOn = on
+		plate.Trail.Enabled = on
+	end
+end
+
+-- A plate cracks off: hidden back into the pool, chips spray out (away from the body, toward the hit side).
+local function shatter(entry: Armour, plate: Plate, now: number)
+	plate.Shown = false
+	setTrail(plate, false)
+	local at = plate.Body.Position
+	setPlateAlpha(plate, 1)
+	local out = flat(at - entry.Root.Position)
+	if entry.HitDir then
+		out = flat(out - entry.HitDir * 0.6)
+	end
+	local floor = feetY(entry.Model, entry.Root)
+	chips(at, out, 3, floor, entry.Scale)
+	clack(at, 1.5 * entry.Scale)
+	ToonFx.Puffs(at, DUST, 2, 0.9, 0.7 * entry.Scale, 0.35)
+	entry.Burst:Emit(8)
+	entry.Jolt = now
+end
+
+local function setCount(entry: Armour, want: number, now: number)
+	local shown = entry.Count
+	if want == shown then
+		return
+	end
+	if want > shown then
+		for i = shown + 1, want do
+			local plate = entry.Plates[i]
+			plate.Shown = true
+			plate.Born = now + (i - shown - 1) * STAGGER
+			plate.Scale = -1
+		end
+		entry.SnapAt = now + (want - shown - 1) * STAGGER + RISE
+		entry.Rise:Emit(8 + 4 * (want - shown))
+		entry.Dust:Emit(3)
+	else
+		for i = shown, want + 1, -1 do
+			shatter(entry, entry.Plates[i], now)
+		end
+	end
+	entry.Count = want
+	entry.Trickle.Rate = want * 0.8
+end
+
+-- Removes a body's armour: `burst` breaks what is left in a sand burst, else it just goes (death, cleanup).
+local function dropArmour(model: any, burst: boolean)
+	local entry = armours[model]
+	if not entry then
+		return
+	end
+	armours[model] = nil
+	local root = entry.Root
+	local now = os.clock()
+	-- (the Shield attribute can reach 0 a frame before the level does: plates just cracked off still count)
+	if burst and (entry.Count > 0 or now - entry.Jolt < 0.4) and root.Parent then
+		for i = entry.Count, 1, -1 do
+			shatter(entry, entry.Plates[i], now)
+		end
+		local floor = feetY(entry.Model, root)
+		local feet = Vector3.new(root.Position.X, floor, root.Position.Z)
+		entry.Burst:Emit(30)
+		entry.Dust:Emit(10)
+		ToonFx.Shockwave(feet + UP * 0.1, SAND, 5.5 * entry.Scale, 0.32, 0.35)
+		ToonFx.Puffs(root.Position, DUST, 5, 2.2, 1.1 * entry.Scale, 0.5)
+		flash(model, SAND)
+	end
+	for _, plate in entry.Plates do
+		plate.Body:Destroy() -- its rim trail goes with it
+		plate.Rim:Destroy()
+		plate.Glyph:Destroy()
+	end
+	for _, p in entry.Halo do
+		p:Destroy()
+	end
+	-- the emitters finish what they were emitting
+	for _, holder in { entry.Feet, entry.Torso } do
+		for _, e in holder:GetChildren() do
+			if e:IsA("ParticleEmitter") then
+				e.Enabled = false
+			end
+		end
+		Debris:AddItem(holder, 1)
+	end
+end
+
+local function ensureArmour(model: any): Armour?
+	local entry = armours[model]
+	if entry then
+		return entry
+	end
 	local root = rootOf(model)
-	if not root then
+	if not root or not isModel(model) then
 		return nil
 	end
-	local pieces = {}
-	for _, layout in PLATES[level] do
-		local plate = part({ Name = "KhepriPlate", Material = Enum.Material.Sandstone, Color = SANDSTONE, Size = TINY })
-		local inlay = part({ Name = "KhepriPlateInlay", Color = TURQ, Size = TINY })
-		table.insert(pieces, { Plate = plate, Inlay = inlay, Offset = layout[1], Size = layout[2] })
-	end
-	ToonFx.Puffs(root.Position + UP * 0.6, SAND, 4, 1.4, 1, 0.4)
-	local born = os.clock()
-	local stopped = false
-	local function stop(crumble: boolean)
-		if stopped then
-			return
-		end
-		stopped = true
-		for _, piece in pieces do
-			if crumble then
-				local p: BasePart = piece.Plate
-				tween(p, 0.35, { CFrame = p.CFrame - UP * 1.6, Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-				Debris:AddItem(p, 0.36)
-				fadeOut(piece.Inlay, 0.15)
-				ToonFx.Rocks(p.Position, SANDSTONE, 2, 1.2, 0.45, floorY())
-			else
-				shrinkOut(piece.Plate, 0.2)
-				shrinkOut(piece.Inlay, 0.2)
-			end
-		end
-	end
-	everyFrame(function()
-		if stopped then
-			return false
-		end
-		if not root.Parent then
-			stop(false)
-			return false
-		end
-		local grow = math.clamp((os.clock() - born) / 0.15, 0.05, 1)
-		local base = bodyFrame(root)
-		for _, piece in pieces do
-			local frame = base * piece.Offset
-			local size: Vector3 = piece.Size * grow
-			piece.Plate.CFrame = frame
-			piece.Plate.Size = size
-			-- the inlay strip across the plate's face (its thin axis is the plate's thinnest)
-			local thin = math.min(size.X, size.Y, size.Z)
-			if thin == size.Y then
-				piece.Inlay.Size = Vector3.new(size.X * 0.7, thin + 0.04, 0.12)
-			else
-				piece.Inlay.Size = Vector3.new(size.X * 0.7, 0.12, thin + 0.04)
-			end
-			piece.Inlay.CFrame = frame
-		end
-		return true
-	end)
-	return { Stop = stop }
+	entry = newArmour(model, root)
+	armours[model] = entry
+	return entry
 end
 
 local function sandArmour(data)
@@ -494,23 +881,177 @@ local function sandArmour(data)
 		return
 	end
 	local level = data.Level or 0
-	local set = armour[model]
-	if not set then
-		set = {}
-		armour[model] = set
+	if level <= 0 then
+		dropArmour(model, (data.Prev or 0) > 0)
+		return
 	end
-	for lv = 1, 2 do
-		local plates = set[lv]
-		if level >= lv and not plates then
-			set[lv] = newPlates(model, lv)
-		elseif level < lv and plates then
-			plates.Stop(true)
-			set[lv] = nil
-			flash(model, SAND)
+	local entry = ensureArmour(model)
+	if entry then
+		entry.Level = level
+	end
+end
+
+-- A hit the armour soaked: the side it came from (for the chips) and a clack + jolt even when no plate is lost.
+local function armourHit(data)
+	local target = data.Target
+	if not isModel(target) or (data.Absorbed or 0) <= 0 then
+		return
+	end
+	local entry = armours[target]
+	if not entry and (target:GetAttribute("SandArmour") or 0) > 0 then
+		entry = ensureArmour(target)
+		if entry then
+			entry.Level = target:GetAttribute("SandArmour")
 		end
 	end
-	if level <= 0 then
-		armour[model] = nil
+	if not entry or entry.Count <= 0 then
+		return
+	end
+	local root = entry.Root
+	local source = rootOf(data.Source)
+	entry.HitDir = if source then flat(root.Position - source.Position) else nil
+	local now = os.clock()
+	if now - entry.LastClack < 0.08 then
+		return
+	end
+	entry.LastClack = now
+	entry.Jolt = now
+	-- the plate facing the attacker takes it
+	local toward = if entry.HitDir then -entry.HitDir else facingOf(root)
+	local best, bestDot = nil, -2
+	for i = 1, entry.Count do
+		local plate = entry.Plates[i]
+		local d = flat(plate.Body.Position - root.Position):Dot(toward)
+		if d > bestDot then
+			best, bestDot = plate, d
+		end
+	end
+	if best then
+		local at = best.Body.Position
+		clack(at, 1.1 * entry.Scale)
+		chips(at, flat(at - root.Position), 2, feetY(entry.Model, root), entry.Scale * 0.8)
+	end
+end
+
+local function stepArmours(dt: number)
+	local now = os.clock()
+	table.clear(bulkParts)
+	table.clear(bulkFrames)
+	for model, entry in armours do
+		local root = entry.Root
+		if not root.Parent or not model.Parent then
+			dropArmour(model, false)
+			continue
+		end
+		-- the server's level (its attribute, when it changes; the SandArmour event may land first)
+		local seen = model:GetAttribute("SandArmour")
+		if seen ~= entry.SeenLevel then
+			entry.SeenLevel = seen
+			entry.Level = if type(seen) == "number" then seen else 0
+		end
+		if entry.Level <= 0 then
+			dropArmour(model, true)
+			continue
+		end
+		local cap = entry.Level * PASSIVE.Amount
+		local shield = model:GetAttribute("Shield")
+		local left = math.min(if type(shield) == "number" then shield else cap, cap)
+		setCount(entry, math.clamp(math.ceil(left / PER_PLATE - 0.001), 0, MAX_PLATES), now)
+		-- the click into place once the last called-up plate has landed
+		if entry.SnapAt and now >= entry.SnapAt then
+			entry.SnapAt = nil
+			entry.Kick = now
+			entry.Glint = now
+			ToonFx.Sparks(root.Position + UP * 0.4 * entry.Hip, GOLD, 5, 1.8 * entry.Scale, 0.22)
+		end
+		-- an idle glint sweep every few seconds
+		if now - entry.Glint > 3.5 then
+			entry.Glint = now
+		end
+		entry.Spin1 += dt * RINGS[1].Speed
+		entry.Spin2 += dt * RINGS[2].Speed
+		entry.SpinHalo += dt * 0.25
+		local hip, scale = entry.Hip, entry.Scale
+		local floor = feetY(model, root)
+		local centre = Vector3.new(root.Position.X, floor, root.Position.Z)
+		local kickT = (now - entry.Kick) / 0.18
+		local kick = if kickT < 1 then math.sin(kickT * math.pi) else 0
+		local joltT = (now - entry.Jolt) / 0.22
+		local jolt = if joltT < 1 then math.sin(joltT * math.pi * 3) * (1 - joltT) else 0
+		local order = 0
+		for _, plate in entry.Plates do
+			if not plate.Shown then
+				continue
+			end
+			order += 1
+			local ring = RINGS[plate.Ring]
+			local age = now - plate.Born
+			if age < 0 then
+				setPlateAlpha(plate, 1)
+				continue
+			end
+			local u = math.clamp(age / RISE, 0, 1)
+			local e = 1 - (1 - u) ^ 2
+			local spin = if plate.Ring == 1 then entry.Spin1 else entry.Spin2
+			local angle = spin + ring.Offset + (plate.Slot - 1) * math.pi / 2 + (1 - e) * 2.6
+			local radius = ring.Radius * hip * (1 + 0.7 * (1 - e)) * (1 - 0.14 * kick) + 0.12 * jolt * scale
+			local height = 0.2 + (ring.Height * hip - 0.2) * e + 0.07 * math.sin(now * 2.2 + order)
+			local grow = (0.25 + 0.75 * e) * (1 + 0.08 * kick)
+			if math.abs(grow - plate.Scale) > 0.004 then
+				plate.Scale = grow
+				local size = ring.Size * scale * grow
+				plate.Body.Size = size
+				plate.Rim.Size = Vector3.new(size.X * 1.04, 0.14 * scale, size.Z * 1.6)
+			end
+			local frame = CFrame.new(centre + UP * height)
+				* CFrame.Angles(0, angle, 0)
+				* CFrame.new(0, 0, -radius)
+				* CFrame.Angles(math.rad(ring.Lean), 0, 0)
+			if u < 1 and not plate.TrailOn then
+				plate.Body.CFrame = frame -- before its ribbon starts (else it streaks from where it last was)
+			end
+			setTrail(plate, u < 1)
+			setPlateAlpha(plate, math.floor((1 - e) * 0.6 * 20 + 0.5) / 20)
+			local size = plate.Body.Size
+			table.insert(bulkParts, plate.Body)
+			table.insert(bulkFrames, frame)
+			table.insert(bulkParts, plate.Rim)
+			table.insert(bulkFrames, frame * CFrame.new(0, size.Y / 2, 0))
+			table.insert(bulkParts, plate.Glyph)
+			table.insert(bulkFrames, frame * CFrame.new(0, -0.05 * scale, -size.Z / 2 - 0.02) * CFrame.Angles(0, 0, math.rad(45)))
+			-- the glint: a gold sweep round the glyphs in order
+			local g = now - entry.Glint - order * 0.05
+			local gold = u >= 1 and g >= 0 and g < 0.18
+			if gold ~= plate.Gold then
+				plate.Gold = gold
+				plate.Glyph.Color = if gold then GOLD else LAPIS
+				plate.Rim.Color = if gold then IVORY else GOLD
+			end
+		end
+		-- the sun-disc with the second layer
+		local target = if entry.Count > 4 then 1 else 0
+		entry.HaloAlpha += (target - entry.HaloAlpha) * math.min(dt * 5, 1)
+		local alpha = if entry.HaloAlpha < 0.01 then 0 else entry.HaloAlpha
+		if math.abs(alpha - entry.HaloSet) > 0.01 or (alpha == 0 and entry.HaloSet ~= 0) then
+			entry.HaloSet = alpha
+			for i, p in entry.Halo do
+				p.Transparency = 1 - (1 - entry.HaloBase[i]) * alpha
+			end
+		end
+		if alpha > 0 then
+			local disc = CFrame.new(centre + UP * 0.06) * CFrame.Angles(0, entry.SpinHalo, 0)
+			for i, p in entry.Halo do
+				table.insert(bulkParts, p)
+				table.insert(bulkFrames, disc * entry.HaloFrames[i])
+			end
+		end
+		table.insert(bulkParts, entry.Feet)
+		table.insert(bulkFrames, CFrame.new(centre + UP * 0.2))
+		table.insert(bulkParts, entry.Torso)
+		table.insert(bulkFrames, CFrame.new(centre + UP * hip * 1.2))
+	end
+	if #bulkParts > 0 then
+		workspace:BulkMoveTo(bulkParts, bulkFrames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
 
@@ -720,10 +1261,29 @@ local function knockedUp(data)
 end
 
 -- ----------------------------------------------------------------------- Q Dune Shell
+-- A scarab's carapace shuts over the caster (any body: sized from its hip height, planted with its facing at cast):
+--   0.00 s  a sand vortex erupts: three sand ribbons corkscrew up round the body, grains blast up and fall, dust
+--           rolls out, a sand ring runs across the floor; two bronze elytra (stretched-sphere wing cases with a
+--           lapis stripe and a gold rim line) rise out of the floor on either side, lying open
+--   0.28 s  they swing up and CLAMP shut over him, accelerating (a beetle's back, seen from above)
+--   0.40 s  the thump: the gold seam along the top flares, a gold pop at the crown, a camera kick, a dust ring +
+--           puffs at the base; the case turns semi-translucent (he stays visible inside); a scarab glyph (gold ring,
+--           sun rays, four lapis scarabs walking the ring) fades in on the floor and turns; sand trickles off the
+--           flanks; the seam pulses (and flares when a hit lands on him); allies in range get a sand ribbon arcing
+--           out to them, then a golden grainy coat rides them till the end
+--   end     (DuneShellEnded, else Duration + 0.5 s) the seam flashes and splits, the halves kick apart, then fold
+--           back out and down into the floor, crumbling to chips and sand; the glyph fades; the coats blow away
+-- Every part is made at the cast and placed by this one job (BulkMoveTo); all of it goes when he does.
 
-type ShellFx = { Stop: () -> (), Allies: { () -> () } }
+type ShellFx = { Stop: () -> (), Allies: { () -> () }, Ping: () -> () }
+type Half = { Side: number, Shell: BasePart, Centre: CFrame, Hinge: Vector3, Trims: { { Part: BasePart, Local: CFrame } } }
 local shells: { [Model]: ShellFx } = {}
 local pings: { [Model]: number } = {}
+
+local CLAMP_AT = 0.28 -- the halves have risen; they swing shut
+local SHUT_AT = 0.4 -- they meet
+local OPEN_TIME = 0.45 -- the fold-back at the end
+local SHELL_LAPSE = 0.5 -- the case's see-through once shut
 
 local function shellEnded(model: any)
 	local entry = shells[model]
@@ -737,22 +1297,87 @@ local function shellEnded(model: any)
 	end
 end
 
--- A sand coat on an ally under his shell: a sand shimmer and glow riding them.
+-- The sand ribbon from him to an ally: two ribbon heads arcing from body to body (both may move) over 0.32 s.
+local function sandLink(from: BasePart, to: BasePart, height: number)
+	local heads = {}
+	for i = 1, 2 do
+		local head = part({ Name = "KhepriLink", Transparency = 1, Size = Vector3.one * 0.2 })
+		local trail = ribbon(head, if i == 1 then 0.5 else 0.3, 0.28)
+		heads[i] = { Part = head, Trail = trail }
+	end
+	local born = os.clock()
+	local started = false
+	everyFrame(function()
+		local u = (os.clock() - born) / 0.32
+		if u >= 1 or not from.Parent or not to.Parent then
+			for _, head in heads do
+				head.Trail.Enabled = false
+				Debris:AddItem(head.Part, 0.4)
+			end
+			return false
+		end
+		local a = from.Position + UP * height * 0.3
+		local c = to.Position + UP * height * 0.3
+		local b = (a + c) / 2 + UP * height
+		local side = flat(c - a):Cross(UP)
+		for i, head in heads do
+			local w = if i == 1 then 0 else math.sin(u * math.pi * 3) * 0.6
+			local p = a:Lerp(b, u):Lerp(b:Lerp(c, u), u) + side * w
+			head.Part.CFrame = CFrame.new(p)
+			if not started then
+				head.Trail.Enabled = true
+			end
+		end
+		started = true
+		return true
+	end)
+end
+
+-- The sand coat on an ally under his shell: golden grains shimmering up off them, a little dust, a sand glow.
 local function allyCoat(ally: Model, endsAt: number): () -> ()
 	local root = rootOf(ally)
 	if not root then
 		return function() end
 	end
-	local shimmer = GlowFx.NewShell(SAND, root.Position, 4.2)
-	setGlow(ally, "KhepriCoat", SAND, 0.82, SAND)
-	ToonFx.Puffs(root.Position, SAND, 4, 1.4, 1, 0.4)
+	local hip = hipOf(ally, root)
+	local scale = hip / 3
+	local holder = holderPart(Vector3.new(1.8 * scale, hip * 1.5, 1.8 * scale))
+	local function place()
+		holder.CFrame = CFrame.new(Vector3.new(root.Position.X, feetY(ally, root) + hip * 0.85, root.Position.Z))
+	end
+	place()
+	local sparkle = grains(holder, {
+		Rate = 26,
+		LightEmission = 0.45,
+		Lifetime = NumberRange.new(0.5, 0.9),
+		Speed = NumberRange.new(0.4, 1.2),
+		Size = sequence(0, 0.22 * scale, 0.6, 0.16 * scale, 1, 0),
+		Color = ColorSequence.new(GOLD, SAND),
+	})
+	local haze = dust(holder, {
+		Rate = 5,
+		Color = ColorSequence.new(SAND),
+		Speed = NumberRange.new(0.3, 0.8),
+		Size = sequence(0, 1.2 * scale, 1, 2 * scale),
+		Transparency = sequence(0, 0.75, 1, 1),
+	})
+	setGlow(ally, "KhepriCoat", SAND, 0.86, GOLD)
+	sparkle:Emit(12)
 	local stopped = false
 	local function stop()
 		if stopped then
 			return
 		end
 		stopped = true
-		GlowFx.Stop(shimmer, 0.5)
+		sparkle.Enabled = false
+		haze.Enabled = false
+		if holder.Parent then
+			-- blown away
+			sparkle.Speed = NumberRange.new(4, 7)
+			sparkle.SpreadAngle = Vector2.new(70, 70)
+			sparkle:Emit(14)
+		end
+		Debris:AddItem(holder, 1)
 		setGlow(ally, "KhepriCoat", nil)
 	end
 	everyFrame(function()
@@ -763,10 +1388,35 @@ local function allyCoat(ally: Model, endsAt: number): () -> ()
 			stop()
 			return false
 		end
-		shimmer.Part.Position = root.Position
+		place()
 		return true
 	end)
 	return stop
+end
+
+-- Points over the top of the shut case where the two halves meet (body frame), found on the right half's
+-- surface by bisection (its local x where the world x crosses 0).
+local function seamPoints(closed: CFrame, a: number, b: number, c: number, count: number): { Vector3 }
+	local points = {}
+	for i = 0, count - 1 do
+		local th = math.rad(-72 + 144 * i / (count - 1))
+		local function at(x: number): Vector3
+			local k = math.sqrt(math.max(1 - (x / a) ^ 2, 0))
+			return closed * Vector3.new(x, b * k * math.cos(th), c * k * math.sin(th))
+		end
+		local lo, hi = -a * 0.98, 0
+		for _ = 1, 14 do
+			local mid = (lo + hi) / 2
+			if at(mid).X > 0 then
+				hi = mid
+			else
+				lo = mid
+			end
+		end
+		local p = at((lo + hi) / 2)
+		table.insert(points, Vector3.new(0, p.Y + 0.06, p.Z))
+	end
+	return points
 end
 
 local function duneShell(data)
@@ -777,102 +1427,401 @@ local function duneShell(data)
 		return
 	end
 	local duration = data.Duration or 3
-	local endsAt = os.clock() + duration + 0.5 -- the ended event normally comes first
-	-- six bronze elytra plates, open, then clamping shut round him
-	local COUNT = 6
-	local plates = {}
-	for i = 1, COUNT do
-		local plate = part({
-			Name = "KhepriShell",
-			Material = Enum.Material.SmoothPlastic,
-			Color = if i % 2 == 0 then BRONZE else BRONZE:Lerp(BRONZE_DARK, 0.35),
-			Size = Vector3.new(1.45, 3.6, 0.24),
-		})
-		local inlay = part({ Name = "KhepriShellInlay", Color = TURQ, Size = Vector3.new(0.22, 2.8, 0.28) })
-		table.insert(plates, { Plate = plate, Inlay = inlay, Angle = (i - 0.5) / COUNT * math.pi * 2 })
-	end
-	local shimmer = GlowFx.NewShell(BRONZE, root.Position, 4.8)
-	setGlow(caster, "KhepriShell", BRONZE, 0.88, IVORY)
-	ToonFx.Core(root.Position, BRONZE, 2.2, 0.2)
-	shake(ground(root.Position), 0.15, 0.15)
-	easeTo(caster, BRACE, 0.1, duration)
 	local born = os.clock()
+	local endsAt = born + duration + 0.5 -- the ended event normally comes first
+	local hip = hipOf(caster, root)
+	local scale = hip / 3
+	local H = hip * 1.75 -- the case's height
+	local A, B, C = 0.38 * H, 0.62 * H, 0.55 * H -- each elytron's half extents (x across, y up, z along)
+	local facing = facingOf(root)
+	local function baseFrame(): CFrame
+		local feet = Vector3.new(root.Position.X, feetY(caster, root), root.Position.Z)
+		return CFrame.lookAt(feet, feet + facing)
+	end
+	local owned: { BasePart } = {}
+	local function own<T>(p: T): T
+		table.insert(owned, p :: any)
+		return p
+	end
+
+	-- the two elytra: a stretched sphere each (a SpecialMesh scales to the part), plus a lapis stripe and a gold
+	-- rim line laid on its surface along its length (local frames, made once)
+	local halves: { Half } = {}
+	for _, side in { 1, -1 } do
+		local shell = own(part({
+			Name = "KhepriElytron",
+			Material = Enum.Material.Metal,
+			Color = SHELL_BRONZE,
+			Reflectance = 0.08,
+			Transparency = 1,
+			Size = Vector3.new(2 * A, 2 * B, 2 * C),
+		}))
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = shell
+		local trims = {}
+		for _, spec in { { X = 0.3, Color = LAPIS, Material = Enum.Material.SmoothPlastic, Width = 0.24 }, { X = 0.74, Color = GOLD, Material = Enum.Material.Metal, Width = 0.16 } } do
+			local x = side * spec.X * A
+			local k = math.sqrt(1 - spec.X ^ 2)
+			local points, normals = {}, {}
+			for i = 0, 4 do
+				local th = math.rad(-64 + 32 * i)
+				local p = Vector3.new(x, B * k * math.cos(th), C * k * math.sin(th))
+				local n = Vector3.new(p.X / (A * A), p.Y / (B * B), p.Z / (C * C)).Unit
+				points[i + 1] = p + n * 0.05
+				normals[i + 1] = n
+			end
+			for i = 1, 4 do
+				local p0, p1 = points[i], points[i + 1]
+				local trim = own(part({
+					Name = "KhepriElytronTrim",
+					Material = spec.Material,
+					Color = spec.Color,
+					Transparency = 1,
+					Size = Vector3.new(spec.Width * scale, 0.07, (p1 - p0).Magnitude + 0.05),
+				}))
+				table.insert(trims, { Part = trim, Local = CFrame.lookAt((p0 + p1) / 2, p1, (normals[i] + normals[i + 1]).Unit) })
+			end
+		end
+		table.insert(halves, {
+			Side = side,
+			Shell = shell,
+			Centre = CFrame.new(side * 0.16 * H, 0.4 * H, 0.05 * H) * CFrame.Angles(0, 0, side * math.rad(8)),
+			Hinge = Vector3.new(side * 0.54 * H, 0, 0),
+			Trims = trims,
+		})
+	end
+	local function halfFrame(base: CFrame, half: Half, phi: number, sink: number): CFrame
+		return base
+			* CFrame.new(half.Hinge - UP * sink)
+			* CFrame.Angles(0, 0, -half.Side * phi)
+			* CFrame.new(-half.Hinge)
+			* half.Centre
+	end
+
+	-- the seam: a gold arc over the top where they meet
+	local seam: { { Part: BasePart, Local: CFrame } } = {}
+	local seamWidth = 0.26 * scale
+	do
+		local points = seamPoints(halves[1].Centre, A, B, C, 6)
+		local middle = Vector3.new(0, 0.4 * H, 0.05 * H)
+		for i = 1, #points - 1 do
+			local p0, p1 = points[i], points[i + 1]
+			local mid = (p0 + p1) / 2
+			table.insert(seam, {
+				Part = own(part({ Name = "KhepriSeam", Color = GOLD, Transparency = 1, Size = Vector3.new(seamWidth, 0.12, (p1 - p0).Magnitude + 0.08) })),
+				Local = CFrame.lookAt(mid, p1, (mid - middle).Unit),
+			})
+		end
+	end
+
+	-- the scarab glyph on the floor: a ring, sun rays and four lapis scarabs walking it
+	local glyph: { { Part: BasePart, Local: CFrame, Base: number } } = {}
+	do
+		local radius = 0.66 * H
+		local count = 14
+		local length = 2 * math.pi * radius / count * 1.08
+		for i = 1, count do
+			table.insert(glyph, {
+				Part = own(part({ Name = "KhepriGlyphRing", Color = GOLD, Transparency = 1, Size = Vector3.new(length, 0.06, 0.2 * scale) })),
+				Local = CFrame.Angles(0, i / count * math.pi * 2, 0) * CFrame.new(0, 0, -radius),
+				Base = 0.5,
+			})
+		end
+		for i = 1, 8 do
+			table.insert(glyph, {
+				Part = own(part({ Name = "KhepriGlyphRay", Color = GOLD, Transparency = 1, Size = Vector3.new(0.14 * scale, 0.06, 0.55 * scale) })),
+				Local = CFrame.Angles(0, i / 8 * math.pi * 2, 0) * CFrame.new(0, 0, -(radius + 0.5 * scale)),
+				Base = 0.55,
+			})
+		end
+		for i = 1, 4 do
+			local walk = CFrame.Angles(0, (i - 0.5) / 4 * math.pi * 2, 0)
+				* CFrame.new(0, 0.01, -(radius + 0.6 * scale))
+				* CFrame.Angles(0, math.rad(90), 0)
+			for j, spec in { { Size = Vector3.new(0.55, 0.08, 0.8), Color = LAPIS, At = 0 }, { Size = Vector3.new(0.36, 0.08, 0.3), Color = GOLD, At = -0.5 } } do
+				local bit = own(part({ Name = "KhepriGlyphScarab", Color = spec.Color, Transparency = 1, Size = spec.Size * scale }))
+				local mesh = Instance.new("SpecialMesh")
+				mesh.MeshType = Enum.MeshType.Sphere
+				mesh.Parent = bit
+				table.insert(glyph, { Part = bit, Local = walk * CFrame.new(0, 0, spec.At * scale), Base = if j == 1 then 0.25 else 0.35 })
+			end
+		end
+	end
+
+	-- sand: the vortex ribbons, the floor emitters and the trickle off the flanks
+	local start = baseFrame()
+	local feet0 = start.Position
+	local swirls: { { Part: BasePart, Trail: Trail, Phase: number } } = {}
+	for i = 1, 3 do
+		local phase = i / 3 * math.pi * 2
+		local head = own(part({
+			Name = "KhepriSwirl",
+			Transparency = 1,
+			Size = Vector3.one * 0.2,
+			-- where its corkscrew starts (its ribbon must not streak in from elsewhere)
+			CFrame = start * CFrame.new(math.cos(phase) * 0.5 * H, 0, math.sin(phase) * 0.5 * H),
+		}))
+		table.insert(swirls, { Part = head, Trail = ribbon(head, 0.6 * scale, 0.25), Phase = phase })
+	end
+	-- (not owned: they outlive the case by a second so their last grains finish)
+	local floorHolder = holderPart(Vector3.new(0.9 * H, 0.2, 0.9 * H))
+	floorHolder.CFrame = CFrame.new(feet0 + UP * 0.2)
+	local flankHolder = holderPart(Vector3.new(1.0 * H, 0.1, 0.9 * H))
+	flankHolder.CFrame = CFrame.new(feet0 + UP * 0.75 * H)
+	local vortex = grains(floorHolder, {
+		Lifetime = NumberRange.new(0.6, 0.9),
+		Speed = NumberRange.new(9, 15),
+		SpreadAngle = Vector2.new(20, 20),
+		Acceleration = Vector3.new(0, -22, 0),
+		Size = sequence(0, 0.35 * scale, 1, 0.08),
+	})
+	local cloud = dust(floorHolder, { Size = sequence(0, 1.4 * scale, 1, 3 * scale) })
+	local trickle = grains(flankHolder, {
+		EmissionDirection = Enum.NormalId.Bottom,
+		Lifetime = NumberRange.new(0.4, 0.6),
+		Speed = NumberRange.new(0.5, 1.5),
+		Acceleration = Vector3.new(0, -14, 0),
+		Size = sequence(0, 0.2 * scale, 1, 0.05),
+	})
+
+	vortex:Emit(45)
+	cloud:Emit(10)
+	ToonFx.Shockwave(feet0 + UP * 0.1, SAND, 1.6 * H, 0.4, 0.45)
+	shake(feet0, 0.12, 0.12)
+
 	local stopped = false
 	local opening: number? = nil
+	local shut = false
+	local crumbled = false
+	local pingAt = -1
 	local function stop()
 		if stopped then
 			return
 		end
 		stopped = true
 		opening = os.clock()
-		GlowFx.Stop(shimmer, 0.5)
+		trickle.Rate = 0
 		setGlow(caster, "KhepriShell", nil)
 	end
-	everyFrame(function()
-		if not root.Parent then
-			for _, p in plates do
-				p.Plate:Destroy()
-				p.Inlay:Destroy()
+	local function destroyAll()
+		for _, p in owned do
+			p:Destroy()
+		end
+		for _, e in { vortex, cloud, trickle } do
+			e.Enabled = false
+		end
+		Debris:AddItem(floorHolder, 1)
+		Debris:AddItem(flankHolder, 1)
+	end
+	local parts: { BasePart } = {}
+	local frames: { CFrame } = {}
+	local function put(p: BasePart, frame: CFrame)
+		table.insert(parts, p)
+		table.insert(frames, frame)
+	end
+	local function setShellAlpha(alpha: number, trimAlpha: number)
+		for _, half in halves do
+			half.Shell.Transparency = alpha
+			for _, trim in half.Trims do
+				trim.Part.Transparency = trimAlpha
 			end
+		end
+	end
+	local glyphSpin = 0
+	local glyphPeak = 0 -- its alpha when the fold-back began
+	local glyphSet = 0 -- the alpha last written
+	everyFrame(function(dt: number)
+		if not root.Parent or not caster.Parent then
 			if not stopped then
 				stop()
 			end
+			destroyAll()
 			return false
 		end
-		if not stopped and os.clock() >= endsAt then
+		local now = os.clock()
+		if not stopped and now >= endsAt then
 			if shells[caster] and shells[caster].Stop == stop then
 				shells[caster] = nil
 			end
 			stop()
 		end
-		-- clamp: radius 2.4 leaning out -> 1.5 leaning in over 0.12 s; on the end, the reverse and a fade
-		local close
+		local t = now - born
+		local base = baseFrame()
+		table.clear(parts)
+		table.clear(frames)
+
+		-- the halves: rise open, clamp, settle; at the end pop apart and fold back down
+		local phi, sink = 0, 0
 		if opening then
-			local u = math.clamp((os.clock() - opening) / 0.25, 0, 1)
-			close = 1 - u
-			if u >= 1 then
-				for _, p in plates do
-					p.Plate:Destroy()
-					p.Inlay:Destroy()
-				end
+			local o = now - opening
+			if o >= OPEN_TIME then
+				destroyAll()
 				return false
 			end
-			for _, p in plates do
-				p.Plate.Transparency = u
-				p.Inlay.Transparency = u
+			if o < 0.08 then
+				phi = math.rad(6 * o / 0.08)
+			else
+				local u = (o - 0.08) / (OPEN_TIME - 0.08)
+				local e = 1 - (1 - u) ^ 2
+				phi = math.rad(6 + 104 * e)
+				sink = 0.4 * H * u * u
+				setShellAlpha(SHELL_LAPSE + (1 - SHELL_LAPSE) * u, 0.15 + 0.85 * u)
 			end
+			if not crumbled and o >= 0.1 then
+				crumbled = true
+				local floor = base.Position.Y
+				for _, half in halves do
+					local at = half.Shell.Position
+					chips(at, base.RightVector * half.Side, 4, floor, scale)
+					ToonFx.Puffs(Vector3.new(at.X, floor + 0.6, at.Z), DUST, 3, 1.6, 1.1 * scale, 0.45)
+				end
+				vortex:Emit(20)
+				cloud:Emit(10)
+				ToonFx.Shockwave(base.Position + UP * 0.1, DUST, 1.4 * H, 0.3, 0.3)
+			end
+		elseif t < CLAMP_AT then
+			local e = 1 - (1 - t / CLAMP_AT) ^ 2
+			phi = math.rad(105 - 65 * e)
+			sink = 0.55 * H * (1 - e)
+			if t > 0 then
+				setShellAlpha(math.clamp(0.6 - t * 5, 0.05, 1), math.clamp(0.6 - t * 5, 0.05, 1))
+			end
+		elseif t < SHUT_AT then
+			local u = (t - CLAMP_AT) / (SHUT_AT - CLAMP_AT)
+			phi = math.rad(40 - 43 * u * u)
+			setShellAlpha(0.05, 0.05)
 		else
-			local u = math.clamp((os.clock() - born) / 0.12, 0, 1)
-			close = 1 - (1 - u) ^ 3
+			local u = math.clamp((t - SHUT_AT) / 0.12, 0, 1)
+			phi = math.rad(-3 + 3 * u)
+			local lapse = math.clamp((t - SHUT_AT) / 0.3, 0, 1)
+			setShellAlpha(0.05 + (SHELL_LAPSE - 0.05) * lapse, 0.05 + 0.1 * lapse)
 		end
-		local radius = 2.4 - 0.9 * close
-		local lean = math.rad(-14 + 26 * close)
-		local base = bodyFrame(root) * CFrame.new(0, 0.1, 0)
-		for _, p in plates do
-			local frame = base * CFrame.Angles(0, p.Angle, 0) * CFrame.new(0, 0, -radius) * CFrame.Angles(lean, 0, 0)
-			p.Plate.CFrame = frame
-			p.Inlay.CFrame = frame * CFrame.new(0, 0, -0.03)
+		for _, half in halves do
+			local frame = halfFrame(base, half, phi, sink)
+			put(half.Shell, frame)
+			for _, trim in half.Trims do
+				put(trim.Part, frame * trim.Local)
+			end
 		end
-		if not stopped then
-			shimmer.Part.Position = root.Position
+
+		-- the thump as they meet
+		if not shut and t >= SHUT_AT and not opening then
+			shut = true
+			local crown = base * Vector3.new(0, 0.98 * H, 0)
+			ToonFx.Core(crown, GOLD, 2.2 * scale, 0.16)
+			ToonFx.Sparks(crown, GOLD, 6, 2.4 * scale, 0.25)
+			ToonFx.Shockwave(base.Position + UP * 0.1, DUST, 1.9 * H, 0.32, 0.3)
+			ToonFx.Puffs(base.Position + UP * 0.5, DUST, 6, 2.4, 1.2 * scale, 0.5)
+			cloud:Emit(8)
+			shake(base.Position, 0.32, 0.2)
+			flash(caster, GOLD)
+			setGlow(caster, "KhepriShell", GOLD, 0.92, GOLD)
+			trickle.Rate = 22
 		end
+
+		-- the seam: hidden till they meet, then a slow pulse (a flare on a hit); the crack flash at the end
+		local seamAlpha = 1
+		local seamGrow = 1
+		if opening then
+			local o = now - opening
+			if shut and o < 0.1 then
+				seamAlpha = 0
+				seamGrow = 1 + o / 0.1
+			end
+		elseif shut then
+			local since = t - SHUT_AT
+			seamAlpha = 0.15 + 0.3 * (0.5 + 0.5 * math.sin(since * 7))
+			if since < 0.15 then
+				seamAlpha = since / 0.15 * seamAlpha
+			end
+			if now - pingAt < 0.12 then
+				seamAlpha = 0
+				seamGrow = 1.4
+			end
+		end
+		for _, s in seam do
+			s.Part.Transparency = seamAlpha
+			if seamAlpha < 1 then
+				put(s.Part, base * s.Local * CFrame.new(0, 0.03 * seamGrow, 0))
+				local size = s.Part.Size
+				if math.abs(size.X - seamWidth * seamGrow) > 0.01 then
+					s.Part.Size = Vector3.new(seamWidth * seamGrow, size.Y, size.Z)
+				end
+			end
+		end
+
+		-- the glyph: fades in once shut, turns, fades out on the fold-back
+		local glyphAlpha = 0
+		if opening then
+			glyphAlpha = glyphPeak * (1 - math.clamp((now - opening) / 0.35, 0, 1))
+		elseif shut then
+			glyphAlpha = math.clamp((t - SHUT_AT) / 0.3, 0, 1)
+			glyphPeak = glyphAlpha
+		end
+		glyphSpin += dt * 0.6
+		if glyphAlpha ~= glyphSet then
+			glyphSet = glyphAlpha
+			for _, g in glyph do
+				g.Part.Transparency = 1 - (1 - g.Base) * glyphAlpha
+			end
+		end
+		if glyphAlpha > 0 then
+			local disc = CFrame.new(base.Position + UP * 0.05) * CFrame.Angles(0, glyphSpin, 0)
+			for _, g in glyph do
+				put(g.Part, disc * g.Local)
+			end
+		end
+
+		-- the vortex ribbons: corkscrew up his body over the first 0.45 s
+		local u = t / 0.45
+		for _, swirl in swirls do
+			if u < 1 then
+				local angle = swirl.Phase + u * math.pi * 4
+				local radius = 0.5 * H * (1 - 0.35 * u)
+				put(swirl.Part, base * CFrame.new(math.cos(angle) * radius, u * 1.15 * H, math.sin(angle) * radius))
+				swirl.Trail.Enabled = true
+			elseif swirl.Trail.Enabled then
+				swirl.Trail.Enabled = false
+			end
+		end
+
+		put(floorHolder, CFrame.new(base.Position + UP * 0.2))
+		put(flankHolder, CFrame.new(base.Position + UP * 0.75 * H))
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		return true
 	end)
-	local entry: ShellFx = { Stop = stop, Allies = {} }
+
+	local entry: ShellFx = {
+		Stop = stop,
+		Allies = {},
+		Ping = function()
+			pingAt = os.clock()
+		end,
+	}
 	shells[caster] = entry
-	for _, ally in data.Allies or {} do
-		local allyRoot = rootOf(ally)
-		if allyRoot then
-			GlowFx.Streak(root.Position, allyRoot.Position, SAND, DUST)
-			task.delay(0.12, function()
-				if shells[caster] == entry and rootOf(ally) then
-					table.insert(entry.Allies, allyCoat(ally, endsAt))
+	local allies = data.Allies or {}
+	if #allies > 0 then
+		task.delay(SHUT_AT, function()
+			if shells[caster] ~= entry or not root.Parent then
+				return
+			end
+			for _, ally in allies do
+				local allyRoot = rootOf(ally)
+				if allyRoot and isModel(ally) then
+					sandLink(root, allyRoot, 0.9 * hip)
+					task.delay(0.28, function()
+						if shells[caster] == entry and rootOf(ally) then
+							table.insert(entry.Allies, allyCoat(ally, endsAt))
+						end
+					end)
 				end
-			end)
-		end
+			end
+		end)
 	end
 end
 
+-- A hit on him while shelled: a bronze ping on the case toward the attacker, and the seam flares.
 local function shellPing(data)
 	local target = data.Target
 	if not isModel(target) or not shells[target] or (data.Amount or 0) <= 0 or os.clock() < (pings[target] or 0) then
@@ -883,11 +1832,13 @@ local function shellPing(data)
 	if not root then
 		return
 	end
+	shells[target].Ping()
+	local hip = hipOf(target, root)
 	local source = rootOf(data.Source)
 	local from = flat(if source then source.Position - root.Position else root.CFrame.LookVector)
-	local at = root.Position + from * 1.7 + UP * 0.3
+	local at = Vector3.new(root.Position.X, feetY(target, root) + hip * 1.1, root.Position.Z) + from * 0.6 * hip
 	ToonFx.Core(at, BRONZE, 1.2, 0.15)
-	ToonFx.Sparks(at, IVORY, 4, 2.2, 0.25, from, 50)
+	ToonFx.Sparks(at, GOLD, 4, 2.2, 0.25, from, 50)
 end
 
 -- ----------------------------------------------------------------------- E Sinkhole
@@ -1498,6 +2449,7 @@ function KhepriFx.Handle(kind: string, data): boolean
 		return true
 	elseif kind == "Damage" then
 		shellPing(data)
+		armourHit(data)
 		return false -- the damage numbers still show
 	elseif kind == "SinkholeMarked" then
 		sinkholeMarked(data)
@@ -1545,7 +2497,7 @@ function KhepriFx.Handle(kind: string, data): boolean
 			if coats[target] then
 				coats[target].Stop()
 			end
-			sandArmour({ Caster = target, Level = 0 })
+			dropArmour(target, false)
 			shellEnded(target)
 			rollEnded({ Caster = target }, false)
 			removeMaul(target)
@@ -1561,6 +2513,11 @@ function KhepriFx.Start()
 	RunService:BindToRenderStep("KhepriFx", Enum.RenderPriority.Camera.Value + 5, function(dt: number)
 		stepRolls()
 		stepMauls()
+		local ok, err = pcall(stepArmours, dt)
+		if not ok and not armourWarned then
+			armourWarned = true
+			warn("KhepriFx Sand Armour:", err)
+		end
 		for i = #jobs, 1, -1 do
 			local ok, keep = pcall(jobs[i], dt)
 			if not ok or not keep then

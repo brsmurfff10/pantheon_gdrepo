@@ -77,6 +77,13 @@ end
 
 local function refreshBar(animate: boolean?)
 	local xp, toNext, level = xpNumbers()
+	-- endgame: at the level cap the bar shows Paragon XP (ParagonService's player attributes)
+	local paragonLevel = tonumber(player:GetAttribute("ParagonLevel")) or 0
+	local paragonNext = tonumber(player:GetAttribute("ParagonNext")) or 0
+	local atCap = tonumber(character().XpToNext) == 0 and paragonNext > 0
+	if atCap then
+		xp, toNext = tonumber(player:GetAttribute("ParagonXp")) or 0, paragonNext
+	end
 	local ratio = if toNext > 0 then math.clamp(xp / toNext, 0, 1) else 1
 	badgeText.Text = tostring(level)
 	if animate then
@@ -87,7 +94,9 @@ local function refreshBar(animate: boolean?)
 		barGain.Size = UDim2.fromScale(ratio, 1)
 		barFill.Size = UDim2.fromScale(ratio, 1)
 	end
-	barText.Text = if toNext > 0
+	barText.Text = if atCap
+		then string.format("LEVEL %d   ·   PARAGON %d   ·   %s / %s XP   (%d%%)", level, paragonLevel, OnlineUi.Commas(xp), OnlineUi.Commas(toNext), math.floor(ratio * 100))
+		elseif toNext > 0
 		then string.format("LEVEL %d   ·   %s / %s XP   (%d%%)", level, OnlineUi.Commas(xp), OnlineUi.Commas(toNext), math.floor(ratio * 100))
 		else string.format("LEVEL %d   ·   MAX", level)
 end
@@ -123,25 +132,33 @@ local function buildBar()
 		Visible = false,
 		Active = true,
 		Parent = gui,
-	}, { UiKit.Corner(4) })
-	local stroke = UiKit.Stroke(OnlineUi.GoldDeep, 1)
-	stroke.Transparency = 0.3
-	stroke.Parent = barRoot
+	}, { UiKit.Corner(2) })
+	OnlineUi.Ornament.MetalStroke(barRoot, OnlineUi.GoldDeep, 1.5, 0.1)
 	barScale = UiKit.Create("UIScale", { Parent = barRoot })
 	barGain = UiKit.Create("Frame", {
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = Color3.fromRGB(255, 244, 200),
 		BorderSizePixel = 0,
 		Parent = barRoot,
-	}, { UiKit.Corner(4) })
+	}, { UiKit.Corner(2) })
 	barFill = UiKit.Create("Frame", {
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = GOLD,
 		BorderSizePixel = 0,
 		Parent = barRoot,
 	}, {
-		UiKit.Corner(4),
+		UiKit.Corner(2),
 		UiKit.Create("UIGradient", { Color = ColorSequence.new(OnlineUi.GoldDeep, Color3.fromRGB(255, 226, 140)) }),
+	})
+	-- a gloss line along the top of the fill
+	UiKit.Create("Frame", {
+		Name = "Gloss",
+		Position = UDim2.fromOffset(0, 1),
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+		Parent = barFill,
 	})
 	-- quarter ticks
 	for index = 1, 3 do
@@ -160,11 +177,12 @@ local function buildBar()
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(0, -6, 0.5, -2),
 		Size = UDim2.fromOffset(26, 26),
-		BackgroundColor3 = Color3.fromRGB(20, 16, 30),
+		BackgroundColor3 = Color3.fromRGB(40, 30, 24),
 		Rotation = 45,
 		ZIndex = 3,
 		Parent = barRoot,
-	}, { UiKit.Corner(5), UiKit.Stroke(GOLD, 2) })
+	}, { UiKit.Corner(2), UiKit.Create("UIGradient", { Color = OnlineUi.Ornament.Bevel, Rotation = 90 }) })
+	OnlineUi.Ornament.MetalStroke(badge, GOLD, 2)
 	badgeText = UiKit.Label({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -177,6 +195,7 @@ local function buildBar()
 		ZIndex = 4,
 		Parent = badge,
 	})
+	badgeText.FontFace = OnlineUi.Display
 	barText = UiKit.Label({
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 0, -6),
@@ -321,6 +340,7 @@ local function buildBanners()
 		TextStrokeColor3 = OnlineUi.Ink,
 		Parent = bannerRoot,
 	})
+	bannerTitle.FontFace = OnlineUi.Ornament.DisplayHeavy
 	bannerSub = UiKit.Label({
 		Position = UDim2.fromOffset(0, 62),
 		Size = UDim2.new(1, 0, 0, 20),
@@ -331,7 +351,7 @@ local function buildBanners()
 		Parent = bannerRoot,
 	})
 	for _, side in { -1, 1 } do
-		UiKit.Create("Frame", {
+		local rule = UiKit.Create("Frame", {
 			AnchorPoint = Vector2.new(if side < 0 then 1 else 0, 0.5),
 			Position = UDim2.new(0.5, side * 110, 0, 72),
 			Size = UDim2.fromOffset(180, 2),
@@ -343,6 +363,8 @@ local function buildBanners()
 				Transparency = NumberSequence.new(if side < 0 then 1 else 0, if side < 0 then 0 else 1),
 			}),
 		})
+		-- a diamond capping the rule's inner end (it rides along as the rule grows)
+		OnlineUi.Ornament.Diamond(rule, 7, UDim2.new(if side < 0 then 1 else 0, side * -4, 0.5, 0), GOLD)
 	end
 
 	levelRoot = UiKit.Create("Frame", {
@@ -396,6 +418,9 @@ local function buildBanners()
 		TextStrokeTransparency = 0.1,
 		Parent = levelRoot,
 	})
+	OnlineUi.Ornament.GoldText(levelTitle)
+	levelTitle.FontFace = OnlineUi.Ornament.DisplayHeavy
+	levelTitle.TextStrokeTransparency = 0.1
 	levelSub = UiKit.Label({
 		Position = UDim2.fromOffset(0, 88),
 		Size = UDim2.new(1, 0, 0, 20),
@@ -483,10 +508,16 @@ local function toast(text: string, kind: string?)
 	local row = UiKit.Create("Frame", {
 		LayoutOrder = toastOrder,
 		Size = UDim2.fromOffset(340, 34),
-		BackgroundColor3 = Color3.fromRGB(10, 9, 16),
+		BackgroundColor3 = Color3.fromRGB(26, 20, 18),
 		BackgroundTransparency = 0.2,
 		Parent = toastList,
-	}, { UiKit.Corner(6) })
+	}, {
+		UiKit.Corner(2),
+		-- a banner strip: solid behind the accent, thinning out to the right
+		UiKit.Create("UIGradient", {
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.55) }),
+		}),
+	})
 	local accent = UiKit.Create("Frame", {
 		Position = UDim2.fromOffset(0, 6),
 		Size = UDim2.new(0, 3, 1, -12),
@@ -788,6 +819,12 @@ function WorldHud.Start()
 	player:GetAttributeChangedSignal("OnlineLevel"):Connect(function()
 		if inWorld then
 			refreshBar(false)
+		end
+	end)
+	-- endgame: Paragon XP fills the bar at the level cap (ParagonService)
+	player:GetAttributeChangedSignal("ParagonXp"):Connect(function()
+		if inWorld then
+			refreshBar(true)
 		end
 	end)
 

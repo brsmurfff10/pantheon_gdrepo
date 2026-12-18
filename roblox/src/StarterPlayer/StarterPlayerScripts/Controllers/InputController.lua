@@ -28,9 +28,16 @@ function InputController.SetTouchMove(direction: Vector3)
 	touchMove = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.zero
 end
 
+-- Screens that take WASD for themselves (Pantheon Online's photo mode pans its camera with them) stop the hero
+-- moving while they are on: SetBlocked(key, true) / SetBlocked(key, false).
+local blocked: { [string]: boolean } = {}
+function InputController.SetBlocked(key: string, on: boolean)
+	blocked[key] = if on then true else nil
+end
+
 -- Unit-length (or zero) planar move direction. Diagonals are normalised.
 function InputController.GetMoveVector(): Vector3
-	if UserInputService:GetFocusedTextBox() then
+	if next(blocked) ~= nil or UserInputService:GetFocusedTextBox() then
 		return Vector3.zero
 	end
 	if touchMove ~= Vector3.zero then

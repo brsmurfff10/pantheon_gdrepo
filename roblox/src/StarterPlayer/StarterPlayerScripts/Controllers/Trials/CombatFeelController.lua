@@ -6,7 +6,11 @@
 -- so a number outlives the model it came from and always finishes its pop -> drift -> fade. Your own hits are
 -- big and warm, big hits (or killing blows) bigger and orange with "!", damage you take red, heals green,
 -- shield absorbs pale blue, and everyone else's numbers small and muted. Hits on one target inside
--- MERGE_WINDOW add into the number already showing. They replace EffectsController's numbers only when it
+-- MERGE_WINDOW add into the number already showing. Numbers fly out on a short arc (up, sideways, settling a
+-- little), so a burst of hits fans out instead of stacking. Critical strikes ("Damage" Crit = true) are the
+-- biggest: gold with a red outline and an extra-hard pop. Damage-over-time ticks ("Damage" Dot = true,
+-- CombatService burn / poison) are small and muted and keep adding into one running number per target and
+-- ability while they tick (DOT_MERGE), so a DoT never spams. They replace EffectsController's numbers only when it
 -- offers SetDamageNumbers(on) (then this turns those off); otherwise EffectsController keeps drawing its own
 -- and this draws none, so numbers never show twice. Player attribute "DamageNumbers" = false hides them.
 --
@@ -35,13 +39,20 @@ local MERGE_WINDOW = 0.1 -- s: hits on one target this close together add into o
 local NUMBER_LIFE = 0.85 -- s: pop, drift, fade
 local NUMBER_FADE = 0.3 -- s: the fade at the end of the life
 local NUMBER_RISE = 2.6 -- studs
+local NUMBER_SIDE = 1.6 -- studs: the arc's sideways reach (crits fly further)
+local DOT_MERGE = 1.4 -- s: a DoT tick this soon after the last one adds into its running number (ticks are 1 s apart)
+local DOT_LIFE = 1.35 -- s: a DoT number's life, renewed by every tick it absorbs
 local MAX_NUMBERS = 48
 local BIG_HIT = 35 -- damage at or above which a hit is "big" (also any killing blow)
 local HITSTOP_BIG = 0.05
 local HITSTOP_KILL = 0.07
+local HITSTOP_CRIT = 0.065
 local COLORS = {
 	Own = Color3.fromRGB(255, 240, 150),
 	OwnBig = Color3.fromRGB(255, 150, 50),
+	Crit = Color3.fromRGB(255, 214, 60),
+	CritStroke = Color3.fromRGB(120, 10, 0),
+	Dot = Color3.fromRGB(205, 160, 235),
 	Taken = Color3.fromRGB(255, 80, 80),
 	Other = Color3.fromRGB(205, 205, 215),
 	Heal = Color3.fromRGB(110, 240, 120),
@@ -198,6 +209,9 @@ type Number = {
 	Suffix: string,
 	Key: string?,
 	Target: Instance?,
+	Life: number, -- s (NUMBER_LIFE; DoT numbers DOT_LIFE)
+	Style: string?, -- nil | "crit" | "dot"
+	MergeWindow: number,
 }
 
 local playerGui: PlayerGui? = nil
@@ -247,6 +261,9 @@ local function newNumber(): Number
 		Suffix = "",
 		Key = nil,
 		Target = nil,
+		Life = NUMBER_LIFE,
+		Style = nil,
+		MergeWindow = MERGE_WINDOW,
 	}
 end
 
@@ -275,18 +292,34 @@ local function refreshText(entry: Number)
 end
 
 -- Shows (or adds into) a number over `target`. size: 1 = a normal own hit; dim: 0 crisp .. 0.5 muted.
-local function showNumber(target: Model, key: string, amount: number, color: Color3, size: number, dim: number, prefix: string?, suffix: string?)
+-- style: nil, "crit" (bigger pop, red outline) or "dot" (a running total that each tick renews).
+local function showNumber(target: Model, key: string, amount: number, color: Color3, size: number, dim: number, prefix: string?, suffix: string?, style: string?)
 	if not playerGui or amount <= 0 then
 		return
 	end
 	local now = os.clock()
 	local byKey = lastByKey[target]
 	local existing = byKey and byKey[key]
-	if existing and now - existing.PoppedAt <= MERGE_WINDOW + 0.05 and now - existing.BornAt < NUMBER_LIFE - NUMBER_FADE then
+	if existing and existing.Style == "dot" and style == "dot" and now - existing.PoppedAt <= existing.MergeWindow and now - existing.BornAt < existing.Life then
+		-- a DoT tick: add in, renew its life where it floats now (no jump back to the start)
+		existing.Amount += amount
+		existing.PoppedAt = now
+		existing.Start = existing.Anchor.WorldPosition
+		existing.BornAt = now - 0.16
+		existing.Label.TextTransparency = existing.Dim
+		existing.Label.TextStrokeTransparency = math.min(existing.Dim + 0.1, 0.8)
+		refreshText(existing)
+		return
+	end
+	if existing and style ~= "dot" and existing.Style ~= "dot" and now - existing.PoppedAt <= MERGE_WINDOW + 0.05 and now - existing.BornAt < existing.Life - NUMBER_FADE then
 		existing.Amount += amount
 		existing.PoppedAt = now
 		existing.BaseSize = math.max(existing.BaseSize, size) + 0.04
 		existing.Label.TextColor3 = color
+		if style == "crit" and existing.Style ~= "crit" then
+			existing.Style = "crit"
+			existing.Label.TextStrokeColor3 = COLORS.CritStroke
+		end
 		if suffix then
 			existing.Suffix = suffix
 		end
@@ -307,9 +340,24 @@ local function showNumber(target: Model, key: string, amount: number, color: Col
 	else
 		entry = newNumber()
 	end
-	local side = (math.random() - 0.5) * 2.4
-	entry.Start = top + Vector3.new(side, 0, (math.random() - 0.5) * 0.8)
-	entry.Drift = Vector3.new(side * 0.35, NUMBER_RISE, 0)
+	-- the arc: away from centre on a random side (screen-relative, so it reads the same at any camera yaw)
+	local sideSign = if math.random() < 0.5 then -1 else 1
+	local camera = workspace.CurrentCamera
+	local right = if camera then camera.CFrame.RightVector else Vector3.xAxis
+	right = Vector3.new(right.X, 0, right.Z)
+	right = if right.Magnitude > 1e-3 then right.Unit else Vector3.xAxis
+	local offset = sideSign * (0.3 + math.random() * 0.9)
+	entry.Start = top + right * offset
+	if style == "dot" then
+		entry.Drift = right * (sideSign * 0.25) + Vector3.new(0, NUMBER_RISE * 0.55, 0)
+	else
+		local reach = NUMBER_SIDE * (if style == "crit" then 1.5 else 1) * (0.6 + math.random() * 0.5)
+		entry.Drift = right * (sideSign * reach) + Vector3.new(0, NUMBER_RISE * (if style == "crit" then 1.15 else 1), 0)
+	end
+	entry.Style = style
+	entry.Life = if style == "dot" then DOT_LIFE elseif style == "crit" then NUMBER_LIFE + 0.2 else NUMBER_LIFE
+	entry.MergeWindow = if style == "dot" then DOT_MERGE else MERGE_WINDOW
+	entry.Label.TextStrokeColor3 = if style == "crit" then COLORS.CritStroke else Color3.new(0, 0, 0)
 	entry.BornAt = now
 	entry.PoppedAt = now
 	entry.BaseSize = size
@@ -342,30 +390,36 @@ local function stepNumbers()
 	while i <= #active do
 		local entry = active[i]
 		local age = now - entry.BornAt
-		if age >= NUMBER_LIFE then
+		local life = entry.Life
+		if age >= life then
 			table.remove(active, i)
 			release(entry)
 			continue
 		end
-		-- pop: from small to an overshoot in 0.07 s, settling by 0.16 s; a merged hit re-pops it from full size
+		-- pop: from small to an overshoot in 0.07 s, settling by 0.16 s; a merged hit re-pops it from full size.
+		-- Crits overshoot harder; DoT ticks only nudge.
 		local sinceHit = now - entry.PoppedAt
+		local style = entry.Style
+		local overshoot = if style == "crit" then 0.6 elseif style == "dot" then 0.12 else 0.3
 		local pop = 1
 		if entry.PoppedAt == entry.BornAt then
 			if sinceHit < 0.07 then
-				pop = 0.3 + 1.0 * (sinceHit / 0.07)
+				pop = 0.3 + (0.7 + overshoot) * (sinceHit / 0.07)
 			elseif sinceHit < 0.16 then
-				pop = 1.3 - 0.3 * ((sinceHit - 0.07) / 0.09)
+				pop = 1 + overshoot - overshoot * ((sinceHit - 0.07) / 0.09)
 			end
 		elseif sinceHit < 0.12 then
-			pop = 1 + 0.25 * math.sin(sinceHit / 0.12 * math.pi)
+			pop = 1 + (if style == "dot" then 0.12 else 0.25) * math.sin(sinceHit / 0.12 * math.pi)
 		end
 		entry.Scale.Scale = pop * math.clamp(entry.BaseSize / entry.InitSize, 1, 1.4)
-		-- drift: ease out
-		local u = age / NUMBER_LIFE
-		local ease = 1 - (1 - u) * (1 - u)
-		entry.Anchor.WorldPosition = entry.Start + entry.Drift * ease
+		-- the arc: sideways eases out, height rises fast then settles back a little (peak ~70% through)
+		local u = age / life
+		local side = 1 - (1 - u) * (1 - u)
+		local lift = if style == "dot" then side else 2.4 * u - 1.7 * u * u
+		local drift = entry.Drift
+		entry.Anchor.WorldPosition = entry.Start + Vector3.new(drift.X * side, drift.Y * lift, drift.Z * side)
 		-- fade at the end
-		local fadeStart = NUMBER_LIFE - NUMBER_FADE
+		local fadeStart = life - NUMBER_FADE
 		local base = entry.Dim
 		if age > fadeStart then
 			local f = (age - fadeStart) / NUMBER_FADE
@@ -451,12 +505,20 @@ local function onDamage(data)
 	local showNumbers = numbersEnabled and player:GetAttribute("DamageNumbers") ~= false
 
 	if showNumbers then
-		if dealt > 0 then
+		if dealt > 0 and data.Dot == true and (own or isSelf) then
+			-- a burn / poison tick: one running number per target and ability
+			local key = "dot:" .. tostring(data.AbilityId or "")
+			showNumber(target, key, dealt, if isSelf then COLORS.Taken else COLORS.Dot, 0.72, 0.1, nil, nil, "dot")
+		elseif dealt > 0 and data.Dot == true then
+			showNumber(target, "dot:other", dealt, COLORS.Other, 0.55, 0.45, nil, nil, "dot")
+		elseif dealt > 0 then
 			if isSelf then
 				showNumber(target, "taken", dealt, COLORS.Taken, 0.95, 0)
 			elseif own then
 				local size = math.clamp(0.9 + dealt / 90, 0.9, 1.3)
-				if big then
+				if data.Crit == true then
+					showNumber(target, "own", dealt, COLORS.Crit, math.max(size, 1.3) + 0.3, 0, nil, "!", "crit")
+				elseif big then
 					showNumber(target, "own", dealt, COLORS.OwnBig, math.max(size, 1.25) + 0.15, 0, nil, "!")
 				else
 					showNumber(target, "own", dealt, COLORS.Own, size, 0)
@@ -475,17 +537,22 @@ local function onDamage(data)
 	local direction = if sourceRoot and targetRoot then targetRoot.Position - sourceRoot.Position else nil
 	if isSelf and dealt > 0 then
 		local fraction = dealt / math.max(maxHealth, 1)
-		shake(math.clamp(fraction * 3, 0.15, 0.7), 0.22)
+		if data.Dot ~= true then
+			shake(math.clamp(fraction * 3, 0.15, 0.7), 0.22)
+		end
 		hurtFlash(math.clamp(0.25 + fraction * 2, 0.3, 0.65))
 	elseif own and dealt > 0 then
 		if lethal then
 			hitStop(target, HITSTOP_KILL, direction, 1)
 			shake(0.22, 0.12, direction)
+		elseif data.Crit == true then
+			hitStop(target, HITSTOP_CRIT, direction, 1)
+			shake(0.26, 0.12, direction)
 		elseif big then
 			hitStop(target, HITSTOP_BIG, direction, 0.8)
 			shake(0.18, 0.1, direction)
-		else
-			hitStop(target, 0, direction, 0.35)
+		elseif data.Dot ~= true then
+			hitStop(target, 0, direction, 0.35) -- the flinch (a DoT tick does not knock)
 		end
 	end
 end

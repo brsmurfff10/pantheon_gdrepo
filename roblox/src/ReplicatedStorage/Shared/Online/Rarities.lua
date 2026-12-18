@@ -10,8 +10,9 @@
 --   Rarities.Weights(magicFind, opts) -> { [r]: number }   drop weights with magic find applied (see below)
 --
 -- Magic find multiplies the weight of every rarity above Common by (1 + MagicFind), and Rare and above by a further
--- (1 + MagicFind / 2), so it shifts drops up without ever making Commons vanish. Set never drops in wave 1 (weight 0)
--- and Mythic only drops when opts.AllowMythic is set (wave 1: debug grants only).
+-- (1 + MagicFind / 2), so it shifts drops up without ever making Commons vanish. Set never comes out of this roll
+-- (weight 0): set pieces (Shared/Online/ItemSets) drop from their own roll on bosses / elites / rifts
+-- (CraftService.RollSetDrop). Mythic only drops when opts.AllowMythic is set (wave 1: debug grants only).
 
 local Rarities = {}
 
@@ -43,7 +44,7 @@ Rarities.Defs = table.freeze({
 		Weight = 1.3, Salvage = 60,
 	}),
 	Set = def({
-		-- wave 4: 4 affixes + a set bonus; never drops before then
+		-- 4 affixes + its set's bonuses (Shared/Online/ItemSets); dropped by its own roll, never by weight
 		Name = "Set", Color = Color3.fromHex("3DDC6E"),
 		Affixes = table.freeze({ Min = 4, Max = 4 }), MaxPrefix = 2, MaxSuffix = 2,
 		Weight = 0, Salvage = 60,

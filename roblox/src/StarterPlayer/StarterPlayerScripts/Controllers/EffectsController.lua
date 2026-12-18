@@ -1028,6 +1028,24 @@ function handlers.AreaImpact(data)
 	GlowFx.Nova(floorPoint(data.Position, 0.5), abilityColor(data.AbilityId), data.Radius, themeFor(data.AbilityId).Smoke)
 end
 
+-- Monster bolts (MobService fires them as "Mob<attack>"): the full player-ability glow was blinding in a crowd.
+-- Same shape and colour, readable but calm: a softer core, a thinner wake, no sparks and a faint light.
+local function dimMobProjectile(glow: any)
+	for _, e in glow.Emitters do
+		if e.Name == "Sparks" then
+			e.Enabled = false
+		else
+			e.LightEmission = 0.25
+			e.Rate = e.Rate * 0.5
+			e.Transparency = NumberSequence.new(0.45, 1)
+		end
+	end
+	glow.Trail.LightEmission = 0.2
+	glow.Trail.Transparency = NumberSequence.new(0.45, 1)
+	glow.Light.Brightness = 0.6
+	glow.Light.Range = 6
+end
+
 function handlers.ProjectileSpawned(data)
 	local glow, dagger, vex, liora, korrin, thessa, maren, tetherParts = nil, nil, nil, nil, nil, nil, nil, nil
 	if marenStyle(data.AbilityId) then
@@ -1051,6 +1069,9 @@ function handlers.ProjectileSpawned(data)
 	else
 		glow = GlowFx.NewProjectile(abilityColor(data.AbilityId), data.Radius, data.Origin)
 		GlowFx.PlaceProjectile(glow, data.Origin, data.Direction)
+		if typeof(data.AbilityId) == "string" and string.sub(data.AbilityId, 1, 3) == "Mob" then
+			dimMobProjectile(glow)
+		end
 	end
 	projectiles[data.Id] = {
 		Glow = glow,

@@ -353,7 +353,7 @@ local function runPayload(source: Model, id: string, rarity: string, target: Mod
 			end
 			fx(id, "Explode", source, position, targets, extra)
 		elseif payload == "HealSelf" then
-			CombatService.Heal(source, source, value)
+			CombatService.Heal(source, source, value, "Proc")
 			fx(id, "HealSelf", source, position, { source }, extra)
 		elseif payload == "Shield" then
 			CombatService.AddShield(source, value, effect.Duration or 3, source)
@@ -440,7 +440,7 @@ local function onDamaged(target: Model, amount: number, source: Model?, abilityI
 	-- Lifesteal (also from proc damage: a heal can't damage, so it can't loop)
 	local lifesteal = statTotal(state, "Lifesteal")
 	if lifesteal > 0 and CombatService.IsAlive(source) then
-		CombatService.Heal(source, source, amount * lifesteal)
+		CombatService.Heal(source, source, amount * lifesteal, "Lifesteal")
 	end
 	if procDepth > 0 or (abilityId and string.sub(abilityId, 1, 5) == "Boon_") then
 		return
@@ -547,7 +547,8 @@ local function applyCharacterStats(state: State, character: Model)
 	local champion = ChampionDefinitions[state.ChampionId]
 	if champion and champion.MoveSpeed then
 		local speed = statTotal(state, "MoveSpeedMult")
-		CharacterStateService.SetBaseMoveSpeed(character, champion.MoveSpeed * (1 + speed))
+		local base = character:GetAttribute("ClassMoveSpeed") -- an Online hero's class speed (PatronService.Attach)
+		CharacterStateService.SetBaseMoveSpeed(character, (if type(base) == "number" then base else champion.MoveSpeed) * (1 + speed))
 	end
 end
 
@@ -859,7 +860,8 @@ function BoonService.ClearGear(player: Player)
 		else
 			local champion = ChampionDefinitions[old.ChampionId]
 			if champion and champion.MoveSpeed then
-				CharacterStateService.SetBaseMoveSpeed(character, champion.MoveSpeed)
+				local base = character:GetAttribute("ClassMoveSpeed")
+				CharacterStateService.SetBaseMoveSpeed(character, if type(base) == "number" then base else champion.MoveSpeed)
 			end
 		end
 	end
@@ -932,7 +934,8 @@ function BoonService.ClearLayer(player: Player, key: string)
 		else
 			local champion = ChampionDefinitions[old.ChampionId]
 			if champion and champion.MoveSpeed then
-				CharacterStateService.SetBaseMoveSpeed(character, champion.MoveSpeed)
+				local base = character:GetAttribute("ClassMoveSpeed")
+				CharacterStateService.SetBaseMoveSpeed(character, if type(base) == "number" then base else champion.MoveSpeed)
 			end
 		end
 	end

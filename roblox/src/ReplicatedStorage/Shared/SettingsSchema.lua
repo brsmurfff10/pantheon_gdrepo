@@ -121,6 +121,11 @@ local LIST: { Setting } = {
 		Type = "bool", Default = true,
 	},
 	{
+		Key = "OthersCosmetics", Label = "Other Heroes' Cosmetics", Tab = "Graphics", Section = "World", Scope = "Device",
+		Description = "Wings, capes, auras, trails and footsteps on other heroes. Yours always show.",
+		Type = "bool", Default = true,
+	},
+	{
 		Key = "Nameplates", Label = "Player Nameplates", Tab = "Graphics", Section = "Interface", Scope = "Device",
 		Description = "Names, levels and titles over other heroes. Party members always keep theirs (it carries their health).",
 		Type = "bool", Default = true,

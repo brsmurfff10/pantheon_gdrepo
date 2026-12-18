@@ -110,9 +110,23 @@ local function startOnline(name: string)
 end
 -- OnlineClient first (the others read state through it); before the main menu, whose ADVENTURE card opens
 -- HeroSetup (wave 2; CharacterSelect is the wave-1 screen and is skipped once it's removed). Missing modules are skipped.
-for _, name in { "OnlineClient", "EmoteUi", "IconKit", "WorldHud", "ItemTooltip", "InventoryUi", "LootController", "HeroSetup", "CharacterSelect", "AbilitiesUi", "MapUi", "Minimap", "DialogUi", "QuestUi", "VendorUi", "DungeonPrompt", "WorldEventUi", "Nameplates", "SocialUi", "TradeUi", "MountController", "JournalUi", "ClickToMove", "WorldLighting", "Weather", "AmbientLife", "Occluder", "MobPlates", "RegionBanner", "Environment", "PortalUi" } do
+for _, name in { "OnlineClient", "EmoteUi", "IconKit", "WorldHud", "ItemTooltip", "InventoryUi", "LootController", "HeroSetup", "CharacterSelect", "AbilitiesUi", "MapUi", "Minimap", "DialogUi", "QuestUi", "VendorUi", "DungeonPrompt", "WorldEventUi", "SecretsUi", "WorldBossUi","CosmeticFx", "ShopUi", "Nameplates", "SocialUi", "TradeUi", "MountController", "JournalUi", "ClickToMove", "WorldLighting", "Weather", "AmbientLife", "Occluder", "MobPlates", "EliteFx", "RegionBanner", "Environment", "PortalUi", "ClassResourceUi", "RiftUi", "TalentsUi", "ClassAbilityFx", "GuildUi", "HousingUi", "ProfessionsUi", "FishingUi", "GatheringUi" } do
 	startOnline(name)
 end
+-- Combat feel moments: kill cam, crit punch, multi-kill banner (ONLINE.md "Combat feel and telegraphs")
+startOnline("CombatFeelOnline")
+-- The Forge (Forgemaster's reroll / temper / craft / wardrobe window) and the LEGENDARY! drop moment (ONLINE.md "Section 3")
+startOnline("CraftUi")
+startOnline("RecallFx")
+startOnline("WaypointFx")
+startOnline("LootMoment")
+-- Duels + the Coliseum, photo mode, the Season Pass (ONLINE.md "Duels, Coliseum, photo mode and the Season Pass")
+startOnline("DuelUi")
+startOnline("PhotoMode")
+startOnline("BattlePassUi")
+-- Patron gods (window, HUD chip, Champion Form bursts) and the look's glow (ONLINE.md "Patrons" / "Look")
+startOnline("PatronUi")
+startOnline("PatronFx")
 
 -- Touch controls for phones/tablets (Studio: workspace attribute DebugMobileControls)
 do

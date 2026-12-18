@@ -6,6 +6,7 @@
 -- This service does no team/immunity checks; callers go through CombatService.ApplyStatus for hostile effects.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 
 local CombatTypes = require(ReplicatedStorage.Shared.CombatTypes)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -102,6 +103,10 @@ end
 local function recomputeMoveSpeed(model: Model)
 	local state = getState(model)
 	local speed = state.BaseMoveSpeed * Config.Movement.SpeedScale
+	local owner = Players:GetPlayerFromCharacter(model)
+	if owner and (owner:GetAttribute("InWorld") == true or owner:GetAttribute("InOnlineRun") == true) then
+		speed *= Config.Movement.WorldSpeedMult or 1 -- Pantheon Online heroes are quicker than arena champions
+	end
 	if CharacterStateService.Has(model, Status.Stunned)
 		or CharacterStateService.Has(model, Status.Rooted)
 		or CharacterStateService.Has(model, Status.Petrified)
@@ -430,6 +435,22 @@ function CharacterStateService.CanUse(model: Model, slot: string, definition): (
 		return false, "Planted"
 	end
 	return true, nil
+end
+
+-- Entering or leaving Pantheon Online changes the world speed multiplier (WorldSpeedMult): re-apply it.
+local function watchWorldSpeed(player: Player)
+	local function refresh()
+		local character = player.Character
+		if character then
+			recomputeMoveSpeed(character)
+		end
+	end
+	player:GetAttributeChangedSignal("InWorld"):Connect(refresh)
+	player:GetAttributeChangedSignal("InOnlineRun"):Connect(refresh)
+end
+Players.PlayerAdded:Connect(watchWorldSpeed)
+for _, player in Players:GetPlayers() do
+	watchWorldSpeed(player)
 end
 
 return CharacterStateService

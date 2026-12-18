@@ -60,6 +60,10 @@ local START_ORDER = {
 	"Online/WorldService",
 	-- Pantheon Online wave 2 (ONLINE.md "Overhaul: the Godforged")
 	"Online/LoadoutService",
+	"Online/ClassService", -- class resources (ONLINE.md "Classes"); LoadoutService attaches bodies to it
+	"Online/TalentService", -- talent trees + specializations (ONLINE.md "Talents and specializations"); after ClassService
+	"Online/ClassAbilities", -- class-only abilities (Taunt, Execute, Backstab, Vent, Resurrect)
+	"Online/PatronService", -- patron gods at level 25 + the hero's look (ONLINE.md "Patrons" / "Look")
 	"Online/DiscoveryService",
 	"Online/NpcService",
 	"Online/QuestService",
@@ -68,9 +72,29 @@ local START_ORDER = {
 	"Online/PartyService",
 	"Online/TradeService",
 	"Online/WorldEventService",
+	"Online/EliteService", -- Diablo-style elite affixes (ONLINE.md "Elite affixes")
+	-- a living, interactive world (ONLINE.md "A living, interactive world"): props/traps, then secrets (uses its breakables), rares + night
+	"Online/InteractablesService",
+	"Online/SecretsService",
+	"Online/RareSpawnService",
 	"Online/MountService",
 	"Online/AchievementService",
 	"Online/PortalService",
+	"Online/CosmeticService",
+	"Online/HousingService", -- homes + guild halls (ONLINE.md "Guilds and housing"); before GuildService
+	"Online/GuildService",
+	"Online/CraftService", -- the Forge: shards, reroll / upgrade / craft, set bonuses, transmog (ONLINE.md "Section 3")
+	-- gathering, fishing, professions (ONLINE.md "Gathering, fishing, professions"); ProfessionService first
+	"Online/ProfessionService",
+	"Online/GatheringService",
+	"Online/FishingService",
+	"Online/DuelService", -- duels + the Coliseum NPC's ranked queue (ONLINE.md "Duels, Coliseum, photo mode and the Season Pass")
+	"Online/BattlePassService", -- Season Pass + weekly tasks (same section)
+	-- endgame loops (ONLINE.md "Endgame loops"): Paragon, the weekly boss challenge, rifts + leaderboards + seasons
+	"Online/ParagonService",
+	"Online/WeeklyChallengeService",
+	"Online/RiftService",
+	"Online/CombatFeelDebug", -- Studio debug commands for combat feel / telegraphs (ONLINE.md "Combat feel and telegraphs")
 }
 -- Started if present (the VS AI bots; MatchService also requires it lazily). Its Start drives the bots every
 -- frame (the Godot server's per-frame bots.tick).
@@ -93,6 +117,10 @@ local OPTIONAL: { [string]: boolean } = {
 	["Online/LootService"] = true,
 	["Online/WorldService"] = true,
 	["Online/LoadoutService"] = true,
+	["Online/ClassService"] = true,
+	["Online/TalentService"] = true,
+	["Online/ClassAbilities"] = true,
+	["Online/PatronService"] = true,
 	["Online/DiscoveryService"] = true,
 	["Online/NpcService"] = true,
 	["Online/QuestService"] = true,
@@ -101,9 +129,24 @@ local OPTIONAL: { [string]: boolean } = {
 	["Online/PartyService"] = true,
 	["Online/TradeService"] = true,
 	["Online/WorldEventService"] = true,
+	["Online/EliteService"] = true,
+	["Online/InteractablesService"] = true,
+	["Online/SecretsService"] = true,
+	["Online/RareSpawnService"] = true,
 	["Online/MountService"] = true,
 	["Online/AchievementService"] = true,
 	["Online/PortalService"] = true,
+	["Online/CosmeticService"] = true,
+	["Online/HousingService"] = true,
+	["Online/GuildService"] = true,
+	["Online/DuelService"] = true,
+	["Online/BattlePassService"] = true,
+	["Online/ParagonService"] = true,
+	["Online/WeeklyChallengeService"] = true,
+	["Online/RiftService"] = true,
+	["Online/ProfessionService"] = true,
+	["Online/GatheringService"] = true,
+	["Online/FishingService"] = true,
 }
 
 local function findModule(name: string): Instance?

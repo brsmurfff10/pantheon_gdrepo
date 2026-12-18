@@ -3,12 +3,17 @@
 --    (OnlineUi.Medallion), hero name, level, HP bar (character Health / MaxHealth), zone (or "In a dungeon" / "Away"),
 --    a gold star on the leader, a red chip while they fight. Click a frame to open the Social panel.
 --  * P: the Social panel. PARTY (members: inspect, trade, promote, kick; leave; pending invites to accept),
+--    FINDER (the group finder: list yourself / your party under an activity, ask to join others' listings, answer
+--    join requests; also prompted at the top of the screen),
 --    NEARBY (heroes in your zone, nearest first: invite, inspect, trade), FRIENDS (your Roblox friends on this server).
 --    A footer toggle shows your own nameplate (Nameplates.SetShowSelf).
 --  * Invite prompts (OnlineEvent "PartyInvite"): accept / decline cards at the top of the screen, with a timer.
 --    SocialUi.Prompt is shared with TradeUi's trade requests.
 --  * Inspect (OnlineEvent "Inspect", from the INSPECT buttons or /inspect <name>): a read-only card of the hero: level,
 --    Vessel, title, the 11 equipment slots (hover for ItemTooltip) and the ability loadout with ranks.
+--  * Class tags: party frames, every list row and the inspect card show the hero's class (a badge in the class colour
+--    with its glyph on the portrait, "◆ Guardian · Bulwark" beside the name), from the player attributes OnlineClass /
+--    OnlineSpec (TalentService) or the server's Class field.
 -- Everything is a request (OnlineAction PartyInvite / PartyAccept / PartyDecline / PartyLeave / PartyKick /
 -- PartyPromote / Inspect / TradeRequest); the server validates and answers with "Party" / "Inspect" / "Toast".
 -- API: SocialUi.Start(), SocialUi.Toggle(open?), SocialUi.Prompt(text, onAccept, onDecline, expiresAt?) -> dismiss(),
@@ -57,6 +62,11 @@ local friendCache: { [number]: boolean } = {}
 local friendPending: { [number]: boolean } = {}
 local frames: { [number]: any } = {}
 local lastBuild = 0
+-- group finder (server: PartyService "Finder" / "PartyJoinRequest")
+local finder: any = { Listings = {} }
+local joinRequests: { any } = {}
+local ACTIVITY_ORDER = { "Questing", "WorldBoss", "Events", "Dungeon" }
+local ACTIVITY_LABEL = { Questing = "Questing", WorldBoss = "World Boss", Events = "World Events", Dungeon = "Dungeon" }
 
 local function sibling(name: string): any
 	local module = script.Parent:FindFirstChild(name)
@@ -255,6 +265,97 @@ end
 -- Party frames (left edge)
 ----------------------------------------------------------------------------------------------------
 
+-- Class tags (ONLINE.md "Talents and specializations"): a round badge in the class colour with its glyph on a portrait,
+-- and "◆ Guardian · Bulwark" beside names. The class comes from the player attribute OnlineClass (TalentService) or the
+-- server's Class field; the specialization from OnlineSpec.
+local classModules: any = nil
+local function classModules_(): any
+	if classModules == nil then
+		local ok, result = pcall(function()
+			local online = Shared:WaitForChild("Online")
+			local classes = require(online:WaitForChild("Classes")) :: any
+			local talents = online:FindFirstChild("Talents")
+			local okTalents, talentsModule = false, nil
+			if talents then
+				okTalents, talentsModule = pcall(require, talents)
+			end
+			return { Classes = classes, Talents = if okTalents then talentsModule else nil }
+		end)
+		classModules = if ok then result else false
+	end
+	return classModules or nil
+end
+
+local function classDef(classId: any): any
+	local m = classModules_()
+	return if m and typeof(classId) == "string" then m.Classes.Get(classId) else nil
+end
+
+local function playerClass(p: Player?, fallback: any): any
+	local value = p and p:GetAttribute("OnlineClass")
+	return if typeof(value) == "string" and value ~= "" then value else fallback
+end
+
+local function playerSpec(p: Player?): string?
+	local value = p and p:GetAttribute("OnlineSpec")
+	return if typeof(value) == "string" and value ~= "" then value else nil
+end
+
+local function specName(specId: any): string?
+	local m = classModules_()
+	local spec = m and m.Talents and typeof(specId) == "string" and m.Talents.GetSpec(specId)
+	return if spec then spec.Name else nil
+end
+
+-- "◆ Guardian · Bulwark" as rich text in the class colour ("" without a class).
+local function classText(classId: any, specId: any?, size: number?): string
+	local def = classDef(classId)
+	if not def then
+		return ""
+	end
+	local spec = specName(specId)
+	return string.format('<font size="%d" color="#%s">%s %s%s</font>', size or 12, OnlineUi.Hex(def.Color), def.Glyph,
+		def.DisplayName, if spec then "  ·  " .. spec else "")
+end
+
+local function classTag(parent: Instance, size: number, position: UDim2): Frame
+	local tag = UiKit.Create("Frame", {
+		Name = "ClassTag",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = position,
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = GOLD,
+		Visible = false,
+		ZIndex = 4,
+		Parent = parent,
+	}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }), UiKit.Stroke(OnlineUi.Ink, 1.5) })
+	UiKit.Label({
+		Name = "Glyph",
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		TextSize = math.floor(size * 0.62),
+		TextColor3 = OnlineUi.Ink,
+		ZIndex = 5,
+		Parent = tag,
+	})
+	return tag
+end
+
+local function setClassTag(tag: Frame?, classId: any)
+	if not tag then
+		return
+	end
+	local def = classDef(classId)
+	tag.Visible = def ~= nil
+	if def then
+		tag.BackgroundColor3 = def.Color
+		local glyph = tag:FindFirstChild("Glyph")
+		if glyph and glyph:IsA("TextLabel") then
+			glyph.Text = def.Glyph
+		end
+	end
+end
+
 local function memberPlayer(member: any): Player?
 	return if type(member) == "table" then Players:GetPlayerByUserId(tonumber(member.UserId) or 0) else nil
 end
@@ -272,6 +373,8 @@ local function buildFrame(member: any): any
 		SocialUi.Toggle(true)
 	end)
 	local medallion = OnlineUi.Medallion(holder, 44, member.ChampionId, { Position = UDim2.fromOffset(7, 7) })
+	local tag = classTag(holder, 18, UDim2.fromOffset(46, 46))
+	setClassTag(tag, playerClass(memberPlayer(member), member.Class))
 	local leader = UiKit.Label({
 		Position = UDim2.fromOffset(34, 0),
 		Size = UDim2.fromOffset(20, 20),
@@ -338,7 +441,7 @@ local function buildFrame(member: any): any
 		Visible = false,
 		Parent = holder,
 	})
-	return { Holder = holder, Medallion = medallion, Leader = leader, Name = name, Level = level, Fill = fill, Zone = zone, Combat = combat, ChampionId = member.ChampionId }
+	return { Holder = holder, Medallion = medallion, Leader = leader, Name = name, Level = level, Fill = fill, Zone = zone, Combat = combat, ChampionId = member.ChampionId, ClassTag = tag }
 end
 
 local function rebuildFrames()
@@ -379,6 +482,7 @@ local function updateFrames()
 			f.Zone.Text = "Away"
 			f.Fill.Size = UDim2.fromScale(0, 1)
 			f.Holder.BackgroundTransparency = 0.5
+			setClassTag(f.ClassTag, member and member.Class)
 			continue
 		end
 		f.Holder.BackgroundTransparency = 0.15
@@ -390,6 +494,7 @@ local function updateFrames()
 			f.ChampionId = champion
 			OnlineUi.SetMedallion(f.Medallion, champion)
 		end
+		setClassTag(f.ClassTag, playerClass(p, member and member.Class))
 		local character = p.Character
 		local maxHealth = math.max(tonumber(character and character:GetAttribute("MaxHealth")) or 1, 1)
 		local health = math.clamp(tonumber(character and character:GetAttribute("Health")) or 0, 0, maxHealth)
@@ -463,10 +568,12 @@ local function addRow(order: number, entry: any)
 		UiKit.Stroke(entry.Accent, 1).Parent = row
 	end
 	OnlineUi.Medallion(row, 44, entry.ChampionId, { Position = UDim2.fromOffset(7, 7) })
+	setClassTag(classTag(row, 18, UDim2.fromOffset(46, 46)), entry.Class)
 	UiKit.Label({
 		Position = UDim2.fromOffset(60, 8),
 		Size = UDim2.new(1, -330, 0, 20),
-		Text = (if entry.Leader then "★ " else "") .. OnlineUi.EscapeRich(entry.Name),
+		Text = (if entry.Leader then "★ " else "") .. OnlineUi.EscapeRich(entry.Name)
+			.. (if entry.Class then "   " .. classText(entry.Class, entry.Spec) else ""),
 		RichText = true,
 		Font = Enum.Font.GothamBlack,
 		TextSize = 15,
@@ -546,6 +653,12 @@ local function playerButtons(p: Player, canInvite: boolean): { any }
 		table.insert(out, { Text = "TRADE", Fn = function()
 			OnlineClient.Send("TradeRequest", p.UserId)
 		end })
+		if p:GetAttribute("OnlineZone") == player:GetAttribute("OnlineZone") then
+			-- a duel (DuelService / DuelUi): the server checks range and who's busy
+			table.insert(out, { Text = "DUEL", Width = 54, Fn = function()
+				OnlineClient.Send("DuelChallenge", p.UserId)
+			end })
+		end
 	end
 	return out
 end
@@ -583,6 +696,8 @@ local function buildList()
 				addRow(nextOrder(), {
 					Name = tostring(invite.FromName or "?"),
 					ChampionId = from and from:GetAttribute("ChampionId"),
+					Class = playerClass(from, nil),
+					Spec = playerSpec(from),
 					Sub = "invites you to their party",
 					Accent = GOLD,
 					Buttons = {
@@ -623,6 +738,8 @@ local function buildList()
 				Name = tostring(member.Hero or member.Name or "?") .. (if me then "  (you)" else ""),
 				NameColor = if me then GOLD else PARTY,
 				ChampionId = (p and p:GetAttribute("ChampionId")) or member.ChampionId,
+				Class = playerClass(p, member.Class),
+				Spec = playerSpec(p),
 				Sub = string.format("Level %s  ·  %s", tostring(level or "?"), where),
 				Leader = tonumber(party.Leader) == userId,
 				Accent = PARTY,
@@ -654,10 +771,114 @@ local function buildList()
 				Name = heroName(p),
 				NameColor = if inMyParty(p.UserId) then PARTY else nil,
 				ChampionId = p:GetAttribute("ChampionId"),
+				Class = playerClass(p, nil),
+				Spec = playerSpec(p),
 				Sub = string.format("Level %s  ·  %d m%s", tostring(p:GetAttribute("OnlineLevel") or "?"), math.floor(entry.Distance / 3.5 + 0.5),
 					if typeof(title) == "string" and title ~= "" then "  ·  " .. title else ""),
 				Buttons = playerButtons(p, canInvite(p)),
 			})
+		end
+	elseif tab == "Finder" then
+		local mine
+		for _, l in finder.Listings or {} do
+			if tonumber(l.UserId) == player.UserId then
+				mine = l
+			end
+		end
+		local inParty = party.Id ~= false and party.Id ~= nil
+		header(nextOrder(), if inParty then "LIST YOUR PARTY" else "LOOK FOR A GROUP")
+		if inParty and not amLeader() then
+			note(nextOrder(), "Only your party leader can list the party.")
+		else
+			local bar = UiKit.Create("Frame", {
+				LayoutOrder = nextOrder(),
+				Size = UDim2.new(1, -8, 0, 30),
+				BackgroundTransparency = 1,
+				Parent = list,
+			}, {
+				UiKit.Create("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+					Padding = UDim.new(0, 6),
+				}),
+			})
+			for index, activity in ACTIVITY_ORDER do
+				local on = mine ~= nil and mine.Activity == activity
+				local b = smallButton(bar, string.upper(ACTIVITY_LABEL[activity]), on, 112, function()
+					OnlineClient.Send("FinderList", activity)
+				end)
+				b.LayoutOrder = index
+			end
+			if mine then
+				local stop = smallButton(bar, "UNLIST", false, 70, function()
+					OnlineClient.Send("FinderList", "")
+				end)
+				stop.LayoutOrder = 10
+			end
+		end
+		if #joinRequests > 0 then
+			header(nextOrder(), "ASKING TO JOIN YOU")
+			for _, req in joinRequests do
+				local from = Players:GetPlayerByUserId(tonumber(req.FromUserId) or 0)
+				addRow(nextOrder(), {
+					Name = tostring(req.FromName or "?"),
+					ChampionId = from and from:GetAttribute("ChampionId"),
+					Class = playerClass(from, nil),
+					Spec = playerSpec(from),
+					Sub = string.format("Level %s  ·  wants to join your group", tostring(req.Level or "?")),
+					Accent = GOLD,
+					Buttons = {
+						{ Text = "ACCEPT", Primary = true, Width = 74, Fn = function()
+							OnlineClient.Send("FinderAnswer", req.FromUserId, true)
+							SocialUi.DropJoinRequest(req.FromUserId)
+						end },
+						{ Text = "DECLINE", Width = 74, Fn = function()
+							OnlineClient.Send("FinderAnswer", req.FromUserId, false)
+							SocialUi.DropJoinRequest(req.FromUserId)
+						end },
+					},
+				})
+			end
+		end
+		header(nextOrder(), "LOOKING FOR GROUP")
+		local shown = 0
+		for _, l in finder.Listings or {} do
+			local userId = tonumber(l.UserId) or 0
+			if userId == player.UserId then
+				continue
+			end
+			shown += 1
+			local p = Players:GetPlayerByUserId(userId)
+			local buttons = {}
+			if not inParty then
+				table.insert(buttons, { Text = "ASK TO JOIN", Primary = true, Width = 100, Fn = function()
+					OnlineClient.Send("FinderJoin", userId)
+				end })
+			elseif p and (tonumber(l.Size) or 1) <= 1 and canInvite(p) then
+				table.insert(buttons, { Text = "INVITE", Primary = true, Fn = function()
+					OnlineClient.Send("PartyInvite", userId)
+				end })
+			end
+			if p then
+				table.insert(buttons, { Text = "INSPECT", Width = 70, Fn = function()
+					OnlineClient.Send("Inspect", userId)
+				end })
+			end
+			local size = tonumber(l.Size) or 1
+			addRow(nextOrder(), {
+				Name = tostring(l.Name or "?"),
+				NameColor = if inMyParty(userId) then PARTY else nil,
+				ChampionId = l.ChampionId,
+				Class = playerClass(p, l.Class),
+				Spec = playerSpec(p),
+				Sub = string.format("Level %s  ·  %s  ·  %s  ·  %s", tostring(l.Level or "?"), ACTIVITY_LABEL[l.Activity] or "?",
+					zoneName(l.Zone), if size > 1 then string.format("Party %d/%d", size, tonumber(l.Max) or 4) else "Solo"),
+				Accent = if l.Activity == "WorldBoss" then Color3.fromRGB(255, 104, 84) else nil,
+				Buttons = buttons,
+			})
+		end
+		if shown == 0 then
+			note(nextOrder(), "Nobody else is looking right now. List yourself above and others will see you here.")
 		end
 	elseif tab == "Friends" then
 		local any = false
@@ -676,6 +897,8 @@ local function buildList()
 						Name = heroName(p) .. "  (@" .. p.Name .. ")",
 						NameColor = if inMyParty(p.UserId) then PARTY else nil,
 						ChampionId = p:GetAttribute("ChampionId"),
+						Class = playerClass(p, nil),
+						Spec = playerSpec(p),
 						Sub = string.format("Level %s  ·  %s", tostring(p:GetAttribute("OnlineLevel") or "?"), where),
 						Buttons = playerButtons(p, canInvite(p)),
 					})
@@ -707,7 +930,21 @@ end
 
 local function setTab(name: string)
 	tab = name
+	if name == "Finder" then
+		OnlineClient.Send("FinderGet")
+	end
 	buildList()
+end
+
+function SocialUi.DropJoinRequest(userId: any)
+	for i = #joinRequests, 1, -1 do
+		if tonumber(joinRequests[i].FromUserId) == tonumber(userId) then
+			table.remove(joinRequests, i)
+		end
+	end
+	if window and window.Visible and tab == "Finder" then
+		buildList()
+	end
 end
 
 local function refreshSelfToggle()
@@ -741,7 +978,7 @@ local function buildWindow()
 	OnlineUi.CloseButton(window, function()
 		SocialUi.Toggle(false)
 	end)
-	for index, name in { "Party", "Nearby", "Friends" } do
+	for index, name in { "Party", "Finder", "Nearby", "Friends" } do
 		tabButtons[name] = OnlineUi.Button({
 			Position = UDim2.fromOffset(20 + (index - 1) * 116, 56),
 			Size = UDim2.fromOffset(108, 30),
@@ -846,6 +1083,9 @@ local function showInspect(data: any)
 	inspectBody:ClearAllChildren()
 	local champion = OnlineUi.Champion(data.ChampionId)
 	OnlineUi.Medallion(inspectBody, 72, data.ChampionId, { Position = UDim2.fromOffset(0, 0) })
+	local inspected = Players:GetPlayerByUserId(tonumber(data.UserId) or 0)
+	local inspectedClass = playerClass(inspected, data.Class)
+	setClassTag(classTag(inspectBody, 24, UDim2.fromOffset(64, 64)), inspectedClass)
 	UiKit.Label({
 		Position = UDim2.fromOffset(86, 2),
 		Size = UDim2.new(1, -86, 0, 26),
@@ -868,8 +1108,11 @@ local function showInspect(data: any)
 	UiKit.Label({
 		Position = UDim2.fromOffset(86, 50),
 		Size = UDim2.new(1, -86, 0, 16),
-		Text = string.format("Level %s  ·  Vessel: %s%s", tostring(data.Level or "?"), if champion then tostring(champion.DisplayName) else OnlineUi.Prettify(data.ChampionId),
-			if typeof(data.Zone) == "string" then "  ·  " .. zoneName(data.Zone) else ""),
+		Text = string.format("Level %s  ·  %s%s", tostring(data.Level or "?"),
+			if classDef(inspectedClass) then classText(inspectedClass, playerSpec(inspected) or data.Spec, 13)
+				else "Appearance: " .. (if champion then tostring(champion.DisplayName) else OnlineUi.Prettify(data.ChampionId)),
+			if typeof(data.Zone) == "string" then "  ·  " .. OnlineUi.EscapeRich(zoneName(data.Zone)) else ""),
+		RichText = true, -- the class text is coloured (classText)
 		Font = Enum.Font.GothamBold,
 		TextSize = 13,
 		TextColor3 = Theme.Subtext,
@@ -1043,6 +1286,31 @@ function SocialUi.Start()
 				end,
 				tonumber(data.Expires)
 			)
+		elseif kind == "Finder" and type(data) == "table" then
+			finder = data
+			if window.Visible and tab == "Finder" then
+				buildList()
+			end
+		elseif kind == "PartyJoinRequest" and type(data) == "table" then
+			local fromUserId = data.FromUserId
+			SocialUi.DropJoinRequest(fromUserId)
+			table.insert(joinRequests, data)
+			if window.Visible and tab == "Finder" then
+				buildList()
+			end
+			SocialUi.Prompt(
+				string.format('<font color="%s">%s</font> (level %s) asks to join your group.', OnlineUi.Hex(GOLD),
+					OnlineUi.EscapeRich(tostring(data.FromName or "Someone")), tostring(data.Level or "?")),
+				function()
+					OnlineClient.Send("FinderAnswer", fromUserId, true)
+					SocialUi.DropJoinRequest(fromUserId)
+				end,
+				function()
+					OnlineClient.Send("FinderAnswer", fromUserId, false)
+					SocialUi.DropJoinRequest(fromUserId)
+				end,
+				tonumber(data.Expires)
+			)
 		elseif kind == "Inspect" and type(data) == "table" then
 			showInspect(data)
 		elseif kind == "OpenSocial" then
@@ -1075,7 +1343,7 @@ function SocialUi.Start()
 			warn("[Online] SocialUi frames: " .. tostring(err))
 		end
 		-- NEARBY / FRIENDS refresh distances and arrivals; PARTY redraws on "Party" events only (no lost clicks)
-		if window.Visible and tab ~= "Party" and os.clock() - lastBuild > 2 then
+		if window.Visible and tab ~= "Party" and tab ~= "Finder" and os.clock() - lastBuild > 2 then
 			pcall(buildList)
 		end
 	end)

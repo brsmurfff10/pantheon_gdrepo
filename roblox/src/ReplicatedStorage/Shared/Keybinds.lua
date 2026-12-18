@@ -60,6 +60,13 @@ Keybinds.Actions = table.freeze({
 		Order = 5,
 		SharesWith = table.freeze({ CharacterSheet = true }),
 	}),
+	QuickPotion = table.freeze({
+		Label = "Healing Potion",
+		Default = "One",
+		Description = "Drink your strongest healing potion (brewed at an Alchemy Table).",
+		Category = "Combat",
+		Order = 6,
+	}),
 	-- Interface
 	Inventory = table.freeze({
 		Label = "Inventory",
@@ -83,6 +90,13 @@ Keybinds.Actions = table.freeze({
 		Category = "Interface",
 		Order = 12,
 	}),
+	Talents = table.freeze({
+		Label = "Talents",
+		Default = "T",
+		Description = "Open your class's talent trees and specialization.",
+		Category = "Interface",
+		Order = 12.5,
+	}),
 	Quests = table.freeze({
 		Label = "Quest Log",
 		Default = "L",
@@ -104,12 +118,61 @@ Keybinds.Actions = table.freeze({
 		Category = "Interface",
 		Order = 15,
 	}),
+	WorldBosses = table.freeze({
+		Label = "World Bosses",
+		Default = "H",
+		Description = "Open the world boss timetable and join a boss fight.",
+		Category = "Interface",
+		Order = 15.5,
+	}),
+	Shop = table.freeze({
+		Label = "The Agora (Shop)",
+		Default = "N",
+		Description = "Open the vanity shop: wings, capes, auras, weapon trails and footsteps.",
+		Category = "Interface",
+		Order = 15.7,
+	}),
+	Ascension = table.freeze({
+		Label = "Ascension (Rifts, Paragon)",
+		Default = "U",
+		Description = "Open the endgame panel: rift tiers and leaderboards, Paragon boards, the season and the weekly boss.",
+		Category = "Interface",
+		Order = 15.8,
+	}),
 	Social = table.freeze({
 		Label = "Party and Social",
 		Default = "P",
 		Description = "Open the party and social panel.",
 		Category = "Interface",
 		Order = 16,
+	}),
+	Guild = table.freeze({
+		Label = "Guild",
+		Default = "G",
+		Description = "Open the guild panel: roster, bank, weekly quests and guild chat.",
+		Category = "Interface",
+		Order = 16.2,
+	}),
+	Professions = table.freeze({
+		Label = "Professions",
+		Default = "V",
+		Description = "Open your professions: skills, materials, consumables, the fish journal, alchemy and cooking.",
+		Category = "Interface",
+		Order = 16.6,
+	}),
+	BattlePass = table.freeze({
+		Label = "Season Pass",
+		Default = "Period",
+		Description = "Open the Season Pass: tiers, rewards, weekly and daily tasks.",
+		Category = "Interface",
+		Order = 16.7,
+	}),
+	PhotoMode = table.freeze({
+		Label = "Photo Mode",
+		Default = "F6",
+		Description = "Hide the HUD and take pictures with a free camera, filters and depth of field.",
+		Category = "Interface",
+		Order = 16.8,
 	}),
 	Settings = table.freeze({
 		Label = "Settings",
@@ -122,7 +185,7 @@ Keybinds.Actions = table.freeze({
 	Interact = table.freeze({
 		Label = "Interact / Talk",
 		Default = "F",
-		Description = "Talk to NPCs, enter dungeon gates, join world events and advance dialog.",
+		Description = "Talk to NPCs, pick up items, enter dungeon gates, join world events and advance dialog.",
 		Category = "World",
 		Order = 20,
 	}),

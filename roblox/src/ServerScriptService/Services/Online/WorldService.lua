@@ -232,6 +232,9 @@ end)
 local mobService = lazy("MobService", function()
 	return child(Services, "Trials", "MobService")
 end)
+local eliteService = lazy("EliteService", function()
+	return child(script.Parent, "EliteService")
+end)
 local matchService = lazy("MatchService", function()
 	return child(Services, "MatchService")
 end)
@@ -3384,6 +3387,93 @@ local function worldRoot(): Folder
 	return root :: Folder
 end
 
+-- Quick travel: every region of a zone gets a waypoint (unless an authored one already stands in or near it), so the
+-- map always has somewhere close to travel to. The spot is searched around the region's centre: on open ground (no
+-- collision box, no water, solid floor), away from mob camps, the boss arena and the zone's exits. Ids are stable
+-- (<zone>_R_<region>) so unlocks save like authored ones.
+local REGION_WAYPOINT_GAP = 110 -- studs: an authored waypoint this close to the region's centre already serves it
+local function addRegionWaypoints(ctx: Ctx, zone: any)
+	local data = zone.Data
+	if type(data.Regions) ~= "table" or not zone.Collision then
+		return
+	end
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Include
+	overlap.FilterDescendantsInstances = { zone.Collision }
+	local down = RaycastParams.new()
+	down.FilterType = Enum.RaycastFilterType.Include
+	down.FilterDescendantsInstances = { workspace.Terrain }
+	down.IgnoreWater = false
+	local function clear(at: Vector3): boolean
+		for _, camp in zone.CampList do
+			if flat(at - camp.Center).Magnitude < camp.Radius * 0.6 + 18 then
+				return false
+			end
+		end
+		if zone.Boss and flat(at - zone.Boss.Center).Magnitude < zone.Boss.Radius + 20 then
+			return false
+		end
+		for _, exit in zone.Exits do
+			if math.abs(at.X - exit.Center.X) < exit.HalfX + 20 and math.abs(at.Z - exit.Center.Z) < exit.HalfZ + 20 then
+				return false
+			end
+		end
+		for _, wp in zone.WaypointList do
+			if flat(at - wp.Position).Magnitude < 60 then
+				return false
+			end
+		end
+		if #workspace:GetPartBoundsInBox(CFrame.new(at.X, zone.FloorY + 5, at.Z), Vector3.new(16, 8, 16), overlap) > 0 then
+			return false
+		end
+		local hit = workspace:Raycast(Vector3.new(at.X, zone.FloorY + 40, at.Z), Vector3.new(0, -60, 0), down)
+		if hit and (hit.Material == Enum.Material.Water or math.abs(hit.Position.Y - zone.FloorY) > 2.5) then
+			return false -- water, a cliff or a pit
+		end
+		return true
+	end
+	for _, region in data.Regions do
+		if type(region) ~= "table" or type(region.Id) ~= "string" then
+			continue
+		end
+		local center = zone.World(region.Center)
+		local served = false
+		for _, wp in zone.WaypointList do
+			if flat(wp.Position - center).Magnitude < math.max(REGION_WAYPOINT_GAP, (region.Radius or 80) * 0.8) then
+				served = true
+				break
+			end
+		end
+		if served then
+			continue
+		end
+		local radius = region.Radius or 80
+		local spot: Vector3? = nil
+		for ring = 0, 6 do
+			local r = ring * radius * 0.12
+			local steps = if ring == 0 then 1 else 10
+			for i = 0, steps - 1 do
+				local angle = i * math.pi * 2 / steps + ring * 0.7
+				local at = Vector3.new(center.X + math.cos(angle) * r, zone.FloorY, center.Z + math.sin(angle) * r)
+				if clear(at) then
+					spot = at
+					break
+				end
+			end
+			if spot then
+				break
+			end
+		end
+		if spot then
+			local id = `{zone.Id}_R_{region.Id}`
+			local wp = { Id = id, Name = region.Name or region.Id, Position = spot, Town = false }
+			zone.Waypoints[id] = wp
+			table.insert(zone.WaypointList, wp)
+			Procedural.Waypoint(ctx, CFrame.new(spot), 1, { Id = id })
+		end
+	end
+end
+
 local function buildZone(zone: any)
 	local data = zone.Data
 	local startedAt = os.clock()
@@ -3547,7 +3637,11 @@ local function buildZone(zone: any)
 	if bots and type(bots.ExtraRegions) == "table" and not table.find(bots.ExtraRegions, zone.Region) then
 		table.insert(bots.ExtraRegions, zone.Region)
 	end
-	print(`[WorldService] built {zone.Id} in {math.floor((os.clock() - startedAt) * 10 + 0.5) / 10} s ({#(data.Props or {})} props, {#collision:GetChildren()} collision boxes)`)
+	local ok, err = pcall(addRegionWaypoints, ctx, zone)
+	if not ok then
+		warnOnce("regionWaypoints:" .. zone.Id, `region waypoints in {zone.Id} failed: {err}`)
+	end
+	print(`[WorldService] built {zone.Id} in {math.floor((os.clock() - startedAt) * 10 + 0.5) / 10} s ({#(data.Props or {})} props, {#collision:GetChildren()} collision boxes, {#zone.WaypointList} waypoints)`)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -3687,6 +3781,13 @@ local function spawnCampMob(zone: any, camp: any): boolean
 	end
 	local level = rng:NextInteger(camp.LevelMin, math.max(camp.LevelMax, camp.LevelMin))
 	local elite = if rng:NextNumber() < (def.EliteChance or 0) then randomAffix() else nil
+	local elites = eliteService() -- Online elite affixes: zone-tier chance floor, pity, Online bases (EliteService)
+	if elites and type(elites.RollCampElite) == "function" then
+		local okElite, rolled = pcall(elites.RollCampElite, camp, level, def.EliteChance or 0)
+		if okElite then
+			elite = rolled
+		end
+	end
 	camp.Spawned += 1
 	local spot = camp.Spots[(camp.Spawned - 1) % #camp.Spots + 1]
 	local radius = (mobDef.Radius or 1.5) * (if elite then 1.6 else 1)
@@ -4441,6 +4542,7 @@ local function teleport(record: Present, position: Vector3, facing: Vector3?)
 		rotation = CFrame.lookAt(Vector3.zero, flat(facing).Unit).Rotation
 	end
 	local cframe = CFrame.new(position.X, zone.FloorY + rootHeight(model), position.Z) * rotation
+	pcall(MovementValidationService.SetRegion, model, zone.Region) -- back from a housing room / guild hall (HousingService)
 	local ok = pcall(MovementValidationService.Teleport, model, cframe)
 	if not ok then
 		model:PivotTo(cframe)
@@ -4461,7 +4563,8 @@ local function unlockWaypoint(record: Present, wp: any, announce: boolean): bool
 	end
 	unlocked[wp.Id] = true
 	if announce then
-		toast(record.Player, `Waypoint discovered: {wp.Name}`, "Info")
+		-- WaypointFx plays the discovery (the waypoint ignites, a banner, a ping on the minimap)
+		fire(record.Player, "WaypointUnlocked", { Id = wp.Id, Name = wp.Name, Position = wp.Position, ZoneId = record.ZoneId })
 	end
 	return true
 end
@@ -4608,7 +4711,9 @@ local function waypointTick()
 	end
 end
 
--- Travel to an unlocked waypoint of any zone (out of combat); another zone's is a zone switch.
+-- Travel to an unlocked waypoint of any zone (out of combat) after a TRAVEL_CHANNEL-second channel in place; another
+-- zone's is a zone switch.
+local TRAVEL_CHANNEL = 5
 local function useWaypoint(player: Player, waypointId: any)
 	local record = present[player]
 	if not record or typeof(waypointId) ~= "string" or #waypointId > 64 or record.Switching then
@@ -4633,6 +4738,50 @@ local function useWaypoint(player: Player, waypointId: any)
 		toast(player, "You can't travel while in combat.", "Warn")
 		return
 	end
+	-- not instant: a TRAVEL_CHANNEL channel (RecallFx draws it for everyone) that moving, fighting or dying breaks
+	local model = record.Model :: Model
+	local root = rootOf(model)
+	if not root then
+		return
+	end
+	record.TravelToken = (record.TravelToken or 0) + 1
+	local token = record.TravelToken
+	local startAt = root.Position
+	local startCombat = record.LastCombat
+	model:SetAttribute("RecallTo", wp.Name)
+	model:SetAttribute("RecallEndsAt", workspace:GetServerTimeNow() + TRAVEL_CHANNEL)
+	model:SetAttribute("RecallResult", nil)
+	local function finish(result: string)
+		if model.Parent then
+			model:SetAttribute("RecallResult", result)
+			model:SetAttribute("RecallEndsAt", nil)
+			model:SetAttribute("RecallTo", nil)
+		end
+	end
+	local deadline = os.clock() + TRAVEL_CHANNEL
+	while os.clock() < deadline do
+		task.wait(0.1)
+		if record.TravelToken ~= token then
+			return -- a newer travel request replaced this one
+		end
+		local now = rootOf(model)
+		local why = nil
+		if present[player] ~= record or record.Switching or not CombatService.IsAlive(model) or not now then
+			why = "You stopped travelling."
+		elseif flat(now.Position - startAt).Magnitude > 1.5 then
+			why = "Travel interrupted: you moved."
+		elseif record.LastCombat ~= startCombat then
+			why = "Travel interrupted by combat."
+		end
+		if why then
+			record.TravelToken += 1
+			finish("Cancelled")
+			toast(player, why, "Warn")
+			return
+		end
+	end
+	record.TravelToken += 1
+	finish("Done")
 	if zoneId ~= record.ZoneId then
 		switchZone(record, zoneId, { Waypoint = wp.Id })
 		return
@@ -4672,6 +4821,9 @@ end
 local function safeZoneFilter(target: Model, amount: number, source: Model?, _abilityId: string?): number
 	if amount <= 0 or next(present) == nil then
 		return amount
+	end
+	if source and CombatService.IsHostileOverride and CombatService.IsHostileOverride(source, target) then
+		return amount -- a duel (DuelService): fought in town too
 	end
 	local targetRecord = modelOwner[target]
 	if targetRecord then
@@ -4899,6 +5051,23 @@ function WorldService.TravelTo(player: Player, zoneId: string, waypointId: strin
 		return teleport(record, position, facing)
 	end
 	return switchZone(record, zoneId, { Waypoint = waypointId })
+end
+
+-- Sends the player to a world floor point `position` in zone `zoneId` (a teleport in their own zone, else a zone
+-- switch arriving there). WorldEventService's world boss Join uses it.
+function WorldService.TravelToPoint(player: Player, zoneId: string, position: Vector3, facing: Vector3?): boolean
+	local record = present[player]
+	if not record or type(zoneId) ~= "string" or typeof(position) ~= "Vector3" or not zoneInfo(zoneId) then
+		return false
+	end
+	if zoneId == record.ZoneId then
+		local zone = zones[zoneId]
+		if not zone then
+			return false
+		end
+		return teleport(record, Vector3.new(position.X, zone.FloorY, position.Z), facing)
+	end
+	return switchZone(record, zoneId, { Position = position, Facing = facing })
 end
 
 function WorldService.IsInWorld(player: Player): boolean

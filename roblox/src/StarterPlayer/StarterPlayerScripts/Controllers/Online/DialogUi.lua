@@ -153,6 +153,9 @@ local function buildBox()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = box,
 	})
+	nameLabel.FontFace = OnlineUi.Display
+	nameLabel.TextStrokeColor3 = OnlineUi.Ink
+	nameLabel.TextStrokeTransparency = 0.5
 	titleLabel = UiKit.Label({
 		Position = UDim2.fromOffset(160, 42),
 		Size = UDim2.new(1, -220, 0, 18),
@@ -364,11 +367,11 @@ local function chip(parent: Instance, order: number, kind: string?, id: string?,
 		LayoutOrder = order,
 		Size = UDim2.fromOffset(0, size + 6),
 		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = Color3.fromRGB(16, 14, 26),
+		BackgroundColor3 = Color3.fromRGB(28, 22, 20),
 		BackgroundTransparency = 0.25,
 		Parent = parent,
 	}, {
-		UiKit.Corner(6),
+		UiKit.Corner(3),
 		UiKit.Create("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 8) }),
 		UiKit.Create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
@@ -570,12 +573,13 @@ local function showChoices()
 			Name = "Choice" .. i,
 			LayoutOrder = i,
 			Size = UDim2.new(1, 0, 0, 38),
-			BackgroundColor3 = Color3.fromRGB(18, 16, 28),
+			BackgroundColor3 = Color3.fromRGB(34, 27, 24),
 			BackgroundTransparency = 0.12,
 			AutoButtonColor = false,
 			Text = "",
 			Parent = choiceList,
-		}, { UiKit.Corner(8), UiKit.Stroke(OnlineUi.GoldDeep, 1) })
+		}, { UiKit.Corner(3), UiKit.Stroke(OnlineUi.GoldDeep, 1) })
+		OnlineUi.Plate(button, OnlineUi.GoldDeep) -- a carved choice plate
 		UiKit.Label({
 			Position = UDim2.fromOffset(10, 0),
 			Size = UDim2.fromOffset(22, 38),
@@ -606,10 +610,10 @@ local function showChoices()
 			Parent = button,
 		})
 		button.MouseEnter:Connect(function()
-			TweenService:Create(button, OnlineUi.FAST, { BackgroundColor3 = Color3.fromRGB(48, 40, 66) }):Play()
+			TweenService:Create(button, OnlineUi.FAST, { BackgroundColor3 = Color3.fromRGB(70, 54, 36) }):Play()
 		end)
 		button.MouseLeave:Connect(function()
-			TweenService:Create(button, OnlineUi.FAST, { BackgroundColor3 = Color3.fromRGB(18, 16, 28) }):Play()
+			TweenService:Create(button, OnlineUi.FAST, { BackgroundColor3 = Color3.fromRGB(34, 27, 24) }):Play()
 		end)
 		button.Activated:Connect(function()
 			choose(i)

@@ -1,5 +1,5 @@
 -- Pantheon Online ability loadouts (ONLINE.md "Overhaul: the Godforged" / "Ability customization"): the hero's
--- equipped abilities, their ranks and runes, Vessel changes, and Echo / rune drops.
+-- equipped abilities, their ranks and runes, class and appearance changes, and Echo / rune drops.
 --
 -- Data lives on the hero (ProfileService.Active): Loadout = { [slot] = abilityId }, Abilities = { [abilityId] =
 -- { Rank } }, Runes = { [runeId] = count }, Sockets = { [abilityId] = { runeId | false, runeId | false } }, Essence;
@@ -30,9 +30,13 @@
 --   ("SetLoadout", slot, abilityId)   Codex.CanEquip; out of the world, or in a safe zone. The ability moves out of
 --                                     any other slot it was in (the two swap when they fit).
 --   ("ClearSlot", slot)               same places
---   ("ChangeVessel", championId)      near the shrine of Helios' Rest or in a safe zone: the hero's ChampionId, the
---                                     body respawns in place, signatures of the old Vessel are unequipped and the new
---                                     Vessel's signatures unlocked
+--   ("ChangeVessel", championId)      the Appearance (player-facing name; the body is cosmetic, any champion for any
+--                                     class): near the shrine of Helios' Rest or in a safe zone, the hero's ChampionId,
+--                                     the body respawns in place. Signatures follow the PATRON (Shared/Online/Patrons),
+--                                     not the body: a pledged patron's signatures are unlocked, others unequipped.
+--   ("ChangeClass", classId)          same places, free: parks the loadout under the old class (hero.ClassLoadouts),
+--                                     restores the new class's (first time: its DefaultBody's kit, unlocked at rank 1
+--                                     and equipped). The appearance is kept.
 --   ("RankUp", abilityId)             gold + Essence (Codex.RankCost), in a safe zone
 --   ("Socket", abilityId, socketIndex, runeId?)   puts a rune from the stack in (nil: takes it out), in a safe zone
 --   ("BuyAbility", abilityId)         the Oracle: Codex OracleCost (gold + Essence), in a safe zone
@@ -41,7 +45,16 @@
 -- OnlineEvent fired: "Abilities" { Loadout = { [slot] = abilityId }, Applied = { [slot] = abilityId | "" } (what the
 --   body has now), Unlocked = { [abilityId] = { Rank } }, Runes = { [runeId] = count }, Sockets = { [abilityId] =
 --   { runeId | false, runeId | false } }, Essence, Gold, Level, SlotLevels = { [slot] = level }, Vessel = championId }
---   on load, on hero creation, on GetState and after every change; "Toast".
+--   on load, on hero creation, on GetState and after every change, plus Class = classId and FlexSlot = "E", Patron =
+--   championId | nil (Patrons.Of), PatronLevel, Look = { Palette, Glow } (HeroLook); "Toast".
+-- Patrons (ONLINE.md "Patrons"): Apply / Clear also attach / detach Online/PatronService (passive gate, Favoured
+-- bonuses, Champion Form, the look attributes).
+--
+-- Classes (ONLINE.md "Classes"): hero.Class (Shared/Online/Classes; the class is the character, a hero without one
+-- gets its body's class once; after that the body never changes the class), the
+-- loadout follows Codex.CanEquip's class rule (in-class abilities, any class's Skill in the flex slot E); a slot
+-- whose ability no longer fits (migration, class change) falls back to the class's kit ability for that slot.
+-- The body also gets ClassService.Attach (the class resource) while applied.
 --
 -- API:
 --   LoadoutService.Apply(player, character)   sets the Ability_<slot> attributes + combat hooks for this body
@@ -64,6 +77,9 @@ local RunService = game:GetService("RunService")
 
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local Codex = require(ReplicatedStorage.Shared.Online.Codex)
+local Classes = require(ReplicatedStorage.Shared.Online.Classes)
+local Patrons = require(ReplicatedStorage.Shared.Online.Patrons)
+local HeroLook = require(ReplicatedStorage.Shared.Online.HeroLook)
 local Runes = require(ReplicatedStorage.Shared.Online.Runes)
 local ChampionDefinitions = require(ReplicatedStorage.Shared.ChampionDefinitions)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
@@ -96,6 +112,8 @@ local getAbilities = OnlineNet.Lazy("AbilityService")
 local getCharacters = OnlineNet.Lazy("CharacterService")
 local getTeams = OnlineNet.Lazy("TeamService")
 local getSpawns = OnlineNet.Lazy("SpawnService")
+local getClasses = OnlineNet.Lazy("Online/ClassService")
+local getPatrons = OnlineNet.Lazy("Online/PatronService")
 
 type AbilityMods = {
 	Rank: number,
@@ -198,31 +216,61 @@ local function fitsIgnoringLevel(hero: any, id: any, slot: string): boolean
 	if not entry or entry.Group ~= Codex.SlotGroup(slot) then
 		return false
 	end
-	if entry.Signature and hero.ChampionId ~= entry.Champion then
+	if entry.Signature and (entry.Champion == nil or Patrons.Of(hero) ~= entry.Champion) then
+		return false -- a signature needs its champion as the hero's patron
+	end
+	if not Codex.ClassAllows(hero, id, slot) then
 		return false
 	end
 	return Codex.IsUnlocked(hero, id)
 end
 
--- Fills missing tables, unlocks the Vessel's signatures, and drops loadout entries that no longer fit.
+-- Fills missing tables, unlocks the patron's signatures, and drops loadout entries that no longer fit.
 local function ensureHero(hero: any)
 	hero.Loadout = if type(hero.Loadout) == "table" then hero.Loadout else {}
 	hero.Abilities = if type(hero.Abilities) == "table" then hero.Abilities else {}
 	hero.Runes = if type(hero.Runes) == "table" then hero.Runes else {}
 	hero.Sockets = if type(hero.Sockets) == "table" then hero.Sockets else {}
 	hero.Essence = if type(hero.Essence) == "number" then hero.Essence else 0
-	for _, entry in Codex.ForChampion(hero.ChampionId) do
+	-- the class: a hero from before classes takes its body's class (once; the body is cosmetic after that)
+	if not Classes.IsValid(hero.Class) then
+		hero.Class = Classes.ForChampion(hero.ChampionId)
+	end
+	hero.ClassLoadouts = if type(hero.ClassLoadouts) == "table" then hero.ClassLoadouts else {}
+	hero.ClassVessels = nil -- an early build parked a body per class; the appearance is shared now
+	hero.Patrons = if type(hero.Patrons) == "table" then hero.Patrons else {}
+	local patron = Patrons.Of(hero)
+	for _, entry in (if patron then Codex.ForChampion(patron) else {}) do
 		if entry.Signature and not hero.Abilities[entry.Id] then
 			hero.Abilities[entry.Id] = { Rank = 1 }
 		end
 	end
 	local seen: { [string]: boolean } = {}
+	local dropped: { string } = {}
 	for _, slot in Codex.Slots do
 		local id = hero.Loadout[slot]
 		if id ~= nil and (seen[id] or not fitsIgnoringLevel(hero, id, slot)) then
 			hero.Loadout[slot] = nil
+			table.insert(dropped, slot)
 		elseif id ~= nil then
 			seen[id] = true
+		end
+	end
+	-- a slot emptied here (not by the player) takes a kit ability for it, when that one fits and is known: the worn
+	-- body's kit (an in-class body: what a migrated hero had), else the class's starter kit
+	local kits = { Codex.KitLoadout(hero.ChampionId) }
+	local defaultBody = Classes.DefaultBody(hero.Class)
+	if defaultBody and defaultBody ~= hero.ChampionId then
+		table.insert(kits, Codex.KitLoadout(defaultBody))
+	end
+	for _, slot in dropped do
+		for _, kit in kits do
+			local id = kit[slot]
+			if id and not seen[id] and fitsIgnoringLevel(hero, id, slot) then
+				hero.Loadout[slot] = id
+				seen[id] = true
+				break
+			end
 		end
 	end
 	for slot in hero.Loadout do
@@ -360,6 +408,11 @@ function LoadoutService.Apply(player: Player, character: Model)
 	end
 	buildMods(player, hero)
 	setRuneBoons(player, hero)
+	local class = Classes.Of(hero)
+	if class then
+		call(getClasses(), "Attach", character, class)
+	end
+	call(getPatrons(), "Attach", player, character)
 end
 
 function LoadoutService.Clear(character: Model)
@@ -368,6 +421,8 @@ function LoadoutService.Clear(character: Model)
 	end
 	local player = heroModels[character]
 	heroModels[character] = nil
+	call(getClasses(), "Detach", character)
+	call(getPatrons(), "Detach", character)
 	for _, slot in Codex.Slots do
 		if character:GetAttribute(Loadout.Attribute(slot)) ~= nil then
 			character:SetAttribute(Loadout.Attribute(slot), nil)
@@ -424,6 +479,11 @@ function LoadoutService.Publish(player: Player)
 		Level = hero.Level,
 		SlotLevels = table.clone(Codex.SlotLevels),
 		Vessel = hero.ChampionId,
+		Class = Classes.Of(hero),
+		FlexSlot = Classes.FlexSlot,
+		Patron = Patrons.Of(hero),
+		PatronLevel = Patrons.Level,
+		Look = HeroLook.Sanitize(hero.Look),
 	})
 end
 
@@ -523,7 +583,7 @@ local function canChangeVessel(player: Player): (boolean, string?)
 	if IS_STUDIO or (inWorld(player) and (nearShrine(player) or inSafeZone(player))) then
 		return true, nil
 	end
-	return false, "Change Vessel at the shrine of Helios' Rest."
+	return false, "Change that at the shrine of Helios' Rest (or in a town)."
 end
 
 -- Spending -------------------------------------------------------------------------------------------------------
@@ -546,7 +606,8 @@ local REASON_TEXT = {
 	BadSlot = "Unknown slot.",
 	WrongGroup = "That ability doesn't fit that slot.",
 	SlotLocked = "That slot unlocks at a higher level.",
-	Signature = "That ability needs its own Vessel.",
+	Signature = "That ability needs its champion as your patron god.",
+	WrongClass = "That ability belongs to another class (only the E slot takes another class's Skill).",
 	Locked = "You haven't unlocked that ability.",
 }
 
@@ -561,7 +622,12 @@ function LoadoutService.SetLoadout(player: Player, slot: any, abilityId: any): (
 	ensureHero(hero)
 	local ok, reason = Codex.CanEquip(hero, abilityId, slot)
 	if not ok then
-		toast(player, REASON_TEXT[reason or ""] or "Can't equip that.", "Warn")
+		local entry = Codex.Get(abilityId)
+		local origin = entry and entry.Champion and ChampionDefinitions[entry.Champion]
+		local text = if reason == "Signature" and origin
+			then `That ability needs {(origin :: any).DisplayName} as your patron god.`
+			else REASON_TEXT[reason or ""]
+		toast(player, text or "Can't equip that.", "Warn")
 		return false, reason
 	end
 	local where, why = canEditLoadout(player)
@@ -625,25 +691,11 @@ local function respawnInPlace(player: Player)
 	end)
 end
 
-function LoadoutService.ChangeVessel(player: Player, championId: any): (boolean, string?)
-	local hero = heroOf(player)
-	if not hero then
-		return false, "NoHero"
-	end
-	if not (OnlineNet.IsString(championId, 40) and championPlayable(championId)) then
-		toast(player, "Unknown Vessel.", "Warn")
-		return false, "Unknown"
-	end
-	if hero.ChampionId == championId then
-		return true, nil
-	end
-	local where, why = canChangeVessel(player)
-	if not where then
-		toast(player, why or "Not here.", "Warn")
-		return false, "Where"
-	end
+-- Puts the hero in another body (cosmetic; any class): signatures follow, the body respawns in place
+-- (in the world) or the lobby look refreshes.
+local function wearVessel(player: Player, hero: any, championId: string)
 	hero.ChampionId = championId
-	ensureHero(hero) -- unlocks the new Vessel's signatures, unequips the old one's
+	ensureHero(hero) -- the body changes nothing in the loadout (signatures follow the patron)
 	player:SetAttribute("ChampionId", championId)
 	local ps = getProfile()
 	call(ps, "RefreshAttributes", player)
@@ -655,9 +707,88 @@ function LoadoutService.ChangeVessel(player: Player, championId: any): (boolean,
 	elseif not inWorld(player) then
 		call(getCharacters(), "RefreshLobbyLook", player)
 	end
+end
+
+function LoadoutService.ChangeVessel(player: Player, championId: any): (boolean, string?)
+	local hero = heroOf(player)
+	if not hero then
+		return false, "NoHero"
+	end
+	if not (OnlineNet.IsString(championId, 40) and championPlayable(championId)) then
+		toast(player, "Unknown appearance.", "Warn")
+		return false, "Unknown"
+	end
+	if hero.ChampionId == championId then
+		return true, nil
+	end
+	ensureHero(hero) -- fixes the class before the body changes (an old hero's class comes from its old body)
+	local where, why = canChangeVessel(player)
+	if not where then
+		toast(player, why or "Not here.", "Warn")
+		return false, "Where"
+	end
+	wearVessel(player, hero, championId)
 	changed(player, hero)
 	local def = ChampionDefinitions[championId] :: any
-	toast(player, `You now walk in the Vessel of {def.DisplayName or championId}.`, "Info")
+	toast(player, `Appearance changed: {def.DisplayName or championId}.`, "Info")
+	return true, nil
+end
+
+function LoadoutService.ChangeClass(player: Player, classId: any): (boolean, string?)
+	local hero = heroOf(player)
+	if not hero then
+		return false, "NoHero"
+	end
+	local target = Classes.Get(classId)
+	if not (OnlineNet.IsString(classId, 32) and target) then
+		toast(player, "Unknown class.", "Warn")
+		return false, "Unknown"
+	end
+	ensureHero(hero)
+	local current = Classes.Of(hero)
+	if current == classId then
+		return true, nil
+	end
+	local where, why = canChangeVessel(player)
+	if not where then
+		toast(player, why or "Not here.", "Warn")
+		return false, "Where"
+	end
+	-- park the current class's loadout
+	if current then
+		local parked = {}
+		for _, slot in Codex.Slots do
+			parked[slot] = hero.Loadout[slot]
+		end
+		hero.ClassLoadouts[current] = parked
+	end
+	-- the new class's loadout (first time: its starter kit, learned at rank 1 and equipped); the appearance is kept
+	local saved = hero.ClassLoadouts[classId]
+	local loadout = {}
+	if type(saved) == "table" then
+		for _, slot in Codex.Slots do
+			if type(saved[slot]) == "string" then
+				loadout[slot] = saved[slot]
+			end
+		end
+	else
+		local starter = Classes.DefaultBody(classId)
+		for slot, id in (if starter then Codex.KitLoadout(starter) else {}) do
+			loadout[slot] = id
+			if not hero.Abilities[id] then
+				hero.Abilities[id] = { Rank = 1 }
+			end
+		end
+	end
+	hero.Class = classId
+	hero.Loadout = loadout
+	ensureHero(hero) -- drops anything that no longer fits (kit fallback)
+	local ps = getProfile()
+	call(ps, "PublishProfile", player)
+	call(ps, "PublishCharacter", player)
+	changed(player, hero) -- reapplies the body's slots and its class resource
+	local article = if string.find("AEIOU", string.sub(target.DisplayName, 1, 1), 1, true) then "an" else "a"
+	toast(player, `You are now {article} {target.DisplayName}.`, "Info")
 	return true, nil
 end
 
@@ -823,6 +954,11 @@ local function rollEcho(hero: any, boss: boolean): string?
 		local w = if entry.Tier == 3 then (if boss then 0.8 else 0.15) elseif entry.Tier == 2 then 0.8 else 1
 		if hero and hero.Abilities and not hero.Abilities[entry.Id] then
 			w *= 3 -- new abilities first
+		end
+		-- your class's pool first; other classes' Skills still matter (the flex slot), the rest barely
+		local class = Classes.Of(hero)
+		if class and entry.Class ~= nil and entry.Class ~= class then
+			w *= if entry.Group == "Skill" then 0.35 else 0.12
 		end
 		return w
 	end)
@@ -1302,6 +1438,9 @@ function LoadoutService.Start()
 	action("ChangeVessel", function(player, championId)
 		LoadoutService.ChangeVessel(player, championId)
 	end)
+	action("ChangeClass", function(player, classId)
+		LoadoutService.ChangeClass(player, classId)
+	end)
 	action("RankUp", function(player, abilityId)
 		LoadoutService.RankUp(player, abilityId)
 	end)
@@ -1313,6 +1452,36 @@ function LoadoutService.Start()
 	end)
 	action("DebugUnlockAll", debugUnlockAll)
 	action("DebugGiveRunes", debugGiveRunes)
+
+	-- Studio command bar: game.ServerStorage.DebugCommand:Invoke("SetClass", playerName?, classId)
+	--                      game.ServerStorage.DebugCommand:Invoke("ClassResource", playerName?, value)
+	local training = OnlineNet.Lazy("TrainingService")()
+	if IS_STUDIO and training and type(training.RegisterDebugCommand) == "function" then
+		local function target(name: any): Player?
+			if typeof(name) == "string" and name ~= "" then
+				return Players:FindFirstChild(name) :: Player?
+			end
+			return Players:GetPlayers()[1]
+		end
+		training.RegisterDebugCommand("SetClass", function(name: any, classId: any)
+			local player = target(name)
+			if not player then
+				return "no player"
+			end
+			local ok, reason = LoadoutService.ChangeClass(player, classId)
+			local hero = heroOf(player)
+			return `{ok} {reason or ""} -> {hero and hero.Class or "?"} / {hero and hero.ChampionId or "?"}`
+		end)
+		training.RegisterDebugCommand("ClassResource", function(name: any, value: any)
+			local player = target(name)
+			local character = player and player.Character
+			local classes = getClasses()
+			if not character or not classes or type(classes.DebugSet) ~= "function" then
+				return "no character / ClassService"
+			end
+			return classes.DebugSet(character, tonumber(value) or 0)
+		end)
+	end
 
 	Players.PlayerAdded:Connect(watchPlayer)
 	Players.PlayerAdded:Connect(function(player)

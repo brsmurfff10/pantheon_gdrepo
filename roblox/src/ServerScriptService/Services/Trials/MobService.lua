@@ -114,6 +114,8 @@ local STICKY = 6 -- studs of preference for the current target
 local ALERT_RADIUS = 30 -- a mob hit alerts the mobs of its run within this
 local PUSH_CANCEL = 3 -- studs a mob may be pushed off its wind-up spot before the attack is cancelled
 local ROAM_SPEED = 0.35 -- fraction of its speed while wandering with no target
+local SEARCH_TIME = 4.5 -- seconds a mob hunts around the spot where its target vanished (Phase Shift, invisibility)
+local SEARCH_SPEED = 0.6 -- fraction of its speed while searching
 -- Leashed (world) mobs chase targets inside the leash circle and give up once they themselves are LEASH_SLACK past it
 -- (room to finish a swing at someone on the edge without flickering); one walking home snaps there after
 -- RETURN_TIMEOUT; with nothing to fight and IDLE_QUIET seconds unhurt it regains IDLE_REGEN of its health a think.
@@ -189,6 +191,8 @@ type Mob = {
 	TrailFrom: Vector3?,
 	DevourReadyAt: number,
 	RoamUntil: number,
+	SearchSpot: Vector3?, -- where its target vanished (searching until SearchUntil)
+	SearchUntil: number?,
 	Home: Vector3,
 	-- Pantheon Online (nil / false for Trials mobs)
 	Leash: { Center: Vector3, Radius: number }?,
@@ -197,6 +201,9 @@ type Mob = {
 	Returning: boolean,
 	ReturnUntil: number,
 	HurtAt: number, -- os.clock() of the last damage taken (idle mending waits for a quiet spell)
+	-- Taunted (MobService.Taunt; the Online Guardian's Taunt): must target TauntBy until TauntUntil (os.clock())
+	TauntBy: Model?,
+	TauntUntil: number?,
 }
 
 local mobs: { [Model]: Mob } = {}
@@ -358,12 +365,30 @@ local function mobFx(mob: Mob, kind: string, data: { [string]: any }?)
 	send(mob.RunId, "MobFx", payload)
 end
 
+-- A world mob's (opts.World, no run) telegraph goes only to players within WORLD_TELEGRAPH_RANGE of it (ONLINE.md
+-- "Combat feel and telegraphs"): the whole server need not hear every camp's swings. Cancels still go to everyone
+-- (clients ignore ids they never drew).
+local WORLD_TELEGRAPH_RANGE = 260
+local Players = game:GetService("Players")
+
 local function telegraph(mob: Mob?, runId: string?, data: { [string]: any }, dangerLevel: string?): number
 	nextTelegraphId += 1
 	data.Id = nextTelegraphId
 	data.Danger = dangerLevel or (if mob then danger(mob) else "Mob")
 	data.At = serverNow()
-	send(runId, "Telegraph", data)
+	local position = data.Position
+	if runId == nil and mob and mob.World and typeof(position) == "Vector3" then
+		local remote = trialEvent()
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = character and (character.PrimaryPart or character:FindFirstChild("HumanoidRootPart"))
+			if root and root:IsA("BasePart") and flat(root.Position - position).Magnitude <= WORLD_TELEGRAPH_RANGE then
+				remote:FireClient(player, "Telegraph", data)
+			end
+		end
+	else
+		send(runId, "Telegraph", data)
+	end
 	return nextTelegraphId
 end
 
@@ -1011,6 +1036,17 @@ end
 
 local function chooseTarget(mob: Mob): (Model?, Vector3?, number?)
 	local me = mob.Position
+	-- taunted: the taunter, while it lives and is still a valid foe
+	local taunter = mob.TauntBy
+	if taunter then
+		local record = CombatService.Get(taunter)
+		if os.clock() < (mob.TauntUntil or 0) and record and record.Alive and hostile(mob, taunter, record) then
+			local position = record.Root.Position
+			return taunter, position, flat(position - me).Magnitude
+		end
+		mob.TauntBy = nil
+		mob.TauntUntil = nil
+	end
 	local aggro = mob.Def.Aggro * math.max(mob.Scale, 1)
 	local best, bestPosition, bestDistance, bestScore = nil, nil, nil, math.huge
 	for model, record in CombatService.GetCombatants() do
@@ -1396,8 +1432,17 @@ local function think(mob: Mob, now: number)
 	if mob.Leash and leashThink(mob, now) then
 		return
 	end
+	local previous = mob.Target
 	local target, targetPosition, distance = chooseTarget(mob)
 	mob.Target = target
+	if not target and previous and previous ~= target and hasAny(previous, UNSEEN) and CombatService.IsAlive(previous) then
+		-- its target vanished (Phase Shift, invisibility, burrowing): it doesn't give up, it hunts around the spot
+		-- where they disappeared until they show themselves again (or SEARCH_TIME runs out)
+		local record = CombatService.Get(previous)
+		mob.SearchSpot = if record then record.Root.Position else mob.Position
+		mob.SearchUntil = now + SEARCH_TIME
+		mob.RoamUntil = 0
+	end
 	if mob.Action then
 		return
 	end
@@ -1405,6 +1450,19 @@ local function think(mob: Mob, now: number)
 		mob.Wanted = Vector3.zero
 		return
 	end
+	if not target and mob.SearchSpot and now < (mob.SearchUntil or 0) then
+		-- searching: wander about the vanishing spot, quicker than a calm roam, still angry (no reset, no healing)
+		if now >= mob.RoamUntil then
+			mob.RoamUntil = now + rng:NextNumber(0.5, 1.1)
+			local toSpot = flat(mob.SearchSpot - mob.Position)
+			local heading = if toSpot.Magnitude > 7 then toSpot.Unit else rotateY(Vector3.new(0, 0, -1), rng:NextNumber(0, 360))
+			mob.Wanted = avoid(mob, heading)
+			mob.WantFacing = mob.Wanted
+			mob.WantedSpeed = SEARCH_SPEED
+		end
+		return
+	end
+	mob.SearchSpot = nil
 	if not target or not targetPosition or not distance then
 		local marching = mob.Opts.March == true -- a world event's raider (WorldEventService): Home is its goal
 		if mob.Leash then
@@ -1940,9 +1998,34 @@ function MobService.SetHome(model: Model?, position: Vector3, leashCenter: Vecto
 	end
 end
 
+-- Forces mob `model` to target `by` for `duration` seconds (Online Guardian Taunt) and adds `threat` so it stays
+-- on them after. Returns true if `model` is a living mob this service drives.
+function MobService.Taunt(model: Model?, by: Model, duration: number, threat: number?): boolean
+	local mob = model and mobs[model]
+	if not mob or mob.Dead then
+		return false
+	end
+	mob.TauntBy = by
+	mob.TauntUntil = os.clock() + duration
+	mob.Threat[by] = (mob.Threat[by] or 0) + (threat or 0)
+	mob.Aggro = true
+	mob.Target = by
+	return true
+end
+
 -- Is `model` a mob this service drives?
 function MobService.IsMob(model: Model?): boolean
 	return model ~= nil and mobs[model] ~= nil
+end
+
+-- Pantheon Online elite affixes (Services/Online/EliteService): a living mob's current target (nil while it has
+-- nobody to fight, is walking home, or is dead) and its damage multiplier (elite bonus included).
+function MobService.EliteView(model: Model?): (Model?, number)
+	local mob = model and mobs[model]
+	if not mob or mob.Dead then
+		return nil, 1
+	end
+	return if mob.Returning then nil else mob.Target, mob.DamageMult or 1
 end
 
 -- Debug summary of the mobs (one run, or all).
