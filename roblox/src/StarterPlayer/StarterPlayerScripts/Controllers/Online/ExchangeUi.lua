@@ -26,6 +26,7 @@ local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChil
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
 local OnlineClient = require(script.Parent:WaitForChild("OnlineClient"))
 local ItemTooltip = require(script.Parent:WaitForChild("ItemTooltip"))
+local StationWindows = require(script.Parent:WaitForChild("StationWindows"))
 
 local ExchangeUi = {}
 
@@ -1333,6 +1334,11 @@ local function show()
 		if not results then
 			runSearch(1)
 		end
+		-- by a broker: closes past its range; opened elsewhere in town: closes once the hero wanders off (and it
+		-- closes the vendor / stash windows: no stacking)
+		StationWindows.Opened("Exchange", { NpcId = "AgoraBroker", OnlyNpc = true, Range = Exchange.BrokerRange, FallbackRange = 70 }, function()
+			ExchangeUi.Toggle(false)
+		end, ExchangeUi.IsOpen)
 	end
 	selectTab(tab)
 end
@@ -1342,12 +1348,12 @@ local function build()
 	window = OnlineUi.Window({
 		Name = "AgoraExchange",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, -50), -- centred in the screen above the hotbar (it used to cover it)
 		Size = UDim2.fromOffset(WIDTH, HEIGHT),
 		Visible = false,
 		Parent = gui,
 	})
-	UiKit.AutoScale(window, 820)
+	UiKit.AutoScale(window, 820, 100)
 	OnlineUi.Title(window, "AGORA EXCHANGE")
 	OnlineUi.CloseButton(window, function()
 		ExchangeUi.Toggle(false)

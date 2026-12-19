@@ -581,25 +581,27 @@ return table.freeze({
 	Scatter = scatter,
 	LightScale = 0.85,
 	MaxLights = 72,
-	-- black and slate stone, pale processional marble, ash, ember-cracked flags (no pure whites)
+	-- black and slate stone, pale processional marble, ash, ember-cracked flags (no pure whites). Polish step 2: the
+	-- basalt was (40, 34, 46), so dark that the streets read as a void from the iso camera; lifted to a violet-black
+	-- that still holds a shadow under the lighting preset
 	MaterialColors = table.freeze({
-		Slate = Color3.fromRGB(72, 64, 78),
-		Basalt = Color3.fromRGB(40, 34, 46),
-		Pavement = Color3.fromRGB(104, 94, 108),
-		Cobblestone = Color3.fromRGB(92, 80, 92),
+		Slate = Color3.fromRGB(84, 80, 88), -- neutral black-violet (the paving read lilac)
+		Basalt = Color3.fromRGB(60, 52, 68),
+		Pavement = Color3.fromRGB(98, 92, 96),
+		Cobblestone = Color3.fromRGB(90, 84, 90),
 		Marble = Color3.fromRGB(176, 166, 176),
 		Ground = Color3.fromRGB(86, 74, 74),
 		CrackedLava = Color3.fromRGB(200, 70, 60),
 		Rock = Color3.fromRGB(88, 74, 80),
-		Mud = Color3.fromRGB(50, 40, 46),
+		Mud = Color3.fromRGB(64, 54, 62),
 		Grass = Color3.fromRGB(78, 68, 70),
 		LeafyGrass = Color3.fromRGB(72, 62, 66),
 		WoodPlanks = Color3.fromRGB(80, 60, 56),
 	}),
 	-- the Acheron: dark violet water full of pale soul-light (SoulStream props)
-	WaterColor = Color3.fromRGB(52, 30, 84),
-	WaterTransparency = 0.3,
-	WaterReflectance = 0.45,
+	WaterColor = Color3.fromRGB(40, 34, 52), -- a dark soul-river: the violet light already tints it (was a saturated violet)
+	WaterTransparency = 0.1,
+	WaterReflectance = 0.15,
 	WaterWaveSize = 0.06,
 	WaterWaveSpeed = 3,
 	Greybox = table.freeze({ Material = "Slate", Color = Color3.fromRGB(80, 72, 86), Dark = Color3.fromRGB(46, 40, 52), Floor = Color3.fromRGB(104, 94, 108) }),

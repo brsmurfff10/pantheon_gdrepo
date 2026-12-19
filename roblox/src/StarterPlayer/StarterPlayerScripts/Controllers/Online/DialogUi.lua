@@ -117,14 +117,14 @@ local function buildBox()
 		Visible = false,
 		Parent = gui,
 	})
-	UiKit.AutoScale(box, 820)
+	UiKit.AutoScale(box, 820, nil, UiKit.PhoneFloor)
 	-- portrait medallion, breaking out of the top-left corner
 	portraitFrame = UiKit.Create("Frame", {
 		Name = "Portrait",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.fromOffset(22, 6),
 		Size = UDim2.fromOffset(118, 118),
-		BackgroundColor3 = Color3.fromRGB(28, 22, 40),
+		BackgroundColor3 = OnlineUi.CellOff,
 		ZIndex = 3,
 		Parent = box,
 	}, {
@@ -335,7 +335,7 @@ function DialogUi.RewardsText(rewards: any): string
 	end
 	local parts = {}
 	if tonumber(rewards.Xp) then
-		table.insert(parts, `<font color="#B48CFF">◆ {OnlineUi.Commas(rewards.Xp)} XP</font>`)
+		table.insert(parts, `<font color="{OnlineUi.Hex(OnlineUi.Xp)}">◆ {OnlineUi.Commas(rewards.Xp)} XP</font>`)
 	end
 	if tonumber(rewards.Gold) then
 		table.insert(parts, `<font color="{OnlineUi.Hex(GOLD)}">● {OnlineUi.Commas(rewards.Gold)} gold</font>`)
@@ -359,6 +359,9 @@ function DialogUi.RewardsText(rewards: any): string
 	end
 	if type(rewards.Lore) == "table" then -- main story Codex page
 		table.insert(parts, `<font color="#FFCE54">★ Codex: {OnlineUi.EscapeRich(tostring(rewards.Lore.Title or rewards.Lore.Id))}</font>`)
+	end
+	if type(rewards.Mount) == "table" then
+		table.insert(parts, `<font color="#F0C27A">♞ Mount: {OnlineUi.EscapeRich(tostring(rewards.Mount.Name or rewards.Mount.Id))}</font>`)
 	end
 	return table.concat(parts, "    ")
 end
@@ -451,7 +454,7 @@ function DialogUi.RewardChips(parent: Instance, rewards: any, size: number?)
 		chip(parent, n, kind, id, glyph, color, text, s)
 	end
 	if tonumber(rewards.Xp) then
-		add(nil, nil, "XP", Color3.fromRGB(180, 140, 255), `{OnlineUi.Commas(rewards.Xp)} XP`)
+		add(nil, nil, "XP", OnlineUi.Xp, `{OnlineUi.Commas(rewards.Xp)} XP`)
 	end
 	if tonumber(rewards.Gold) then
 		add("Currency", "Gold", "G", GOLD, `{OnlineUi.Commas(rewards.Gold)} gold`)
@@ -476,6 +479,9 @@ function DialogUi.RewardChips(parent: Instance, rewards: any, size: number?)
 	if type(rewards.Lore) == "table" then -- main story Codex page
 		add(nil, nil, "★", GOLD, `Codex: {tostring(rewards.Lore.Title or rewards.Lore.Id)}`)
 	end
+	if type(rewards.Mount) == "table" then
+		add(nil, nil, "♞", Color3.fromRGB(240, 194, 122), `Mount: {tostring(rewards.Mount.Name or rewards.Mount.Id)}`)
+	end
 	return n
 end
 
@@ -499,7 +505,7 @@ local function showQuestCard(quest: any, kind: string?)
 		table.insert(lines, `{mark} {OnlineUi.EscapeRich(tostring(objective.Text or ""))}{count}`)
 	end
 	if kind == "Offer" and #lines > 0 then
-		table.insert(lines, 1, '<font color="#9A96B4">OBJECTIVES</font>')
+		table.insert(lines, 1, '<font color="#A89C88">OBJECTIVES</font>')
 	end
 	questRefs.Objectives.Text = table.concat(lines, "\n")
 	local count = DialogUi.RewardChips(questRefs.Rewards, quest.Rewards, 22)
@@ -673,6 +679,8 @@ local function setOpen(open: boolean)
 		return
 	end
 	openFlag = open
+	-- the letterbox owns the screen: the HUD steps out instead of bleeding over the bars
+	OnlineUi.HideHud("Dialog", open)
 	if open then
 		box.Visible = true
 		local home = UDim2.new(0.5, 0, 1, -26)

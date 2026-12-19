@@ -36,6 +36,7 @@
 -- bosses rarely), the procedural flinch covering the rest.
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -53,6 +54,11 @@ local SNAP_DISTANCE = 12 -- studs: further off than this (a teleport) snaps
 local BLEND_TIME = 0.12 -- s: cross-fade between clips
 local MAX_ATTACK_FX = 14
 local MAX_DEATH_FX = 6
+-- A death effect costs ~10-15 ms to build (mesh clones): an AoE wipe spawns at most this many per frame (by
+-- Gfx_Quality), and Low keeps fewer alive; the rest of the pack still plays its death clip and fade.
+local DEATH_FX_PER_FRAME = { Low = 1, Medium = 1, High = 1, Ultra = 2 }
+local DEATH_FX_LIVE = { Low = 3, Medium = 4, High = 6, Ultra = 6 }
+local deathFxThisFrame = 0
 local FAR_DISTANCE = 320 -- studs from the camera: no bone updates past this
 local HIT_FLASH = Color3.new(1, 1, 1)
 local AFFIX_TINT: { [string]: Color3 } = {
@@ -604,8 +610,20 @@ local function spawnFx(body, role: string, frame: CFrame, elapsed: number)
 		return
 	end
 	local list = if role == "Death" then liveDeathFx else liveAttackFx
-	if prune(list) >= (if role == "Death" then MAX_DEATH_FX else MAX_ATTACK_FX) then
+	local maxLive = MAX_ATTACK_FX
+	if role == "Death" then
+		local q = Players.LocalPlayer:GetAttribute("Gfx_Quality")
+		q = if type(q) == "string" and DEATH_FX_LIVE[q] then q else "High"
+		if deathFxThisFrame >= DEATH_FX_PER_FRAME[q] then
+			return
+		end
+		maxLive = math.min(MAX_DEATH_FX, DEATH_FX_LIVE[q])
+	end
+	if prune(list) >= maxLive then
 		return
+	end
+	if role == "Death" then
+		deathFxThisFrame += 1
 	end
 	local feet = frame.Position
 	local look = frame.LookVector
@@ -847,6 +865,7 @@ local function step(dt: number)
 	local camPos = if camera then camera.CFrame.Position else Vector3.zero
 	table.clear(moveParts)
 	table.clear(moveCFrames)
+	deathFxThisFrame = 0
 	for model in tracked do
 		if model.Parent == nil then
 			tracked[model] = nil

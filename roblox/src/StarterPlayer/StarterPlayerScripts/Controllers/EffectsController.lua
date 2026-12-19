@@ -614,10 +614,24 @@ local function areaPreview(root: BasePart, definition, duration: number)
 	})
 end
 
+-- AbilityPreview (Controllers/AbilityPreview) draws the local hero's own impact areas while it is on; the
+-- caster-only previews here then stand aside so the two never stack (teammates still see these).
+local abilityPreview: any = nil
+local function ownPreviewOn(): boolean
+	if abilityPreview == nil then
+		local ok, mod = pcall(require, script.Parent:FindFirstChild("AbilityPreview") :: ModuleScript)
+		abilityPreview = if ok and mod then mod else false
+	end
+	return abilityPreview ~= false and abilityPreview.Enabled()
+end
+
 -- While an AimOnHold key is held (or a Toggle shuffle runs): where the ground area will land, at the
 -- cursor (within Range), shown to the caster only until AimEnded.
 local aimPreviews: { [string]: Telegraph } = {}
 local function startAimPreview(slot: string, definition)
+	if ownPreviewOn() then
+		return
+	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local leap = definition.Dash and definition.Dash.Leap
@@ -764,6 +778,10 @@ function handlers.CastStarted(data)
 	-- Aim previews (lanes, arrows, cones, self-area outlines) only for our own and our teammates' casts;
 	-- the cast indicator above and the module wind-ups' body effects show to everyone.
 	local preview = EffectsController.SeesCastPreview(caster)
+	-- our own cast: AbilityPreview draws the lane / cone / area (module wind-ups below still play)
+	if caster == player.Character and ownPreviewOn() then
+		preview = false
+	end
 	if vexKind then
 		-- lanes start 1 stud in front of the caster and reach the ability's full range
 		moduleCast(root, VexFx.NewCast(vexKind, Config.Arena.FloorY, definition.Projectile.Range - 1), duration, ownHand)
@@ -1042,7 +1060,7 @@ local function dimMobProjectile(glow: any)
 	end
 	glow.Trail.LightEmission = 0.2
 	glow.Trail.Transparency = NumberSequence.new(0.45, 1)
-	glow.Light.Brightness = 0.6
+	glow.Light.Brightness = 0.4
 	glow.Light.Range = 6
 end
 
@@ -1136,6 +1154,15 @@ function handlers.ProjectileEnded(data)
 		return
 	end
 	GlowFx.EndProjectile(projectile.Glow :: GlowFx.Projectile, position)
+	if typeof(projectile.AbilityId) == "string" and string.sub(projectile.AbilityId, 1, 3) == "Mob" then
+		-- a monster bolt: a small, calm pop (the full impact read as a player nuke in a crowd)
+		if data.Reason == "Hit" then
+			GlowFx.Impact(position, color, 0.55, smoke)
+		elseif data.Reason ~= "Expired" then
+			GlowFx.Impact(position, color, 0.3, smoke)
+		end
+		return
+	end
 	if data.Reason == "Countered" then
 		GlowFx.Impact(position, Color3.new(1, 1, 1), 0.8, smoke)
 	elseif data.Reason == "Hit" then
@@ -1162,7 +1189,11 @@ function handlers.Damage(data)
 	if data.Absorbed > 0 and damageNumbers then
 		floatingText(target, tostring(math.round(data.Absorbed)), COLORS.Absorbed, 0.8)
 	end
-	flash(target, if isSelf then COLORS.DamageTaken else Color3.new(1, 1, 1))
+	-- (polish step 8) mobs flash once, through MobBody's own hit flash (its tint and timing); a second white flash
+	-- here raced it and made the look depend on event order
+	if target:GetAttribute("IsMob") ~= true and target:GetAttribute("TeamId") ~= "Mobs" then
+		flash(target, if isSelf then COLORS.DamageTaken else Color3.new(1, 1, 1))
+	end
 	-- Piercing Bolt passes through: a ring and sparks on every target it goes through.
 	if data.AbilityId == "PiercingBolt" and VexFx.Ready then
 		local root = target:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -2066,6 +2097,11 @@ function handlers.Death(data)
 	end
 	if data.Target and data.Target:GetAttribute("Objective") == true then
 		return -- the centre orb: its own break effect (the arena event FX) is the death effect
+	end
+	if data.Target and (data.Target:GetAttribute("IsMob") == true or data.Target:GetAttribute("TeamId") == "Mobs") then
+		-- (polish step 8) a mob's death is MobBody's death clip plus CombatFeelController's small coloured burst: the
+		-- violet Nova on top of every mob was the white-out when an AoE killed a pack (audit shot 41)
+		return
 	end
 	GlowFx.Nova(floorPoint(position, 0.8), Color3.fromRGB(200, 160, 255), 5, Color3.fromRGB(50, 40, 70))
 end

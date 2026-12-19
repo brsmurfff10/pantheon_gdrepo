@@ -489,11 +489,17 @@ local function buildShrine(s: Shrine, parent: Instance)
 	table.insert(glow, part({ Name = "Inlay", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.22, 21, 21), CFrame = base * CFrame.new(0, 0.26, 0) * UPRIGHT, Material = Enum.Material.Neon, Color = NEUTRAL }, model))
 	part({ Name = "InlayInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.24, 19.6, 19.6), CFrame = base * CFrame.new(0, 0.27, 0) * UPRIGHT, Material = material, Color = stone }, model)
 	-- the ring's edge: sixteen rune-stones at ShrineRadius
+	-- (polish step 4: the stones are jittered in angle, height, size and lean, seeded by the shrine, so the ring reads
+	-- as old standing stones rather than a perfect fence; they stay on ShrineRadius, which is the capture edge)
+	local jitter = Random.new(math.floor(s.Position.X * 3 + s.Position.Z * 7) % 100000)
 	for i = 0, 15 do
-		local a = i * math.pi / 8
+		local a = i * math.pi / 8 + jitter:NextNumber(-0.07, 0.07)
+		local h = jitter:NextNumber(1.6, 3.2)
+		local w = jitter:NextNumber(1.1, 1.7)
 		local at = base * CFrame.new(math.cos(a) * W.ShrineRadius, 0, math.sin(a) * W.ShrineRadius)
-		part({ Name = "RingStone", Size = Vector3.new(1.4, 2.2, 1.4), CFrame = at * CFrame.new(0, 1, 0) * CFrame.Angles(0, -a, 0), Material = material, Color = dark }, model)
-		table.insert(glow, part({ Name = "RingRune", Size = Vector3.new(0.9, 0.5, 0.9), CFrame = at * CFrame.new(0, 2.3, 0) * CFrame.Angles(0, -a + math.rad(45), 0), Material = Enum.Material.Neon, Color = NEUTRAL }, model))
+		local lean = CFrame.Angles(math.rad(jitter:NextNumber(-7, 7)), 0, math.rad(jitter:NextNumber(-7, 7)))
+		part({ Name = "RingStone", Size = Vector3.new(w, h, w * jitter:NextNumber(0.8, 1.1)), CFrame = at * CFrame.Angles(0, -a + jitter:NextNumber(-0.4, 0.4), 0) * lean * CFrame.new(0, h / 2 - 0.1, 0), Material = material, Color = dark }, model)
+		table.insert(glow, part({ Name = "RingRune", Size = Vector3.new(0.9, 0.5, 0.9) * (w / 1.4), CFrame = at * CFrame.new(0, h + 0.15, 0) * CFrame.Angles(0, -a + math.rad(45), 0), Material = Enum.Material.Neon, Color = NEUTRAL }, model))
 	end
 	-- the altar: a pedestal, a gilt band, and the hovering crystal of the shrine's god
 	part({ Name = "Pedestal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(5, 5, 5), CFrame = base * CFrame.new(0, 2.5, 0) * UPRIGHT, Material = material, Color = stone }, model)

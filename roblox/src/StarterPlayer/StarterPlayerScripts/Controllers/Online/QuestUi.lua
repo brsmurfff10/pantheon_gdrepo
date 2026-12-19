@@ -219,7 +219,7 @@ local function buildTracker()
 	})
 	local headerLabel = UiKit.Label({
 		Size = UDim2.fromScale(1, 1),
-		Text = "QUESTS  <font color=\"#9A96B4\">[L]</font>",
+		Text = "QUESTS  <font color=\"#A89C88\">[L]</font>",
 		RichText = true,
 		Font = Enum.Font.GothamBlack,
 		TextSize = 14,
@@ -572,7 +572,7 @@ local function buildLog()
 		Visible = false,
 		Parent = gui,
 	})
-	UiKit.AutoScale(logWindow, 820)
+	UiKit.AutoScale(logWindow, 820, nil, UiKit.PhoneFloor)
 	OnlineUi.Title(logWindow, "QUEST LOG")
 	UiKit.Label({
 		AnchorPoint = Vector2.new(1, 0),
@@ -595,7 +595,7 @@ local function buildLog()
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, (i - 1.5) * 128, 0, 16),
 			Size = UDim2.fromOffset(120, 26),
-			BackgroundColor3 = Color3.fromRGB(24, 22, 36),
+			BackgroundColor3 = OnlineUi.CellOff,
 			AutoButtonColor = false,
 			Font = Enum.Font.GothamBlack,
 			TextSize = 13,
@@ -751,7 +751,7 @@ refreshLog = function()
 	-- tabs
 	for tab, button in tabButtons do
 		local on = tab == logTab
-		button.BackgroundColor3 = if on then Color3.fromRGB(56, 46, 82) else Color3.fromRGB(24, 22, 36)
+		OnlineUi.Select(button, on)
 		button.TextColor3 = if on then (if tab == "Story" then MAIN else GOLD) else Theme.Subtext
 	end
 	local storyUi = getStoryUi()
@@ -793,7 +793,7 @@ refreshLog = function()
 		local row = UiKit.Create("TextButton", {
 			LayoutOrder = order,
 			Size = UDim2.new(1, 0, 0, 40),
-			BackgroundColor3 = if selected then Color3.fromRGB(56, 46, 82) else Color3.fromRGB(24, 22, 36),
+			BackgroundColor3 = if selected then OnlineUi.CellOn else OnlineUi.CellOff,
 			AutoButtonColor = false,
 			Text = "",
 			Parent = listFrame,
@@ -1171,7 +1171,7 @@ showOffer = function(data: any)
 	for _, objective in (if type(quest.Objectives) == "table" then quest.Objectives else {}) do
 		table.insert(objectives, objectiveLine(objective))
 	end
-	label(4, { Text = '<font color="#9A96B4">OBJECTIVES</font>\n' .. table.concat(objectives, "\n"), Font = Enum.Font.GothamMedium, TextSize = 15, TextColor3 = Theme.Text })
+	label(4, { Text = '<font color="#A89C88">OBJECTIVES</font>\n' .. table.concat(objectives, "\n"), Font = Enum.Font.GothamMedium, TextSize = 15, TextColor3 = Theme.Text })
 	label(5, { Text = "REWARDS", Font = Enum.Font.GothamBlack, TextSize = 13, TextColor3 = GOLD })
 	local chipFrame = UiKit.Create("Frame", { LayoutOrder = 6, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = card })
 	chips(chipFrame, quest.Rewards, 24)

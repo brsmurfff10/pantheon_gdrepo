@@ -270,7 +270,7 @@ local function buildCard(uid: string): any
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.fromScale(0, 0.5),
 		Size = UDim2.fromOffset(22, 22),
-		BackgroundColor3 = Color3.fromRGB(40, 36, 54),
+		BackgroundColor3 = OnlineUi.CellOff,
 		Parent = foot,
 	}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 	local medalStroke = UiKit.Stroke(Theme.PanelStroke, 1.5)
@@ -324,6 +324,9 @@ local function buildCard(uid: string): any
 	-- pop in
 	local scale = UiKit.Create("UIScale", { Scale = 0.85, Parent = frame })
 	TweenService:Create(scale, OnlineUi.POP, { Scale = 1 }):Play()
+	task.delay(0.4, function()
+		scale.Scale = 1 -- a card built while its column is hidden kept the pop's 0.85 (seen in play: 6 px text)
+	end)
 	cards[uid] = card
 	return card
 end
@@ -368,7 +371,7 @@ local function updateCard(card: any, data: any)
 	local score = tonumber(data.Score) or 0
 	card.Foot.Visible = data.Phase ~= "Announce"
 	local color = if tier then TIER_COLORS[tier] else Theme.PanelStroke
-	card.Medal.BackgroundColor3 = if tier then color:Lerp(Color3.new(0, 0, 0), 0.55) else Color3.fromRGB(40, 36, 54)
+	card.Medal.BackgroundColor3 = if tier then color:Lerp(Color3.new(0, 0, 0), 0.55) else OnlineUi.CellOff
 	card.MedalStroke.Color = color
 	card.MedalGlyph.TextColor3 = if tier then color else Theme.Subtext
 	card.TierLabel.Text = if tier then `<font color="{OnlineUi.Hex(color)}">{string.upper(tier)}</font> CONTRIBUTION` else "JOIN IN TO EARN A SHARE"
@@ -470,7 +473,7 @@ local function buildBanner()
 	bannerRoot = UiKit.Create("Frame", {
 		Name = "EventBanner",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.2),
+		Position = UDim2.fromScale(0.5, 0.15), -- the top band (world bosses too): clear of the fight at the centre
 		Size = UDim2.new(1, 0, 0, 104),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -558,13 +561,13 @@ local function showBanner(kindText: string, title: string, subtitle: string, acc
 	bannerTitle.Text = string.upper(title)
 	bannerSub.Text = subtitle
 	bannerRoot.Visible = true
-	bannerRoot.Position = UDim2.fromScale(0.5, 0.22)
+	bannerRoot.Position = UDim2.fromScale(0.5, 0.17)
 	bannerBand.BackgroundTransparency = 1
 	for _, label in { bannerKind, bannerTitle, bannerSub } do
 		label.TextTransparency = 1
 	end
 	bannerTitle.TextStrokeTransparency = 1
-	TweenService:Create(bannerRoot, TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.2) }):Play()
+	TweenService:Create(bannerRoot, TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.15) }):Play()
 	TweenService:Create(bannerBand, TweenInfo.new(0.4), { BackgroundTransparency = 0 }):Play()
 	TweenService:Create(bannerKind, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
 	TweenService:Create(bannerTitle, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.1), { TextTransparency = 0, TextStrokeTransparency = 0.3 }):Play()
@@ -767,7 +770,7 @@ local function showReward(data: any)
 		rewardRow(list, nextOrder(), "Currency", "Gold", "¤", `+{OnlineUi.Commas(data.Gold)} gold`, Color3.fromRGB(255, 214, 110))
 	end
 	if (tonumber(data.Xp) or 0) > 0 then
-		rewardRow(list, nextOrder(), nil, nil, "XP", `+{OnlineUi.Commas(data.Xp)} experience`, Color3.fromRGB(170, 140, 255))
+		rewardRow(list, nextOrder(), nil, nil, "XP", `+{OnlineUi.Commas(data.Xp)} experience`, OnlineUi.Xp)
 	end
 	for _, item in (if type(data.Items) == "table" then data.Items else {}) do
 		local color = OnlineUi.RarityColor(item.Rarity)
@@ -779,7 +782,7 @@ local function showReward(data: any)
 	end
 	if type(data.Rune) == "string" then
 		local name = sharedName("Runes", data.Rune) or OnlineUi.Prettify(data.Rune)
-		rewardRow(list, nextOrder(), "Rune", data.Rune, "◇", OnlineUi.EscapeRich(name), Color3.fromRGB(200, 160, 255))
+		rewardRow(list, nextOrder(), "Rune", data.Rune, "◇", OnlineUi.EscapeRich(name), OnlineUi.Rune)
 	end
 	if type(data.Items) == "table" and #data.Items > 0 or data.Echo or data.Rune then
 		UiKit.Label({
@@ -1033,7 +1036,7 @@ local function buildPrompt()
 		Position = UDim2.new(0.5, 0, 1, -244),
 		Size = UDim2.fromOffset(0, 40),
 		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = Color3.fromRGB(14, 12, 22),
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 		BackgroundTransparency = 0.15,
 		AutoButtonColor = false,
 		Text = "",
@@ -1213,7 +1216,7 @@ function WorldEventUi.Start()
 		Visible = false,
 		Parent = gui,
 	}, { UiKit.Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Left }) })
-	UiKit.AutoScale(trackerRoot, 1200) -- compact (about three quarters of the old size)
+	UiKit.AutoScale(trackerRoot, 1000) -- compact, but its 11-12 px lines must stay legible at 768 p
 	OnlineUi.PassThrough(gui)
 	buildBanner()
 	OnlineUi.PassThrough(bannerGui)

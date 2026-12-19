@@ -137,6 +137,10 @@ local myParty: any = nil
 local run: any = nil
 local zeroBasedRooms = false
 local offer: any = nil
+-- (bot pass 2026-12-19) an Aspect offer waits while the hero fights: a living mob within HOLD_RADIUS, a living boss
+-- within HOLD_BOSS_RADIUS, or the InCombat attribute; it shows once the fight is over
+local offerHeld = false
+local HOLD_RADIUS, HOLD_BOSS_RADIUS = 55, 160
 local picking = false
 local shop: any = nil
 local shopOpen = false
@@ -3446,7 +3450,7 @@ refreshOverlays = function()
 	ui.partyRoot.Visible = mode == "Party" and not pickerOpen
 	ui.picker.Visible = mode == "Party" and pickerOpen
 	hudGui.Enabled = inRun and not ended
-	ui.offerRoot.Visible = inRun and not ended and offer ~= nil
+	ui.offerRoot.Visible = inRun and not ended and offer ~= nil and not offerHeld
 	local shopLive = inRun and not ended and shop ~= nil and not offer
 	ui.shopRoot.Visible = shopLive and shopOpen
 	ui.shopReopen.Visible = shopLive and not shopOpen
@@ -3727,6 +3731,33 @@ local function onHeartbeat(dt: number)
 		return
 	end
 	tickAccumulated = 0
+	if offer ~= nil then
+		local held = false
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local trials = workspace:FindFirstChild("Trials")
+		local mobs = trials and trials:FindFirstChild("Mobs")
+		if Players.LocalPlayer:GetAttribute("InCombat") == true then
+			held = true
+		elseif root and root:IsA("BasePart") and mobs then
+			for _, mob in mobs:GetChildren() do
+				local mobRoot = mob:FindFirstChild("HumanoidRootPart")
+				if mobRoot and mobRoot:IsA("BasePart") and mob:GetAttribute("Dead") ~= true and (tonumber(mob:GetAttribute("Health")) or 1) > 0 then
+					local d = (mobRoot.Position - root.Position).Magnitude
+					if d < HOLD_RADIUS or (mob:GetAttribute("Boss") == true and d < HOLD_BOSS_RADIUS) then
+						held = true
+						break
+					end
+				end
+			end
+		end
+		if held ~= offerHeld then
+			offerHeld = held
+			refreshOverlays()
+		end
+	elseif offerHeld then
+		offerHeld = false
+	end
 	if mode == "Run" or previewRevive then
 		updateRevive()
 		if not previewing then

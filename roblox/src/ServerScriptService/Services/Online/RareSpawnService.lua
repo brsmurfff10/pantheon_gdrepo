@@ -251,10 +251,13 @@ local function rareSpot(zone: any, rare: any): (Vector3?, any?)
 	if not region then
 		return nil, nil
 	end
-	-- a hashed point a third of the way out from the region centre
-	local a = math.rad(Secrets.Hash(rare.Id) % 360)
-	local d = region.Radius * 0.3
-	local localPos = region.Center + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+	-- the rare's own Spot (zone-local), else a hashed point a third of the way out from the region centre
+	local localPos = rare.Spot
+	if typeof(localPos) ~= "Vector3" then
+		local a = math.rad(Secrets.Hash(rare.Id) % 360)
+		local d = region.Radius * 0.3
+		localPos = region.Center + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+	end
 	return freeSpot(zone, zone.World(localPos), 3.5), region
 end
 

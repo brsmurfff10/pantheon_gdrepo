@@ -20,6 +20,7 @@ local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
 local Keybinds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Keybinds")) -- rebindable hotkeys (settings window)
 local OnlineClient = require(script.Parent:WaitForChild("OnlineClient"))
 local ItemTooltip = require(script.Parent:WaitForChild("ItemTooltip"))
+local StationWindows = require(script.Parent:WaitForChild("StationWindows"))
 local Classes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Online"):WaitForChild("Classes"))
 
 local Theme = UiKit.Theme
@@ -620,10 +621,20 @@ local function openStash()
 	stashOpen = true
 	sheetWindow.Visible = false
 	refreshStash()
-	if not stashWindow.Visible then
+	local wasOpen = stashWindow.Visible
+	if not wasOpen then
 		slideIn(stashWindow, false)
 	end
 	InventoryUi.ToggleInventory(true)
+	if not wasOpen then
+		-- walk away from the stash keeper and the stash closes; it closes the vendor / Exchange too (no stacking)
+		StationWindows.Opened("Stash", { Range = 22 }, function()
+			stashWindow.Visible = false
+			stashOpen = false
+		end, function()
+			return stashWindow.Visible
+		end)
+	end
 end
 
 function InventoryUi.IsOpen(): boolean
@@ -789,7 +800,7 @@ local function wireCell(cell: Cell)
 			return
 		end
 		if not (selected == cell) then
-			cell.Button.BackgroundColor3 = Color3.fromRGB(36, 32, 54)
+			cell.Button.BackgroundColor3 = OnlineUi.CellHover
 		end
 		ItemTooltip.Show(cell.Item, button, if cell.Kind ~= "Equip" then compareFor(cell.Item) else nil, hint(cell))
 	end)
@@ -840,7 +851,7 @@ local function buildInventory()
 		Visible = false,
 		Parent = gui,
 	})
-	UiKit.AutoScale(invWindow, 820)
+	UiKit.AutoScale(invWindow, 820, nil, UiKit.PhoneFloor)
 	OnlineUi.Title(invWindow, "INVENTORY")
 	UiKit.Label({
 		AnchorPoint = Vector2.new(1, 0),
@@ -977,6 +988,20 @@ local function buildInventory()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = invWindow,
 	})
+	-- the footer follows what right-click does now: sell / offer / list while a shop, trade or the Exchange has it
+	-- (InventoryUi.HintSuffix), salvage otherwise (bot pass 2026-12-19: the shop said "sell", the bag "salvage")
+	task.spawn(function()
+		local shown = nil
+		while footerHint and footerHint.Parent do
+			local suffix = InventoryUi.HintSuffix
+			if suffix ~= shown then
+				shown = suffix
+				footerHint.Text = if suffix then suffix .. "  ·  drag to move" else "Right-click to salvage  ·  drag to move"
+				footerHint.TextColor3 = if suffix then GOLD else Theme.Subtext
+			end
+			task.wait(0.25)
+		end
+	end)
 	OnlineUi.Button({
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -WINDOW_PAD, 0, footerY),
@@ -1028,7 +1053,7 @@ local function buildSheet()
 		Visible = false,
 		Parent = gui,
 	})
-	UiKit.AutoScale(sheetWindow, 820)
+	UiKit.AutoScale(sheetWindow, 820, nil, UiKit.PhoneFloor)
 	OnlineUi.Title(sheetWindow, "CHARACTER")
 	UiKit.Label({
 		AnchorPoint = Vector2.new(1, 0),
@@ -1072,7 +1097,7 @@ local function buildSheet()
 	local xpBar = UiKit.Create("Frame", {
 		Position = UDim2.fromOffset(20, 138),
 		Size = UDim2.new(1, -40, 0, 14),
-		BackgroundColor3 = Color3.fromRGB(8, 7, 14),
+		BackgroundColor3 = Color3.fromRGB(10, 8, 6),
 		Parent = sheetWindow,
 	}, { UiKit.Corner(2), UiKit.Stroke(OnlineUi.GoldDeep, 1) })
 	sheetRefs.XpFill = UiKit.Create("Frame", {
@@ -1128,7 +1153,7 @@ local function buildStash()
 		Visible = false,
 		Parent = gui,
 	})
-	UiKit.AutoScale(stashWindow, 820)
+	UiKit.AutoScale(stashWindow, 820, nil, UiKit.PhoneFloor)
 	OnlineUi.Title(stashWindow, "STASH")
 	UiKit.Label({
 		Position = UDim2.fromOffset(WINDOW_PAD, 48),

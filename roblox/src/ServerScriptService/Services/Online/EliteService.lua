@@ -28,7 +28,14 @@
 --   "BeamEnd"{ Id }                                                  the beam's elite died: drop it now
 --   "Wall"   { Center, Along, Length, Height, At, Duration }         Waller: walls rise at At (dust)
 --   "Blink"  { From, To }                                            Teleporter
---   "Burst"  { Position, Radius, Kind = "Frozen"|"Mortar" }          a detonation landed
+--   "Burst"  { Position, Radius, Kind = "Frozen"|"Mortar"|"Frostnova" }  a detonation landed
+--   "Orbit"  { Id, Model, Count, Radius, Angle0, Speed (rad/s), At, Duration }  Orbiter: orb k at Angle0 + 2pi k / Count +
+--            Speed x (t - At), Radius studs round the elite's root (it follows the elite)
+--   "OrbitEnd" { Id }                                                the orbiter died
+--   "Reflect"{ Model, Target }                                       Reflecting: a hit bounced back (spark from shell)
+-- Model attributes (2026-12-18): EliteReflectAt / EliteReflectUntil (server time the mirror shell rises / falls; the
+-- shimmer shows from when it's set), and a "MobTether" ObjectValue (Kind "Link") from a Linked elite to its partner
+-- (Controllers/Trials/MobRoleFx draws the chain).
 --
 -- API: EliteService.Start(); EliteService.RollCampElite(camp, level, campChance) -> base?;
 --      EliteService.IsElite(model) -> boolean; EliteService.AffixesOf(model) -> { string }
@@ -73,6 +80,15 @@ type Elite = {
 	Home: Vector3,
 	ZoneId: string?,
 	BeamId: number?,
+	-- 2026-12-18 affixes
+	Linked: boolean?,
+	LinkRetryAt: number?,
+	Partner: Model?, -- Linked
+	LinkLastHit: { [Model]: number }?,
+	ReflectFrom: number?, -- os.clock() window (Reflecting)
+	ReflectUntil: number?,
+	ReflectFxAt: number?,
+	OrbitId: number?,
 }
 
 type Pending = {
@@ -91,6 +107,8 @@ type Pending = {
 	Thickness: number?,
 	Color: Color3?,
 	ZoneId: string?,
+	Inner: number?, -- Frostnova's outer wave: a ring from Inner to Radius
+	Slow: number?,
 }
 
 type Hazard = {
@@ -111,9 +129,12 @@ type Hazard = {
 	LastHit: { [Model]: number }?,
 	Id: number?,
 	Parts: { BasePart }?,
+	Count: number?, -- Orbit
+	OrbRadius: number?,
 }
 
 local elites: { [Model]: Elite } = {}
+local linkedTo: { [Model]: Model } = {} -- a Linked elite's partner -> the elite (and the elite -> its partner)
 local pending: { Pending } = {}
 local hazards: { Hazard } = {}
 local pity: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
@@ -464,6 +485,177 @@ behaviours.Waller = function(elite, _target, targetPos, _mult, now)
 	return true
 end
 
+-- 2026-12-18 affixes (ONLINE.md "Deeper combat")
+
+behaviours.Frostnova = function(elite, _target, targetPos, mult, now)
+	local def = Defs.Frostnova
+	local center = floorAt(elite, elite.Root.Position)
+	if flat(targetPos - center).Magnitude > def.Outer + 6 or inSafeZone(center, elite.ZoneId) then
+		return false -- its prey is out of reach of both waves: save it
+	end
+	local damage = damageOf(elite, mult, def.DamageScale)
+	telegraph({ Shape = "Circle", Position = center, Radius = def.Inner, Duration = def.Warn })
+	telegraph({ Shape = "Ring", Position = center, Radius = def.Outer, Width = def.Outer - def.Inner, Duration = def.Warn + def.Gap })
+	table.insert(pending, {
+		At = now + def.Warn, Kind = "Frostnova", Position = center, Radius = def.Inner, Damage = damage,
+		Source = elite.Model, Slow = def.Slow,
+	})
+	table.insert(pending, {
+		At = now + def.Warn + def.Gap, Kind = "Frostnova", Position = center, Radius = def.Outer, Inner = def.Inner,
+		Damage = damage, Source = elite.Model, Slow = def.Slow,
+	})
+	return true
+end
+
+behaviours.Reflecting = function(elite, _target, _targetPos, _mult, now)
+	local def = Defs.Reflecting
+	elite.ReflectFrom = now + def.Warn
+	elite.ReflectUntil = now + def.Warn + def.Duration
+	local server = serverNow()
+	elite.Model:SetAttribute("EliteReflectAt", server + def.Warn)
+	elite.Model:SetAttribute("EliteReflectUntil", server + def.Warn + def.Duration)
+	return true
+end
+
+local orbitCount = 0
+behaviours.Orbiter = function(elite, _target, targetPos, mult, now)
+	local def = Defs.Orbiter
+	if elite.OrbitId then
+		return false
+	end
+	local center = floorAt(elite, elite.Root.Position)
+	if flat(targetPos - center).Magnitude > def.Radius + 14 then
+		return false
+	end
+	local count = if elite.Level >= EliteAffixes.HighLevel then def.CountHigh else def.Count
+	telegraph({ Shape = "Ring", Position = center, Radius = def.Radius + def.OrbRadius, Width = def.OrbRadius * 2, Duration = def.Warn })
+	orbitCount += 1
+	local id = orbitCount
+	local angle0 = rng:NextNumber(0, math.pi * 2)
+	local speed = math.rad(def.Speed) * (if rng:NextNumber() < 0.5 then -1 else 1)
+	table.insert(hazards, {
+		Kind = "Orbit", Id = id, Source = elite.Model, Position = center, Angle0 = angle0, Speed = speed,
+		StartAt = now + def.Warn, EndsAt = now + def.Warn + def.Duration, Length = def.Radius, Count = count,
+		OrbRadius = def.OrbRadius, Damage = damageOf(elite, mult, def.DamageScale), HitEvery = def.HitEvery, LastHit = {},
+	})
+	elite.OrbitId = id
+	fire("Orbit", center, {
+		Id = id, Model = elite.Model, Count = count, Radius = def.Radius, Angle0 = angle0, Speed = speed,
+		At = serverNow() + def.Warn, Duration = def.Duration,
+	})
+	return true
+end
+
+-- Linked: the chain burns whoever stands across it (run every tick while both live; not a cooldown affix).
+local function tickLink(elite: Elite, mult: number, now: number)
+	local partner = elite.Partner
+	if not partner then
+		return
+	end
+	if not alive(partner) then
+		elite.Partner = nil
+		linkedTo[partner] = nil
+		linkedTo[elite.Model] = nil
+		local tether = elite.Model:FindFirstChild("MobTether")
+		if tether then
+			tether:Destroy()
+		end
+		return
+	end
+	local root = partner.PrimaryPart or partner:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return
+	end
+	local def = Defs.Linked
+	local a, b = elite.Root.Position, root.Position
+	local lastHit = elite.LinkLastHit or {}
+	elite.LinkLastHit = lastHit
+	for _, target in table.clone(victims(function(position, hitbox)
+		return distanceToSegment(position, a, b) <= def.Width / 2 + hitbox * 0.5
+	end)) do
+		if now >= (lastHit[target] or 0) + def.HitEvery then
+			lastHit[target] = now
+			hurt(target, damageOf(elite, mult, def.DamageScale), elite.Model, "EliteLinked")
+		end
+	end
+end
+
+-- Linked partner: the nearest living non-boss mob of its camp (else any) within Range, not already linked.
+local function linkPartner(elite: Elite)
+	local def = Defs.Linked
+	local folder = elite.Model.Parent
+	if not folder then
+		return
+	end
+	local camp = elite.Model:GetAttribute("Camp")
+	local best, bestScore = nil, math.huge
+	for _, other in folder:GetChildren() do
+		if other ~= elite.Model and other:IsA("Model") and other:GetAttribute("Boss") ~= true and not linkedTo[other]
+			and other:GetAttribute("Anchored") ~= true and alive(other)
+		then
+			local root = other.PrimaryPart
+			if root then
+				local d = flat(root.Position - elite.Root.Position).Magnitude
+				local score = d + (if camp ~= nil and other:GetAttribute("Camp") == camp then 0 else 25)
+				if d <= def.Range and score < bestScore then
+					best, bestScore = other, score
+				end
+			end
+		end
+	end
+	if best then
+		elite.Partner = best
+		linkedTo[best] = elite.Model
+		linkedTo[elite.Model] = best
+		local tether = Instance.new("ObjectValue")
+		tether.Name = "MobTether"
+		tether.Value = best
+		tether:SetAttribute("Kind", "Link")
+		tether.Parent = elite.Model
+	end
+end
+
+-- DamageFilter (CombatService.DamageFilters): Linked splits a hit between the pair; Reflecting throws a share back.
+local reflecting = false
+local function eliteDamageFilter(target: Model, amount: number, source: Model?, abilityId: string?): number
+	if amount <= 0 or abilityId == "EliteLinkShare" or abilityId == "EliteReflect" then
+		return amount
+	end
+	local other = linkedTo[target]
+	if other and alive(other) and alive(target) then
+		local share = amount * Defs.Linked.Share
+		amount -= share
+		task.defer(function()
+			if alive(other) then
+				CombatService.ApplyDamage({
+					Target = other,
+					Amount = share,
+					Source = if source and alive(source) then source else nil,
+					AbilityId = "EliteLinkShare",
+				})
+			end
+		end)
+	end
+	local elite = elites[target]
+	if elite and elite.ReflectUntil and source and source ~= target and not reflecting
+		and source:GetAttribute("IsMob") ~= true
+	then
+		local now = os.clock()
+		if now >= (elite.ReflectFrom or 0) and now < elite.ReflectUntil and alive(source) then
+			local def = Defs.Reflecting
+			local cap = (tonumber(source:GetAttribute("MaxHealth")) or 100) * def.MaxPct
+			reflecting = true
+			pcall(hurt, source, math.min(amount * def.Reflect, cap), target, "EliteReflect")
+			reflecting = false
+			if now >= (elite.ReflectFxAt or 0) then
+				elite.ReflectFxAt = now + 0.25
+				fire("Reflect", elite.Root.Position, { Model = target, Target = source })
+			end
+		end
+	end
+	return amount
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Pending detonations and lasting hazards
 ----------------------------------------------------------------------------------------------------
@@ -541,6 +733,19 @@ local function resolve(item: Pending, now: number)
 			end
 		end
 		fire("Burst", origin, { Position = origin, Radius = radius, Kind = kind })
+	elseif kind == "Frostnova" then
+		local origin, radius, inner = item.Position, item.Radius, item.Inner or 0
+		local source: Model? = if alive(item.Source) then item.Source else nil
+		for _, target in table.clone(victims(function(position, hitbox)
+			local d = flat(position - origin).Magnitude
+			return d <= radius + hitbox * 0.5 and d >= inner - hitbox * 0.5
+		end)) do
+			hurt(target, item.Damage, source, "EliteFrostnova")
+			if item.Slow and CombatService.IsAlive(target) then
+				CombatService.ApplyStatus(source, target, Status.Slowed, item.Slow)
+			end
+		end
+		fire("Burst", origin, { Position = origin, Radius = radius, Inner = inner, Kind = "Frostnova" })
 	elseif kind == "Plague" then
 		table.insert(hazards, {
 			Kind = "Pool", Source = item.Source, Position = item.Position, Radius = item.Radius, Damage = item.Damage,
@@ -562,6 +767,11 @@ local function endHazard(hazard: Hazard)
 		if elite and elite.BeamId == hazard.Id then
 			elite.BeamId = nil
 		end
+	elseif hazard.Kind == "Orbit" then
+		local elite = elites[hazard.Source]
+		if elite and elite.OrbitId == hazard.Id then
+			elite.OrbitId = nil
+		end
 	end
 end
 
@@ -575,6 +785,35 @@ local function tickHazard(hazard: Hazard, now: number)
 				return flat(position - origin).Magnitude <= radius + hitbox * 0.5
 			end)) do
 				hurt(target, hazard.Damage :: number, hazard.Source, "ElitePlague")
+			end
+		end
+	elseif kind == "Orbit" then
+		if not alive(hazard.Source) then
+			hazard.EndsAt = now
+			fire("OrbitEnd", hazard.Position, { Id = hazard.Id })
+			return
+		end
+		local startAt = hazard.StartAt :: number
+		if now < startAt then
+			return
+		end
+		local root = hazard.Source.PrimaryPart
+		local center = if root then root.Position else hazard.Position
+		local count = hazard.Count or 3
+		local orbRadius = hazard.OrbRadius or 2
+		local lastHit = hazard.LastHit :: { [Model]: number }
+		local every = hazard.HitEvery :: number
+		local base = (hazard.Angle0 :: number) + (hazard.Speed :: number) * (now - startAt)
+		for k = 0, count - 1 do
+			local a = base + k * math.pi * 2 / count
+			local orb = center + Vector3.new(math.cos(a), 0, math.sin(a)) * (hazard.Length :: number)
+			for _, target in table.clone(victims(function(position, hitbox)
+				return flat(position - orb).Magnitude <= orbRadius + hitbox * 0.5
+			end)) do
+				if now >= (lastHit[target] or 0) + every then
+					lastHit[target] = now
+					hurt(target, hazard.Damage :: number, hazard.Source, "EliteOrbiter")
+				end
 			end
 		end
 	elseif kind == "Beam" then
@@ -700,7 +939,7 @@ local function decorate(model: Model)
 	local now = os.clock()
 	for _, id in list do
 		local def = Defs[id]
-		if not def.BaseOnly and def.BaseOf ~= base then
+		if not def.BaseOnly and def.BaseOf ~= base and not def.Passive then
 			table.insert(run, id)
 			nextAt[id] = now + 1.5 + rng:NextNumber(0, def.Cooldown or 5) * 0.5
 		end
@@ -726,7 +965,16 @@ local function decorate(model: Model)
 	model:SetAttribute("EliteHome", root.Position)
 	model.Destroying:Connect(function()
 		elites[model] = nil
+		local partner = linkedTo[model]
+		linkedTo[model] = nil
+		if partner and linkedTo[partner] == model then
+			linkedTo[partner] = nil
+		end
 	end)
+	if table.find(list, "Linked") then
+		elite.Linked = true
+		linkPartner(elite)
+	end
 end
 
 local function onMobAdded(child: Instance)
@@ -745,7 +993,12 @@ end
 ----------------------------------------------------------------------------------------------------
 
 local function tickElite(elite: Elite, now: number)
-	if #elite.Run == 0 then
+	if elite.Linked and not elite.Partner and now >= (elite.LinkRetryAt or 0) then
+		-- its camp-mate wasn't up yet (or died): look again every 2 s
+		elite.LinkRetryAt = now + 2
+		linkPartner(elite)
+	end
+	if #elite.Run == 0 and not elite.Partner then
 		return
 	end
 	local mobs = mobService()
@@ -768,6 +1021,9 @@ local function tickElite(elite: Elite, now: number)
 		or CharacterStateService.Has(elite.Model, Status.Petrified)
 	then
 		return -- crowd control stops its affixes too
+	end
+	if elite.Partner then
+		tickLink(elite, mult, now)
 	end
 	for _, id in elite.Run do
 		if now >= (elite.Next[id] or 0) then
@@ -960,11 +1216,343 @@ local function spawnElite(affixText: string?, playerName: string?): any
 	return `spawned {mobId} Lv {level} base {base} extras {table.concat(extras, ",")}{note}`
 end
 
+-- SpawnPack(playerName?, mobIds, level?, eliteAffixes?): a world pack of those mobs ("golem,mummified_priest,anubite_jackal")
+-- 22 studs ahead of the player at `level` (default the player's), one shared camp; the first one an elite with
+-- `eliteAffixes` when given. For testing pack roles (ONLINE.md "Deeper combat").
+local function spawnPack(playerName: string?, mobText: string?, level: number?, affixText: string?): any
+	local player = findPlayer(playerName)
+	local character = player and player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not player or not root or not root:IsA("BasePart") then
+		return "no player character"
+	end
+	local mobs, data = mobService(), mobsData()
+	if not mobs or not data then
+		return "MobService / Mobs not available"
+	end
+	local world = worldService()
+	local zoneId = if world and type(world.ZoneOf) == "function" then world.ZoneOf(player) else nil
+	local zone = if world and zoneId and type(world.GetZone) == "function" then world.GetZone(zoneId) else nil
+	local lv = tonumber(level) or tonumber(player:GetAttribute("OnlineLevel")) or 10
+	local look = root.CFrame.LookVector
+	local center = root.Position + Vector3.new(look.X, 0, look.Z).Unit * 22
+	local camp = "DebugPack" .. tostring(rng:NextInteger(1, 1e6))
+	local spawned = {}
+	local index = 0
+	for mobId in string.gmatch(mobText or "golem,mummified_priest,anubite_jackal,sand_wraith", "[^,%s]+") do
+		if data.Defs[mobId] then
+			index += 1
+			local angle = index * 2.4
+			local at = center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * (3 + index * 1.5)
+			local healthMult, damageMult = 1, 1
+			local lev = leveling()
+			if lev and type(lev.MobHealthMult) == "function" then
+				healthMult = lev.MobHealthMult(lv, mobId)
+				damageMult = lev.MobDamageMult(lv, mobId)
+			end
+			local elite = if index == 1 and affixText and affixText ~= "" then "Champion" else nil
+			local ok, model = pcall(mobs.Spawn, mobId, at, {
+				Region = zone and zone.Region or nil, Level = lv, World = true,
+				Leash = { Center = center, Radius = 70 }, SafeZones = zone and zone.SafeZones or nil,
+				HealthMult = healthMult, DamageMult = damageMult, Elite = elite,
+			})
+			if ok and typeof(model) == "Instance" then
+				model:SetAttribute("Camp", camp)
+				if zoneId then
+					model:SetAttribute("ZoneId", zoneId)
+				end
+				if elite then
+					model:SetAttribute("EliteForce", affixText)
+					model:SetAttribute("EliteDebug", true)
+				end
+				table.insert(spawned, `{mobId}({data.Defs[mobId].PackRole or "-"})`)
+			else
+				table.insert(spawned, `{mobId}: {model}`)
+			end
+		else
+			table.insert(spawned, `unknown {mobId}`)
+		end
+	end
+	return `Lv {lv}: {table.concat(spawned, ", ")}`
+end
+
+-- SimFight(playerName?, mobId, level?, kind?, seconds?, affixes?): Studio balance probe (ONLINE.md "Deeper combat", kind "existing": the nearest living mobId already in the world (a zone boss as it spawns); wards are broken first.
+-- balance pass). Spawns mobId ("mob" | "elite" | "boss") 12 studs ahead of the player at `level` with the world's
+-- multipliers, then drives the player's own loadout like a bot (R, E, Q, Secondary, Primary: the first ready slot each
+-- 0.1 s, aimed at the mob) until it dies or `seconds` (default 90) pass. The player is topped up to full whenever it
+-- drops under 30% (counted as "saves"), so one run measures both sides. Returns time to kill, damage taken, the
+-- player's max health and the first time it would have died.
+local AbilityServiceLazy = lazy(function()
+	return Services:FindFirstChild("AbilityService")
+end)
+local function simFight(playerName: string?, mobId: string?, level: number?, kind: string?, seconds: number?, affixText: string?): any
+	local player = findPlayer(playerName)
+	local character = player and player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local abilities = AbilityServiceLazy()
+	local mobs, data = mobService(), mobsData()
+	if not player or not character or not root or not root:IsA("BasePart") or not abilities or not mobs or not data then
+		return "no player character / services"
+	end
+	local id = mobId or "sand_wraith"
+	if not data.Defs[id] then
+		return `unknown mob {id}`
+	end
+	local world = worldService()
+	local zoneId = if world and type(world.ZoneOf) == "function" then world.ZoneOf(player) else nil
+	local zone = if world and zoneId and type(world.GetZone) == "function" then world.GetZone(zoneId) else nil
+	local lv = tonumber(level) or tonumber(player:GetAttribute("OnlineLevel")) or 1
+	local healthMult, damageMult = 1, 1
+	local lev = leveling()
+	if lev then
+		healthMult, damageMult = lev.MobHealthMult(lv, id), lev.MobDamageMult(lv, id)
+	end
+	-- "dummy": 40x health, harmless (sustained damage); "tank": 40x health elite at full damage (damage taken per
+	-- second, net of the hero's own healing and shields)
+	local baseHealth = healthMult * (tonumber(data.Defs[id].Health) or 1)
+	if kind == "dummy" then
+		healthMult *= 40
+		damageMult *= 0.001
+	elseif kind == "tank" then
+		healthMult *= 40
+	end
+	local look = root.CFrame.LookVector
+	local at = root.Position + Vector3.new(look.X, 0, look.Z).Unit * 12
+	local elite = if kind == "elite" or kind == "tank" then "Champion" else nil
+	local ok, model
+	local existing = false
+	if kind == "existing" then
+		-- fight the nearest living mob of that id already in the world (a zone's own world boss, as spawned)
+		local best, bestD = nil, 250
+		local folder = workspace:FindFirstChild("Trials") and workspace.Trials:FindFirstChild("Mobs")
+		for _, candidate in (if folder then folder:GetChildren() else {}) do
+			if candidate:GetAttribute("MobId") == id and alive(candidate) then
+				local d = (candidate:GetPivot().Position - root.Position).Magnitude
+				if d < bestD then
+					best, bestD = candidate, d
+				end
+			end
+		end
+		ok, model = best ~= nil, best or "no such mob within 250 studs"
+		kind = "boss"
+		existing = true
+	else
+		ok, model = pcall(mobs.Spawn, id, at, {
+			Region = zone and zone.Region or nil, Level = lv, World = true, Boss = kind == "boss" or nil,
+			Leash = { Center = root.Position, Radius = 90 }, SafeZones = zone and zone.SafeZones or nil,
+			HealthMult = healthMult, DamageMult = damageMult, Elite = elite,
+		})
+	end
+	if not ok or typeof(model) ~= "Instance" then
+		return `spawn failed: {model}`
+	end
+	if elite then
+		model:SetAttribute("EliteForce", affixText or "Frostnova")
+	end
+	-- the client-side follow loop (Studio sims) walks to this model
+	local pointer = player:FindFirstChild("SimTarget") or Instance.new("ObjectValue")
+	pointer.Name = "SimTarget"
+	;(pointer :: ObjectValue).Value = model
+	pointer.Parent = player
+	local maxHealth = tonumber(character:GetAttribute("MaxHealth")) or 100
+	local taken, saves, diedAt = 0, 0, nil
+	local start = os.clock()
+	local conn = CombatService.Damaged:Connect(function(target, amount)
+		if target == character then
+			taken += amount
+		end
+	end)
+	local mitigated = 0
+	local function statListener(source, stat, amount)
+		if source == character and (stat == "Healing" or stat == "Shielding") then
+			mitigated += amount
+		end
+	end
+	table.insert(CombatService.StatListeners, statListener)
+	local limit = tonumber(seconds) or 90
+	local casts = 0
+	-- player attribute SimSlots ("Primary,Q") limits the slots pressed (which ability costs the damage?)
+	local order = { "R", "E", "Q", "Secondary", "Primary" }
+	local only = player:GetAttribute("SimSlots")
+	if type(only) == "string" and only ~= "" then
+		order = string.split(only, ",")
+	end
+	local bySlot: { [string]: number } = {}
+	local pressedAt: { [string]: number } = {}
+	local wardHits = 0
+	while alive(model) and os.clock() - start < limit and alive(character) do
+		-- a boss's standing wardstones (MobService Wards: anchored, tethered to it) are broken first, as a player would
+		local focus = model
+		if (tonumber(model:GetAttribute("Warded")) or 0) > 0 then
+			local folder = workspace:FindFirstChild("Trials") and workspace.Trials:FindFirstChild("Mobs")
+			for _, candidate in (if folder then folder:GetChildren() else {}) do
+				local tether = candidate:GetAttribute("Ward") and candidate:FindFirstChild("MobTether")
+				if tether and (tether :: ObjectValue).Value == model and alive(candidate) then
+					focus = candidate
+					break
+				end
+			end
+		end
+		if (pointer :: ObjectValue).Value ~= focus then
+			(pointer :: ObjectValue).Value = focus
+		end
+		if focus ~= model then
+			wardHits += 1
+		end
+		local mroot = focus.PrimaryPart
+		if mroot then
+			-- out of reach: walk in first (pressing Primary roots a melee hero mid-cast, like a player who stands and swings)
+			local gap = Vector3.new(mroot.Position.X - root.Position.X, 0, mroot.Position.Z - root.Position.Z).Magnitude
+			local far = gap > math.max(mroot.Size.X, mroot.Size.Z) * 0.5 + 5
+			for _, slot in order do
+				if far and slot == "Primary" then
+					continue
+				end
+				-- a held sustain / toggle would end on a second press; a slot just pressed gets 0.6 s
+				-- (Primary is exempt: held beams / combos are pressed as fast as they allow, like a held button)
+				if (slot ~= "Primary" and os.clock() - (pressedAt[slot] or -1) < 0.6) or abilities.BotHolding(character, slot) then
+					continue
+				end
+				if abilities.BotReady(character, slot) then
+					local okCast, result = pcall(abilities.BotRequest, character, slot, mroot.Position)
+					if okCast and type(result) == "table" and result.Ok then
+						casts += 1
+						pressedAt[slot] = os.clock()
+						bySlot[slot] = (bySlot[slot] or 0) + 1
+						break
+					end
+				end
+			end
+		end
+		local health = tonumber(character:GetAttribute("Health")) or 0
+		if health < maxHealth * 0.3 then
+			diedAt = diedAt or (os.clock() - start)
+			saves += 1
+			CombatService.Heal(nil, character, maxHealth)
+		end
+		task.wait(0.1)
+	end
+	conn:Disconnect()
+	local index = table.find(CombatService.StatListeners, statListener)
+	if index then
+		table.remove(CombatService.StatListeners, index)
+	end
+	local ttk = os.clock() - start
+	local killed = not alive(model)
+	if kind == "dummy" or kind == "tank" then
+		local left = tonumber(model:GetAttribute("Health")) or 0
+		local max = tonumber(model:GetAttribute("MaxHealth")) or 1
+		if model.Parent then
+			mobs.Despawn(model)
+		end
+		local dps = (max - left) / math.max(ttk, 0.1)
+		return { Mob = id, Level = lv, Kind = kind, Seconds = math.round(ttk), DPS = math.round(dps),
+			MobsPerMin = math.round(dps * 60 / math.max(baseHealth, 1) * 10) / 10, HeroMax = maxHealth,
+			TakenPctPerSec = math.round(taken / maxHealth / math.max(ttk, 0.1) * 1000) / 10,
+			NetPctPerSec = math.round((taken - mitigated) / maxHealth / math.max(ttk, 0.1) * 1000) / 10, Saves = saves, Casts = casts,
+			Slots = bySlot }
+	end
+	if not killed and model.Parent then
+		local left = tonumber(model:GetAttribute("Health")) or 0
+		local max = tonumber(model:GetAttribute("MaxHealth")) or 1
+		if not existing then
+			mobs.Despawn(model)
+		end
+		return { Mob = id, Level = lv, Kind = kind or "mob", Killed = false, LeftPct = math.round(left / max * 100),
+			Seconds = math.round(ttk), Taken = math.round(taken), HeroMax = maxHealth, Saves = saves, Casts = casts, Slots = bySlot }
+	end
+	return { Mob = id, Level = lv, Kind = kind or "mob", Killed = true, TTK = math.round(ttk * 10) / 10, WardTicks = wardHits,
+		Taken = math.round(taken), HeroMax = maxHealth, TakenPct = math.round(taken / maxHealth * 100),
+		FirstLowAt = diedAt and math.round(diedAt * 10) / 10, Saves = saves, Casts = casts, Slots = bySlot }
+end
+
+-- SimAuto(playerName?, seconds?): drives the player's kit (like SimFight) at the nearest living hostile mob within 90
+-- studs for `seconds` (default 60), with no top-ups: for raids and dungeons (pair it with the client follow loop).
+-- Returns seconds run, deaths (the character died or went down), casts and damage taken.
+local function simAuto(playerName: string?, seconds: number?): any
+	local player = findPlayer(playerName)
+	local abilities = AbilityServiceLazy()
+	if not player or not abilities then
+		return "no player / AbilityService"
+	end
+	local start = os.clock()
+	local limit = tonumber(seconds) or 60
+	local deaths, casts, taken = 0, 0, 0
+	local wasDown = false
+	local pressedAt: { [string]: number } = {}
+	local conn = CombatService.Damaged:Connect(function(target, amount)
+		if target == player.Character then
+			taken += amount
+		end
+	end)
+	while os.clock() - start < limit do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local down = not character or not alive(character) or character:GetAttribute("Downed") == true
+		if down and not wasDown then
+			deaths += 1
+		end
+		wasDown = down
+		if root and root:IsA("BasePart") and not down then
+			local best, bestDistance = nil, 90
+			for model, combatant in CombatService.GetCombatants() do
+				if combatant.Alive and model:GetAttribute("MobId") and CombatService.CanAffect(character, model, "Enemies") then
+					local d = (combatant.Root.Position - root.Position).Magnitude
+					if d < bestDistance then
+						best, bestDistance = combatant.Root, d
+					end
+				end
+			end
+			if best then
+				local far = bestDistance > math.max(best.Size.X, best.Size.Z) * 0.5 + 5
+				for _, slot in { "R", "E", "Q", "Secondary", "Primary" } do
+					if far and slot == "Primary" then
+						continue
+					end
+					if (slot ~= "Primary" and os.clock() - (pressedAt[slot] or -1) < 0.6) or abilities.BotHolding(character, slot) then
+						continue
+					end
+					if abilities.BotReady(character, slot) then
+						local okCast, result = pcall(abilities.BotRequest, character, slot, best.Position)
+						if okCast and type(result) == "table" and result.Ok then
+							casts += 1
+							pressedAt[slot] = os.clock()
+							break
+						end
+					end
+				end
+			end
+		end
+		task.wait(0.1)
+	end
+	conn:Disconnect()
+	return { Seconds = math.round(os.clock() - start), Deaths = deaths, Casts = casts, Taken = math.round(taken) }
+end
+
 local function registerDebug()
 	local training = trainingService()
 	if not training or type(training.RegisterDebugCommand) ~= "function" then
 		return
 	end
+	-- Goto(playerName?, x, z): a world teleport inside the player's zone (world studs)
+	training.RegisterDebugCommand("Goto", function(playerName: string?, x: number?, z: number?)
+		local player = findPlayer(playerName)
+		local world = worldService()
+		local zoneId = player and world and world.ZoneOf(player)
+		if not player or not zoneId then
+			return "not in the world"
+		end
+		return world.TravelToPoint(player, zoneId, Vector3.new(tonumber(x) or 0, 0, tonumber(z) or 0))
+	end)
+	training.RegisterDebugCommand("SimAuto", function(playerName: string?, seconds: number?)
+		return simAuto(playerName, seconds)
+	end)
+	training.RegisterDebugCommand("SimFight", function(playerName: string?, mobId: string?, level: number?, kind: string?, seconds: number?, affixes: string?)
+		return simFight(playerName, mobId, level, kind, seconds, affixes)
+	end)
+	training.RegisterDebugCommand("SpawnPack", function(playerName: string?, mobs: string?, level: number?, affixes: string?)
+		return spawnPack(playerName, mobs, level, affixes)
+	end)
 	training.RegisterDebugCommand("SpawnElite", function(playerName: string?, affixes: string?)
 		return spawnElite(affixes, playerName)
 	end)
@@ -1023,6 +1611,7 @@ function EliteService.Start()
 		end
 	end)
 	RunService.Heartbeat:Connect(step)
+	table.insert(CombatService.DamageFilters, eliteDamageFilter) -- Linked / Reflecting (2026-12-18)
 	registerDebug()
 end
 

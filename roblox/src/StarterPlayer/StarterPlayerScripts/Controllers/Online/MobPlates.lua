@@ -82,7 +82,10 @@ local function heroLevel(): number
 end
 
 local function isWorldMob(model: Instance): boolean
-	return model:IsA("Model") and model:GetAttribute("IsMob") == true and model:GetAttribute("World") == true and model:GetAttribute("Boss") ~= true
+	-- a personal story boss (the Unlit Colossus...) has no boss bar of its own: it keeps a plate (HealthBarController's
+	-- bars stop at 250 studs, under the isometric camera)
+	return model:IsA("Model") and model:GetAttribute("IsMob") == true and model:GetAttribute("World") == true
+		and (model:GetAttribute("Boss") ~= true or model:GetAttribute("StoryBoss") ~= nil)
 end
 
 local function inWorld(): boolean

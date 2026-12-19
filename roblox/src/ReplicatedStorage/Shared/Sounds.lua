@@ -41,6 +41,7 @@ Sounds.Registry = {
 	-- combat
 	hit = { Id = "rbxassetid://80234690206822", Volume = 0.45, Pitch = 0.1, Group = "SFX", Gap = 0.05, Max = 4 },
 	hit_big = { Id = "rbxassetid://115061006355790", Volume = 0.6, Pitch = 0.06, Group = "SFX", Gap = 0.08, Max = 2 },
+	hit_crit = { Alias = "hit_big", Volume = 0.5, Speed = 1.28, Pitch = 0.04, Group = "SFX", Gap = 0.1, Max = 1 }, -- the crit layer over hit / hit_big
 	kill = { Id = "rbxassetid://111507588430658", Volume = 0.45, Pitch = 0.08, Group = "SFX", Gap = 0.06, Max = 3 },
 	player_hurt = { Id = "rbxassetid://105278147830318", Volume = 0.55, Pitch = 0.08, Group = "SFX", Gap = 0.2, Max = 2 },
 	heal = { Id = "rbxassetid://76331227321661", Volume = 0.45, Pitch = 0.05, Group = "SFX", Gap = 0.5, Max = 1 },
@@ -140,6 +141,9 @@ Sounds.Registry = {
 	amb_weather_SoulStorm = { Id = "rbxassetid://9114625552", Volume = 0.38, Looped = true, Group = "Ambience" },
 	amb_weather_Ashfall = { Id = "rbxassetid://81404060588532", Volume = 0.22, Looped = true, Group = "Ambience" },
 	amb_weather_Eclipse = { Id = "rbxassetid://9120021267", Volume = 0.25, Looped = true, Group = "Ambience" },
+	amb_weather_Snowfall = { Id = "rbxassetid://81404060588532", Volume = 0.12, Looped = true, Group = "Ambience" }, -- soft wind
+	amb_weather_Blizzard = { Id = "rbxassetid://81404060588532", Volume = 0.42, Looped = true, Group = "Ambience" }, -- howling wind
+	amb_weather_Riftstorm = { Id = "rbxassetid://9120018861", Volume = 0.3, Looped = true, Group = "Ambience" }, -- rolling thunder
 	amb_night_Outskirts = { Id = "rbxassetid://9112764040", Volume = 0.22, Looped = true, Group = "Ambience" },
 	amb_night_Yomi = { Id = "rbxassetid://9117114084", Volume = 0.22, Looped = true, Group = "Ambience" },
 	amb_night_Olympus = { Id = "rbxassetid://9112764040", Volume = 0.16, Looped = true, Group = "Ambience" },

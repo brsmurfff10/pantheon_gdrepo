@@ -10,6 +10,9 @@
 --     Bag     = { [consumableId] = count },           potions, elixirs, meals, lures
 --     Buffs   = { Elixir = { Id, Until }?, Meal = { Id, Until }? },   Until = unix time (buffs tick while offline)
 --     Daily   = { Day, Fish, Need, Done },            the fishmonger's daily catch request
+--     Belt    = { id | "", id | "", id | "" },        the item hotbar's slots 2-4 (slot 1 is always the strongest
+--                                                     healing potion); a new elixir / meal / potion type fills an
+--                                                     empty slot by itself
 --   }
 -- Buffs (Professions.Consumables): Damage / Guard land through CombatService.DamageFilters (only for in-world
 -- players: InWorld or InOnlineRun), Regen heals every 2 s, ProfXp / FishLuck / GatherSpeed are read by the services.
@@ -20,10 +23,12 @@
 -- every fishmonger action needs the player within Npcs.ShopRange of that NPC.
 --
 -- OnlineAction handled: GetState / ProfGetState (re-sends "Professions"), ProfCraft(recipeId, times?),
---   ProfUse(consumableId), ProfQuickPotion(), FishSell(fishId | "all", count?), FishDaily(), FishBuyLure(count).
+--   ProfUse(consumableId), ProfQuickPotion(), ProfBeltSet(slot 2-4, consumableId | nil), ProfBeltUse(slot 2-4),
+--   FishSell(fishId | "all", count?), FishDaily(), FishBuyLure(count).
 -- OnlineEvent fired:
 --   "Professions" { Skills = { [id] = { Level, Xp, Need, Total } }, Materials = { [id] = n }, Bag = { [id] = n },
 --                   Journal = { [fishId] = { N, Best } }, Buffs = { { Slot, Id, Left } }, PotionIn (s, 0 = ready),
+--                   Belt = { S2 = id?, S3 = id?, S4 = id? },
 --                   Daily = { Fish, Need, Have, Done, Gold, Xp } }   (debounced; whole state)
 --   "ProfLevel" { Skill, Level }          a profession levelled up
 --   "ProfCrafted" { Recipe, Output, Count }
@@ -73,6 +78,8 @@ local REGEN_TICK = 2
 local MAX_CRAFT = 20
 local MAX_JOURNAL = 400
 local BUFF_SLOTS = { Elixir = true, Meal = true }
+local BELT_SLOTS = 3 -- hotbar slots 2-4 (Belt[1..3]); slot 1 is the quick potion
+local BELT_KINDS = { Potion = true, Elixir = true, Meal = true }
 
 local validated: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local publishQueued: { [Player]: boolean } = {}
@@ -87,6 +94,10 @@ local function call(module: any, name: string, ...): (boolean, any)
 	return false, nil
 end
 
+local function nonEmpty(id: any): string?
+	return if type(id) == "string" and id ~= "" then id else nil
+end
+
 local function finiteNumber(v: any): boolean
 	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
 end
@@ -95,9 +106,9 @@ end
 -- Hero data
 ----------------------------------------------------------------------------------------------------
 
-local function validate(hero: any)
+local function validate(hero: any): boolean
 	if validated[hero] then
-		return
+		return false
 	end
 	validated[hero] = true
 	if type(hero.Materials) ~= "table" then
@@ -141,6 +152,24 @@ local function validate(hero: any)
 		end
 	end
 	p.Bag = bag
+	-- starter potions (bot pass 2026-12-19): every hero gets Professions.StarterPotions once (new heroes, and existing
+	-- heroes whose bag holds no healing potion); the flag keeps it a one-off
+	local granted = false
+	if p.StarterPotions ~= true then
+		p.StarterPotions = true
+		local hasPotion = false
+		for id in bag do
+			local def = Professions.Consumable(id)
+			if def and def.Kind == "Potion" then
+				hasPotion = true
+			end
+		end
+		if not hasPotion then
+			local starter = Professions.StarterPotions
+			bag[starter.Id] = math.min((bag[starter.Id] or 0) + starter.Count, Professions.StackCap)
+		end
+		granted = true
+	end
 	local buffs = {}
 	if type(p.Buffs) == "table" then
 		for slot in BUFF_SLOTS do
@@ -152,6 +181,13 @@ local function validate(hero: any)
 		end
 	end
 	p.Buffs = buffs
+	local belt = {}
+	for i = 1, BELT_SLOTS do
+		local id = type(p.Belt) == "table" and p.Belt[i]
+		local def = type(id) == "string" and Professions.Consumable(id)
+		belt[i] = if def and BELT_KINDS[def.Kind] then id else ""
+	end
+	p.Belt = belt
 	local daily = type(p.Daily) == "table" and p.Daily or {}
 	p.Daily = {
 		Day = if finiteNumber(daily.Day) then math.floor(daily.Day) else 0,
@@ -159,6 +195,7 @@ local function validate(hero: any)
 		Need = if finiteNumber(daily.Need) then math.clamp(math.floor(daily.Need), 1, 10) else 3,
 		Done = daily.Done == true,
 	}
+	return granted
 end
 
 -- (hero, professions) of the player's hero, validated; nil before the profile loads or the hero exists.
@@ -167,7 +204,9 @@ local function data(player: Player): (any?, any?)
 	if not ok or type(hero) ~= "table" then
 		return nil, nil
 	end
-	validate(hero)
+	if validate(hero) then
+		call(getProfileService(), "MarkDirty", player) -- the one-off starter potions
+	end
 	return hero, hero.Professions
 end
 
@@ -280,6 +319,7 @@ local function publishNow(player: Player)
 		Journal = table.clone(p.Journal),
 		Buffs = buffList(p),
 		PotionIn = math.max((potionReady[player] or 0) - os.clock(), 0),
+		Belt = { S2 = nonEmpty(p.Belt[1]), S3 = nonEmpty(p.Belt[2]), S4 = nonEmpty(p.Belt[3]) }, -- string keys: sparse arrays do not survive remotes
 		Daily = daily,
 	})
 end
@@ -398,7 +438,17 @@ function ProfessionService.GiveConsumable(player: Player, id: string, n: number)
 	if not p or not Professions.Consumable(id) or not OnlineNet.IsInt(n, 1, 1e6) then
 		return false
 	end
-	p.Bag[id] = math.min((p.Bag[id] or 0) + n, Professions.StackCap)
+	local had = p.Bag[id] or 0
+	p.Bag[id] = math.min(had + n, Professions.StackCap)
+	-- the item hotbar: a consumable you didn't carry before takes the first empty slot (not healing potions: the quick
+	-- potion slot already drinks those), unless it is on the belt already
+	local def = Professions.Consumable(id)
+	if had == 0 and def and BELT_KINDS[def.Kind] and def.Kind ~= "Potion" and not table.find(p.Belt, id) then
+		local empty = table.find(p.Belt, "")
+		if empty then
+			p.Belt[empty] = id
+		end
+	end
 	markDirty(player)
 	ProfessionService.Publish(player)
 	return true
@@ -639,10 +689,51 @@ local function quickPotion(player: Player)
 		end
 	end
 	if not best then
-		OnlineNet.Toast(player, "No healing potions. Brew some at an Alchemy Table.", "Warn")
+		OnlineNet.Toast(player, "No healing potions. Buy some from a merchant or brew them at an Alchemy Table.", "Warn")
 		return
 	end
 	use(player, best)
+end
+
+-- The item hotbar (slots 2-4): put a consumable on a slot (nil / "" clears it; one slot per consumable) and use it.
+local function beltSet(player: Player, slot: any, id: any)
+	local _, p = data(player)
+	if not p or not OnlineNet.IsInt(slot, 2, BELT_SLOTS + 1) then
+		return
+	end
+	if id == nil or id == "" then
+		p.Belt[slot - 1] = ""
+	else
+		local def = Professions.Consumable(id)
+		if not def or not BELT_KINDS[def.Kind] then
+			return
+		end
+		local was = table.find(p.Belt, id)
+		if was then
+			p.Belt[was] = p.Belt[slot - 1] -- swap with whatever sat there
+		end
+		p.Belt[slot - 1] = id
+	end
+	markDirty(player)
+	ProfessionService.Publish(player)
+end
+
+local function beltUse(player: Player, slot: any)
+	local _, p = data(player)
+	if not p or not OnlineNet.IsInt(slot, 2, BELT_SLOTS + 1) then
+		return
+	end
+	local id = nonEmpty(p.Belt[slot - 1])
+	local def = id and Professions.Consumable(id)
+	if not def then
+		OnlineNet.Toast(player, "That hotbar slot is empty. Open your Professions bag (V) to put an item on it.", "Info")
+		return
+	end
+	if (p.Bag[def.Id] or 0) < 1 then
+		OnlineNet.Toast(player, `You're out of {def.Name}.`, "Warn")
+		return
+	end
+	use(player, def.Id)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -875,6 +966,8 @@ function ProfessionService.Start()
 	OnlineNet.On("ProfCraft", craft)
 	OnlineNet.On("ProfUse", use)
 	OnlineNet.On("ProfQuickPotion", quickPotion)
+	OnlineNet.On("ProfBeltSet", beltSet)
+	OnlineNet.On("ProfBeltUse", beltUse)
 	OnlineNet.On("FishSell", sellFish)
 	OnlineNet.On("FishDaily", turnInDaily)
 	OnlineNet.On("FishBuyLure", buyLure)

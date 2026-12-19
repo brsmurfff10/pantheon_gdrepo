@@ -15,6 +15,10 @@
 --                   Strike (bonus damage to the target).
 --   Kind "Ability"  Effect = { Ability = ability id, Change = name }: read by that champion's service or the
 --                   generic handlers (BoonService.Has(model, Id)); Values are the change's number.
+--   Kind "Legendary" Pantheon Online class powers (Class = class id): only granted by Online gear (legendary items and
+--                   set bonuses, Shared/Online/Legendaries / ItemSets); never offered in Trials (not Generic) and never
+--                   a rune. Run by Services/Online/LegendaryPowers (BoonService.Has / Value); Values are the power's
+--                   main number. Effect.Needs = a class-only ability id the power hangs on (tooltips say so).
 
 local Boons = {}
 
@@ -201,6 +205,57 @@ local list = {
 	{ Id = "NyxFanOfKnives", God = "Zeus", Champion = "Nyx", Name = "Fan of Knives", Kind = "Ability", Percent = true,
 		Description = "Umbral Dagger: throws three daggers in a fan; the side daggers deal {v} damage and bounce too.",
 		Effect = { Ability = "NyxDagger", Change = "Fan" }, Values = v(0.5, 0.7, 1) },
+
+	-- ------------------------------------------------------------------ Pantheon Online class powers (Kind "Legendary")
+	-- Build-defining legendary / set powers keyed to the class resource and class-only ability (ONLINE.md "Build-defining
+	-- items"). Server: Services/Online/LegendaryPowers. Values: the power's main number per rarity (gear grants Epic).
+	-- Guardian (Resolve, Taunt)
+	{ Id = "GuardianSunwall", God = "Helios", Class = "Guardian", Name = "Sunwall Retort", Kind = "Legendary", Percent = true,
+		Description = "Spending Resolve (any Skill or Ultimate) also erupts a shockwave: enemies within 9 studs take {v} of the Resolve spent as damage and are taunted onto you for 2s.",
+		Effect = { Power = "Sunwall", Radius = 9, Taunt = 2 }, Values = v(0.35, 0.45, 0.6) },
+	{ Id = "GuardianIronPull", God = "Ares", Class = "Guardian", Name = "Unbroken Rally", Kind = "Legendary",
+		Description = "Taunt drags every enemy it reaches 6 studs toward you, and each enemy taunted gives you {v} more Resolve.",
+		Effect = { Power = "IronPull", Radius = 10, Pull = 6, Needs = "Taunt" }, Values = v(4, 6, 8) },
+	{ Id = "GuardianThorns", God = "Ares", Class = "Guardian", Name = "Thornplate", Kind = "Legendary", Percent = true,
+		Description = "Enemies within 10 studs that hit you take {v} of that hit back as damage; twice as much while you hold a shield.",
+		Effect = { Power = "Thorns", Radius = 10 }, Values = v(0.25, 0.35, 0.5) },
+	-- Slayer (Fury, Execute)
+	{ Id = "SlayerUnending", God = "Ares", Class = "Slayer", Name = "Unending Fury", Kind = "Legendary", Percent = true,
+		Description = "Fury no longer decays out of combat, and a Skill or Ultimate keeps {v} of the Fury it spends.",
+		Effect = { Power = "Unending" }, Values = v(0.25, 0.35, 0.45) },
+	{ Id = "SlayerFurnace", God = "Helios", Class = "Slayer", Name = "Furnace Heart", Kind = "Legendary", Percent = true,
+		Description = "While your Fury is 80 or more, every ability hit bursts into flame: {v} of the hit to other enemies within 6 studs of the target.",
+		Effect = { Power = "Furnace", Radius = 6, Threshold = 80 }, Values = v(0.3, 0.4, 0.55) },
+	{ Id = "SlayerHeadsman", God = "Ares", Class = "Slayer", Name = "Headsman's Verdict", Kind = "Legendary", Percent = true,
+		Description = "A kill with Execute shakes the ground: enemies within 8 studs of the victim take {v} of the killing blow, and you regain 30 Fury.",
+		Effect = { Power = "Headsman", Radius = 8, Fury = 30, Needs = "Execute" }, Values = v(0.5, 0.7, 1) },
+	-- Shadow (Combo, Backstab)
+	{ Id = "ShadowEcho", God = "Zeus", Class = "Shadow", Name = "Shadow Echo", Kind = "Legendary", Percent = true,
+		Description = "Spending 5 Combo points makes that ability strike again 0.4s later as a shadow echo: {v} of its damage to every enemy it hit.",
+		Effect = { Power = "Echo", Pips = 5, Delay = 0.4 }, Values = v(0.3, 0.4, 0.5) },
+	{ Id = "ShadowMark", God = "Ares", Class = "Shadow", Name = "Mark of the Hunted", Kind = "Legendary", Percent = true,
+		Description = "Backstab marks its victim for 5s: your hits on it deal {v} more damage, and killing it resets Backstab's cooldown.",
+		Effect = { Power = "Mark", Duration = 5, Needs = "Backstab" }, Values = v(0.15, 0.2, 0.3) },
+	{ Id = "ShadowLotus", God = "Hermes", Class = "Shadow", Name = "Death Lotus", Kind = "Legendary", Percent = true,
+		Description = "When you kill an enemy a shadow blade leaps from it to the nearest enemy within 12 studs for {v} of the killing blow, and you gain 1 Combo.",
+		Effect = { Power = "Lotus", Range = 12 }, Values = v(0.4, 0.6, 0.8) },
+	-- Arcanist (Overload)
+	{ Id = "ArcanistControlled", God = "Zeus", Class = "Arcanist", Name = "Controlled Overload", Kind = "Legendary",
+		Description = "A full Overload vent no longer Silences you, hits {v}x as hard, and takes 2s off every cooldown.",
+		Effect = { Power = "Controlled", Refund = 2 }, Values = v(2, 2.5, 3) },
+	{ Id = "ArcanistLattice", God = "Zeus", Class = "Arcanist", Name = "Lightning Lattice", Kind = "Legendary", Percent = true,
+		Description = "While your Overload is 50 or more, ability hits arc to 2 more enemies within 12 studs for {v} of the hit.",
+		Effect = { Power = "Lattice", Threshold = 50, Bounces = 2, Range = 12 }, Values = v(0.25, 0.35, 0.45) },
+	-- Oracle (Grace)
+	{ Id = "OracleCommunion", God = "Demeter", Class = "Oracle", Name = "Sunlit Communion", Kind = "Legendary", Percent = true,
+		Description = "Spending Grace releases a nova of light: allies within 14 studs (you too) heal {v} of their max health and enemies there take 30 damage (scales with level).",
+		Effect = { Power = "Communion", Radius = 14, Damage = 30 }, Values = v(0.08, 0.1, 0.12) },
+	{ Id = "OracleCenser", God = "Helios", Class = "Oracle", Name = "Censer of Mercy", Kind = "Legendary", Percent = true,
+		Description = "Overhealing smites: healing past an ally's max health strikes the nearest enemy within 12 studs of them for {v} of the overheal.",
+		Effect = { Power = "Censer", Range = 12 }, Values = v(0.6, 0.8, 1) },
+	{ Id = "OracleLastRite", God = "Demeter", Class = "Oracle", Name = "The Last Rite", Kind = "Legendary", Percent = true,
+		Description = "Your ability hits build Grace (1 per 4 damage, up to 5 a hit), and while Grace is full your abilities deal {v} more damage.",
+		Effect = { Power = "LastRite", PerDamage = 0.25, Cap = 5 }, Values = v(0.15, 0.2, 0.25) },
 }
 
 local byId = {}
@@ -249,7 +304,7 @@ end
 function Boons.Generic(): { any }
 	local out = {}
 	for _, boon in list do
-		if boon.Champion == nil then
+		if boon.Champion == nil and boon.Kind ~= "Legendary" then
 			table.insert(out, boon)
 		end
 	end

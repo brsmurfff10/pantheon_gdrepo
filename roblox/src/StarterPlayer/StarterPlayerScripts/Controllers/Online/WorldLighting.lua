@@ -7,8 +7,9 @@
 -- zone preset's Phases with them (plus Weather's mood) and eases there over the tick (RefreshWorld). Only the
 -- "world" owner changes: an Online dungeon run or a Trials run keeps its own lighting.
 -- Lamps: the zone's PointLights (Workspace.World.<zone>.Lights.LightAnchor, WorldService addLight) near the camera
--- glow brighter and reach further at night and dim by day (LAMPS); at night a few of the lights the server left off
--- (past MaxWorldLights) light up near the hero. Leaving the world or the zone restores them.
+-- glow brighter and reach further at night and dim by day (LAMPS), ramping through the dusk; at night a few of the
+-- lights the server left off (past MaxWorldLights) fade up near the hero (fewer on Medium, none on Low). Leaving the
+-- world or the zone restores them.
 
 local Players = game:GetService("Players")
 
@@ -22,18 +23,29 @@ local TICK = 2
 local LAMP_RADIUS = 260
 local EXTRA_RADIUS = 150
 local MAX_EXTRA = 16
--- PointLight brightness factor by day and at full night (on top of the zone's LightScale, which the server applied)
+-- PointLight brightness factor by day and at full night (on top of the zone's LightScale, which the server applied).
+-- Polish step 2: night factors were up to x3.2 (Outskirts), which blew the lamp pools out into white discs on the
+-- sand under the night bloom; ~x1.4-1.7 lights the ground round each lamp and keeps the colour.
 local LAMPS = {
-	Outskirts = { Day = 0.8, Night = 3.2 },
-	Yomi = { Day = 0.85, Night = 1.9 },
-	Asphodel = { Day = 0.9, Night = 1.7 },
-	Olympus = { Day = 0.7, Night = 1.4 },
-	Frostveil = { Day = 0.6, Night = 1.05 }, -- snow throws lamp light everywhere: keep the fires small
-	Labyrinth = { Day = 0.7, Night = 1.6 },
-	Gehenna = { Day = 0.9, Night = 1.4 }, -- the lava already glows: lamps only warm their own pools
-	Pandemonium = { Day = 0.85, Night = 1.5 },
-	Sundered = { Day = 0.8, Night = 1.5 },
+	Outskirts = { Day = 0.75, Night = 1.5 },
+	Yomi = { Day = 0.8, Night = 1.7 },
+	Asphodel = { Day = 0.5, Night = 0.85 }, -- the pale pavement threw the green lamp light back as a bloom
+	Olympus = { Day = 0.35, Night = 0.8 }, -- the white marble throws lamp light back: pink pools by day, a blowout by night
+	Frostveil = { Day = 0.4, Night = 1.05 }, -- snow throws lamp light everywhere: keep the fires small
+	Labyrinth = { Day = 0.45, Night = 0.9 }, -- pale limestone: as with Olympus, strong pools blew out
+	Gehenna = { Day = 0.85, Night = 1 }, -- the lava already glows: lamps only warm their own pools
+	Pandemonium = { Day = 0.75, Night = 1.1 },
+	Sundered = { Day = 0.75, Night = 1.5 },
 }
+-- Lamps come on over the dusk instead of at a step: the night factor follows a smooth ramp of the night level, and
+-- the extra lights the server left off fade in between these night levels (full at the second).
+local EXTRA_FADE = { 0.25, 0.6 }
+local MAX_RANGE = 44
+
+local function smooth(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u * u * (3 - 2 * u)
+end
 
 local weatherModule: any = nil
 local function weather(): any
@@ -68,7 +80,7 @@ local function pushTime(zone: string)
 	local clock = w.Clock()
 	nightLevel = clock.Night or 0
 	local dayClock = DungeonLighting.WorldClock(zone)
-	local hour = if clock.Active and dayClock then w.Hour(clock, dayClock.From, dayClock.To) else nil
+	local hour = if clock.Active and dayClock then w.Hour(clock, dayClock.From, dayClock.To, dayClock.Dusk) else nil
 	DungeonLighting.SetWorldTime(if clock.Active then clock.Weights else nil, hour)
 end
 
@@ -100,8 +112,13 @@ local function updateLamps(zone: string)
 		return
 	end
 	local tune = LAMPS[zone] or { Day = 1, Night = 1.6 }
-	local factor = tune.Day + (tune.Night - tune.Day) * nightLevel
+	local night = smooth(nightLevel)
+	local factor = tune.Day + (tune.Night - tune.Day) * night
+	local extraLevel = smooth((nightLevel - EXTRA_FADE[1]) / (EXTRA_FADE[2] - EXTRA_FADE[1]))
 	local extra = 0
+	-- phones: fewer extra night lights (GraphicsSettings Quality, mirrored as Gfx_Quality)
+	local quality = player:GetAttribute("Gfx_Quality")
+	local maxExtra = if quality == "Low" then 0 elseif quality == "Medium" then MAX_EXTRA // 2 else MAX_EXTRA
 	for _, anchor in lights:GetChildren() do
 		local light = anchor:FindFirstChildOfClass("PointLight")
 		if light and anchor:IsA("BasePart") then
@@ -128,11 +145,13 @@ local function updateLamps(zone: string)
 			end
 			if distance <= LAMP_RADIUS then
 				light.Brightness = base.Brightness * factor
-				light.Range = math.min(base.Range * (1 + 0.3 * nightLevel), 60)
+				light.Range = math.min(base.Range * (1 + 0.25 * night), MAX_RANGE)
 				if not base.Enabled then
-					local want = nightLevel > 0.35 and distance <= EXTRA_RADIUS and extra < MAX_EXTRA
+					local want = extraLevel > 0.02 and distance <= EXTRA_RADIUS and extra < maxExtra
 					if want then
 						extra += 1
+						-- an extra light fades up with the dusk rather than popping on
+						light.Brightness = base.Brightness * factor * extraLevel
 					end
 					light.Enabled = want
 				end

@@ -205,14 +205,14 @@ local function medallion(parent: Instance, position: UDim2, size: number, kind: 
 	local medal = UiKit.Create("Frame", {
 		Position = position,
 		Size = UDim2.fromOffset(size, size),
-		BackgroundColor3 = if lit then Color3.fromRGB(60, 44, 22) else Color3.fromRGB(26, 24, 36),
+		BackgroundColor3 = if lit then OnlineUi.CellOn else OnlineUi.CellOff,
 		Parent = parent,
 	}, {
 		UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		UiKit.Create("UIGradient", {
 			Color = if lit
 				then ColorSequence.new(Color3.fromRGB(255, 226, 150), Color3.fromRGB(130, 86, 30))
-				else ColorSequence.new(Color3.fromRGB(90, 86, 110), Color3.fromRGB(40, 38, 54)),
+				else ColorSequence.new(OnlineUi.Muted, OnlineUi.CellOff),
 			Rotation = 90,
 		}),
 	})
@@ -365,7 +365,7 @@ local function achievementCard(parent: Instance, def: any, order: number)
 			Position = UDim2.new(1, -14, 0, 54),
 			Size = UDim2.fromOffset(0, 18),
 			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = if at then Color3.fromRGB(70, 52, 20) else Color3.fromRGB(32, 30, 46),
+			BackgroundColor3 = if at then OnlineUi.CellOn else OnlineUi.CellOff,
 			Parent = card,
 		}, { UiKit.Corner(9), UiKit.Create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
 		UiKit.Label({
@@ -469,7 +469,7 @@ local function buildTitles()
 		Position = UDim2.fromOffset(16, 0),
 		Size = UDim2.new(1, -200, 1, 0),
 		Text = if equippedTitle
-			then `Your title: <font color="{OnlineUi.Hex(GOLD)}"><b>{OnlineUi.EscapeRich(equippedTitle)}</b></font>  <font color="#A9A4C8">(shown under your name)</font>`
+			then `Your title: <font color="{OnlineUi.Hex(GOLD)}"><b>{OnlineUi.EscapeRich(equippedTitle)}</b></font>  <font color="#BAAE98">(shown under your name)</font>`
 			else "No title. Earn achievements to unlock titles, then equip one here.",
 		RichText = true,
 		Font = Enum.Font.GothamMedium,
@@ -647,7 +647,7 @@ local function buildStable()
 		local viewport = UiKit.Create("ViewportFrame", {
 			Position = UDim2.fromOffset(6, 6),
 			Size = UDim2.new(1, -12, 0, 100),
-			BackgroundColor3 = Color3.fromRGB(14, 12, 24),
+			BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 			BackgroundTransparency = 0.2,
 			Ambient = Color3.fromRGB(170, 160, 150),
 			LightColor = Color3.fromRGB(255, 240, 220),
@@ -755,7 +755,7 @@ local function buildDaily()
 		local box = cell({
 			LayoutOrder = day,
 			Size = UDim2.fromOffset(76, 126),
-			BackgroundColor3 = if today then Color3.fromRGB(70, 52, 20) elseif past then Color3.fromRGB(26, 24, 32) else OnlineUi.Cell,
+			BackgroundColor3 = if today then OnlineUi.CellOn elseif past then OnlineUi.CellOff else OnlineUi.Cell,
 			Parent = row,
 		}, if today then GOLD else nil, if today then 0 else 0.5)
 		UiKit.Label({
@@ -849,7 +849,7 @@ local function buildDaily()
 			local rowFrame = cell({
 				Position = UDim2.fromOffset(16, 50 + (i - 1) * 54),
 				Size = UDim2.new(1, -32, 0, 46),
-				BackgroundColor3 = if done then Color3.fromRGB(24, 40, 34) else Color3.fromRGB(18, 16, 28),
+				BackgroundColor3 = if done then Color3.fromRGB(24, 40, 34) else OnlineUi.CellOff,
 				Parent = tasksFrame,
 			}, if done then TEAL else nil, if done then 0.1 else 0.6)
 			UiKit.Label({
@@ -928,7 +928,7 @@ local function buildWindow()
 		Visible = false,
 		Parent = gui,
 	})
-	UiKit.AutoScale(window, 820)
+	UiKit.AutoScale(window, 820, nil, UiKit.PhoneFloor)
 	OnlineUi.Title(window, "JOURNAL")
 	UiKit.Label({
 		AnchorPoint = Vector2.new(1, 0),
@@ -1057,6 +1057,18 @@ local function refreshStrip()
 	end
 	local list = if vendorOpen and OnlineClient.InWorld() then vendorMounts(vendorOpen.VendorId) else {}
 	strip.Visible = #list > 0
+	if strip.Visible then
+		-- (bot pass 2026-12-19) beside the shop window, not over the top-centre HUD
+		task.delay(0.35, function()
+			local playerGui = game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			local vendorGui = playerGui and playerGui:FindFirstChild("OnlineVendor")
+			local shop = vendorGui and vendorGui:FindFirstChild("Vendor", true)
+			if shop and shop:IsA("GuiObject") and shop.Visible and strip.Visible then
+				strip.AnchorPoint = Vector2.new(0, 0)
+				strip.Position = UDim2.fromOffset(shop.AbsolutePosition.X + shop.AbsoluteSize.X + 12, shop.AbsolutePosition.Y + 8)
+			end
+		end)
+	end
 	for index, mountId in list do
 		local def = Mounts.Get(mountId)
 		if def then

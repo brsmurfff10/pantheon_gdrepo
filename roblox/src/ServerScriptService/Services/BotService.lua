@@ -2484,6 +2484,10 @@ local function chooseTarget(bot, enemies, orb, ctx)
 		if not enemy.Melee then
 			score -= 3
 		end
+		-- a mechanic add the fight says to kill first (attribute BotFocus: Achlys' mourners, Erebus' heralds)
+		if enemy.Model:GetAttribute("BotFocus") == true then
+			score -= 25
+		end
 		for _, status in DISABLED do
 			if has(enemy.Model, status) then
 				score -= 4
@@ -3225,6 +3229,57 @@ end
 -- reasonably safe the bot walks over and stays by the body, still fighting from there (it keeps its target, casts and
 -- dodges); with a crowd or a boss on the body, or the bot itself low, it keeps fighting and tries again later.
 -- Returns the steering goal while reviving, else nil. Outside Trials nobody is ever Downed, so this is a no-op.
+-- Goal circles (BotIntel.MarkGoal: a raid's soak circles) are filled by the bots nearest to them: a bot walks in
+-- when it is one of the (Need - bodies already inside that are not bots) nearest living bots of its team within
+-- SOAK_SEARCH, then holds still near the middle. Returns the steering goal, else nil.
+local SOAK_SEARCH = 120
+local function soakGoal(bot): Vector3?
+	local goalList = BotIntel.Goals()
+	if #goalList == 0 then
+		return nil
+	end
+	local me = botPosition(bot)
+	for _, goal in goalList do
+		if goal.TeamId ~= "" and goal.TeamId ~= bot.Team then
+			continue
+		end
+		local mine = flat(me - goal.Position).Magnitude
+		if mine > SOAK_SEARCH then
+			continue
+		end
+		-- non-bot bodies (players) already standing in it count first
+		local need = goal.Need
+		for other, record in CombatService.GetCombatants() do
+			if record.Alive and record.TeamId == bot.Team and not bots[other]
+				and flat(record.Root.Position - goal.Position).Magnitude <= goal.Radius
+			then
+				need -= 1
+			end
+		end
+		if need <= 0 then
+			continue
+		end
+		-- my rank among the living bots of my team by distance to the circle
+		local rank = 1
+		for other, otherBot in bots do
+			if other ~= bot.Model and otherBot.Team == bot.Team and other.Parent and CombatService.IsAlive(other) then
+				local d = flat(botPosition(otherBot) - goal.Position).Magnitude
+				if d < mine or (d == mine and other.Name < bot.Model.Name) then
+					rank += 1
+				end
+			end
+		end
+		if rank <= need then
+			local offset = flat(goal.Position - me)
+			if offset.Magnitude > goal.Radius * 0.45 then
+				return if bot.Region and bot.Region.Nav then Nav.direction(bot, goal.Position) else unit(offset)
+			end
+			return Vector3.zero
+		end
+	end
+	return nil
+end
+
 local REVIVE_SEARCH = 70 -- studs: how far a downed ally may be
 local REVIVE_THREAT_RADIUS = 10 -- enemies this close to the body count as danger
 local function threatNear(enemies, point: Vector3, radius: number): number
@@ -3331,6 +3386,10 @@ local function think(bot)
 	local revive = reviveGoal(bot, ctx)
 	if revive ~= nil then
 		bot.Wanted = revive
+	end
+	local soak = soakGoal(bot)
+	if soak ~= nil then
+		bot.Wanted = soak
 	end
 	if target ~= nil and bot.Casting == nil and not has(bot.Model, "Dashing") then
 		face(bot, target.Position)

@@ -42,6 +42,7 @@ local BAR_COLORS = {
 	Neutral = Color3.fromRGB(200, 150, 255), -- the centre orb
 }
 local SHIELD_COLOR = Color3.fromRGB(225, 235, 255)
+local SELF_QUIET = Color3.fromRGB(176, 214, 170) -- the hero's ring in the open world (polish step 6)
 local ELITE_COLOR = Color3.fromRGB(255, 145, 50)
 local MOB_TEAM = "Mobs"
 -- Highest priority first.
@@ -152,8 +153,17 @@ local function refresh(bar: Bar)
 	bar.Fill.Size = UDim2.fromScale(health / total, 1)
 	bar.Fill.BackgroundColor3 = color
 	if bar.Ring then
-		bar.Ring.Color = color
-		bar.Ring.Transparency = if health > 0 and not bar.HideBar and not isObjective(model) and not boss then 0.35 else 1
+		local shown = health > 0 and not bar.HideBar and not isObjective(model) and not boss
+		-- (polish step 6) in the open world the hero's own ring is a quiet sage disc under the body (it was a loud neon
+		-- green that out-read the hero); the arena keeps the strong team colours
+		local world = Players.LocalPlayer:GetAttribute("OnlineZone") ~= nil
+		local quiet = model == Players.LocalPlayer.Character and world
+		-- (polish step 8) world mobs: a dim, non-glowing disc in the bar colour darkened, so the ring marks the mob
+		-- without reading as a red attack telegraph (telegraphs keep the Neon edges)
+		local mobQuiet = world and isMob(model)
+		bar.Ring.Color = if quiet then SELF_QUIET elseif mobQuiet then color:Lerp(Color3.new(0, 0, 0), 0.45) else color
+		bar.Ring.Material = if mobQuiet then Enum.Material.SmoothPlastic else Enum.Material.Neon
+		bar.Ring.Transparency = if not shown then 1 elseif quiet then 0.62 elseif mobQuiet then 0.62 else 0.35
 	end
 	bar.Shield.Position = UDim2.fromScale(health / total, 0)
 	bar.Shield.Size = UDim2.fromScale(shield / total, 1)

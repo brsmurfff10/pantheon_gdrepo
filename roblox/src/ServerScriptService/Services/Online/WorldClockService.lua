@@ -13,7 +13,9 @@
 --   Weather_<zoneId>       string  the current state (below)
 --   WeatherSince_<zoneId>  number  server time it began
 --   WeatherUntil_<zoneId>  number  server time it ends (the next state is picked then)
--- States: Outskirts Clear | Heat | Sandstorm; Yomi Clear | Mist | Rain; Asphodel Motes | Ash | SoulTide. Each spell
+-- States: Outskirts Clear | Heat | Sandstorm; Yomi Clear | Mist | Rain; Asphodel Motes | Ash | SoulTide; Labyrinth
+-- Brine | SeaFog | Squall; Gehenna Smolder | Ashfall | Brimstone; Pandemonium Gloom | Eclipse | SoulStorm; Frostveil
+-- Crisp | Snowfall | Blizzard; Sundered Calm | Riftstorm. Each spell
 -- lasts a random time from its range; picks come from Random(seed, zone, spell number), so a restart reshuffles.
 -- A zone's spell never repeats its last state twice running for the rare ones (Sandstorm, Rain, SoulTide).
 --
@@ -68,8 +70,18 @@ local WEATHER: { [string]: { [string]: { number } } } = {
 		Eclipse = { 2.4, 180, 320 },
 		SoulStorm = { 1, 90, 180, 1 },
 	},
+	-- polish step 2: snow over the Drowned Glacier, rift storms over the warzone
+	Frostveil = {
+		Crisp = { 4, 240, 420 },
+		Snowfall = { 4, 240, 480 },
+		Blizzard = { 1.2, 120, 220, 1 },
+	},
+	Sundered = {
+		Calm = { 5, 240, 480 },
+		Riftstorm = { 1.2, 120, 220, 1 },
+	},
 }
-local DEFAULT_STATE = { Outskirts = "Clear", Yomi = "Clear", Asphodel = "Motes", Labyrinth = "Brine", Gehenna = "Smolder", Pandemonium = "Gloom" }
+local DEFAULT_STATE = { Outskirts = "Clear", Yomi = "Clear", Asphodel = "Motes", Labyrinth = "Brine", Gehenna = "Smolder", Pandemonium = "Gloom", Frostveil = "Crisp", Sundered = "Calm" }
 
 local phases = table.clone(DEFAULT_PHASES)
 local cycleLength = 0

@@ -35,7 +35,7 @@ local Theme = UiKit.Theme
 local GOLD = OnlineUi.Gold
 local GOLD_DEEP = OnlineUi.GoldDeep
 local INK = OnlineUi.Ink
-local ESSENCE = Color3.fromRGB(150, 200, 255)
+local ESSENCE = OnlineUi.Essence
 local TOAST_TIME = 4.4
 local SLOT_NAMES = { Q = "Q", E = "E", R = "R", Primary = "Primary", Secondary = "Secondary", Space = "Mobility" }
 local SLOT_KINDS = { Q = "Skill", E = "Skill", R = "Ultimate", Primary = "Primary", Secondary = "Secondary", Space = "Mobility" }
@@ -137,15 +137,15 @@ local queue: { any } = {}
 local showing = false
 
 local function buildToast()
+	-- on the notice rail (left edge, OnlineUi.Rail; pass-through), above the new-player tips: never over the screen
+	-- centre or a window's title (the queue also waits while a window is open)
 	toast = OnlineUi.Window({
 		Name = "UnlockToast",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, -160),
-		Size = UDim2.fromOffset(480, 112),
+		LayoutOrder = 0,
+		Size = UDim2.fromOffset(392, 104),
 		Visible = false,
-		Parent = gui,
+		Parent = OnlineUi.Rail(),
 	})
-	UiKit.AutoScale(toast, 820)
 	toastStroke = toast:FindFirstChildOfClass("UIStroke") :: UIStroke
 	-- a gold top edge
 	UiKit.Create("Frame", {
@@ -186,8 +186,8 @@ local function buildToast()
 	-- icon medallion with rays
 	toastRays = UiKit.Create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(62, 56),
-		Size = UDim2.fromOffset(150, 150),
+		Position = UDim2.fromOffset(56, 52),
+		Size = UDim2.fromOffset(120, 120),
 		BackgroundTransparency = 1,
 		ClipsDescendants = false,
 		Parent = toast,
@@ -215,8 +215,8 @@ local function buildToast()
 	end
 	local medal = UiKit.Create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(62, 56),
-		Size = UDim2.fromOffset(76, 76),
+		Position = UDim2.fromOffset(56, 52),
+		Size = UDim2.fromOffset(68, 68),
 		BackgroundColor3 = Color3.fromRGB(40, 30, 20),
 		ZIndex = 2,
 		Parent = toast,
@@ -232,11 +232,11 @@ local function buildToast()
 		Size = UDim2.fromScale(0.72, 0.72),
 		ZIndex = 3,
 		Fallback = "★",
-		FallbackColor = INK,
+		FallbackColor = GOLD, -- the medal face is dark umber: a dark glyph vanished on it
 		Parent = medal,
 	})
 	toastKicker = UiKit.Label({
-		Position = UDim2.fromOffset(116, 12),
+		Position = UDim2.fromOffset(104, 12),
 		Size = UDim2.new(1, -186, 0, 14),
 		Text = "ACHIEVEMENT UNLOCKED",
 		Font = Enum.Font.GothamBlack,
@@ -247,11 +247,11 @@ local function buildToast()
 		Parent = toast,
 	})
 	toastName = shadowed(UiKit.Label({
-		Position = UDim2.fromOffset(116, 26),
-		Size = UDim2.new(1, -130, 0, 30),
+		Position = UDim2.fromOffset(104, 26),
+		Size = UDim2.new(1, -118, 0, 28),
 		Text = "",
 		Font = Enum.Font.GothamBlack,
-		TextSize = 26,
+		TextSize = 22,
 		TextColor3 = GOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -259,8 +259,8 @@ local function buildToast()
 		Parent = toast,
 	}))
 	toastText = UiKit.Label({
-		Position = UDim2.fromOffset(116, 58),
-		Size = UDim2.new(1, -130, 0, 18),
+		Position = UDim2.fromOffset(104, 56),
+		Size = UDim2.new(1, -118, 0, 18),
 		Text = "",
 		Font = Enum.Font.GothamMedium,
 		TextSize = 14,
@@ -271,8 +271,8 @@ local function buildToast()
 		Parent = toast,
 	})
 	toastFoot = UiKit.Label({
-		Position = UDim2.fromOffset(116, 80),
-		Size = UDim2.new(1, -130, 0, 18),
+		Position = UDim2.fromOffset(104, 76),
+		Size = UDim2.new(1, -118, 0, 18),
 		Text = "",
 		RichText = true,
 		Font = Enum.Font.GothamBold,
@@ -314,7 +314,23 @@ local function present(entry: any)
 		end
 		toastFoot.Text = foot
 		toastPoints.Text = `+{def.Points} ★`
-		IconKit.Set(toastIcon, "Achievement", def.Id, "★", INK)
+		IconKit.Set(toastIcon, "Achievement", def.Id, "★", GOLD)
+		toastStroke.Color = GOLD
+		OnlineUi.Sound("victory")
+	elseif (kind == "Mount" or kind == "Pet") and entry.Ids and #entry.Ids > 1 then
+		-- a burst of grants (a debug grant, a bundle) reads as one card, not a stack of sixteen
+		local names = {}
+		for _, id in entry.Ids do
+			local def = if kind == "Mount" then Mounts.Get(id) else Pets.Get(id)
+			table.insert(names, if def then def.Name else tostring(id))
+		end
+		local noun = if kind == "Mount" then "mounts" else "companions"
+		toastKicker.Text = if kind == "Mount" then "NEW MOUNTS" else "NEW COMPANIONS"
+		toastName.Text = `{#entry.Ids} {noun} unlocked`
+		toastText.Text = table.concat(names, ", ")
+		toastFoot.Text = `<font color="{OnlineUi.Hex(GOLD)}">[{Keybinds.ActionLabel(Players.LocalPlayer, "Stable")}]</font> opens your stable`
+		toastPoints.Text = ""
+		IconKit.Set(toastIcon, kind, entry.Ids[1], if kind == "Mount" then "◈" else "●", GOLD)
 		toastStroke.Color = GOLD
 		OnlineUi.Sound("victory")
 	elseif kind == "Mount" then
@@ -325,9 +341,9 @@ local function present(entry: any)
 		toastKicker.Text = "NEW MOUNT"
 		toastName.Text = def.Name
 		toastText.Text = `+{math.floor(def.Speed * 100 + 0.5)}% speed while riding in the open world`
-		toastFoot.Text = `Press <font color="{OnlineUi.Hex(GOLD)}">{Keybinds.ActionLabel(Players.LocalPlayer, "Mount")}</font> to ride  ·  <font color="{OnlineUi.Hex(GOLD)}">{Keybinds.ActionLabel(Players.LocalPlayer, "Stable")}</font> to visit your stable`
+		toastFoot.Text = `Press <font color="{OnlineUi.Hex(GOLD)}">[{Keybinds.ActionLabel(Players.LocalPlayer, "Mount")}]</font> to ride  ·  <font color="{OnlineUi.Hex(GOLD)}">[{Keybinds.ActionLabel(Players.LocalPlayer, "Stable")}]</font> to visit your stable`
 		toastPoints.Text = ""
-		IconKit.Set(toastIcon, "Mount", def.Id, "◆", INK)
+		IconKit.Set(toastIcon, "Mount", def.Id, "◈", GOLD)
 		toastStroke.Color = OnlineUi.RarityColor(def.Rarity)
 		OnlineUi.Sound("victory")
 	elseif kind == "Pet" then
@@ -338,9 +354,9 @@ local function present(entry: any)
 		toastKicker.Text = "NEW COMPANION"
 		toastName.Text = def.Name
 		toastText.Text = Pets.UtilityText(def, 1)
-		toastFoot.Text = `<font color="{OnlineUi.Hex(GOLD)}">{Keybinds.ActionLabel(Players.LocalPlayer, "Companion")}</font> calls it  ·  <font color="{OnlineUi.Hex(GOLD)}">{Keybinds.ActionLabel(Players.LocalPlayer, "Stable")}</font> to name it in your stable`
+		toastFoot.Text = `<font color="{OnlineUi.Hex(GOLD)}">[{Keybinds.ActionLabel(Players.LocalPlayer, "Companion")}]</font> calls it  ·  <font color="{OnlineUi.Hex(GOLD)}">[{Keybinds.ActionLabel(Players.LocalPlayer, "Stable")}]</font> to name it in your stable`
 		toastPoints.Text = ""
-		IconKit.Set(toastIcon, "Pet", def.Id, "●", INK)
+		IconKit.Set(toastIcon, "Pet", def.Id, "●", GOLD)
 		toastStroke.Color = OnlineUi.RarityColor(def.Rarity)
 		OnlineUi.Sound("victory")
 	elseif kind == "Daily" then
@@ -353,7 +369,7 @@ local function present(entry: any)
 		toastText.Text = "Come back tomorrow for three more."
 		toastFoot.Text = Fanfare.RewardText(job.Rewards)
 		toastPoints.Text = ""
-		IconKit.Set(toastIcon, "Marker", "Bounty", "◇", INK)
+		IconKit.Set(toastIcon, "Marker", "Bounty", "◇", GOLD)
 		toastStroke.Color = Color3.fromRGB(120, 220, 200)
 		OnlineUi.Sound("boon_pickup")
 	else
@@ -368,12 +384,17 @@ local function runQueue()
 	end
 	showing = true
 	task.spawn(function()
+		task.wait(0.4) -- let a burst of grants arrive, so Queue can fold it into one card
 		while #queue > 0 do
+			-- hold while a window is open (its title is where the eye is) or a cutscene / dialog owns the screen
+			local held = 0
+			while held < 120 and (OnlineUi.WindowOpen() or OnlineUi.HudHidden() or not OnlineClient.InWorld()) do
+				task.wait(0.5)
+				held += 0.5
+			end
 			local entry = table.remove(queue, 1)
 			if present(entry) then
 				toast.Visible = true
-				toast.Position = UDim2.new(0.5, 0, 0, -160)
-				TweenService:Create(toast, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 78) }):Play()
 				toastRays.Rotation = 0
 				TweenService:Create(toastRays, TweenInfo.new(TOAST_TIME, Enum.EasingStyle.Linear), { Rotation = 90 }):Play()
 				toastShine.Offset = Vector2.new(-1, 0)
@@ -381,8 +402,6 @@ local function runQueue()
 					TweenService:Create(toastShine, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Offset = Vector2.new(1, 0) }):Play()
 				end)
 				task.wait(TOAST_TIME)
-				TweenService:Create(toast, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0, -160) }):Play()
-				task.wait(0.32)
 				toast.Visible = false
 			end
 		end
@@ -391,6 +410,16 @@ local function runQueue()
 end
 
 function Fanfare.Queue(kind: string, id: string)
+	-- fold a mount / companion into one still waiting in the queue (the card says "16 mounts unlocked")
+	if kind == "Mount" or kind == "Pet" then
+		for _, entry in queue do
+			if entry.Kind == kind then
+				entry.Ids = entry.Ids or { entry.Id }
+				table.insert(entry.Ids, id)
+				return
+			end
+		end
+	end
 	table.insert(queue, { Kind = kind, Id = id })
 	runQueue()
 end
@@ -437,7 +466,7 @@ local function buildLogin()
 		ZIndex = 10,
 		Parent = gui,
 	})
-	UiKit.AutoScale(login, 820)
+	UiKit.AutoScale(login, 820, nil, UiKit.PhoneFloor)
 	OnlineUi.Title(login, "DAILY REWARD")
 	OnlineUi.CloseButton(login, closeLogin)
 	loginSub = UiKit.Label({
@@ -546,7 +575,7 @@ function Fanfare.ShowLogin(data: any)
 		local stroke = box:FindFirstChildOfClass("UIStroke") :: UIStroke
 		local past = day < index
 		local today = day == index
-		box.BackgroundColor3 = if today then Color3.fromRGB(70, 52, 20) elseif past then Color3.fromRGB(28, 26, 34) else OnlineUi.Cell
+		box.BackgroundColor3 = if today then OnlineUi.CellOn elseif past then OnlineUi.CellOff else OnlineUi.Cell
 		stroke.Color = if today then GOLD else Theme.PanelStroke
 		stroke.Thickness = if today then 2.5 else 1.5
 		local label = box:FindFirstChild("Day") :: TextLabel
@@ -696,7 +725,7 @@ local function buildCallout()
 	callout = shadowed(UiKit.Label({
 		Name = "SlotCallout",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0.42),
+		Position = UDim2.fromScale(0.5, 0.33), -- under the LEVEL banner (WorldHud, 0.24), above the hero
 		Size = UDim2.fromOffset(620, 54),
 		Text = "",
 		RichText = true,
@@ -716,19 +745,34 @@ local function slotCallout(fromLevel: number, toLevel: number)
 	if type(levels) ~= "table" then
 		return
 	end
-	local lines = {}
+	local slots = {}
 	for _, slot in { "Primary", "Secondary", "Space", "Q", "E", "R" } do
 		local at = levels[slot]
 		if type(at) == "number" and at > fromLevel and at <= toLevel then
-			table.insert(lines, `{SLOT_NAMES[slot]} SLOT UNLOCKED!<font size="15" color="#C8C3DC">  equip a{if SLOT_KINDS[slot] == "Ultimate" then "n" else ""} {SLOT_KINDS[slot]} in the Codex (K)</font>`)
+			table.insert(slots, slot)
 		end
 	end
-	if #lines == 0 then
+	if #slots == 0 then
 		return
+	end
+	-- a slot the server already filled (the class kit's Q at level 2) names its ability instead of sending the hero to
+	-- the Codex; read when the callout shows, after the loadout has replicated
+	local function lineFor(slot: string): string
+		local character = player.Character
+		local id = character and character:GetAttribute("Ability_" .. slot)
+		if typeof(id) == "string" and id ~= "" then
+			local ok, defs = pcall(require, game:GetService("ReplicatedStorage").Shared.AbilityDefinitions)
+			local def = ok and type(defs) == "table" and defs[id]
+			local name = if type(def) == "table" and type(def.DisplayName) == "string" then def.DisplayName else nil
+			if name then
+				return `{SLOT_NAMES[slot]} SLOT UNLOCKED!<font size="15" color="#D2C8B4">  {name} is ready</font>`
+			end
+		end
+		return `{SLOT_NAMES[slot]} SLOT UNLOCKED!<font size="15" color="#D2C8B4">  equip a{if SLOT_KINDS[slot] == "Ultimate" then "n" else ""} {SLOT_KINDS[slot]} in the Codex (K)</font>`
 	end
 	calloutToken += 1
 	local token = calloutToken
-	callout.Text = table.concat(lines, "\n")
+	callout.Text = ""
 	callout.TextTransparency = 1
 	callout.TextStrokeTransparency = 1
 	callout.Visible = true
@@ -736,6 +780,11 @@ local function slotCallout(fromLevel: number, toLevel: number)
 		if token ~= calloutToken then
 			return
 		end
+		local lines = {}
+		for _, slot in slots do
+			table.insert(lines, lineFor(slot))
+		end
+		callout.Text = table.concat(lines, "\n")
 		OnlineUi.Sound("boon_pickup")
 		TweenService:Create(callout, TweenInfo.new(0.35), { TextTransparency = 0, TextStrokeTransparency = 0.35 }):Play()
 		task.wait(3.6)
@@ -798,9 +847,37 @@ local function loginBlocked(): boolean
 	if dialog and type(dialog.IsOpen) == "function" and dialog.IsOpen() then
 		return true
 	end
+	-- (bot pass 2026-12-19) never mid-fight, dead, or in a dungeon / raid: combat (InCombat), a living hostile close by
+	if player:GetAttribute("InCombat") == true or player:GetAttribute("InOnlineRun") or player:GetAttribute("InTrial") then
+		return true
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") or (tonumber(character:GetAttribute("Health")) or 1) <= 0 then
+		return true
+	end
+	do
+		local trialsFolder = workspace:FindFirstChild("Trials")
+		local mobsFolder = trialsFolder and trialsFolder:FindFirstChild("Mobs")
+		for _, model in (if mobsFolder then mobsFolder:GetChildren() else {}) do
+			local mobRoot = model:FindFirstChild("HumanoidRootPart")
+			if mobRoot and mobRoot:IsA("BasePart") and (tonumber(model:GetAttribute("Health")) or 0) > 0
+				and (mobRoot.Position - root.Position).Magnitude < (if model:GetAttribute("Boss") then 140 else 45) then
+				return true
+			end
+		end
+	end
 	local playerGui = player:FindFirstChildOfClass("PlayerGui")
 	if playerGui and playerGui:FindFirstChild("OnlineQuestTips") then
 		return true -- the new-player tips are showing
+	end
+	-- not over your own story boss fight (the Unlit Colossus): it waits until the boss is down
+	local trials = workspace:FindFirstChild("Trials")
+	local mobs = trials and trials:FindFirstChild("Mobs")
+	for _, model in (if mobs then mobs:GetChildren() else {}) do
+		if model:GetAttribute("StoryOwner") == player.UserId and (tonumber(model:GetAttribute("Health")) or 0) > 0 then
+			return true
+		end
 	end
 	local quests = OnlineClient.Get("Quests")
 	local done = type(quests) == "table" and type(quests.Done) == "table" and #quests.Done or 0

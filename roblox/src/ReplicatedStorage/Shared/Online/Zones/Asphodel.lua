@@ -548,7 +548,7 @@ prop("obelisk_0", -284, -222, 0)
 prop("urn_1", -228, -186, 0)
 
 -- the Sorrowing Colonnade (22-24): a long ruined stoa, the lemures' haunt
-prop("Temple", 300, -262, 0, 1, 0, { Width = 64, Depth = 16 })
+prop("Temple", 300, -262, 0, 1, 0, { Width = 64, Depth = 16, Height = 30 }) -- (polish step 4: tall, a landmark from the road)
 for _, x in { 256, 344 } do
 	prop("Column", x, -196, 0, 1, 0, { Broken = true })
 end
@@ -731,17 +731,17 @@ return table.freeze({
 		LeafyGrass = Color3.fromRGB(128, 144, 128),
 		Ground = Color3.fromRGB(108, 108, 102),
 		Mud = Color3.fromRGB(46, 50, 54),
-		Limestone = Color3.fromRGB(196, 198, 190),
-		Pavement = Color3.fromRGB(186, 188, 184),
-		Concrete = Color3.fromRGB(170, 172, 170),
+		Limestone = Color3.fromRGB(176, 178, 170), -- mid-value pale stone (the pale floors washed out under the lamps)
+		Pavement = Color3.fromRGB(164, 166, 162),
+		Concrete = Color3.fromRGB(156, 158, 156),
 		Rock = Color3.fromRGB(92, 98, 104),
 		Slate = Color3.fromRGB(74, 80, 88),
 		Basalt = Color3.fromRGB(40, 44, 50),
 	}),
 	-- the river is black and still, a mirror for the soul-fire
-	WaterColor = Color3.fromRGB(10, 14, 18),
-	WaterTransparency = 0.05,
-	WaterReflectance = 0.9,
+	WaterColor = Color3.fromRGB(66, 90, 84), -- the Styx: ghostly grey-green, not a black mirror
+	WaterTransparency = 0.15,
+	WaterReflectance = 0.55,
 	WaterWaveSize = 0.02,
 	WaterWaveSpeed = 2,
 	Greybox = table.freeze({ Material = "Marble", Color = Color3.fromRGB(206, 208, 204), Dark = Color3.fromRGB(150, 154, 156), Floor = Color3.fromRGB(176, 178, 176) }),

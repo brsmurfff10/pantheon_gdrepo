@@ -18,7 +18,12 @@
 -- Boss, Summoned, Level }) may add ground loot of Kind "Echo" (an ability unlock; AbilityId) or "Rune" (RuneId, Count).
 -- They are not bag items: Pickup hands them to LoadoutService.Grant (an Echo of a known ability becomes Essence).
 --
--- Ground loot: { Id, Owner, Kind = "Item"|"Gold"|"Echo"|"Rune", Item?, Amount?, AbilityId?, RuneId?, Count?, Position,
+-- Healing potions: Professions.PotionDrop (a small chance per kill, likelier from elites, two from a boss; the tier by
+-- the mob's level) drop as ground loot of Kind "Potion" (ConsumableId, Count) into ProfessionService's bag; they are
+-- picked up by walking over them, like gold.
+--
+-- Ground loot: { Id, Owner, Kind = "Item"|"Gold"|"Echo"|"Rune"|"Potion", Item?, Amount?, AbilityId?, RuneId?,
+-- ConsumableId?, Count?, Position,
 -- Expires } kept here for
 -- Config.Online.LootExpire seconds (oldest dropped past LootMaxPerPlayer). Gold within Config.Online.GoldAutoPickup
 -- studs of its owner is picked up on a low-rate Heartbeat check. Leaving the world or the game clears a player's
@@ -53,6 +58,7 @@ local StatSheet = require(ReplicatedStorage.Shared.Online.StatSheet)
 local ItemNames = require(ReplicatedStorage.Shared.Online.ItemNames)
 local Leveling = require(ReplicatedStorage.Shared.Online.Leveling)
 local Classes = require(ReplicatedStorage.Shared.Online.Classes)
+local Professions = require(ReplicatedStorage.Shared.Online.Professions)
 
 local Services = script.Parent.Parent
 local CombatService = require(Services.CombatService)
@@ -107,6 +113,7 @@ local getGear = lazy("Online/GearStatService")
 local getMobs = lazy("Trials/MobService")
 local getLoadout = lazy("Online/LoadoutService")
 local getCraft = lazy("Online/CraftService") -- set pieces (ONLINE.md "Section 3")
+local getProfessions = lazy("Online/ProfessionService") -- dropped healing potions
 
 type Loot = {
 	Id: string,
@@ -116,6 +123,7 @@ type Loot = {
 	Amount: number?,
 	AbilityId: string?,
 	RuneId: string?,
+	ConsumableId: string?,
 	Count: number?,
 	Position: Vector3,
 	Expires: number,
@@ -164,6 +172,7 @@ local function publicView(entry: Loot)
 		Amount = entry.Amount,
 		AbilityId = entry.AbilityId,
 		RuneId = entry.RuneId,
+		ConsumableId = entry.ConsumableId,
 		Count = entry.Count,
 		Position = entry.Position,
 	}
@@ -191,6 +200,12 @@ local function oldestOf(player: Player): string?
 	return best
 end
 
+-- A dropped healing potion into the owner's consumable bag.
+local function collectPotion(entry: Loot): boolean
+	local ok, given = call(getProfessions(), "GiveConsumable", entry.Owner, entry.ConsumableId, entry.Count or 1)
+	return ok and given == true
+end
+
 -- Puts loot on the ground for `player` only. kind "Item" (payload: an Item from ItemService) or "Gold" (payload: an
 -- amount). Returns the loot id.
 function LootService.Drop(player: Player, kind: string, payload: any, position: Vector3): string?
@@ -213,7 +228,8 @@ function LootService.Drop(player: Player, kind: string, payload: any, position: 
 		Amount = if kind == "Gold" then math.max(math.floor(tonumber(payload) or 0), 1) else nil,
 		AbilityId = if kind == "Echo" then (if type(payload) == "table" then payload.AbilityId else payload) else nil,
 		RuneId = if kind == "Rune" then (if type(payload) == "table" then payload.RuneId else payload) else nil,
-		Count = if kind == "Rune" then math.max(math.floor(tonumber(type(payload) == "table" and payload.Count) or 1), 1) else nil,
+		ConsumableId = if kind == "Potion" then (if type(payload) == "table" then payload.ConsumableId else payload) else nil,
+		Count = if kind == "Rune" or kind == "Potion" then math.max(math.floor(tonumber(type(payload) == "table" and payload.Count) or 1), 1) else nil,
 		Position = position,
 		Expires = t + EXPIRE,
 		Born = t,
@@ -273,6 +289,15 @@ function LootService.CollectAll(player: Player): { any }
 		if entry.Kind == "Gold" then
 			local ok, added = call(inventory, "AddGold", player, entry.Amount or 0)
 			if ok and added == true then
+				remove(id, true)
+			end
+		elseif entry.Kind == "Potion" then
+			if collectPotion(entry) then
+				remove(id, true)
+			end
+		elseif entry.Kind == "Echo" or entry.Kind == "Rune" then
+			local ok, granted = call(getLoadout(), "Grant", player, entry.Kind, { AbilityId = entry.AbilityId, RuneId = entry.RuneId, Count = entry.Count })
+			if ok and granted == true then
 				remove(id, true)
 			end
 		else
@@ -423,6 +448,18 @@ local function rollFor(player: Player, model: Model, center: Vector3)
 		end
 	end
 
+	-- healing potions (Professions.PotionDrop)
+	if not summoned then
+		local drop = Professions.PotionDrop
+		local chance = if boss then drop.Boss elseif elite then drop.Elite else drop.Chance
+		if rng:NextNumber() < chance then
+			local id = Professions.PotionForLevel(level)
+			for _ = 1, if boss then 2 else 1 do
+				LootService.Drop(player, "Potion", { ConsumableId = id, Count = 1 }, scatter(center))
+			end
+		end
+	end
+
 	-- gold
 	if summoned then
 		return
@@ -495,6 +532,12 @@ local function onPickup(player: Player, lootId: any)
 		end
 		return
 	end
+	if entry.Kind == "Potion" then
+		if collectPotion(entry) then
+			remove(lootId, true)
+		end
+		return
+	end
 	if entry.Kind == "Echo" or entry.Kind == "Rune" then
 		local ok, granted = call(getLoadout(), "Grant", player, entry.Kind, { AbilityId = entry.AbilityId, RuneId = entry.RuneId, Count = entry.Count })
 		if ok and granted == true then
@@ -530,6 +573,8 @@ function LootService.CollectNear(player: Player, position: Vector3, radius: numb
 		local ok, done = false, false
 		if entry.Kind == "Gold" then
 			ok, done = true, collectGold(entry)
+		elseif entry.Kind == "Potion" then
+			ok, done = true, collectPotion(entry)
 		elseif entry.Kind == "Echo" or entry.Kind == "Rune" then
 			ok, done = call(getLoadout(), "Grant", player, entry.Kind, { AbilityId = entry.AbilityId, RuneId = entry.RuneId, Count = entry.Count })
 		else
@@ -552,13 +597,14 @@ local function tick()
 	for id, entry in loot do
 		if t >= entry.Expires or entry.Owner.Parent ~= Players then
 			remove(id, true)
-		elseif entry.Kind == "Gold" and entry.Owner:GetAttribute("Pref_AutoLootGold") ~= false then -- settings: Auto-loot Gold
+		elseif (entry.Kind == "Gold" and entry.Owner:GetAttribute("Pref_AutoLootGold") ~= false) or entry.Kind == "Potion" then -- settings: Auto-loot Gold; potions always
 			local root = roots[entry.Owner]
 			if root == nil then
 				root = rootOf(entry.Owner) or false
 				roots[entry.Owner] = root
 			end
-			if root and flatDistance((root :: BasePart).Position, entry.Position) <= GOLD_AUTO and collectGold(entry) then
+			if root and flatDistance((root :: BasePart).Position, entry.Position) <= GOLD_AUTO
+				and (if entry.Kind == "Gold" then collectGold(entry) else collectPotion(entry)) then
 				remove(id, true)
 			end
 		end
@@ -595,6 +641,16 @@ function LootService.Start()
 					end
 				end
 				return `dropped {dropped} items`
+			end)
+			-- DebugCommand:Invoke("DropPotion", playerName?, consumableId?) drops a healing potion 10 studs away
+			training.RegisterDebugCommand("DropPotion", function(playerName: string?, consumableId: string?)
+				local player = if playerName then Players:FindFirstChild(playerName) else Players:GetPlayers()[1]
+				local root = player and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if not root then
+					return "no hero in the world"
+				end
+				local id = if consumableId and Professions.Consumable(consumableId) then consumableId else "potion_heal"
+				return LootService.Drop(player :: Player, "Potion", { ConsumableId = id, Count = 1 }, (root :: BasePart).Position + Vector3.new(10, -2.5, 0))
 			end)
 		end
 	end

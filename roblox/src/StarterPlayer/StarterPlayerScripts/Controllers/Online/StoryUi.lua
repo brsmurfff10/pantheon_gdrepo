@@ -192,7 +192,7 @@ function StoryUi.RefreshPane(newState: any?)
 		local row = UiKit.Create("TextButton", {
 			LayoutOrder = a.N,
 			Size = UDim2.new(1, 0, 0, 44),
-			BackgroundColor3 = if selected then Color3.fromRGB(56, 46, 82) else Color3.fromRGB(24, 22, 36),
+			BackgroundColor3 = if selected then OnlineUi.CellOn else OnlineUi.CellOff,
 			AutoButtonColor = false,
 			Text = "",
 			Parent = actList,
@@ -276,7 +276,7 @@ function StoryUi.RefreshPane(newState: any?)
 			label(body, nextOrder(), { Text = table.concat(lines, "\n") })
 		elseif state and type(state.Next) == "table" and state.Next.Id == id then
 			label(body, nextOrder(), {
-				Text = `<font color="{OnlineUi.Hex(MAIN)}">◇</font> <b>{OnlineUi.EscapeRich(def.Name)}</b>  <font color="#9A96B4">opens at level {def.MinLevel or 1}</font>`,
+				Text = `<font color="{OnlineUi.Hex(MAIN)}">◇</font> <b>{OnlineUi.EscapeRich(def.Name)}</b>  <font color="#A89C88">opens at level {def.MinLevel or 1}</font>`,
 			})
 		else
 			label(body, nextOrder(), { Text = `<font color="#6E6A80">◇ ???</font>` })

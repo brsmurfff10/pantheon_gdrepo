@@ -40,6 +40,7 @@ return {
 	-- Melee in packs: crow-headed ascetics that fan you away with a wall of wind (wide reach, knockback).
 	tengu = {
 		Name = "Tengu",
+		PackRole = "Leader", -- the mountain goblin chief drives the wind-weasels
 		Role = "Melee",
 		Archetype = "Pack",
 		Health = 75, -- anubite 50 x1.5
@@ -70,6 +71,7 @@ return {
 	-- (Myth "web" root). Weak bite if cornered.
 	jorogumo = {
 		Name = "Jorogumo",
+		PackRole = "Archer",
 		Role = "Ranged",
 		Archetype = "Kite",
 		Health = 39, -- priest 26 x1.5
@@ -116,6 +118,7 @@ return {
 	-- knocks it back). It drinks the qi of the fallen: heals when another mob dies near it (Myth mech "drain").
 	jiangshi = {
 		Name = "Jiangshi",
+		PackRole = "Charger",
 		Role = "Fast",
 		Archetype = "Charge",
 		Health = 60, -- ammit 40 x1.5
@@ -161,6 +164,7 @@ return {
 	-- Fast: a sickle-pawed weasel on a whirlwind; darts in from mid range (a quick, narrow lunge) and slashes.
 	kamaitachi = {
 		Name = "Kamaitachi",
+		PackRole = "Charger",
 		Role = "Fast",
 		Archetype = "Chase",
 		Health = 66, -- serpopard 46 x1.5 (a little under: it is the quickest thing in the realm)
@@ -203,6 +207,7 @@ return {
 	-- Bruiser: the crimson ogre; a heavy club swing and a telegraphed ground-breaking slam round itself.
 	oni = {
 		Name = "Oni",
+		PackRole = "Bulwark", -- the Oni King's iron-club wall
 		Role = "Bruiser",
 		Archetype = "Bruiser",
 		Health = 210, -- golem 140 x1.5
@@ -331,6 +336,12 @@ return {
 				Attacks = { "Summon", "Quake", "Slam", "Basic" },
 				CooldownMult = 0.85,
 				Transition = { Duration = 1.8, Attack = "Roar" },
+				-- 2026-12-18: he sets down two sake jars (rooted mimic pithoi, tethered to him); while one stands he drinks
+				-- 1.5% of his health a second. Smash the jars (they bite back).
+				Mechanics = {
+					{ Kind = "Wards", Count = 2, MobId = "mimic_pithos", HealthMult = 0.8, Distance = 18, Effect = "Mend",
+						MendPct = 0.015, Name = "Sake Jars" },
+				},
 			},
 			{
 				Until = 0,

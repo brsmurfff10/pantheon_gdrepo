@@ -43,7 +43,9 @@
 -- fields are optional and filled in on load.
 -- Patrons and looks (ONLINE.md "Patrons" / "Look"; no Version bump, filled in on load): Hero.Patrons = { [classId] =
 -- championId } (Shared/Online/Patrons; PatronService owns it; an entry outside its class is dropped) and Hero.Look =
--- { Palette, Glow } (Shared/Online/HeroLook; unknown ids -> defaults). CreateHero takes the look and, when the chosen
+-- { Palette, Glow, Frame, Hair, Skin, HairColor, Primary, Secondary } (Shared/Online/HeroLook: the class base body's
+-- frame, head style and colours; unknown or missing ids -> the class defaults; a hero saved before the base bodies
+-- starts in the frame of the champion body it wore and its class's colours). CreateHero takes the look and, when the chosen
 -- body isn't the class's DefaultBody, starts the hero with the CLASS's starter kit (not the body's).
 -- Progression toys (Version 3, wave 3 stream E: MountService / AchievementService own them): Hero.Mounts = { [mountId]
 -- = true }, Hero.Mount = mountId? (the default mount), Hero.Achievements = { [achievementId] = unlock unix time },
@@ -72,7 +74,7 @@
 --   ProfileService.SetActive(player, slot?) -> boolean   ignores the slot: true when the hero exists (and its Vessel is
 --                                                        valid); kept for WorldService's EnterWorld
 --   ProfileService.CreateHero(player, championId, name?, classId?, look?) -> boolean   first time only (yields: name
---                                                        filtering); look = { Palette, Glow } (HeroLook)
+--                                                        filtering); look = a HeroLook look (checked for the class)
 --   ProfileService.FilterName(player, raw) -> (name?, reason?)        validated + TextService-filtered (yields)
 --   ProfileService.MarkDirty(player)                     saved at the next autosave / release
 --   ProfileService.SaveSoon(player)                      saved within ~6 s (important changes)
@@ -576,7 +578,7 @@ local function blankCharacter(championId: string): Character
 		Wardrobe = {}, -- { [baseId] = true }: every base ever looted
 		Transmog = {}, -- { [equipSlot] = baseId }: the look shown for that slot
 		Patrons = {}, -- { [classId] = championId } (PatronService)
-		Look = HeroLook.Default(), -- { Palette, Glow } (HeroLook)
+		Look = HeroLook.Default(), -- HeroLook (filled in per class on load / CreateHero)
 	}
 end
 
@@ -696,6 +698,10 @@ local function sanitizeAbilityFields(character: Character, raw: any)
 	-- classes (LoadoutService validates the parked loadouts like the live one when they come back)
 	local class = str(raw.Class, 32)
 	character.Class = if Classes.IsValid(class) then class else Classes.ForChampion(character.ChampionId)
+	-- a class wears only its own champions' bodies: an older hero in another class's body takes its class's default
+	if Classes.IsValid(character.Class) and not Classes.BodyAllowed(character.Class, character.ChampionId) then
+		character.ChampionId = Classes.DefaultBody(character.Class) or character.ChampionId
+	end
 	if type(raw.ClassLoadouts) == "table" then
 		for classId, parked in raw.ClassLoadouts do
 			if Classes.IsValid(classId) and type(parked) == "table" then
@@ -718,7 +724,8 @@ local function sanitizeAbilityFields(character: Character, raw: any)
 			end
 		end
 	end
-	character.Look = HeroLook.Sanitize(raw.Look)
+	-- the look (class base body): a save from before the base bodies keeps the frame of the champion body it wore
+	character.Look = HeroLook.Sanitize(raw.Look, character.Class, if type(raw.ChampionId) == "string" then raw.ChampionId else character.ChampionId)
 end
 
 -- Wave 3 progression toys (MountService / AchievementService validate ids against their own definitions).
@@ -1043,7 +1050,7 @@ local function serializeCharacter(character: Character)
 		Wardrobe = jsonSafe(character.Wardrobe) or {},
 		Transmog = jsonSafe(character.Transmog) or {},
 		Patrons = jsonSafe(character.Patrons) or {},
-		Look = HeroLook.Sanitize(character.Look),
+		Look = HeroLook.Sanitize(character.Look, Classes.Of(character), character.ChampionId),
 	}
 end
 
@@ -1609,6 +1616,10 @@ function ProfileService.CreateHero(player: Player, championId: any, name: any?, 
 	if profiles[player] ~= profile or releases[player] or profile.Hero then
 		return false
 	end
+	-- a class wears only its own champions' bodies (Classes.BodyAllowed)
+	if Classes.IsValid(classId) and not Classes.BodyAllowed(classId, championId) then
+		championId = Classes.DefaultBody(classId) or championId
+	end
 	local hero = blankCharacter(championId)
 	hero.Name = heroName
 	if Classes.IsValid(classId) then
@@ -1624,7 +1635,7 @@ function ProfileService.CreateHero(player: Player, championId: any, name: any?, 
 			end
 		end
 	end
-	hero.Look = HeroLook.Sanitize(look)
+	hero.Look = HeroLook.Sanitize(look, Classes.Of(hero), championId)
 	profile.Hero = hero
 	profile.Characters = { [1] = hero }
 	activeSince[player] = os.time()

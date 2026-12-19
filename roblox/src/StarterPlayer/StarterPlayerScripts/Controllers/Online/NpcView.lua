@@ -585,9 +585,16 @@ local function addAnchor(anchor: Instance)
 		ok, specs, height, radius = true, {}, 6.2, 1.6
 		champion = wantChamp
 	end
-	-- wave 5: the Blender toon body (NpcKits + VfxMeshes.Npcs), then the wave-4 avatar, then the part figure
-	if not ok and NpcBody.Has(defId) then
-		ok, specs, height, radius = pcall(NpcBody.Build, model, defId, tonumber(figureOf(def).Scale))
+	-- wave 5: the Blender toon body (NpcKits + VfxMeshes.Npcs), then the wave-4 avatar, then the part figure.
+	-- Figure.Body borrows another NPC's toon body (always one from another zone, so no twins in a town), tinted by
+	-- Figure.BodyTint: the service NPCs (forge, agora, fishmonger...) have no kit of their own (polish step 6).
+	local figure = figureOf(def)
+	local kitId = if type(figure.Body) == "string" then figure.Body else defId
+	if not ok and NpcBody.Has(kitId) then
+		ok, specs, height, radius = pcall(NpcBody.Build, model, kitId, tonumber(figure.Scale), if typeof(figure.BodyTint) == "Color3" then figure.BodyTint else nil)
+		if ok then
+			model:SetAttribute("BodyKit", kitId) -- Townsfolk skips bodies a nearby NPC wears
+		end
 		if not ok then
 			warn(`[NpcView] toon body for {id} failed, falling back: {specs}`)
 			model:ClearAllChildren()
@@ -834,7 +841,7 @@ local function buildPrompt()
 		Position = UDim2.new(0.5, 0, 1, -196),
 		Size = UDim2.fromOffset(0, 40),
 		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = Color3.fromRGB(14, 12, 22),
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 		BackgroundTransparency = 0.15,
 		AutoButtonColor = false,
 		Text = "",

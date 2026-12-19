@@ -38,7 +38,7 @@ local THEME = {
 	Recast = Color3.fromRGB(255, 215, 90),
 	Gold = Color3.fromRGB(240, 196, 92),
 	GoldDeep = Color3.fromRGB(176, 128, 44),
-	Locked = Color3.fromRGB(30, 28, 40),
+	Locked = Color3.fromRGB(30, 24, 21),
 }
 
 -- the carved look shared by every screen (Ui/Ornament)
@@ -64,7 +64,14 @@ type Slot = {
 	Rank: Frame,
 	RankLabel: TextLabel,
 	Locked: boolean,
-	Overlay: Frame,
+	Overlay: Frame, -- the radial cooldown sweep (two clipped halves, see setSweep)
+	SweepLeft: Frame,
+	SweepRight: Frame,
+	GradLeft: UIGradient,
+	GradRight: UIGradient,
+	Shine: Frame,
+	Pop: UIScale,
+	Caption: TextLabel,
 	Countdown: TextLabel,
 	Charges: TextLabel,
 	Stroke: UIStroke,
@@ -373,7 +380,7 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		Size = UDim2.fromScale(1, 1),
 		Font = Enum.Font.GothamBlack,
 		TextScaled = true,
-		TextColor3 = Color3.fromRGB(20, 16, 34),
+		TextColor3 = Color3.fromRGB(24, 15, 8),
 		Parent = icon,
 	})
 	create("UIPadding", {
@@ -384,17 +391,74 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		Parent = glyph,
 	})
 
+	-- the cooldown: a radial sweep (polish step 8; it was a bottom-up fill). Two half-width clip frames each hold a
+	-- full-size dark veil whose UIGradient is opaque on one side of a line through the centre; turning the gradients
+	-- turns the line, so the dark wedge shrinks clockwise from 12 o'clock as the cooldown runs out.
 	local overlay = create("Frame", {
 		Name = "CooldownOverlay",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.fromScale(1, 0),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.35,
-		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
 		ZIndex = 2,
 		Parent = icon,
+	}) :: Frame
+	local veil = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.499, 1),
+		NumberSequenceKeypoint.new(0.501, 0),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	local function half(name: string, x: number): (Frame, UIGradient)
+		local clip = create("Frame", {
+			Name = name,
+			Position = UDim2.fromScale(x, 0),
+			Size = UDim2.fromScale(0.5, 1),
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			ZIndex = 2,
+			Parent = overlay,
+		}) :: Frame
+		local shade = create("Frame", {
+			Name = "Veil",
+			Position = UDim2.fromScale(-x * 2, 0),
+			Size = UDim2.fromScale(2, 1),
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.3,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+			Parent = clip,
+		}) :: Frame
+		local gradient = create("UIGradient", { Transparency = veil, Parent = shade }) :: UIGradient
+		return clip, gradient
+	end
+	local sweepLeft, gradLeft = half("SweepLeft", 0)
+	local sweepRight, gradRight = half("SweepRight", 0.5)
+	-- the ready flash: a white sheen over the icon that fades as the slot pops
+	local shine = create("Frame", {
+		Name = "Shine",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(255, 244, 214),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+		Parent = icon,
 	}, { corner(2) }) :: Frame
+	local pop = create("UIScale", { Parent = frame }) :: UIScale
+	-- a short reason over the slot when a press is refused ("No target", "Stunned")
+	local caption = label({
+		Name = "Caption",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 0, -4),
+		Size = UDim2.fromOffset(110, 16),
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextColor3 = Color3.fromRGB(255, 104, 84),
+		TextStrokeTransparency = 0.25,
+		TextStrokeColor3 = Color3.fromRGB(24, 15, 8),
+		TextTransparency = 1,
+		ZIndex = 8,
+		Parent = frame,
+	})
 
 	local countdown = label({
 		Name = "Countdown",
@@ -444,7 +508,7 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 	local lock = create("Frame", {
 		Name = "Lock",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(8, 7, 14),
+		BackgroundColor3 = Color3.fromRGB(10, 8, 6),
 		BackgroundTransparency = 0.15,
 		Visible = false,
 		ZIndex = 6,
@@ -473,7 +537,7 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		Name = "Key",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 1, 0),
-		Size = UDim2.fromOffset(if #KEY_LABELS[slotName] > 1 then 44 else 22, 16),
+		Size = UDim2.fromOffset(if #KEY_LABELS[slotName] > 1 then 44 else 24, 18), -- the one keycap size (slots, K button)
 		BackgroundColor3 = Color3.fromRGB(40, 32, 28),
 		ZIndex = 4,
 		Parent = frame,
@@ -482,7 +546,7 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 	label({
 		Size = UDim2.fromScale(1, 1),
 		Text = KEY_LABELS[slotName],
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = THEME.Gold,
 		ZIndex = 5,
 		Parent = keyChip,
@@ -500,6 +564,13 @@ local function buildSlot(slotName: string, order: number, parent: Instance): Slo
 		RankLabel = rankLabel,
 		Locked = false,
 		Overlay = overlay,
+		SweepLeft = sweepLeft,
+		SweepRight = sweepRight,
+		GradLeft = gradLeft,
+		GradRight = gradRight,
+		Shine = shine,
+		Pop = pop,
+		Caption = caption,
 		Countdown = countdown,
 		Charges = charges,
 		Stroke = slotStroke,
@@ -519,6 +590,94 @@ local function flashStroke(slot: Slot, color: Color3)
 	slot.Stroke.Color = color
 	slot.Stroke.Thickness = 3
 	TweenService:Create(slot.Stroke, TweenInfo.new(0.35), { Color = THEME.PanelStroke, Thickness = 2 }):Play()
+end
+
+-- The radial sweep: `left` (0..1) of the cooldown still to run, as a dark wedge from 12 o'clock, clockwise.
+local function setSweep(slot: Slot, left: number)
+	if left <= 0.001 then
+		slot.Overlay.Visible = false
+		return
+	end
+	slot.Overlay.Visible = true
+	local elapsed = (1 - math.clamp(left, 0, 1)) * 360
+	-- the right half shows [elapsed, 180], the left half [max(elapsed, 180), 360] (see the gradient's opaque side)
+	slot.SweepRight.Visible = elapsed < 180
+	slot.GradRight.Rotation = elapsed
+	slot.GradLeft.Rotation = math.max(elapsed, 180)
+end
+
+-- Ready: the slot pops and a sheen fades off the icon (with the white edge flash).
+local function readyFlash(slot: Slot)
+	flashStroke(slot, THEME.Ready)
+	slot.Shine.BackgroundTransparency = 0.35
+	TweenService:Create(slot.Shine, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+	slot.Pop.Scale = 1.1
+	TweenService:Create(slot.Pop, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+local REJECT_TEXT = {
+	NoTarget = "No target",
+	NoTails = "No tails",
+	NoRods = "No rods",
+	Stunned = "Stunned",
+	Silenced = "Silenced",
+	Rooted = "Rooted",
+	Preparing = "Wait",
+	Locked = "Locked",
+}
+
+local soundController: any = nil
+local function refusedSound()
+	if soundController == nil then
+		soundController = false
+		local module = script.Parent:FindFirstChild("SoundController")
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module)
+			if ok and type(result) == "table" then
+				soundController = result
+			end
+		end
+	end
+	if soundController then
+		pcall(soundController.Play, "ui_click", nil, { Speed = 0.62, Volume = 0.7 })
+	end
+end
+
+-- Refused: a red edge, a quick side-to-side shake of the icon, a low click, and the reason over the slot (a cooldown
+-- press only shakes: the sweep already says why). Resource-style reasons ("NotEnough...", "No...") read as such.
+local lastReject: { [Slot]: number } = {}
+local function rejectFeedback(slot: Slot, reason: any)
+	flashStroke(slot, THEME.Rejected)
+	local now = os.clock()
+	if now - (lastReject[slot] or 0) < 0.3 then
+		return -- a held key on cooldown: the edge flash only, no shake / click spam
+	end
+	lastReject[slot] = now
+	local icon = slot.Icon
+	local base = UDim2.fromOffset(4, 4)
+	icon.Position = base + UDim2.fromOffset(4, 0)
+	TweenService:Create(icon, TweenInfo.new(0.05, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true), { Position = base - UDim2.fromOffset(4, 0) }):Play()
+	task.delay(0.32, function()
+		icon.Position = base
+	end)
+	refusedSound()
+	local text = if type(reason) == "string" then REJECT_TEXT[reason] else nil
+	if not text and type(reason) == "string" and reason ~= "Cooldown" and reason ~= "Dead" then
+		local lower = string.lower(reason)
+		if string.find(lower, "resource") or string.find(lower, "enough") or string.find(lower, "^no") then
+			text = "Not enough"
+		end
+	end
+	if text then
+		local caption = slot.Caption
+		caption.Text = text
+		caption.TextTransparency = 0
+		caption.TextStrokeTransparency = 0.25
+		TweenService:Create(caption, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.5), {
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+		}):Play()
+	end
 end
 
 local function build()
@@ -686,7 +845,7 @@ local function build()
 		Parent = root,
 	}, { corner(3) }) :: TextButton
 	Ornament.Well(button)
-	local buttonStroke = stroke(THEME.GoldDeep, 2)
+	local buttonStroke = stroke(THEME.PanelStroke, 2) -- the slots' rest edge; gold on hover like them
 	buttonStroke.Parent = button
 	-- the painted Essence glyph (Shared/Icons), else a Geometric Shapes diamond (Roblox fonts render those; ◆ is tofu)
 	local essenceIcon: string? = nil
@@ -715,13 +874,13 @@ local function build()
 	local chip = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 1, 0),
-		Size = UDim2.fromOffset(22, 16),
+		Size = UDim2.fromOffset(24, 18),
 		BackgroundColor3 = Color3.fromRGB(40, 32, 28),
 		ZIndex = 2,
 		Parent = button,
 	}, { corner(2), stroke(THEME.PanelStroke, 1) })
 	Ornament.Plate(chip, THEME.GoldDeep, 2)
-	label({ Size = UDim2.fromScale(1, 1), Text = "K", TextSize = 11, TextColor3 = THEME.Gold, ZIndex = 3, Parent = chip })
+	label({ Size = UDim2.fromScale(1, 1), Text = "K", TextSize = 12, TextColor3 = THEME.Gold, ZIndex = 3, Parent = chip })
 	button.MouseEnter:Connect(function()
 		buttonStroke.Color = THEME.Gold
 		tooltipTitle.Text = "Abilities  [K]"
@@ -733,7 +892,7 @@ local function build()
 		tooltip.Visible = true
 	end)
 	button.MouseLeave:Connect(function()
-		buttonStroke.Color = THEME.GoldDeep
+		buttonStroke.Color = THEME.PanelStroke
 		tooltip.Visible = false
 	end)
 	button.Activated:Connect(function()
@@ -762,7 +921,7 @@ local function loadChampion(character: Model, champion)
 			slot.Icon.BackgroundColor3 = THEME.Locked
 			slot.Glyph.Text = ""
 			slot.Picture.Visible = false
-			slot.Overlay.Size = UDim2.fromScale(1, 0)
+			setSweep(slot, 0)
 			slot.Countdown.Text = ""
 			slot.Charges.Text = ""
 			slot.Rank.Visible = false
@@ -841,11 +1000,11 @@ local function update()
 		if slot.AbilityId then
 			local remaining, duration = AbilityController.GetCooldown(slotName)
 			local cooling = remaining > 0
-			slot.Overlay.Size = UDim2.fromScale(1, if cooling and duration > 0 then remaining / duration else 0)
+			setSweep(slot, if cooling and duration > 0 then remaining / duration else 0)
 			-- Primary attacks cycle too quickly for a readable countdown.
 			slot.Countdown.Text = if slotName ~= "Primary" then formatCooldown(remaining) else ""
-			if slot.WasCooling and not cooling and duration >= 2 then
-				flashStroke(slot, THEME.Ready)
+			if slot.WasCooling and not cooling and duration >= 1 and slotName ~= "Primary" then
+				readyFlash(slot)
 			end
 			slot.WasCooling = cooling
 			local available = AbilityController.GetCharges(slotName)
@@ -872,10 +1031,10 @@ end
 function HudController.Start()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 	build()
-	AbilityController.Rejected:Connect(function(slotName)
+	AbilityController.Rejected:Connect(function(slotName, reason)
 		local slot = slots[slotName]
 		if slot then
-			flashStroke(slot, THEME.Rejected)
+			rejectFeedback(slot, reason)
 		end
 	end)
 	RunService:BindToRenderStep("ArenaHud", Enum.RenderPriority.Last.Value, update)

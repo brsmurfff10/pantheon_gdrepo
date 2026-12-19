@@ -13,10 +13,11 @@
 --    (MapKit.SetExtraMarkers("QuestFocus", ...)).
 --  * Quest objects (tag "QuestObject", QuestService Interact objectives): their prompts are enabled only for the
 --    objects this hero still has to use, which also get a soft glow.
---  * New-player tips: a short, skippable sequence of hint cards (move, attack, talk with F, map M / quests L), shown
---    once after the first-quest offer (QuestUi calls StartTips), or (ONLINE.md "Launch readiness") for a brand-new hero
---    (level 1, no quest done yet) once the opening cutscene and any dialog are over, since the main story's first
---    quest is auto-accepted and never shows the offer card. Each tip names the current input's controls.
+--  * New-player coach (ONLINE.md "First 15 minutes"): one tip at a time on the notice rail, each shown at its moment
+--    (MOVE at once, TALK while Ithra waits, FIGHT at the first wraiths, NEW ABILITY when Q opens at level 2, RIDE
+--    once the first mount is owned) and gone as soon as the player does it. Started for a new hero (level 3 or less,
+--    "The Dark Beneath the Sand" not done) once the opening cutscene and any dialog are over, or by QuestUi after a
+--    first-quest offer. Each tip names the current input's controls.
 --   QuestGuide.Start()
 --   QuestGuide.Focus(questId, objectiveIndex?)   QuestGuide.FocusedQuest() -> questId?
 --   QuestGuide.Distance(questId) -> (studs?, otherZoneName?)   for the tracker
@@ -431,7 +432,15 @@ local function requestPath(from: Vector3, to: Vector3)
 			local p = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 6 })
 			p:ComputeAsync(from, to)
 			if p.Status ~= Enum.PathStatus.Success then
-				return nil
+				-- the target is often inside something solid (an NPC's body for Talk / turn-in): aim just short of it
+				local back = Vector3.new(from.X - to.X, 0, from.Z - to.Z)
+				if back.Magnitude < 8 then
+					return nil
+				end
+				p:ComputeAsync(from, to + back.Unit * 5)
+				if p.Status ~= Enum.PathStatus.Success then
+					return nil
+				end
 			end
 			local points = {}
 			for _, w in p:GetWaypoints() do
@@ -468,7 +477,10 @@ local function step()
 	local root = rootPart()
 	local now = os.clock()
 	local target = nil
-	if root and OnlineClient.InWorld() and not dialogOpen() then
+	-- (bot pass 2026-12-19) no ring / trail / pillar while a cutscene plays (the opening scene showed the trail)
+	local cutscene = sibling("Cutscene")
+	local inScene = cutscene ~= nil and type(cutscene.IsPlaying) == "function" and cutscene.IsPlaying() == true
+	if root and OnlineClient.InWorld() and not dialogOpen() and not inScene then
 		if now - targetAt >= TARGET_EVERY then
 			targetAt = now
 			cachedTarget = currentTarget()
@@ -733,63 +745,171 @@ end
 
 -- Each tip names the controls of the input the player is using right now (InputMode: keyboard, gamepad or touch)
 -- and re-renders when they switch. One short line each: no walls of text.
+-- First hour (ONLINE.md "First 15 minutes", 2026-12-18): a coach, not a slideshow. Each tip waits for its moment
+-- (When), shows one line on the notice rail, and leaves the moment the player does the thing (Done) or after Timeout
+-- seconds on screen; one tip at a time, each once per session, paused under dialogs and cutscenes. A hero counts as new
+-- while it is level 3 or less and hasn't finished "The Dark Beneath the Sand" (m1_unlit) when the world first loads.
 local InputMode = require(script.Parent:WaitForChild("InputMode"))
-local TIPS = {
-	{ Title = "MOVE", Text = function(L)
-		return if InputMode.Get() == "Keyboard"
-			then "Walk with W A S D, or hold the left mouse button on the ground."
-			else `Walk with {L("Move")}.`
-	end },
-	{ Title = "FIGHT", Text = function(L)
-		return `Attack with {L("Attack")}; {L("Secondary")} is your second attack.`
-	end },
-	{ Title = "ABILITIES", Text = function(L)
-		return `New abilities unlock as you level: use them with {L("Abilities")}.`
-	end },
-	{ Title = "TALK", Text = function(L)
-		return `Walk up to anyone with a ! or ? and use {L("Interact")}.`
-	end },
-	{ Title = "FIND YOUR WAY", Text = function(L)
-		return `Follow the gold arrow at your feet. {L("Map")} opens the map.`
-	end },
+local Keybinds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Keybinds"))
+
+local coach = {
+	moved = 0, -- studs walked since the MOVE tip appeared
+	movedFrom = nil :: Vector3?,
+	cast = false, -- a Q / E / R cast since the ABILITY tip appeared
+	talked = false,
 }
+
+local function questsData(): any
+	local data = OnlineClient.Get("Quests")
+	return if type(data) == "table" then data else nil
+end
+
+local function questDone(id: string): boolean
+	local data = questsData()
+	return data ~= nil and type(data.Done) == "table" and table.find(data.Done, id) ~= nil
+end
+
+local function activeQuest(id: string): any
+	local data = questsData()
+	for _, quest in (if data and type(data.Active) == "table" then data.Active else {}) do
+		if quest.Id == id then
+			return quest
+		end
+	end
+	return nil
+end
+
+local function heroLevel(): number
+	local character = OnlineClient.Get("Character")
+	return type(character) == "table" and tonumber(character.Level) or 1
+end
+
+local function ownsMount(): boolean
+	local mounts = sibling("MountController")
+	if mounts and type(mounts.State) == "function" then
+		local ok, s = pcall(mounts.State)
+		return ok and type(s) == "table" and type(s.Owned) == "table" and #s.Owned > 0
+	end
+	return false
+end
+
+local function abilityName(slot: string): string
+	local character = player.Character
+	local id = character and character:GetAttribute("Ability_" .. slot)
+	if typeof(id) ~= "string" or id == "" then
+		return ""
+	end
+	local ok, defs = pcall(function()
+		return require(game:GetService("ReplicatedStorage").Shared.AbilityDefinitions)
+	end)
+	local def = ok and type(defs) == "table" and defs[id]
+	return if type(def) == "table" and type(def.DisplayName) == "string" then def.DisplayName else ""
+end
+
+local TIPS = {
+	{ Id = "Move", Title = "MOVE", Timeout = 18,
+		Text = function(L)
+			return if InputMode.Get() == "Keyboard"
+				then "Walk with W A S D. Follow the gold arrow at your feet."
+				else `Walk with {L("Move")}. Follow the gold arrow at your feet.`
+		end,
+		When = function()
+			return true
+		end,
+		Done = function()
+			return coach.moved >= 16
+		end },
+	{ Id = "Talk", Title = "TALK", Timeout = 22,
+		Text = function(L)
+			return `Walk up to Ithra and use {L("Interact")} to talk.`
+		end,
+		When = function()
+			return activeQuest("m1_awaken") ~= nil
+		end,
+		Done = function()
+			return coach.talked or questDone("m1_awaken")
+		end },
+	{ Id = "Fight", Title = "FIGHT", Timeout = 16,
+		Text = function(L)
+			return `Attack with {L("Attack")}. {L("Secondary")} is your heavier second attack.`
+		end,
+		When = function()
+			local quest = activeQuest("m1_cold_sun")
+			return quest ~= nil and quest.Step == 2
+		end,
+		Done = function()
+			-- (only the kill step counts: step 1's brazier count must not mark this tip done before it is shown)
+			if questDone("m1_cold_sun") then
+				return true
+			end
+			local quest = activeQuest("m1_cold_sun")
+			if quest == nil or quest.Step ~= 2 then
+				return false
+			end
+			local objective = type(quest.Objectives) == "table" and quest.Objectives[1]
+			return objective ~= nil and (tonumber(objective.Have) or 0) >= 2
+		end },
+	{ Id = "Ability", Title = "NEW ABILITY", Timeout = 16,
+		Text = function(_L)
+			local name = abilityName("Q")
+			local what = if name ~= "" then `{name}` else "your new ability"
+			local mode = InputMode.Get()
+			if mode == "Keyboard" then
+				return `Press {Keybinds.SlotLabel("Q")} to use {what}.`
+			elseif mode == "Gamepad" then
+				return `Press X to use {what}.`
+			end
+			return `Tap the new round button to use {what}.`
+		end,
+		When = function()
+			return heroLevel() >= 2
+		end,
+		Done = function()
+			return coach.cast
+		end },
+	{ Id = "Mount", Title = "RIDE", Timeout = 18,
+		-- can't summon a mount in combat: wait it out (hidden, the clock paused) instead of timing out unseen
+		Hold = function()
+			return player:GetAttribute("InCombat") == true
+		end,
+		Text = function(L)
+			return `Your Sand-Skiff is ready. Use {L("Mount")} to ride.`
+		end,
+		When = function()
+			return ownsMount() and player:GetAttribute("Mounted") ~= true and not dialogOpen()
+		end,
+		Done = function()
+			return player:GetAttribute("Mounted") == true
+		end },
+}
+
+local tipsDone: { [string]: boolean } = {}
 
 function QuestGuide.StartTips()
 	if tipsShown then
 		return
 	end
 	tipsShown = true
-	local gui = OnlineUi.Gui("OnlineQuestTips", 34)
+	-- the card lives on the notice rail (left edge, OnlineUi.Rail): never over the screen centre
 	local card = OnlineUi.Window({
 		Name = "Tip",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -170),
-		Size = UDim2.fromOffset(460, 92),
-		Parent = gui,
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(380, 76),
+		Visible = false,
+		Parent = OnlineUi.Rail(),
 	})
-	UiKit.AutoScale(card, 820)
 	local title = UiKit.Label({
-		Position = UDim2.fromOffset(18, 12),
-		Size = UDim2.new(1, -120, 0, 18),
+		Position = UDim2.fromOffset(18, 11),
+		Size = UDim2.new(1, -60, 0, 18),
 		Font = Enum.Font.GothamBlack,
 		TextSize = 14,
 		TextColor3 = GOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = card,
 	})
-	local count = UiKit.Label({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -44, 0, 12),
-		Size = UDim2.fromOffset(60, 18),
-		Font = Enum.Font.GothamBold,
-		TextSize = 12,
-		TextColor3 = UiKit.Theme.Subtext,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = card,
-	})
 	local body = UiKit.Label({
-		Position = UDim2.fromOffset(18, 34),
-		Size = UDim2.new(1, -36, 1, -44),
+		Position = UDim2.fromOffset(18, 32),
+		Size = UDim2.new(1, -60, 1, -40), -- clear of the close button
 		TextWrapped = true,
 		Font = Enum.Font.GothamMedium,
 		TextSize = 15,
@@ -798,70 +918,119 @@ function QuestGuide.StartTips()
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Parent = card,
 	})
-	local index = 0
-	local token = 0
-	local function close()
-		token += 1
-		gui:Destroy()
-	end
-	local function show(i: number)
-		index = i
-		token += 1
-		local mine = token
-		local tip = TIPS[i]
-		if not tip then
-			close()
-			return
+	local current: any = nil
+	local shownFor = 0
+	local rest = 0 -- s between tips
+	local function hide(done: boolean)
+		if current then
+			tipsDone[current.Id] = true
+			if done then
+				title.Text = "✔  " .. current.Title
+				pcall(OnlineUi.Sound, "ui_click")
+				local mine = current
+				task.delay(0.9, function()
+					if current == nil or current == mine then
+						card.Visible = false
+					end
+				end)
+			else
+				card.Visible = false
+			end
 		end
-		title.Text = tip.Title
-		body.Text = tip.Text(InputMode.Label)
-		count.Text = `{i} / {#TIPS}`
-		card.Position = UDim2.new(0.5, 0, 1, -150)
-		TweenService:Create(card, OnlineUi.POP, { Position = UDim2.new(0.5, 0, 1, -170) }):Play()
-		task.spawn(function()
-			local seen = 0 -- seconds on screen (hidden time under a dialog doesn't count)
-			while token == mine and gui.Parent and seen < 7 do
-				task.wait(0.25)
-				if gui.Enabled then
-					seen += 0.25
+		current = nil
+		rest = 1.5
+	end
+	OnlineUi.CloseButton(card, function()
+		hide(false)
+	end)
+	InputMode.Changed:Connect(function()
+		if current then
+			body.Text = current.Text(InputMode.Label)
+		end
+	end)
+	-- what the player did (the tips' Done checks read these)
+	local controller = script.Parent.Parent:FindFirstChild("AbilityController")
+	if controller then
+		local ok, abilityController = pcall(require, controller)
+		if ok and type(abilityController) == "table" and abilityController.CastCommitted then
+			abilityController.CastCommitted:Connect(function(slot)
+				if slot == "Q" or slot == "E" or slot == "R" then
+					coach.cast = true
+				end
+			end)
+		end
+	end
+	task.spawn(function()
+		local step = 0.25
+		while true do
+			task.wait(step)
+			local cutscene = sibling("Cutscene")
+			local busy = not OnlineClient.InWorld()
+				or (cutscene and type(cutscene.IsPlaying) == "function" and cutscene.IsPlaying())
+			local talking = dialogOpen()
+			if talking then
+				coach.talked = true
+			end
+			local root = rootPart()
+			if root then
+				if coach.movedFrom then
+					coach.moved += (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(coach.movedFrom.X, 0, coach.movedFrom.Z)).Magnitude
+				end
+				coach.movedFrom = root.Position
+			end
+			if current then
+				local okHold, held = pcall(function()
+					return current.Hold ~= nil and current.Hold() == true
+				end)
+				held = okHold and held
+				card.Visible = not (busy or talking or held)
+				local ok, done = pcall(current.Done)
+				if ok and done then
+					hide(true)
+				elseif not (busy or talking or held) then
+					shownFor += step
+					if shownFor >= (current.Timeout or 15) then
+						hide(false)
+					end
+				end
+			elseif not (busy or talking) then
+				rest -= step
+				if rest <= 0 then
+					local finished = true
+					for _, tip in TIPS do
+						if tipsDone[tip.Id] then
+							continue
+						end
+						finished = false
+						local okDone, done = pcall(tip.Done)
+						if okDone and done then
+							tipsDone[tip.Id] = true -- already did it: never tell them
+						else
+							local okWhen, when = pcall(tip.When)
+							if okWhen and when then
+								current = tip
+								shownFor = 0
+								if tip.Id == "Move" then
+									coach.moved = 0
+								elseif tip.Id == "Ability" then
+									coach.cast = false
+								end
+								title.Text = tip.Title
+								body.Text = tip.Text(InputMode.Label)
+								card.Visible = true
+								OnlineUi.Ornament.Pop(card)
+								break
+							end
+						end
+					end
+					if finished then
+						card:Destroy()
+						return
+					end
 				end
 			end
-			if token == mine and gui.Parent then
-				show(index + 1)
-			end
-		end)
-	end
-	-- out of the way while a dialog or cutscene is up (they own the bottom of the screen)
-	task.spawn(function()
-		while gui.Parent do
-			local cutscene = sibling("Cutscene")
-			local dialog = sibling("DialogUi")
-			gui.Enabled = not ((cutscene and type(cutscene.IsPlaying) == "function" and cutscene.IsPlaying())
-				or (dialog and type(dialog.IsOpen) == "function" and dialog.IsOpen()))
-			task.wait(0.25)
 		end
 	end)
-	local modeConnection = InputMode.Changed:Connect(function()
-		local tip = TIPS[index]
-		if tip and gui.Parent then
-			body.Text = tip.Text(InputMode.Label)
-		end
-	end)
-	gui.Destroying:Connect(function()
-		modeConnection:Disconnect()
-	end)
-	OnlineUi.CloseButton(card, close)
-	local nextButton = UiKit.Create("TextButton", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Text = "",
-		ZIndex = 0,
-		Parent = card,
-	})
-	nextButton.Activated:Connect(function()
-		show(index + 1)
-	end)
-	show(1)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -909,9 +1078,9 @@ function QuestGuide.Start()
 			local character = OnlineClient.Get("Character")
 			local quests = OnlineClient.Get("Quests")
 			local level = type(character) == "table" and tonumber(character.Level) or nil
-			local done = type(quests) == "table" and type(quests.Done) == "table" and #quests.Done or 0
-			if level and (level > 1 or done > 0) then
-				break -- not a new hero: the tips are for the first minutes only
+			local doneList = if type(quests) == "table" and type(quests.Done) == "table" then quests.Done else nil
+			if level and doneList and (level > 3 or table.find(doneList, "m1_unlit")) then
+				break -- not a new hero: the coach is for the first hour only
 			end
 			local cutscene = sibling("Cutscene")
 			local dialog = sibling("DialogUi")

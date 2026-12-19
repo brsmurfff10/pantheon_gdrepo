@@ -8,8 +8,11 @@
 --    the header says whether one is in reach).
 --  * Fishmonger window: OnlineEvent "OpenScreen" { Screen = "Fishmonger" } (the fishmonger NPC's dialog): sell fish
 --    (per species or everything Common to Rare), the daily catch request (DELIVER), Glimmer Lures for sale.
---  * HUD: a potion chip (strongest potion, count, cooldown; click or the QuickPotion key, default 1) and the active
---    buff chips, bottom right.
+--  * HUD: the item hotbar, bottom right: slot 1 drinks your strongest healing potion (QuickPotion key, default 1);
+--    slots 2-4 hold an elixir, meal or chosen potion (BeltSlot2-4 keys, default 2-4; put items on them from the BAG
+--    tab's 2 / 3 / 4 buttons; a new elixir or meal fills an empty slot by itself; right-click a slot to clear it;
+--    clicking an empty slot opens the BAG). Potions share one cooldown, shown on every potion slot. The active buff
+--    chips sit to its left.
 -- Reads OnlineEvent "Professions" (whole state), "ProfLevel", "ProfCrafted", "ProfUsed", "OpenScreen".
 -- API: ProfessionsUi.Start(), ProfessionsUi.State() -> latest "Professions" payload?, ProfessionsUi.Changed (Signal),
 --   ProfessionsUi.Toggle(open?, tab?), ProfessionsUi.OpenFishmonger(), ProfessionsUi.SkillLevel(skillId) -> number
@@ -62,10 +65,11 @@ local monger: Frame
 local mongerList: ScrollingFrame
 local mongerOpenedAt: Vector3? = nil
 local hud: Frame
-local potionChip: TextButton
-local potionCount: TextLabel
-local potionShade: Frame
+local beltSlots: { { Button: TextButton, Count: TextLabel, Shade: Frame, Key: TextLabel, Stroke: UIStroke, Def: any? } } = {}
 local buffRow: Frame
+local BELT_ACTIONS = { "QuickPotion", "BeltSlot2", "BeltSlot3", "BeltSlot4" }
+local SLOT_SIZE = 48
+local SLOT_GAP = 6
 local started = false
 
 local dialogModule: any = nil
@@ -281,7 +285,7 @@ local function drawMaterials()
 end
 
 local function drawBag()
-	header.Text = "Potions heal at once (one shared cooldown). One elixir and one meal can be active at a time."
+	header.Text = "Potions heal at once (one shared cooldown). One elixir and one meal can be active at a time. The 2 / 3 / 4 buttons put an item on your hotbar."
 	local order = 0
 	local buffs = (state and state.Buffs) or {}
 	if #buffs > 0 then
@@ -325,9 +329,31 @@ local function drawBag()
 		order += 1
 		local r = row(56, order)
 		glyphBadge(r, def.Glyph, def.Color, 40, { Position = UDim2.fromOffset(8, 8) })
-		label({ Position = UDim2.fromOffset(58, 6), Size = UDim2.new(1, -220, 0, 20), Text = `{def.Name}  <font color="{OnlineUi.Hex(GOLD)}">x{entry.Count}</font>`, RichText = true, TextColor3 = def.Color, Parent = r })
-		label({ Position = UDim2.fromOffset(58, 28), Size = UDim2.new(1, -220, 0, 20), Text = def.Text, TextColor3 = Theme.Subtext, Font = Enum.Font.Gotham, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, Parent = r })
+		label({ Position = UDim2.fromOffset(58, 6), Size = UDim2.new(1, -330, 0, 20), Text = `{def.Name}  <font color="{OnlineUi.Hex(GOLD)}">x{entry.Count}</font>`, RichText = true, TextColor3 = def.Color, Parent = r })
+		label({ Position = UDim2.fromOffset(58, 28), Size = UDim2.new(1, -330, 0, 20), Text = def.Text, TextColor3 = Theme.Subtext, Font = Enum.Font.Gotham, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, Parent = r })
 		if def.Kind ~= "Bait" then
+			-- the item hotbar: put it on slot 2, 3 or 4 (lit when it is there already)
+			local belt = (state and state.Belt) or {}
+			for i = 2, 4 do
+				local on = belt["S" .. i] == def.Id
+				local key = Keybinds.ActionLabel(player, BELT_ACTIONS[i])
+				local chip = UiKit.Create("TextButton", {
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -130 - (4 - i) * 34, 0.5, 0),
+					Size = UDim2.fromOffset(28, 28),
+					BackgroundColor3 = if on then GOLD_DEEP else Color3.fromRGB(20, 18, 30),
+					AutoButtonColor = true,
+					Text = key,
+					TextColor3 = if on then INK else GOLD,
+					Font = Enum.Font.GothamBlack,
+					TextSize = 12,
+					Parent = r,
+				}, { UiKit.Corner(6), UiKit.Stroke(GOLD, if on then 1.5 else 0.8) })
+				chip.Activated:Connect(function()
+					OnlineClient.Send("ProfBeltSet", i, if on then nil else def.Id)
+					OnlineUi.Sound("ui_click")
+				end)
+			end
 			OnlineUi.Button({
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -12, 0.5, 0),
@@ -399,7 +425,7 @@ local function drawJournal()
 			local body = UiKit.Create("Frame", {
 				Position = UDim2.fromOffset(10, 16),
 				Size = UDim2.fromOffset(44, 22),
-				BackgroundColor3 = if entry then def.Color else Color3.fromRGB(40, 38, 52),
+				BackgroundColor3 = if entry then def.Color else OnlineUi.CellOff,
 				Parent = cell,
 			}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 			UiKit.Create("Frame", {
@@ -407,7 +433,7 @@ local function drawJournal()
 				Position = UDim2.new(1, -4, 0.5, 0),
 				Size = UDim2.fromOffset(12, 16),
 				Rotation = 45,
-				BackgroundColor3 = if entry then def.Accent else Color3.fromRGB(40, 38, 52),
+				BackgroundColor3 = if entry then def.Accent else OnlineUi.CellOff,
 				Parent = body,
 			})
 			label({ Position = UDim2.fromOffset(64, 6), Size = UDim2.new(1, -70, 0, 18), Text = if entry then def.Name else "???", TextColor3 = if entry then rarity.Color else Theme.Subtext, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, Parent = cell })
@@ -720,57 +746,141 @@ local function bestPotion(): (any?, number)
 	return best, count
 end
 
+-- What hotbar slot i holds: (def?, count). Slot 1 is the strongest healing potion you carry.
+local function slotContent(i: number): (any?, number)
+	if i == 1 then
+		return bestPotion()
+	end
+	local id = state and state.Belt and state.Belt["S" .. i]
+	local def = id and Professions.Consumable(id)
+	return def, if def then ((state.Bag or {})[def.Id] or 0) else 0
+end
+
+local function useSlot(i: number)
+	if i == 1 then
+		OnlineClient.Send("ProfQuickPotion")
+		return
+	end
+	local def = slotContent(i)
+	if def then
+		OnlineClient.Send("ProfBeltUse", i)
+	else
+		ProfessionsUi.Toggle(true, "Bag")
+	end
+end
+
 local function buildHud()
 	local hudGui = OnlineUi.Gui("OnlineProfessionsHud", 6)
+	local barWidth = 4 * SLOT_SIZE + 3 * SLOT_GAP
 	hud = UiKit.Create("Frame", {
 		Name = "Hud",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -18, 1, -176),
-		Size = UDim2.fromOffset(360, 48),
+		Position = UDim2.new(1, -18, 1, -176), -- until it docks beside the ability bar (dockHud)
+		Size = UDim2.fromOffset(barWidth, SLOT_SIZE),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = hudGui,
 	})
 	UiKit.AutoScale(hud, 1000)
-	potionChip = UiKit.Create("TextButton", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.fromOffset(48, 48),
-		BackgroundColor3 = Color3.fromRGB(40, 16, 22),
-		BackgroundTransparency = 0.1,
-		AutoButtonColor = false,
-		Text = "✚",
-		TextColor3 = Color3.fromRGB(255, 110, 120),
-		Font = Enum.Font.GothamBlack,
-		TextSize = 24,
-		Parent = hud,
-	}, { UiKit.Corner(10), UiKit.Stroke(Color3.fromRGB(255, 110, 120), 1.5) })
-	potionShade = UiKit.Create("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, ZIndex = 2, Parent = potionChip }, { UiKit.Corner(10) })
-	potionCount = UiKit.Label({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -1), Size = UDim2.fromOffset(30, 14), Text = "0", TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamBlack, TextSize = 12, ZIndex = 3, Parent = potionChip })
-	UiKit.Label({ Position = UDim2.fromOffset(3, 1), Size = UDim2.fromOffset(20, 14), Text = Keybinds.ActionLabel(player, "QuickPotion"), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD, Font = Enum.Font.GothamBlack, TextSize = 11, ZIndex = 3, Name = "Key", Parent = potionChip })
-	potionChip.Activated:Connect(function()
-		OnlineClient.Send("ProfQuickPotion")
-	end)
+	for i = 1, 4 do
+		local button = UiKit.Create("TextButton", {
+			Name = "Slot" .. i,
+			Position = UDim2.fromOffset((i - 1) * (SLOT_SIZE + SLOT_GAP), 0),
+			Size = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE),
+			BackgroundColor3 = Color3.fromRGB(24, 18, 30),
+			BackgroundTransparency = 0.1,
+			AutoButtonColor = false,
+			Text = "",
+			TextColor3 = Color3.fromRGB(255, 110, 120),
+			Font = Enum.Font.GothamBlack,
+			TextSize = 24,
+			Parent = hud,
+		}, { UiKit.Corner(10) })
+		local stroke = UiKit.Stroke(Color3.fromRGB(120, 100, 80), 1.5)
+		stroke.Parent = button
+		local shade = UiKit.Create("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, ZIndex = 2, Parent = button }, { UiKit.Corner(10) })
+		local count = UiKit.Label({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -1), Size = UDim2.fromOffset(30, 14), Text = "", TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.GothamBlack, TextSize = 12, ZIndex = 3, Parent = button })
+		local key = UiKit.Label({ Position = UDim2.fromOffset(3, 1), Size = UDim2.fromOffset(20, 14), Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD, Font = Enum.Font.GothamBlack, TextSize = 11, ZIndex = 3, Name = "Key", Parent = button })
+		button.Activated:Connect(function()
+			useSlot(i)
+		end)
+		if i > 1 then
+			button.MouseButton2Click:Connect(function()
+				if slotContent(i) then
+					OnlineClient.Send("ProfBeltSet", i, nil)
+					OnlineUi.Sound("ui_click")
+				end
+			end)
+		end
+		beltSlots[i] = { Button = button, Count = count, Shade = shade, Key = key, Stroke = stroke, Def = nil }
+	end
+	-- the active elixir / meal chips sit above the slots
 	buffRow = UiKit.Create("Frame", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -56, 0, 6),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromOffset(0, -6),
 		Size = UDim2.fromOffset(300, 36),
 		BackgroundTransparency = 1,
 		Parent = hud,
-	}, { UiKit.Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	}, { UiKit.Create("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+end
+
+-- Docks the hotbar just right of the combat HUD's ability bar, slot for slot the same size (the bar is another
+-- controller's: found by name each time, and the bottom-right corner stays the fallback).
+local abilityBar: GuiObject? = nil
+local function dockHud()
+	if not hud then
+		return
+	end
+	if not (abilityBar and abilityBar.Parent) then
+		abilityBar = nil
+		local combat = player.PlayerGui:FindFirstChild("CombatHUD")
+		local root = combat and combat:FindFirstChild("Root")
+		local bar = root and root:FindFirstChild("Abilities")
+		if bar and bar:IsA("GuiObject") then
+			abilityBar = bar
+		end
+	end
+	local bar = abilityBar
+	local layer = hud:FindFirstAncestorWhichIsA("LayerCollector") :: any
+	local scale = hud:FindFirstChildOfClass("UIScale")
+	if not bar or not bar.Visible or bar.AbsoluteSize.Y < 8 or not layer then
+		hud.AnchorPoint = Vector2.new(1, 1)
+		hud.Position = UDim2.new(1, -18, 1, -176)
+		return
+	end
+	if scale then
+		scale.Scale = bar.AbsoluteSize.Y / SLOT_SIZE
+	end
+	local origin = layer.AbsolutePosition
+	hud.AnchorPoint = Vector2.new(0, 1)
+	hud.Position = UDim2.fromOffset(bar.AbsolutePosition.X + bar.AbsoluteSize.X + 28 - origin.X, bar.AbsolutePosition.Y + bar.AbsoluteSize.Y - origin.Y)
 end
 
 local function refreshHud()
 	if not hud then
 		return
 	end
-	local potion, count = bestPotion()
 	local buffs = (state and state.Buffs) or {}
-	hud.Visible = OnlineUi.InWorld() and (potion ~= nil or #buffs > 0)
-	potionChip.Visible = potion ~= nil
-	potionCount.Text = tostring(count)
-	if potion then
-		potionChip.TextColor3 = potion.Color
+	hud.Visible = OnlineUi.InWorld() and state ~= nil
+	for i, slot in beltSlots do
+		local def, count = slotContent(i)
+		slot.Def = def
+		slot.Key.Text = Keybinds.ActionLabel(player, BELT_ACTIONS[i])
+		if def then
+			slot.Button.Text = def.Glyph
+			slot.Button.TextColor3 = if count > 0 then def.Color else def.Color:Lerp(Color3.new(0.3, 0.3, 0.3), 0.7)
+			slot.Button.BackgroundColor3 = def.Color:Lerp(Color3.new(0, 0, 0), 0.82)
+			slot.Stroke.Color = def.Color
+			slot.Count.Text = tostring(count)
+			slot.Count.TextColor3 = if count > 0 then Color3.new(1, 1, 1) else BAD
+		else
+			slot.Button.Text = if i == 1 then "✚" else "+"
+			slot.Button.TextColor3 = Color3.fromRGB(110, 100, 90)
+			slot.Button.BackgroundColor3 = Color3.fromRGB(24, 18, 30)
+			slot.Stroke.Color = Color3.fromRGB(90, 80, 70)
+			slot.Count.Text = if i == 1 then "0" else ""
+			slot.Count.TextColor3 = BAD
+		end
 	end
 	for _, child in buffRow:GetChildren() do
 		if not child:IsA("UIListLayout") then
@@ -792,9 +902,14 @@ local function tickHud()
 	if not hud or not hud.Visible then
 		return
 	end
+	dockHud()
 	local since = os.clock() - stateAt
 	local potionIn = math.max(((state and state.PotionIn) or 0) - since, 0)
-	potionShade.Size = UDim2.fromScale(1, math.clamp(potionIn / Professions.PotionCooldown, 0, 1))
+	local fill = math.clamp(potionIn / Professions.PotionCooldown, 0, 1)
+	for _, slot in beltSlots do
+		-- the shared potion cooldown sweeps every potion slot
+		slot.Shade.Size = UDim2.fromScale(1, if slot.Def and slot.Def.Kind == "Potion" then fill else 0)
+	end
 	for _, chip in buffRow:GetChildren() do
 		local left = chip:GetAttribute("Left")
 		local time = chip:FindFirstChild("Time")
@@ -863,8 +978,13 @@ function ProfessionsUi.Start()
 		end
 		if Keybinds.Pressed("Professions", input.KeyCode) then
 			ProfessionsUi.Toggle()
-		elseif Keybinds.Pressed("QuickPotion", input.KeyCode) and not dialogOpen() then
-			OnlineClient.Send("ProfQuickPotion")
+		elseif not dialogOpen() then
+			for i, action in BELT_ACTIONS do
+				if Keybinds.Pressed(action, input.KeyCode) then
+					useSlot(i)
+					break
+				end
+			end
 		end
 	end
 	UserInputService.InputBegan:Connect(onKeyBegan)

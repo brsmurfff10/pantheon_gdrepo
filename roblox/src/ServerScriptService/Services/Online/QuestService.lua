@@ -106,10 +106,15 @@ local getCombatService = OnlineNet.Lazy("CombatService")
 local getPartyService = OnlineNet.Lazy("Online/PartyService") -- wave 3: shared party kill credit
 
 local Story: any = nil -- main story data (Codex titles for the Lore reward)
+local Mounts: any = nil -- mounts unlocked by finishing a quest (shown in the reward list)
 local Regions: any = nil -- Enter objectives
 do
 	local ok, result = pcall(require, ReplicatedStorage.Shared.Online.Story)
 	Story = if ok then result else nil
+	local okMounts, mounts = pcall(require, ReplicatedStorage.Shared.Online.Mounts)
+	if okMounts then
+		Mounts = mounts
+	end
 	ok, result = pcall(require, ReplicatedStorage.Shared.Online.Regions)
 	Regions = if ok then result else nil
 end
@@ -417,6 +422,15 @@ local function rewardView(hero: any, def: any): any
 	if type(r.Lore) == "string" then
 		local page = Story and Story.Codex and Story.Codex[r.Lore]
 		view.Lore = { Id = r.Lore, Title = if page then page.Title else r.Lore }
+	end
+	if Mounts and def.Id then -- a mount this quest unlocks (Mounts.Defs[*].Unlock = { Kind = "Quest", Quest })
+		for id, mount in Mounts.Defs do
+			local unlock = mount.Unlock
+			if type(unlock) == "table" and unlock.Kind == "Quest" and unlock.Quest == def.Id then
+				view.Mount = { Id = id, Name = mount.Name }
+				break
+			end
+		end
 	end
 	return view
 end
@@ -883,6 +897,9 @@ local function settle(player: Player, hero: any, q: any, questId: string)
 		else
 			entry.Ready = true
 			if def.TurnIn then
+				-- past the last step: lets StoryService set that step's flag now (m8_sister's turn-in god, StoryNyx, is
+				-- hidden until story_nyx, which would otherwise only be set on completion: an unfinishable quest)
+				QuestService.StepChanged:Fire(player, questId, #def.Steps + 1)
 				update(player, def, "Ready", { Text = `Return to {npcName(def.TurnIn) or "the quest giver"}.` })
 			else
 				complete(player, hero, q, def)
@@ -1844,6 +1861,25 @@ local function onDebug(player: Player, op: any, questId: any)
 		markDirty(player)
 		publishSoon(player)
 		OnlineNet.Toast(player, "Quests reset.", "Info")
+		return
+	end
+	if op == "use" then
+		-- DEBUG (Studio, bot tooling): use the nearest quest object in range, as its prompt would
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local best, bestD = nil, OBJECT_RANGE
+		for _, folder in objectFolders do
+			for _, model in folder:GetChildren() do
+				if model:IsA("Model") and root and root:IsA("BasePart") then
+					local d = (model:GetPivot().Position - root.Position).Magnitude
+					if d <= bestD then
+						best, bestD = model, d
+					end
+				end
+			end
+		end
+		if best then
+			onObjectTriggered(player, best)
+		end
 		return
 	end
 	if not OnlineNet.IsString(questId, 40) then

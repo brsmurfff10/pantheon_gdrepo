@@ -51,6 +51,15 @@ local function settings()
 	end
 end
 
+-- the small MENU panel (Settings, Leave World): on a phone it has no button of its own (TouchHud's MENU is this menu)
+local function system()
+	local module = script.Parent.Parent:FindFirstChild("MenuController")
+	local ok, menu = pcall(require, module)
+	if ok and type(menu) == "table" and type(menu.ShowMenu) == "function" then
+		menu.ShowMenu(true)
+	end
+end
+
 local function war()
 	local faction = sibling("FactionUi")
 	if faction and type(faction.Open) == "function" then
@@ -80,6 +89,7 @@ WindowMenu.Entries = {
 	{ Id = "Emotes", Label = "EMOTES", Glyph = "●", Module = "EmoteUi", Open = call("EmoteUi", "Open") },
 	{ Id = "Photo", Label = "PHOTO", Glyph = "◇", Module = "PhotoMode", Open = call("PhotoMode", "Toggle") },
 	{ Id = "Settings", Label = "SETTINGS", Glyph = "●", Open = settings },
+	{ Id = "System", Label = "SYSTEM", Glyph = "≡", Open = system },
 }
 
 local gui: ScreenGui? = nil

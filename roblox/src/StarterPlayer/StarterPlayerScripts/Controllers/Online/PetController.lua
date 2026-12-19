@@ -1,9 +1,12 @@
 -- Pantheon Online companions on the client (roblox/ONLINE.md "Mounts and Companions", project 4). The server
 -- (Services/Online/PetService) owns every companion's logic; this renders and animates them, for every player.
---  * Every player with the attribute PetId (and PetLevel, PetName) gets a small procedural model of anchored parts in
---    Workspace.OnlineCompanions, built from Shared/Online/Pets Style + Colors by BUILDERS (Scarab, Owl, Fox, Gryphon,
---    Wisp, Sprite, Cat, Golem) and scaled by its tier (Pets.TierScale: it grows at level 10 and 25; tier 3 adds a soft
---    aura). Hidden while its owner duels (attribute Dueling), outside the world, beyond CULL studs, or (other players'
+--  * Every player with the attribute PetId (and PetLevel, PetName) gets a model in Workspace.OnlineCompanions: the
+--    sculpted toon body when imported (Controllers/Online/CreatureBody: the skinned mesh ReplicatedStorage.VfxMeshes.
+--    Pets.<MESH[petId]> with its CreatureKits clips -- Idle, Run or Fly blended by speed, Act as a one-shot on the
+--    PetAct events and as an idle fidget -- and VFX on its sockets: foxfire, the sun-disc, the wisp's flame...),
+--    else the procedural model of anchored parts built from Shared/Online/Pets Style + Colors by BUILDERS (Scarab,
+--    Owl, Fox, Gryphon, Wisp, Sprite, Cat, Golem). Either is scaled by its tier (Pets.TierScale: it grows at level 10
+--    and 25); Grown brightens the socket VFX, Exalted adds a soft aura and light. Hidden while its owner duels (attribute Dueling), outside the world, beyond CULL studs, or (other players'
 --    only) with the setting Other Players' Companions off.
 --  * Follow AI (per frame, all local): a damped spring toward a slot behind the owner's right shoulder (it keeps up
 --    with a mount; snaps if left 60 studs behind); ground species hop with squash, flyers bob and bank; it turns to its
@@ -27,9 +30,11 @@ local Debris = game:GetService("Debris")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Pets = require(Shared:WaitForChild("Online"):WaitForChild("Pets"))
+local ModelStyle = require(Shared:WaitForChild("ModelStyle"))
 local Keybinds = require(Shared:WaitForChild("Keybinds"))
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
 local OnlineClient = require(script.Parent:WaitForChild("OnlineClient"))
+local CreatureBody = require(script.Parent:WaitForChild("CreatureBody"))
 
 local PetController = {}
 
@@ -43,6 +48,20 @@ local SPRING_K = 30
 local SPRING_C = 10.5
 local MAX_SPEED = 70
 local IDLE_SETTLE = 4
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
+local FIDGET_MIN, FIDGET_MAX = 12, 22 -- s between idle Act fidgets (sculpted bodies)
+
+-- The sculpted body of each companion (roblox/tools/creature_to_roblox.py -> CreatureKits/<Mesh>, VfxMeshes.Pets).
+local MESH = {
+	dawn_scarab = "DawnScarab",
+	kitsune_kit = "KitsuneKit",
+	athena_owl = "AthenaOwl",
+	frost_sprite = "FrostSprite",
+	ember_wisp = "EmberWisp",
+	shadow_cat = "ShadowCat",
+	mini_golem = "MiniGolem",
+	baby_gryphon = "GryphonChick",
+}
 local COMBAT_RANGE = 22
 
 local folder: Folder
@@ -125,7 +144,9 @@ BUILDERS.Scarab = function(c)
 	end
 	table.insert(out, spec("Seam", "Body", cf(0, 0.47, 0.12), ID, Vector3.new(0.07, 0.07, 1.05), "Block", c.Accent, { Material = Enum.Material.Metal }))
 	table.insert(out, spec("Head", "Body", cf(0, 0.05, -0.7), ID, Vector3.new(0.6, 0.35, 0.42), "Ball", c.Trim, { Anim = "Head" }))
-	table.insert(out, spec("Sun", "Head", cf(0, 0.55, -0.05, 0, 90, 0), ID, Vector3.new(0.08, 0.6, 0.6), "Cyl", c.Accent, { Material = NEON, Anim = "Spin" }))
+	-- the sun-disc (polish step 6: a gold disc with a small bright heart; it was a solid neon disc wider than the head)
+	table.insert(out, spec("Sun", "Head", cf(0, 0.42, -0.02, 0, 90, 0), ID, Vector3.new(0.07, 0.42, 0.42), "Cyl", c.Accent, { Material = Enum.Material.Metal, Anim = "Spin" }))
+	table.insert(out, spec("SunCore", "Sun", cf(0.03, 0, 0), ID, Vector3.new(0.05, 0.22, 0.22), "Cyl", c.Glow, { Material = NEON }))
 	eyes(out, "Head", 0.2, 0.06, -0.16, 0.12, c.Glow)
 	for side = -1, 1, 2 do
 		for i, z in { -0.4, 0, 0.35 } do
@@ -272,9 +293,12 @@ local function makePart(s: Spec, scale: number): BasePart
 	end
 	part.Name = s.Name
 	part.Size = s.Size * scale
-	part.Color = s.Color
-	part.Material = s.Material or Enum.Material.SmoothPlastic
-	part.Transparency = s.Transparency or 0
+	-- one material / colour policy for part-built models (Shared/ModelStyle: no white or neon blowouts)
+	local color, material, transparency, reflectance = ModelStyle.Tone(s.Color, s.Material, s.Transparency, s.Size * scale)
+	part.Color = color
+	part.Material = material
+	part.Transparency = transparency
+	part.Reflectance = reflectance
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
@@ -336,6 +360,8 @@ type Rig = {
 	Alpha: number,
 	Visible: boolean,
 	Born: number,
+	Body: any?, -- the sculpted toon body (CreatureBody) when imported; Specs is empty then
+	NextFidget: number,
 }
 
 local rigs: { [Player]: Rig } = {}
@@ -384,26 +410,102 @@ local function plateText(rig: Rig)
 	rig.Plate.Enabled = show
 end
 
+-- VFX on a toon body's sockets (CreatureKits Sockets: points riding a bone). Grown (tier 2+) burns brighter.
+local function socketFx(def: any, body: any, tier: number)
+	local glow = def.Colors.Glow
+	local boost = if tier >= 2 then 1.6 else 1
+	for name, a in CreatureBody.Sockets(body) do
+		local function light(range: number, brightness: number)
+			local l = Instance.new("PointLight")
+			l.Color = glow
+			l.Range = range * boost
+			l.Brightness = brightness
+			l.Shadows = false
+			l.Parent = a
+		end
+		local function sparkle(rate: number, size: number, rise: number)
+			emitter(a, {
+				Texture = SPARKLE, Color = ColorSequence.new(glow), LightEmission = 1, Rate = rate * boost,
+				Lifetime = NumberRange.new(0.4, 0.8), Speed = NumberRange.new(0.2, 0.7), SpreadAngle = Vector2.new(180, 180),
+				Acceleration = Vector3.new(0, rise, 0),
+				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0) }),
+				Transparency = NumberSequence.new(0.15),
+			})
+		end
+		if name == "TailTip" then -- the kitsune's foxfire
+			light(5, 0.9)
+			sparkle(7, 0.35, 2)
+		elseif name == "Sun" then -- the scarab's sun-disc
+			light(5, 0.8)
+			sparkle(3, 0.25, 0.5)
+		elseif name == "Flame" then -- the ember wisp's crown
+			light(8, 1.4)
+			emitter(a, {
+				Texture = FIRE, Color = ColorSequence.new(def.Colors.Accent, glow), LightEmission = 0.9, Rate = 9 * boost,
+				Lifetime = NumberRange.new(0.25, 0.5), Speed = NumberRange.new(0.5, 1.2), Acceleration = Vector3.new(0, 3, 0),
+				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0.05) }),
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+				Rotation = NumberRange.new(0, 360),
+			})
+		elseif name == "Core" then -- the frost sprite's chill
+			light(7, 1)
+			sparkle(4, 0.25, -0.5)
+		elseif name == "Crystal" then -- the golem's back crystals
+			light(5, 0.7)
+			if tier >= 2 then
+				sparkle(2, 0.25, 1)
+			end
+		elseif name == "Bell" then -- the shadow cat's lantern bell
+			light(4, 0.7)
+		end
+	end
+end
+
 local function build(target: Player, petId: string, startAt: Vector3?): Rig?
 	local def = Pets.Get(petId)
 	local builder = def and BUILDERS[def.Style]
-	if not def or not builder then
+	local mesh = def and MESH[petId]
+	local useBody = mesh ~= nil and CreatureBody.Has(mesh)
+	if not def or not (builder or useBody) then
 		return nil
 	end
 	local tier = tierOf(target)
 	local scale = (def.Size / 1.5) * Pets.TierScale[tier]
 	local model = Instance.new("Model")
 	model.Name = `{target.Name}_{petId}`
-	local specs = builder(def.Colors)
+	local specs: { Spec } = {}
 	local parts, base = {}, {}
-	for _, s in specs do
-		local part = makePart(s, scale)
-		table.insert(base, part.Transparency)
-		part.Transparency = 1
-		part.Parent = model
-		table.insert(parts, part)
+	local body: any = nil
+	if useBody then
+		-- the mesh is authored at def.Size: only the tier grows it
+		local ok, result = pcall(CreatureBody.Build, mesh, model, Pets.TierScale[tier])
+		if ok then
+			body = result
+			for index, part in body.Parts do
+				table.insert(parts, part)
+				table.insert(base, body.Base[index])
+				part.Transparency = 1
+			end
+			socketFx(def, body, tier)
+		else
+			warn(`[PetController] {petId}: {result}`)
+		end
 	end
-	local root = parts[1]
+	if not body then
+		if not builder then
+			model:Destroy()
+			return nil
+		end
+		specs = builder(def.Colors)
+		for _, s in specs do
+			local part = makePart(s, scale)
+			table.insert(base, part.Transparency)
+			part.Transparency = 1
+			part.Parent = model
+			table.insert(parts, part)
+		end
+	end
+	local root = if body then body.Main else parts[1]
 	if tier >= 3 then
 		emitter(root, {
 			Texture = SPARKLE,
@@ -419,7 +521,7 @@ local function build(target: Player, petId: string, startAt: Vector3?): Rig?
 	end
 	local plate = Instance.new("BillboardGui")
 	plate.Name = "Plate"
-	plate.Size = UDim2.fromOffset(160, 22)
+	plate.Size = UDim2.fromOffset(190, 26) -- polish step 6: the 13 px plate was illegible at the iso distance
 	plate.StudsOffsetWorldSpace = Vector3.new(0, def.Size * Pets.TierScale[tier] * 0.45 + 0.9, 0)
 	plate.MaxDistance = 70
 	plate.AlwaysOnTop = false
@@ -429,10 +531,10 @@ local function build(target: Player, petId: string, startAt: Vector3?): Rig?
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.GothamBold
-	label.TextSize = 13
+	label.TextSize = 16
 	label.RichText = true
 	label.TextColor3 = OnlineUi.RarityColor(def.Rarity)
-	label.TextStrokeTransparency = 0.4
+	label.TextStrokeTransparency = 0.25
 	label.TextStrokeColor3 = Color3.new(0, 0, 0)
 	label.Parent = plate
 	model.Parent = folder
@@ -462,7 +564,17 @@ local function build(target: Player, petId: string, startAt: Vector3?): Rig?
 		Alpha = 0,
 		Visible = true,
 		Born = os.clock(),
+		Body = body,
+		NextFidget = os.clock() + FIDGET_MIN + math.random() * (FIDGET_MAX - FIDGET_MIN),
 	}
+	if body and tier >= 3 then
+		local light = Instance.new("PointLight")
+		light.Color = def.Colors.Glow
+		light.Range = 7
+		light.Brightness = 0.8
+		light.Shadows = false
+		light.Parent = body.Main
+	end
 	plateText(rig)
 	return rig
 end
@@ -720,6 +832,29 @@ local function step(rig: Rig, dt: number, t: number)
 
 	-- fade
 	rig.Alpha = math.min(rig.Alpha + dt / 0.35, 1)
+	local body = rig.Body
+	if body then
+		-- the toon body: the clips carry the gait, hops and wing beats; the frame only turns and flies it
+		if rig.Lunge > 0 and not CreatureBody.Playing(body) and rig.Lunge > 0.9 then
+			CreatureBody.Play(body, "Act")
+		end
+		if rig.Idle > IDLE_SETTLE and not combat and t > rig.NextFidget then
+			rig.NextFidget = t + FIDGET_MIN + math.random() * (FIDGET_MAX - FIDGET_MIN)
+			CreatureBody.Play(body, "Act")
+		end
+		local at = CFrame.new(rig.Pos) * CFrame.Angles(0, rig.Yaw, 0) * CFrame.Angles(if fly then -0.12 * move else 0, 0, 0)
+		local cframes = table.create(#body.Parts)
+		for index, part in body.Parts do
+			cframes[index] = at * body.Offsets[index]
+			local want = 1 - (1 - body.Base[index]) * rig.Alpha
+			if math.abs(part.Transparency - want) > 0.01 then
+				part.Transparency = want
+			end
+		end
+		workspace:BulkMoveTo(body.Parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+		CreatureBody.Animate(body, dt, speed)
+		return
+	end
 	local base = CFrame.new(rig.Pos + Vector3.new(0, lift, 0)) * CFrame.Angles(0, rig.Yaw, 0) * CFrame.Angles(pitch, 0, 0)
 	local joints: { [string]: CFrame } = {}
 	local cframes = table.create(#rig.Parts)
@@ -891,6 +1026,9 @@ local function onAct(data: any)
 	end
 	local glow = rig.Def.Colors.Glow
 	local t = os.clock()
+	if rig.Body and (data.Kind == "Fetch" or data.Kind == "Sense" or data.Kind == "Gold" or data.Kind == "Mend") then
+		CreatureBody.Play(rig.Body, "Act") -- Ping and Forage play it through Lunge
+	end
 	if data.Kind == "Fetch" and type(data.Points) == "table" then
 		rig.Task = {
 			Kind = "Visit",
@@ -987,6 +1125,20 @@ end
 -- A still copy (rest pose) for ViewportFrames: feet at the origin, facing -Z, at its tier's size.
 function PetController.Preview(petId: string, level: number?): Model?
 	local def = Pets.Get(petId)
+	local mesh = def and MESH[petId]
+	if def and mesh and CreatureBody.Has(mesh) then
+		local model = Instance.new("Model")
+		model.Name = petId
+		local ok, body = pcall(CreatureBody.Build, mesh, model, Pets.TierScale[Pets.TierOf(level or 1)])
+		if ok then
+			local at = CFrame.new(0, if def.Fly then 0.3 else 0, 0)
+			for index, part in body.Parts do
+				part.CFrame = at * body.Offsets[index]
+			end
+			return model
+		end
+		model:Destroy()
+	end
 	local builder = def and BUILDERS[def.Style]
 	if not def or not builder then
 		return nil

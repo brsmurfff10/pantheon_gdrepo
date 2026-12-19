@@ -18,6 +18,11 @@
 -- Danger "Safe" (group content, ONLINE.md "Raids"): a golden zone to stand IN (a raid soak circle), same shapes.
 -- Telegraphs farther than CULL_RANGE from the camera are skipped, and the parts are pooled (no Instance.new per attack).
 --
+-- Polish step 8: outline first, low-alpha fill. The dark base and the growing fill are more see-through (BASE_ALPHA,
+-- FILL_ALPHA) so the fight under a telegraph still reads, and when several telegraphs are live at once their bases and
+-- fills fade further (crowdFade: about 0.6x at eight), while the Neon edges and the impact flash stay full strength.
+-- Bosses are a hot rose instead of violet, so they read on the violet Erebus floor and the dusk zones.
+--
 -- Start() is called once by ClientMain.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,6 +49,9 @@ local PULSE_FROM = 0.72 -- wind-up progress after which the edge flickers toward
 local PULSE_RATE = 22 -- radians per second
 local CULL_RANGE = 240 -- studs from the camera's focus
 local POOL_MAX = 900 -- parts kept for reuse (per class)
+local BASE_ALPHA = 0.6 -- the dark floor fill's transparency (was 0.42: solid discs hid the fight)
+local FILL_ALPHA = 0.62 -- the growing danger fill (was 0.5)
+local CROWD_FROM = 3 -- live telegraphs before bases and fills start to fade
 local edgeW, inkW = EDGE, INK -- the widths the builders use (set per telegraph)
 
 local BLACK = Color3.new(0, 0, 0)
@@ -51,7 +59,7 @@ local WHITE = Color3.new(1, 1, 1)
 local DANGER = {
 	Mob = Color3.fromRGB(255, 58, 46),
 	Elite = Color3.fromRGB(255, 150, 35),
-	Boss = Color3.fromRGB(185, 85, 255),
+	Boss = Color3.fromRGB(255, 84, 160), -- hot rose (was violet, lost on the violet raid floor)
 	-- not a hit: a place to stand (the Halls of Erebus' soak circles, Services/Online/RaidService)
 	Safe = Color3.fromRGB(255, 214, 110),
 }
@@ -216,9 +224,9 @@ end
 
 local function buildCircle(t: Telegraph, center: Vector3, radius: number)
 	local pal = palette(t.Color)
-	local base = newDisk(t.Entries, pal.Base, Enum.Material.SmoothPlastic, 0.42)
+	local base = newDisk(t.Entries, pal.Base, Enum.Material.SmoothPlastic, BASE_ALPHA)
 	placeDisk(base, at(center, LAYER.Base), radius)
-	local fill = newDisk(t.Entries, pal.Fill, Enum.Material.SmoothPlastic, 0.5)
+	local fill = newDisk(t.Entries, pal.Fill, Enum.Material.SmoothPlastic, FILL_ALPHA)
 	table.insert(t.Fill, t.Entries[#t.Entries])
 	local count = math.clamp(math.floor(radius * 2.2), 16, 44)
 	local ink = newRing(t.Entries, count, pal.Ink, Enum.Material.SmoothPlastic, 0.05)
@@ -235,10 +243,10 @@ local function buildRing(t: Telegraph, center: Vector3, outer: number, width: nu
 	width = math.clamp(width, 0.3, outer)
 	local inner = outer - width
 	local count = math.clamp(math.floor(outer * 1.4), 18, 64)
-	local base = newRing(t.Entries, count, pal.Base, Enum.Material.SmoothPlastic, 0.42)
+	local base = newRing(t.Entries, count, pal.Base, Enum.Material.SmoothPlastic, BASE_ALPHA)
 	placeRing(base, at(center, LAYER.Base), inner + width / 2, width)
 	local fillFirst = #t.Entries + 1
-	local fill = newRing(t.Entries, count, pal.Fill, Enum.Material.SmoothPlastic, 0.5)
+	local fill = newRing(t.Entries, count, pal.Fill, Enum.Material.SmoothPlastic, FILL_ALPHA)
 	for i = fillFirst, #t.Entries do
 		table.insert(t.Fill, t.Entries[i])
 	end
@@ -265,9 +273,9 @@ local function buildLine(t: Telegraph, start: Vector3, direction: Vector3, lengt
 	local function point(x: number, z: number, layer: number): Vector3
 		return at((frame * CFrame.new(x, 0, -z)).Position, layer)
 	end
-	local base = add(t.Entries, newPart("Part", pal.Base, Enum.Material.SmoothPlastic), 0.42)
+	local base = add(t.Entries, newPart("Part", pal.Base, Enum.Material.SmoothPlastic), BASE_ALPHA)
 	placeSegment(base, point(0, 0, LAYER.Base), point(0, length, LAYER.Base), width)
-	local fill = add(t.Entries, newPart("Part", pal.Fill, Enum.Material.SmoothPlastic), 0.5)
+	local fill = add(t.Entries, newPart("Part", pal.Fill, Enum.Material.SmoothPlastic), FILL_ALPHA)
 	table.insert(t.Fill, t.Entries[#t.Entries])
 	local half = width / 2
 	local rails = {
@@ -300,14 +308,14 @@ local function buildCone(t: Telegraph, apex: Vector3, direction: Vector3, radius
 	local baseWedges, fillWedges = {}, {}
 	for i = 1, slices do
 		baseWedges[i] = {
-			add(t.Entries, newPart("WedgePart", pal.Base, Enum.Material.SmoothPlastic), 0.42),
-			add(t.Entries, newPart("WedgePart", pal.Base, Enum.Material.SmoothPlastic), 0.42),
+			add(t.Entries, newPart("WedgePart", pal.Base, Enum.Material.SmoothPlastic), BASE_ALPHA),
+			add(t.Entries, newPart("WedgePart", pal.Base, Enum.Material.SmoothPlastic), BASE_ALPHA),
 		}
 	end
 	for i = 1, slices do
 		local pair = {
-			add(t.Entries, newPart("WedgePart", pal.Fill, Enum.Material.SmoothPlastic), 0.5),
-			add(t.Entries, newPart("WedgePart", pal.Fill, Enum.Material.SmoothPlastic), 0.5),
+			add(t.Entries, newPart("WedgePart", pal.Fill, Enum.Material.SmoothPlastic), FILL_ALPHA),
+			add(t.Entries, newPart("WedgePart", pal.Fill, Enum.Material.SmoothPlastic), FILL_ALPHA),
 		}
 		table.insert(t.Fill, t.Entries[#t.Entries - 1])
 		table.insert(t.Fill, t.Entries[#t.Entries])
@@ -349,9 +357,12 @@ local function destroy(t: Telegraph)
 	table.clear(t.Entries)
 end
 
+-- crowdFade: how much the see-through parts (bases and fills, Alpha >= 0.4) keep when many telegraphs overlap.
+local crowdFade = 1
 local function setVisibility(t: Telegraph, visibility: number)
 	for _, entry in t.Entries do
-		entry.Part.Transparency = 1 - (1 - entry.Alpha) * visibility
+		local v = if entry.Alpha >= 0.4 then visibility * crowdFade else visibility
+		entry.Part.Transparency = 1 - (1 - entry.Alpha) * v
 	end
 end
 
@@ -438,7 +449,7 @@ local function onTelegraph(data)
 		local part = entry.Part
 		if part.Material == Enum.Material.Neon then
 			table.insert(t.Edges, part) -- the edges (fills are SmoothPlastic until they flash)
-		elseif entry.Alpha >= 0.4 and entry.Alpha < 0.45 then
+		elseif entry.Alpha == BASE_ALPHA then
 			entry.Alpha -= emphasis.Base -- the dark base: more solid for elites and bosses
 		end
 	end
@@ -479,6 +490,13 @@ end
 local function step()
 	local clock = os.clock()
 	local now = workspace:GetServerTimeNow()
+	local live = 0
+	for _, t in active do
+		if t.State == "Filling" then
+			live += 1
+		end
+	end
+	crowdFade = if live <= CROWD_FROM then 1 else math.clamp(math.sqrt(CROWD_FROM / live) * 1.05, 0.55, 1)
 	for id, t in active do
 		local fadeIn = math.clamp((clock - t.Created) / FADE_IN, 0, 1)
 		if t.State == "Filling" then

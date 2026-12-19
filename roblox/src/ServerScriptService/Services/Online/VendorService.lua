@@ -13,6 +13,7 @@
 --   NpcService is there); walking away closes it.
 --
 -- OnlineAction handled: VendorBuy(stockIndex, guid), VendorSell(bagIndex), VendorBuyback(index, guid), Gamble(slot),
+--   VendorBuySupply(consumableId, count) (Vendors.Supplies: healing potions into ProfessionService's consumable bag),
 --   VendorClose().
 -- OnlineEvent fired: "Vendor" { VendorId, Name, NpcId, Stock = { { Item, Price } | false }, Buyback = { { Item,
 --   Price } }, GambleCost, GambleSlots = { slot }, RefreshIn (seconds), Gold, Gambled = Item? }; "Vendor" { VendorId,
@@ -48,6 +49,7 @@ local getProfileService = OnlineNet.Lazy("Online/ProfileService")
 local getInventoryService = OnlineNet.Lazy("Online/InventoryService")
 local getItemService = OnlineNet.Lazy("Online/ItemService")
 local getNpcService = OnlineNet.Lazy("Online/NpcService")
+local getProfessionService = OnlineNet.Lazy("Online/ProfessionService")
 
 local VendorService = {}
 
@@ -292,6 +294,16 @@ local function publish(player: Player, gambled: any?)
 		Buyback = buyback,
 		GambleCost = if def.Gamble then Vendors.GambleCost(levelOf(hero)) else nil,
 		GambleSlots = if def.Gamble then Vendors.GambleSlots else nil,
+		Supplies = (function()
+			local list = {}
+			for _, supply in Vendors.Supplies or {} do
+				local price = Vendors.SupplyPrice(supply.Id, levelOf(hero))
+				if price then
+					table.insert(list, { Id = supply.Id, Price = price })
+				end
+			end
+			return list
+		end)(),
 		RefreshIn = Vendors.RefreshIn(vendorId),
 		Gold = goldOf(player),
 		Gambled = gambled,
@@ -485,6 +497,31 @@ local function onGamble(player: Player, slot: any)
 	publish(player, item)
 end
 
+-- Supplies (healing potions): unlimited stock at Vendors.SupplyPrice for the hero's level
+local function onBuySupply(player: Player, id: any, count: any)
+	local s = session(player)
+	if not s or not OnlineNet.IsString(id, 40) then
+		return
+	end
+	local n = if OnlineNet.IsInt(count, 1, Vendors.SupplyMaxBuy or 20) then count else 1
+	local price = Vendors.SupplyPrice(id, levelOf(heroOf(player)))
+	local profession = getProfessionService()
+	if not price or not profession then
+		return
+	end
+	if not spendGold(player, price * n) then
+		OnlineNet.Toast(player, "You can't afford that.", "Warn")
+		return
+	end
+	local ok, given = call(profession, "GiveConsumable", player, id, n)
+	if not ok or given == false then
+		addGold(player, price * n)
+		OnlineNet.Toast(player, "That couldn't be bought.", "Warn")
+		return
+	end
+	publish(player)
+end
+
 function VendorService.Start()
 	if started then
 		return
@@ -498,6 +535,7 @@ function VendorService.Start()
 	OnlineNet.On("VendorSell", guarded(onSell))
 	OnlineNet.On("VendorBuyback", guarded(onBuyback))
 	OnlineNet.On("Gamble", guarded(onGamble))
+	OnlineNet.On("VendorBuySupply", guarded(onBuySupply))
 	OnlineNet.On("VendorClose", function(player)
 		open[player] = nil
 	end)

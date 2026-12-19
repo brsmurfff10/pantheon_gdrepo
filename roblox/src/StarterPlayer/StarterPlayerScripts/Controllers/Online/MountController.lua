@@ -1,6 +1,10 @@
 -- Pantheon Online mounts on the client (roblox/ONLINE.md "Mounts and Companions", project 4; first built in "Wave 3").
 --  * X (in the world): OnlineAction "Mount" (the server toggles: summon cast / dismount; Services/Online/MountService).
---  * Every client renders every mounted player's mount (player attributes Mounted + MountId): a procedural model of
+--  * Every client renders every mounted player's mount (player attributes Mounted + MountId) as its sculpted toon body
+--    when imported (Controllers/Online/MountBody: the skinned mesh ReplicatedStorage.VfxMeshes.Mounts.<Mounts.Mesh>
+--    from vfx/Roblox/MountBodies.glb, played from MountKits by roblox/tools/mount_to_roblox.py: Idle <-> Run blended
+--    by the rider's speed, Run's rate scaled to it, a dust puff per footfall, socket VFX: flames, foxfire, sun discs,
+--    lanterns, ghost wisps). Otherwise (not imported yet) it falls back to a procedural model of
 --    anchored Parts (ellipsoids, blocks, wedges, wheels) in Workspace.OnlineMounts, built from Shared/Online/Mounts
 --    Style + Colors by BUILDERS (Camel, Skiff, Scarab, Fox, Nightmare, Pegasus, Elk, Bull, Hound, Steed, Sleipnir,
 --    Phoenix, Chariot, Barque), at ground level under the character's root, facing its LookVector, sized for the 3x
@@ -24,10 +28,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Mounts = require(Shared:WaitForChild("Online"):WaitForChild("Mounts"))
+local ModelStyle = require(Shared:WaitForChild("ModelStyle"))
 local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChild("UiKit"))
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
 local Keybinds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Keybinds")) -- rebindable hotkeys (settings window)
 local OnlineClient = require(script.Parent:WaitForChild("OnlineClient"))
+local MountBody = require(script.Parent:WaitForChild("MountBody"))
 
 local MountController = {}
 
@@ -257,10 +263,12 @@ BUILDERS.Scarab = function(c)
 	table.insert(out, spec("Head", "Thorax", cf(0, -0.05, -0.95), ID, Vector3.new(1.35, 0.8, 0.9), "Ball", c.Trim, { Anim = "Neck" }))
 	table.insert(out, spec("Clypeus", "Head", cf(0, 0.05, -0.4), ID, Vector3.new(1.3, 0.22, 0.55), "Block", c.Accent, { Material = Enum.Material.Metal }))
 	-- Khepri's sun, carried above the head
-	table.insert(out, spec("Sun", "Head", cf(0, 1.25, -0.35, 0, 90, 0), ID, Vector3.new(0.2, 1.35, 1.35), "Cyl", c.Accent, {
-		Material = Enum.Material.Neon, Anim = "Spin", Light = { Color = c.Accent, Range = 14, Brightness = 1.4 },
+	-- (polish step 6: the disc was 1.35 studs of solid neon, a sun-sized blob over a cart-sized beetle; now a gold
+	-- disc with a small bright heart)
+	table.insert(out, spec("Sun", "Head", cf(0, 1.05, -0.3, 0, 90, 0), ID, Vector3.new(0.16, 0.9, 0.9), "Cyl", c.Accent, {
+		Material = Enum.Material.Metal, Anim = "Spin", Light = { Color = c.Accent, Range = 12, Brightness = 1.1 },
 	}))
-	table.insert(out, spec("SunCore", "Sun", cf(0.06, 0, 0), ID, Vector3.new(0.12, 0.8, 0.8), "Cyl", Color3.fromRGB(255, 250, 230), { Material = Enum.Material.Neon }))
+	table.insert(out, spec("SunCore", "Sun", cf(0.06, 0, 0), ID, Vector3.new(0.1, 0.5, 0.5), "Cyl", Color3.fromRGB(255, 226, 150), { Material = Enum.Material.Neon }))
 	for side = -1, 1, 2 do
 		table.insert(out, spec("Eye" .. side, "Head", cf(side * 0.5, 0.15, -0.2), ID, Vector3.new(0.22, 0.24, 0.22), "Ball", c.Glow, { Material = Enum.Material.Neon }))
 		table.insert(out, spec("Antenna" .. side, "Head", cf(side * 0.3, 0.3, -0.35, -35, 0, side * -25), cf(0, 0.45, 0), Vector3.new(0.1, 0.9, 0.1), "Block", c.Trim, { Anim = "Antenna", Phase = side }))
@@ -521,7 +529,7 @@ BUILDERS.Barque = function(c)
 	table.insert(out, spec("Deck", "Hull", cf(0, 0.48, 0), ID, Vector3.new(2.0, 0.2, 4.2), "Block", c.Accent))
 	table.insert(out, spec("Keel", "Hull", cf(0, -0.45, 0), ID, Vector3.new(0.5, 0.4, 5.0), "Block", c.Trim, { Material = Enum.Material.Metal }))
 	table.insert(out, spec("Prow", "Hull", cf(0, 0.75, -3.0), ID, Vector3.new(1.3, 1.05, 1.3), "Ball", c.Body, { Material = Enum.Material.Metal }))
-	table.insert(out, spec("Sun", "Prow", cf(0, 1.15, 0.1, 0, 90, 0), ID, Vector3.new(0.16, 1.6, 1.6), "Cyl", c.Glow, {
+	table.insert(out, spec("Sun", "Prow", cf(0, 1.0, 0.1, 0, 90, 0), ID, Vector3.new(0.16, 1.2, 1.2), "Cyl", c.Glow, {
 		Material = Enum.Material.Neon,
 		Anim = "Spin",
 		Light = { Color = c.Glow, Range = 16, Brightness = 1.8 },
@@ -570,6 +578,8 @@ type Rig = {
 	Alpha: number, -- fade 0..1
 	Leaving: boolean,
 	Born: number,
+	Body: any?, -- the sculpted toon body (MountBody) when imported; Parts is empty then
+	BodyBase: { CFrame }?,
 }
 
 local rigs: { [Player]: Rig } = {}
@@ -587,9 +597,12 @@ local function makePart(s: Spec): BasePart
 	end
 	part.Name = s.Name
 	part.Size = s.Size
-	part.Color = s.Color
-	part.Material = s.Material or Enum.Material.SmoothPlastic
-	part.Transparency = s.Transparency or 0
+	-- one material / colour policy for part-built models (Shared/ModelStyle: no white or neon blowouts)
+	local color, material, transparency, reflectance = ModelStyle.Tone(s.Color, s.Material, s.Transparency, s.Size)
+	part.Color = color
+	part.Material = material
+	part.Transparency = transparency
+	part.Reflectance = reflectance
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
@@ -655,10 +668,84 @@ local function dustFor(def: any, part: BasePart): ParticleEmitter
 	})
 end
 
+-- VFX on a toon body's sockets (MountKits Sockets: points riding a bone): flames, foxfire, sun discs, lanterns.
+local function socketFx(def: any, body: any)
+	local glow = def.Colors.Glow
+	-- a body whose baked vertex colours read near-black in the world's light (bot pass 2026-12-19: the Bronze Bull)
+	-- gets soft fill lights just outside its flanks and over its back, tinted to its body colour
+	local fill = tonumber(def.BodyFill)
+	if fill and body.Main then
+		for _, offset in { Vector3.new(3.6, 0.6, 0), Vector3.new(-3.6, 0.6, 0), Vector3.new(0, 3.4, 0.8) } do
+			local a = Instance.new("Attachment")
+			a.Name = "BodyFill"
+			a.Position = offset
+			a.Parent = body.Main
+			local l = Instance.new("PointLight")
+			l.Color = def.Colors.Body:Lerp(Color3.new(1, 1, 1), 0.35)
+			l.Range = 8
+			l.Brightness = fill
+			l.Shadows = false
+			l.Parent = a
+		end
+	end
+	local fiery = def.Trail == "Embers" or def.Trail == "Flame" or def.Trail == "Sparks"
+	for name, a in MountBody.Sockets(body) do
+		local function light(range: number, brightness: number)
+			local l = Instance.new("PointLight")
+			l.Color = glow
+			l.Range = range
+			l.Brightness = brightness
+			l.Shadows = false
+			l.Parent = a
+		end
+		if name == "Sun" or name == "Bow" or name == "Stern" or name == "Furnace" then
+			light(if name == "Sun" then 9 else 7, 1.2)
+			emitter(a, {
+				Texture = SPARKLE, Color = ColorSequence.new(glow), LightEmission = 1, Rate = 4,
+				Lifetime = NumberRange.new(0.6, 1.1), Speed = NumberRange.new(0.3, 1), SpreadAngle = Vector2.new(180, 180),
+				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) }),
+				Transparency = NumberSequence.new(0.15),
+			})
+		elseif string.match(name, "^Tail%dTip$") then
+			-- foxfire on each tail tip
+			light(6, 1)
+			emitter(a, {
+				Texture = SPARKLE, Color = ColorSequence.new(glow), LightEmission = 1, Rate = 8,
+				Lifetime = NumberRange.new(0.4, 0.8), Speed = NumberRange.new(0.2, 0.8), Acceleration = Vector3.new(0, 2, 0),
+				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) }),
+				Transparency = NumberSequence.new(0.1),
+			})
+		elseif fiery and (name == "Mane" or name == "Tail" or name == "Crest" or name == "Nose"
+			or string.match(name, "^Maw") or string.match(name, "^Wing")) then
+			if name == "Mane" or name == "Crest" then
+				light(8, 1.1)
+			end
+			emitter(a, {
+				Texture = FIRE, Color = ColorSequence.new(glow), LightEmission = 0.9,
+				Rate = if name == "Nose" then 3 else 10, Lifetime = NumberRange.new(0.3, 0.6),
+				Speed = NumberRange.new(0.5, 1.5), Acceleration = Vector3.new(0, 4, 0), Drag = 1,
+				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0.1) }),
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+				Rotation = NumberRange.new(0, 360),
+			})
+		elseif name == "Mane" or name == "Tail" or name == "AntlerL" or name == "AntlerR" or name == "Body" then
+			-- ghostly wisps (nightmares, the frost elk's antlers)
+			emitter(a, {
+				Texture = if string.match(name, "^Antler") then SPARKLE else SMOKE, Color = ColorSequence.new(glow),
+				LightEmission = 0.7, Rate = if name == "Body" then 3 else 5, Lifetime = NumberRange.new(0.5, 1),
+				Speed = NumberRange.new(0.3, 1), Acceleration = Vector3.new(0, 1.5, 0),
+				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0.1) }),
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) }),
+			})
+		end
+	end
+end
+
 local function build(target: Player, mountId: string): Rig?
 	local def = Mounts.Get(mountId)
 	local builder = def and BUILDERS[def.Style]
-	if not def or not builder then
+	local useBody = def ~= nil and MountBody.Has(mountId)
+	if not def or not (builder or useBody) then
 		return nil
 	end
 	local model = Instance.new("Model")
@@ -684,14 +771,33 @@ local function build(target: Player, mountId: string): Rig?
 		Leaving = false,
 		Born = os.clock(),
 	}
-	for _, s in builder(def.Colors) do
-		local part = makePart(s)
-		local built: Built = { Spec = s, Part = part, BaseTransparency = part.Transparency }
-		part.Transparency = 1
-		part.Parent = model
-		table.insert(rig.Parts, built)
-		rig.ByName[s.Name] = built
-		table.insert(rig.PartList, part)
+	if useBody then
+		local ok, body = pcall(MountBody.Build, mountId, model)
+		if ok then
+			rig.Body = body
+			rig.PartList = body.Parts
+			for _, part in body.Parts do
+				part.Transparency = 1
+			end
+			socketFx(def, body)
+		else
+			warn(`[MountController] {mountId}: {body}`)
+			useBody = false
+		end
+	end
+	if not useBody and builder then
+		for _, s in builder(def.Colors) do
+			local part = makePart(s)
+			local built: Built = { Spec = s, Part = part, BaseTransparency = part.Transparency }
+			part.Transparency = 1
+			part.Parent = model
+			table.insert(rig.Parts, built)
+			rig.ByName[s.Name] = built
+			table.insert(rig.PartList, part)
+		end
+	elseif not useBody then
+		model:Destroy()
+		return nil
 	end
 	local dustPart = Instance.new("Part")
 	dustPart.Name = "Dust"
@@ -746,6 +852,23 @@ local function feetOf(character: Model, root: BasePart): Vector3
 		y = root.Position.Y - root.Size.Y / 2
 	end
 	return Vector3.new(root.Position.X, y, root.Position.Z)
+end
+
+-- The rider's facing: the drawn hero body's (HeroBody turns it onto the way it moves; the root only faces the aim),
+-- else the root's.
+local heroBody: any = nil
+local function facingOf(character: Model, root: BasePart): Vector3
+	if heroBody == nil then
+		local module = script.Parent.Parent:FindFirstChild("HeroBody")
+		local ok, result = pcall(require, module :: ModuleScript)
+		heroBody = if ok and type(result) == "table" then result else false
+	end
+	local look = heroBody and heroBody.Look(character)
+	local v = look and look.Facing
+	if typeof(v) == "Vector3" and v.X * v.X + v.Z * v.Z > 0.01 then
+		return v
+	end
+	return root.CFrame.LookVector
 end
 
 local function angleLerp(a: number, b: number, t: number): number
@@ -824,7 +947,7 @@ local function step(rig: Rig, dt: number, t: number)
 	rig.Phase += dt * rig.Speed * 0.5
 	rig.Distance += dt * rig.Speed
 
-	local look = root.CFrame.LookVector
+	local look = facingOf(character, root)
 	local yaw = math.atan2(-look.X, -look.Z)
 	rig.Yaw = if rig.Yaw then angleLerp(rig.Yaw :: number, yaw, math.clamp(dt * 12, 0, 1)) else yaw
 	local base = CFrame.new(feet) * CFrame.Angles(0, rig.Yaw :: number, 0)
@@ -836,6 +959,36 @@ local function step(rig: Rig, dt: number, t: number)
 		rig.Alpha = math.min(rig.Alpha + dt / FADE_IN, 1)
 	end
 	local rise = (1 - rig.Alpha) * -0.8
+
+	local body = rig.Body
+	if body then
+		-- the toon body: every part rides the ground frame, the bones do the rest
+		local at = base * CFrame.new(0, rise, 0)
+		local cframes = table.create(#body.Parts)
+		for index, part in body.Parts do
+			cframes[index] = at * body.Offsets[index]
+			local want = 1 - (1 - body.Base[index]) * rig.Alpha
+			if math.abs(part.Transparency - want) > 0.01 then
+				part.Transparency = want
+			end
+		end
+		workspace:BulkMoveTo(body.Parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+		MountBody.Animate(body, dt, rig.Speed)
+		rig.DustPart.CFrame = base * CFrame.new(0, 0.2, 0.6)
+		if rig.Dust then
+			local idle = if rig.Def.Hover then 4 else 0
+			rig.Dust.Rate = if rig.Leaving then 0 else idle + 24 * move
+		end
+		-- a puff on every footfall of the Run clip
+		local stepIndex = MountBody.Footfalls(body)
+		if stepIndex ~= rig.Step then
+			rig.Step = stepIndex
+			if rig.Puff and move > 0.3 and not rig.Leaving then
+				rig.Puff:Emit(3)
+			end
+		end
+		return true
+	end
 
 	local joints: { [string]: CFrame } = {}
 	local cframes = table.create(#rig.Parts)
@@ -984,7 +1137,7 @@ local function buildCastBar()
 	local track = UiKit.Create("Frame", {
 		Position = UDim2.fromOffset(0, 19),
 		Size = UDim2.new(1, 0, 0, 12),
-		BackgroundColor3 = Color3.fromRGB(14, 12, 24),
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 		BackgroundTransparency = 0.15,
 		Parent = frame,
 	}, { UiKit.Corner(6) })
@@ -1101,6 +1254,18 @@ end
 -- A still copy of a mount (rest pose, feet at the origin, facing -Z) for ViewportFrames (JournalUi's stable).
 function MountController.Preview(mountId: string): Model?
 	local def = Mounts.Get(mountId)
+	if def and MountBody.Has(mountId) then
+		local model = Instance.new("Model")
+		model.Name = mountId
+		local ok, body = pcall(MountBody.Build, mountId, model)
+		if ok then
+			for index, part in body.Parts do
+				part.CFrame = body.Offsets[index]
+			end
+			return model
+		end
+		model:Destroy()
+	end
 	local builder = def and BUILDERS[def.Style]
 	if not def or not builder then
 		return nil
@@ -1173,8 +1338,8 @@ function MountController.Start()
 				rig.Model:Destroy()
 			elseif not alive then
 				-- no character (respawning): hide until it's back
-				for _, built in rig.Parts do
-					built.Part.Transparency = 1
+				for _, part in rig.PartList do
+					part.Transparency = 1
 				end
 				rig.Alpha = 0
 				rig.LastPos = nil

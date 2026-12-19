@@ -35,7 +35,7 @@ local Theme = UiKit.Theme
 local GOLD = OnlineUi.Gold
 local GOLD_DEEP = OnlineUi.GoldDeep
 local INK = OnlineUi.Ink
-local LOCKED = Color3.fromRGB(70, 66, 92)
+local LOCKED = OnlineUi.Muted
 local BAD = Color3.fromRGB(255, 110, 95)
 local GOOD = Color3.fromRGB(110, 230, 120)
 local WINDOW = Vector2.new(1080, 650)
@@ -253,7 +253,7 @@ local function buildNode(parent: Instance, node: any, center: Vector2, color: Co
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(center.X, center.Y),
 		Size = UDim2.fromOffset(size, size),
-		BackgroundColor3 = if state == "Max" then Color3.fromRGB(48, 38, 20) elseif rank > 0 then Color3.fromRGB(30, 28, 46) else Color3.fromRGB(18, 16, 28),
+		BackgroundColor3 = if state == "Max" then Color3.fromRGB(48, 38, 20) elseif rank > 0 then OnlineUi.CellHover else OnlineUi.CellOff,
 		BackgroundTransparency = if state == "Locked" or state == "Later" then 0.35 else 0,
 		AutoButtonColor = false,
 		Text = "",
@@ -414,7 +414,7 @@ local function column(index: number, count: number, accent: Color3?): Frame
 	local frame = UiKit.Create("Frame", {
 		Position = UDim2.fromOffset((index - 1) * (width + GAP), 0),
 		Size = UDim2.fromOffset(width, WINDOW.Y - BODY_TOP - 46),
-		BackgroundColor3 = Color3.fromRGB(14, 12, 22),
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 		BackgroundTransparency = 0.1,
 		Parent = body,
 	}, { UiKit.Corner(10) })
@@ -744,7 +744,7 @@ local function buildWindow()
 		Name = "TalentTooltip",
 		Size = UDim2.fromOffset(300, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromRGB(14, 12, 24),
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 		BackgroundTransparency = 0.04,
 		Visible = false,
 		ZIndex = 50,

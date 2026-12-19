@@ -31,14 +31,18 @@ local Legendaries = {}
 -- Eligible, and ItemGen / StatSheet's championId) may be a class id (preferred: matches entry.Class) or, for older
 -- callers, a champion id (matches entry.Champion, or the class that champion's kit belongs to).
 
-local function legendary(id: string, name: string, slot: string, minLevel: number, boons, stats, flavor: string, champion: string?)
+-- `owner`: a champion id (an ability legendary for that champion's kit; Class = its class) or a class id (a class power
+-- legendary, Shared/Trials/Boons Kind "Legendary": works for that class whatever abilities are slotted).
+local function legendary(id: string, name: string, slot: string, minLevel: number, boons, stats, flavor: string, owner: string?)
+	local isClass = owner ~= nil and Classes.IsValid(owner)
+	local champion = if isClass then nil else owner
 	return {
 		Id = id,
 		Name = name,
 		Slot = slot,
 		MinLevel = minLevel,
 		Champion = champion,
-		Class = if champion then Classes.ForChampion(champion) else nil,
+		Class = if isClass then owner elseif champion then Classes.ForChampion(champion) else nil,
 		Power = table.freeze({ Boons = table.freeze(boons or {}), Stats = table.freeze(stats or {}) }),
 		Flavor = flavor,
 	}
@@ -156,6 +160,36 @@ local list = {
 	legendary("nights_open_hand", "Night's Open Hand", "Gloves", 10,
 		{ NyxFanOfKnives = "Epic" }, { MoveSpeed = 0.04 },
 		"Nyx never throws one knife when the dark has three.", "Nyx"),
+
+	-- ------------------------------------------------------------------ class powers (2026-12-18, ONLINE.md "Build-defining
+	-- items"): Boons Kind "Legendary", run by Services/Online/LegendaryPowers; they work whatever kit is slotted
+	legendary("aegis_of_the_unbroken", "Aegis of the Unbroken", "Offhand", 8,
+		{ GuardianIronPull = "Epic" }, { Armor = 6 },
+		"Every shield is a promise: stand behind me.", "Guardian"),
+	legendary("thornplate_of_the_scarp", "Thornplate of the Scarp", "Chest", 15,
+		{ GuardianThorns = "Epic" }, { MaxHealthPct = 0.06 },
+		"Forged from the spines of the Eastern Scarp. It bites back.", "Guardian"),
+	legendary("furnace_heart_cuirass", "Furnace-Heart Cuirass", "Chest", 12,
+		{ SlayerFurnace = "Epic" }, { Damage = 0.04 },
+		"Stoke it with rage and it will not go out.", "Slayer"),
+	legendary("headsmans_hood", "The Headsman's Hood", "Helm", 18,
+		{ SlayerHeadsman = "Epic" }, { DamageVsElites = 0.08 },
+		"No face, no name, no mercy. Only the verdict.", "Slayer"),
+	legendary("mask_of_the_hunted", "Mask of the Hunted", "Helm", 8,
+		{ ShadowMark = "Epic" }, { CritChance = 0.03 },
+		"Once it has seen your back, it never forgets it.", "Shadow"),
+	legendary("death_lotus_pendant", "Death Lotus Pendant", "Amulet", 15,
+		{ ShadowLotus = "Epic" }, { MoveSpeed = 0.04 },
+		"Each petal a blade; it only blooms on a corpse.", "Shadow"),
+	legendary("lattice_of_thessa", "Lattice of Thessa", "Ring", 12,
+		{ ArcanistLattice = "Epic" }, { CritDamage = 0.1 },
+		"A ring of copper wire that hums when you think too hard.", "Arcanist"),
+	legendary("censer_of_mercy", "Censer of Mercy", "Amulet", 10,
+		{ OracleCenser = "Epic" }, { Healing = 0.06 },
+		"Mercy, poured out too freely, becomes judgement.", "Oracle"),
+	legendary("lantern_of_the_last_rite", "Lantern of the Last Rite", "Relic", 15,
+		{ OracleLastRite = "Epic" }, { Damage = 0.05 },
+		"Lit for the dying. It burns brightest in battle.", "Oracle"),
 }
 
 local byId: { [string]: any } = {}
@@ -166,6 +200,7 @@ for _, entry in list do
 		assert(boon, `legendary {entry.Id}: unknown boon {boonId}`)
 		assert(Boons.IsRarity(rarity), `legendary {entry.Id}: bad rarity {rarity}`)
 		assert(boon.Champion == nil or boon.Champion == entry.Champion, `legendary {entry.Id}: {boonId} belongs to {boon.Champion}`)
+		assert(boon.Class == nil or boon.Class == entry.Class, `legendary {entry.Id}: {boonId} is a {boon.Class} power`)
 	end
 	table.freeze(entry)
 	byId[entry.Id] = entry
@@ -178,9 +213,44 @@ function Legendaries.Get(id: string?): any
 	return if id then byId[id] else nil
 end
 
+-- A short "what it needs" note for a granted boon (tooltips; ItemSets uses it too): an ability boon needs its ability
+-- slotted, a class power its class. nil for generic boons.
+local abilityNames: { [string]: string }? = nil
+function Legendaries.Requirement(boonId: string, classId: string?): string?
+	local boon = Boons.Get(boonId)
+	if not boon then
+		return nil
+	end
+	if boon.Kind == "Ability" and boon.Effect and boon.Effect.Ability then
+		if abilityNames == nil then
+			abilityNames = {}
+			local ok, definitions = pcall(function()
+				return require(script.Parent.Parent:WaitForChild("AbilityDefinitions")) :: any
+			end)
+			if ok and type(definitions) == "table" then
+				for abilityId, def in definitions do
+					if type(def) == "table" and type(def.DisplayName) == "string" then
+						(abilityNames :: any)[abilityId] = def.DisplayName
+					end
+				end
+			end
+		end
+		local name = (abilityNames :: any)[boon.Effect.Ability] or boon.Effect.Ability
+		return `   (needs {name} equipped{if classId then `, {classId} only` else ""})`
+	end
+	if boon.Kind == "Legendary" and boon.Class then
+		local needs = boon.Effect and boon.Effect.Needs
+		if needs then
+			return `   ({boon.Class} power: needs the class ability {needs} equipped)`
+		end
+		return `   ({boon.Class} power: works with any kit)`
+	end
+	return nil
+end
+
 -- Whether `entry` works for `who` (a class id, a champion id, or nil = anyone; see the Classes note at the top).
 local function fits(entry, who: string?): boolean
-	if entry.Champion == nil or who == nil then
+	if (entry.Champion == nil and entry.Class == nil) or who == nil then
 		return true
 	end
 	if Classes.IsValid(who) then
@@ -233,8 +303,9 @@ function Legendaries.Eligible(itemLevel: number, championId: string?): { any }
 	return out
 end
 
--- The power as tooltip lines: each granted boon's description (Boons.Describe), then nothing for Stats (the tooltip
--- lists those through StatSheet.Describe).
+-- The power as tooltip lines: each granted boon's description (Boons.Describe), what it needs (the ability it changes
+-- must be equipped; a class power works for that class with any kit), then nothing for Stats (the tooltip lists those
+-- through StatSheet.Describe).
 function Legendaries.Describe(id: string): { string }
 	local entry = byId[id]
 	local out = {}
@@ -247,6 +318,10 @@ function Legendaries.Describe(id: string): { string }
 		for _, boonId in ids do
 			local boon = Boons.Get(boonId)
 			table.insert(out, `{boon.Name}: {Boons.Describe(boonId, entry.Power.Boons[boonId])}`)
+			local note = Legendaries.Requirement(boonId, entry.Class)
+			if note then
+				table.insert(out, note)
+			end
 		end
 	end
 	return out

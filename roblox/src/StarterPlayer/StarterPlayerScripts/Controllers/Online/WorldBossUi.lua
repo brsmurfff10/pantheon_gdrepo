@@ -95,7 +95,7 @@ local function bossChip(parent: Instance, d: any, order: number)
 			if raid then '<font color="#FF6854"><b>RAID</b></font>  ' else "",
 			OnlineUi.Hex(GOLD),
 			OnlineUi.EscapeRich(bossName(d)),
-			if title ~= "" then `<font color="#9a96b0">, {OnlineUi.EscapeRich(title)}</font>` else "",
+			if title ~= "" then `<font color="#A89C88">, {OnlineUi.EscapeRich(title)}</font>` else "",
 			OnlineUi.Hex(if danger then RED else Theme.Subtext),
 			level
 		),
@@ -165,7 +165,7 @@ local function build()
 		UiKit.Label({
 			Size = UDim2.new(1, -120, 0, 20),
 			RichText = true,
-			Text = `<b>{OnlineUi.EscapeRich(MapKit.ZoneName(zoneId))}</b>  <font color="#9a96b0">{zoneLevels(zoneId)}</font>`,
+			Text = `<b>{OnlineUi.EscapeRich(MapKit.ZoneName(zoneId))}</b>  <font color="#A89C88">{zoneLevels(zoneId)}</font>`,
 			TextSize = 16,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = card,
@@ -223,11 +223,11 @@ local function refreshPanel()
 	for _, row in rows do
 		local live, nextDef, left = zoneState(row.Zone)
 		if live then
-			row.Status.Text = `<font color="{OnlineUi.Hex(RED)}"><b>{OnlineUi.EscapeRich(bossName(live))} IS UP</b></font>  <font color="#9a96b0">join before it falls</font>`
+			row.Status.Text = `<font color="{OnlineUi.Hex(RED)}"><b>{OnlineUi.EscapeRich(bossName(live))} IS UP</b></font>  <font color="#A89C88">join before it falls</font>`
 			OnlineUi.SetEnabled(row.Join, true, RED)
 			row.Join.Text = "JOIN"
 		elseif nextDef and left <= 0 then
-			row.Status.Text = `<font color="{OnlineUi.Hex(GREEN)}"><b>{OnlineUi.EscapeRich(bossName(nextDef))} is ready</b></font>  <font color="#9a96b0">rises when a hero is in the zone</font>`
+			row.Status.Text = `<font color="{OnlineUi.Hex(GREEN)}"><b>{OnlineUi.EscapeRich(bossName(nextDef))} is ready</b></font>  <font color="#A89C88">rises when a hero is in the zone</font>`
 			OnlineUi.SetEnabled(row.Join, false)
 			row.Join.Text = "READY"
 		elseif nextDef and left < math.huge then
@@ -235,7 +235,7 @@ local function refreshPanel()
 			OnlineUi.SetEnabled(row.Join, false)
 			row.Join.Text = clock(left)
 		else
-			row.Status.Text = '<font color="#9a96b0">Waiting for the world to wake...</font>'
+			row.Status.Text = '<font color="#A89C88">Waiting for the world to wake...</font>'
 			OnlineUi.SetEnabled(row.Join, false)
 			row.Join.Text = "—"
 		end
@@ -281,7 +281,7 @@ local function buildHud()
 		Visible = false,
 		Parent = hud,
 	}, { UiKit.Corner(6), UiKit.Create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }) })
-	OnlineUi.Plate(hudLine, OnlineUi.GoldDeep) -- an engraved chip (bevel, rim, top light)
+	OnlineUi.Chip(hudLine)
 	hudLine.Activated:Connect(function()
 		WorldBossUi.Toggle(true)
 	end)

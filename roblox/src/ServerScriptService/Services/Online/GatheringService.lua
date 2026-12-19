@@ -183,6 +183,17 @@ local function anchorPart(model: Model, at: Vector3, size: Vector3): BasePart
 	return anchor
 end
 
+-- The alchemy bench's top and legs per town (polish step 4: one wooden potion table in every zone read as a shared kit).
+local ALCHEMY_LOOK: { [string]: any } = {
+	Default = { Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(92, 62, 40), LegMaterial = Enum.Material.Wood, Leg = Color3.fromRGB(92, 62, 40) },
+	Outskirts = { Material = Enum.Material.Sandstone, Color = Color3.fromRGB(190, 152, 104), LegMaterial = Enum.Material.Wood, Leg = Color3.fromRGB(110, 78, 50) },
+	Asphodel = { Material = Enum.Material.Limestone, Color = Color3.fromRGB(176, 180, 176), LegMaterial = Enum.Material.Limestone, Leg = Color3.fromRGB(124, 130, 132) },
+	Olympus = { Material = Enum.Material.Marble, Color = Color3.fromRGB(226, 222, 210), LegMaterial = Enum.Material.Marble, Leg = Color3.fromRGB(184, 180, 170) },
+	Labyrinth = { Material = Enum.Material.Limestone, Color = Color3.fromRGB(206, 188, 150), LegMaterial = Enum.Material.SmoothPlastic, Leg = Color3.fromRGB(164, 52, 38) },
+	Gehenna = { Material = Enum.Material.Basalt, Color = Color3.fromRGB(66, 56, 58), LegMaterial = Enum.Material.Metal, Leg = Color3.fromRGB(54, 50, 52) },
+	Pandemonium = { Material = Enum.Material.Slate, Color = Color3.fromRGB(70, 62, 80), LegMaterial = Enum.Material.Metal, Leg = Color3.fromRGB(60, 56, 66) },
+}
+
 local function buildStation(folder: Instance, zoneId: string, kind: string, position: Vector3, yaw: number, index: number)
 	local station = Professions.Stations[kind]
 	local model = Instance.new("Model")
@@ -190,17 +201,21 @@ local function buildStation(folder: Instance, zoneId: string, kind: string, posi
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local at = CFrame.new(position) * CFrame.Angles(0, yaw, 0)
 	if kind == "Alchemy" then
-		local wood = Color3.fromRGB(92, 62, 40)
-		piece(model, { Name = "Top", Size = Vector3.new(6, 0.5, 3), CFrame = at * CFrame.new(0, 3, 0), Color = wood, Material = Enum.Material.WoodPlanks })
+		-- polish step 4: the bench in the town's own material (stone in the marble towns, iron in the hells), the
+		-- flasks glass with a soft coloured liquid instead of three neon balls
+		local look = ALCHEMY_LOOK[zoneId] or ALCHEMY_LOOK.Default
+		local wood = look.Color
+		piece(model, { Name = "Top", Size = Vector3.new(6, 0.5, 3), CFrame = at * CFrame.new(0, 3, 0), Color = wood, Material = look.Material })
 		for _, x in { -2.6, 2.6 } do
 			for _, z in { -1.1, 1.1 } do
-				piece(model, { Name = "Leg", Size = Vector3.new(0.4, 3, 0.4), CFrame = at * CFrame.new(x, 1.5, z), Color = wood, Material = Enum.Material.Wood })
+				piece(model, { Name = "Leg", Size = Vector3.new(0.4, 3, 0.4), CFrame = at * CFrame.new(x, 1.5, z), Color = look.Leg, Material = look.LegMaterial })
 			end
 		end
-		local colors = { Color3.fromRGB(190, 120, 255), Color3.fromRGB(255, 90, 110), Color3.fromRGB(110, 230, 150) }
+		local colors = { Color3.fromRGB(150, 110, 200), Color3.fromRGB(196, 84, 96), Color3.fromRGB(100, 176, 120) }
 		for i, color in colors do
 			local x = -2 + (i - 1) * 1.6
-			piece(model, { Name = "Flask", Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1), CFrame = at * CFrame.new(x, 3.75, 0.2), Color = color, Material = Enum.Material.Neon, Transparency = 0.25 })
+			piece(model, { Name = "Flask", Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1), CFrame = at * CFrame.new(x, 3.75, 0.2), Color = Color3.fromRGB(214, 226, 232), Material = Enum.Material.Glass, Transparency = 0.45 })
+			piece(model, { Name = "Liquid", Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7), CFrame = at * CFrame.new(x, 3.68, 0.2), Color = color, Material = Enum.Material.Neon, Transparency = 0.35 })
 			piece(model, { Name = "Neck", Size = Vector3.new(0.3, 0.6, 0.3), CFrame = at * CFrame.new(x, 4.45, 0.2), Color = Color3.fromRGB(220, 230, 240), Material = Enum.Material.Glass, Transparency = 0.3 })
 		end
 		piece(model, { Name = "Book", Size = Vector3.new(1.4, 0.3, 1), CFrame = at * CFrame.new(2.1, 3.4, -0.6) * CFrame.Angles(0, 0.3, 0), Color = Color3.fromRGB(120, 40, 50), Material = Enum.Material.Fabric })

@@ -26,8 +26,15 @@
 -- State "Abilities" carries Class and FlexSlot.
 -- Patrons (ONLINE.md "Patrons"): state Patron (championId | nil). Codex cards and the detail read an origin as a god's
 -- gift ("GIFT OF KHEPRI"), "★ FAVOURED" (gold) when it is the patron; signatures need their champion as the patron.
--- The class panel's PATRON row is PatronUi.BuildRow (opens the PatronUi window). APPEARANCE opens LookPicker (body
--- grid + palette / glow + live preview; sends SetLook and / or ChangeVessel); the old body grid is its fallback.
+-- The class panel's PATRON row is PatronUi.BuildRow (opens the PatronUi window). APPEARANCE opens LookPicker (the
+-- class base body's frame / style / colours, or the champion grid while the base meshes aren't imported, + palette /
+-- glow + live preview; sends SetLook and / or ChangeVessel); the old body grid is its fallback. The Appearance row
+-- names the worn base body ("Shadow · Slender") when it is imported, else the champion body.
+-- Phone (2026-12-18, UiKit.IsPhone: a screen whose short side is under 520 px): one column at a time in a 760 x 400
+-- window drawn near full size, under LOADOUT | CODEX | DETAILS tabs: the six slots in two columns with the class panel
+-- below, the Codex grid with its filters in a side gutter, the details full width. Tapping a slot opens the Codex on
+-- what fits it, tapping a card shows its details (or equips it into an armed slot), equipping goes back to the
+-- loadout. Modals shrink to fit. Desktop is unchanged.
 -- Public: Start, Open, Close, Toggle, IsOpen, GetState, RankOf(abilityId), SlotLevel(slot), Essence(), Changed (Signal).
 
 local Players = game:GetService("Players")
@@ -41,6 +48,7 @@ local ChampionDefinitions = require(Shared:WaitForChild("ChampionDefinitions"))
 local AbilityDefinitions = require(Shared:WaitForChild("AbilityDefinitions"))
 local Loadout = require(Shared:WaitForChild("Loadout"))
 local Classes = require(Shared:WaitForChild("Online"):WaitForChild("Classes"))
+local BaseBodies = require(Shared:WaitForChild("Online"):WaitForChild("BaseBodies"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChild("UiKit"))
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
@@ -49,7 +57,7 @@ local OnlineClient = require(script.Parent:WaitForChild("OnlineClient"))
 
 local Theme = UiKit.Theme
 local GOLD = OnlineUi.Gold
-local ESSENCE = Color3.fromRGB(128, 214, 255)
+local ESSENCE = OnlineUi.Essence
 local CELL = OnlineUi.Cell
 
 local AbilitiesUi = {}
@@ -101,6 +109,10 @@ local ROW_H, ROW_GAP = 70, 8
 local CARD = Vector2.new(134, 166)
 local CARD_GAP = 10
 local DRAG_START = 10
+-- phone layout (see the header)
+local PW, PH = 760, 400
+local PHONE_TOP = 92 -- where the panes start under the header and the LOADOUT | CODEX | DETAILS tabs
+local PHONE_TABS = { "Loadout", "Codex", "Details" }
 
 ----------------------------------------------------------------------------------------------------
 -- State
@@ -155,6 +167,12 @@ local modalBox: Frame
 local ghost: Frame? = nil
 
 local refreshAll: () -> ()
+local layoutPhone = false -- the phone layout is on
+local phoneTab = "Loadout"
+local setPhoneTab: (name: string) -> () = function(_name: string) end
+local panes: { [string]: { Frame: ScrollingFrame, Inner: Frame, X: number, W: number } } = {}
+local phoneRefs: { [string]: any } = {}
+local phoneTabButtons: { [string]: TextButton } = {}
 
 ----------------------------------------------------------------------------------------------------
 -- Optional modules
@@ -258,7 +276,7 @@ local function newTile(parent: Instance, size: number, props: { [string]: any }?
 		Text = "",
 		Font = Enum.Font.GothamBlack,
 		TextScaled = true,
-		TextColor3 = Color3.fromRGB(20, 16, 34),
+		TextColor3 = OnlineUi.Ink,
 		ZIndex = frame.ZIndex,
 		Parent = frame,
 	})
@@ -982,7 +1000,7 @@ local function statLines(definition: any, rank: number): { string }
 	for index, line in lines do
 		local label, rest = string.match(line, "^(.-)   (.*)$")
 		if label then
-			lines[index] = string.format('<font color="#AAA5C8">%s</font>   %s', label, rest)
+			lines[index] = string.format('<font color="#BAAE98">%s</font>   %s', label, rest)
 		end
 	end
 	return lines
@@ -1026,6 +1044,15 @@ end
 local function openModal(title: string, size: Vector2): Frame
 	closeModal()
 	modalBox.Size = UDim2.fromOffset(size.X, size.Y)
+	-- the phone window is small: the box shrinks to fit inside it
+	local fit = modalBox:FindFirstChild("PhoneFit") :: UIScale?
+	if not fit then
+		fit = Instance.new("UIScale")
+		fit.Name = "PhoneFit"
+		fit.Parent = modalBox
+	end
+	local room = window.Size
+	fit.Scale = if layoutPhone then math.min(1, (room.X.Offset - 16) / size.X, (room.Y.Offset - 16) / size.Y) else 1
 	OnlineUi.Title(modalBox, title, UDim2.fromOffset(20, 16))
 	OnlineUi.CloseButton(modalBox, closeModal)
 	modal.Visible = true
@@ -1063,6 +1090,9 @@ local function equip(abilityId: string, slot: string)
 	armedSlot = nil
 	selectedAbility = abilityId
 	refreshAll()
+	if layoutPhone then
+		setPhoneTab("Loadout")
+	end
 end
 
 -- The first slot the ability fits now (the armed one first).
@@ -1123,7 +1153,7 @@ local function pips(parent: Frame, rank: number?, size: number, gap: number)
 		UiKit.Create("Frame", {
 			Position = UDim2.fromOffset((index - 1) * (size + gap), 0),
 			Size = UDim2.fromOffset(size, size),
-			BackgroundColor3 = if lit then GOLD else Color3.fromRGB(44, 40, 60),
+			BackgroundColor3 = if lit then GOLD else OnlineUi.CellOff,
 			BorderSizePixel = 0,
 			Rotation = 45,
 			ZIndex = parent.ZIndex,
@@ -1148,7 +1178,7 @@ local function socketDots(parent: Frame, abilityId: string?, rank: number?)
 		local dot = UiKit.Create("Frame", {
 			Position = UDim2.fromOffset((index - 1) * 18, 0),
 			Size = UDim2.fromOffset(14, 14),
-			BackgroundColor3 = if runeId then runeColor(runeId) else Color3.fromRGB(14, 12, 22),
+			BackgroundColor3 = if runeId then runeColor(runeId) else Color3.fromRGB(20, 16, 13),
 			BackgroundTransparency = if available then 0 else 0.6,
 			Parent = parent,
 		}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
@@ -1159,6 +1189,9 @@ local function socketDots(parent: Frame, abilityId: string?, rank: number?)
 end
 
 local function slotUnder(position: Vector2): string?
+	if layoutPhone and phoneTab ~= "Loadout" then
+		return nil -- the slots aren't on screen
+	end
 	for slot, row in slotRows do
 		local p, s = row.Button.AbsolutePosition, row.Button.AbsoluteSize
 		if position.X >= p.X and position.X <= p.X + s.X and position.Y >= p.Y and position.Y <= p.Y + s.Y then
@@ -1194,7 +1227,7 @@ local function refreshSlots()
 			elseif fits then (GROUP_COLORS[group] or GOLD)
 			else Theme.PanelStroke
 		row.Stroke.Thickness = if armedSlot == slot or holds then 2.5 elseif fits then 2 else 1.5
-		row.Button.BackgroundColor3 = if armedSlot == slot then Color3.fromRGB(46, 40, 70) else Color3.fromRGB(20, 18, 32)
+		row.Button.BackgroundColor3 = if armedSlot == slot then OnlineUi.CellOn else OnlineUi.CellOff
 	end
 end
 
@@ -1203,7 +1236,7 @@ local function buildSlotRow(parent: Instance, slot: string, index: number)
 		Name = slot,
 		Position = UDim2.fromOffset(0, (index - 1) * (ROW_H + ROW_GAP)),
 		Size = UDim2.new(1, 0, 0, ROW_H),
-		BackgroundColor3 = Color3.fromRGB(20, 18, 32),
+		BackgroundColor3 = OnlineUi.CellOff,
 		AutoButtonColor = false,
 		Text = "",
 		Parent = parent,
@@ -1254,8 +1287,8 @@ local function buildSlotRow(parent: Instance, slot: string, index: number)
 	})
 	local lock = UiKit.Create("Frame", {
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(8, 7, 14),
-		BackgroundTransparency = 0.25,
+		BackgroundColor3 = Color3.fromRGB(18, 14, 12),
+		BackgroundTransparency = 0.04, -- solid: the row's own name and sockets used to show through ("Q ◦ LOCKED")
 		Visible = false,
 		ZIndex = 5,
 		Parent = button,
@@ -1286,12 +1319,12 @@ local function buildSlotRow(parent: Instance, slot: string, index: number)
 
 	button.MouseEnter:Connect(function()
 		if armedSlot ~= slot then
-			button.BackgroundColor3 = Color3.fromRGB(30, 27, 46)
+			button.BackgroundColor3 = OnlineUi.CellHover
 		end
 	end)
 	button.MouseLeave:Connect(function()
 		if armedSlot ~= slot then
-			button.BackgroundColor3 = Color3.fromRGB(20, 18, 32)
+			button.BackgroundColor3 = OnlineUi.CellOff
 		end
 	end)
 	button.Activated:Connect(function()
@@ -1314,6 +1347,9 @@ local function buildSlotRow(parent: Instance, slot: string, index: number)
 		end
 		selectedAbility = current or selectedAbility
 		refreshAll()
+		if layoutPhone and armedSlot == slot then
+			setPhoneTab("Codex") -- the Codex on what fits this slot
+		end
 	end)
 	button.MouseButton2Click:Connect(function()
 		clearSlot(slot)
@@ -1342,6 +1378,7 @@ local function openVesselPicker()
 	if picker and type(picker.Open) == "function" then
 		picker.Open({
 			Body = vessel(),
+			Class = heroClass(),
 			Look = type(state) == "table" and state.Look or nil,
 			OnConfirm = function(body: string, look: any, bodyChanged: boolean, lookChanged: boolean)
 				if lookChanged then
@@ -1358,7 +1395,13 @@ local function openVesselPicker()
 	end
 	local current = vessel()
 	local picked = current
-	local choices = PLAYABLE -- any body for any class: the appearance is cosmetic
+	local choices = {} -- the class's own champion bodies only (Classes.BodyAllowed)
+	local classId = heroClass()
+	for _, c in PLAYABLE do
+		if classId == nil or Classes.BodyAllowed(classId, c.Id) then
+			table.insert(choices, c)
+		end
+	end
 	local columns = 5
 	local cardSize = Vector2.new(124, 132)
 	local rows = math.ceil(#choices / columns)
@@ -1367,7 +1410,7 @@ local function openVesselPicker()
 	UiKit.Label({
 		Position = UDim2.fromOffset(20, 50),
 		Size = UDim2.new(1, -40, 0, 30),
-		Text = "Cosmetic: change how your hero looks, any body for any class. Your class, abilities, ranks and runes don't change (a ★ signature ability needs its champion as your patron god). Free at the shrine in Helios' Rest.",
+		Text = "Cosmetic: change how your hero looks, from your class's champion bodies. Your class, abilities, ranks and runes don't change (a ★ signature ability needs its champion as your patron god). Free at the shrine in Helios' Rest.",
 		Font = Enum.Font.Gotham,
 		TextSize = 12,
 		TextColor3 = Theme.Subtext,
@@ -1408,7 +1451,7 @@ local function openVesselPicker()
 		local look = champion.Appearance or {}
 		local card: TextButton = UiKit.Create("TextButton", {
 			LayoutOrder = index,
-			BackgroundColor3 = Color3.fromRGB(24, 22, 36),
+			BackgroundColor3 = OnlineUi.CellOff,
 			AutoButtonColor = false,
 			Text = "",
 			Parent = scroller,
@@ -1517,7 +1560,7 @@ local function openClassPicker()
 		local card: TextButton = UiKit.Create("TextButton", {
 			LayoutOrder = index,
 			Size = UDim2.fromOffset(cardSize.X, cardSize.Y),
-			BackgroundColor3 = Color3.fromRGB(24, 22, 36),
+			BackgroundColor3 = OnlineUi.CellOff,
 			AutoButtonColor = false,
 			Text = "",
 			Parent = row,
@@ -1610,6 +1653,15 @@ local function refreshVessel()
 	end
 	OnlineUi.Medallion(vesselMedallionHolder, 30, id, {})
 	vesselName.Text = if champion then champion.DisplayName else "None"
+	-- the class base body (Shared/Online/BaseBodies), once its meshes are imported
+	local look = type(state) == "table" and state.Look
+	local frame = if type(look) == "table" and look.Frame == "F" then "F" else "M"
+	local baseId = class and BaseBodies.BodyId(class.Id, frame)
+	local heroes = baseId and ReplicatedStorage:FindFirstChild("VfxMeshes")
+	heroes = heroes and heroes:FindFirstChild("Heroes")
+	if class and heroes and heroes:FindFirstChild(baseId) then
+		vesselName.Text = `{class.DisplayName} · {BaseBodies.FrameNames[frame]}`
+	end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1658,9 +1710,9 @@ local function moveDrag(position: Vector2)
 	local over = slotUnder(position)
 	for slot, row in slotRows do
 		if slot == over then
-			row.Button.BackgroundColor3 = Color3.fromRGB(46, 40, 70)
+			row.Button.BackgroundColor3 = OnlineUi.CellOn
 		elseif armedSlot ~= slot then
-			row.Button.BackgroundColor3 = Color3.fromRGB(20, 18, 32)
+			row.Button.BackgroundColor3 = OnlineUi.CellOff
 		end
 	end
 end
@@ -1689,6 +1741,9 @@ local function cardClicked(abilityId: string)
 	end
 	OnlineUi.Sound("ui_click")
 	selectAbility(abilityId)
+	if layoutPhone then
+		setPhoneTab("Details")
+	end
 end
 
 local function buildCard(abilityId: string, order: number)
@@ -1706,7 +1761,7 @@ local function buildCard(abilityId: string, order: number)
 	local card: TextButton = UiKit.Create("TextButton", {
 		Name = abilityId,
 		LayoutOrder = order,
-		BackgroundColor3 = if selected then Color3.fromRGB(46, 40, 70) else CELL,
+		BackgroundColor3 = if selected then OnlineUi.CellOn else CELL,
 		BackgroundTransparency = if owned then 0 else 0.25,
 		AutoButtonColor = false,
 		Text = "",
@@ -1734,7 +1789,7 @@ local function buildCard(abilityId: string, order: number)
 		-- unlearned: dimmed, with a padlock
 		UiKit.Create("Frame", {
 			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Color3.fromRGB(8, 7, 14),
+			BackgroundColor3 = Color3.fromRGB(10, 8, 6),
 			BackgroundTransparency = 0.45,
 			ZIndex = 2,
 			Parent = tile.Frame,
@@ -1898,7 +1953,7 @@ local function refreshCodex()
 	end
 	for group, entry in tabButtons do
 		local on = group == tab
-		entry.Button.BackgroundColor3 = if on then Color3.fromRGB(40, 34, 60) else Color3.fromRGB(18, 16, 28)
+		entry.Button.BackgroundColor3 = if on then OnlineUi.CellOn else OnlineUi.CellOff
 		entry.Button.TextColor3 = if on then Theme.Text else Theme.Subtext
 		entry.Bar.Visible = on
 	end
@@ -1953,7 +2008,7 @@ local function openOriginFilter()
 		local on = vesselFilter == championId
 		local button: TextButton = UiKit.Create("TextButton", {
 			LayoutOrder = order,
-			BackgroundColor3 = if on then Color3.fromRGB(46, 40, 70) else Color3.fromRGB(22, 20, 34),
+			BackgroundColor3 = if on then OnlineUi.CellOn else OnlineUi.CellOff,
 			AutoButtonColor = false,
 			Text = "",
 			Parent = list,
@@ -2042,7 +2097,7 @@ local function openRunePicker(abilityId: string, index: number)
 		local row: TextButton = UiKit.Create("TextButton", {
 			LayoutOrder = order,
 			Size = UDim2.new(1, -8, 0, 64),
-			BackgroundColor3 = if entry.Id == current then Color3.fromRGB(46, 40, 70) else Color3.fromRGB(22, 20, 34),
+			BackgroundColor3 = if entry.Id == current then OnlineUi.CellOn else OnlineUi.CellOff,
 			AutoButtonColor = false,
 			Text = "",
 			Parent = scroller,
@@ -2234,7 +2289,7 @@ local function refreshDetails()
 		local pill = UiKit.Create("Frame", {
 			Position = UDim2.fromOffset(x, 72),
 			Size = UDim2.fromOffset(width, 18),
-			BackgroundColor3 = Color3.fromRGB(14, 12, 22),
+			BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 			Parent = header,
 		}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }), UiKit.Stroke(badge.Color, 1) })
 		UiKit.Label({ Size = UDim2.fromScale(1, 1), Text = badge.Text, TextSize = 9, TextColor3 = badge.Color, Parent = pill })
@@ -2369,7 +2424,7 @@ local function refreshDetails()
 			local socket: TextButton = UiKit.Create("TextButton", {
 				Position = UDim2.fromOffset(0, (index - 1) * 66),
 				Size = UDim2.new(1, 0, 0, 60),
-				BackgroundColor3 = Color3.fromRGB(18, 16, 28),
+				BackgroundColor3 = OnlineUi.CellOff,
 				BackgroundTransparency = if available then 0 else 0.5,
 				AutoButtonColor = false,
 				Text = "",
@@ -2585,11 +2640,11 @@ local function build()
 		Size = UDim2.fromOffset(W, H),
 		Parent = root,
 	})
-	UiKit.AutoScale(window, 820)
+	UiKit.AutoScale(window, 820, nil, 1) -- a phone draws the (phone-sized) window near full size
 
 	-- header
 	OnlineUi.Title(window, "ABILITIES", UDim2.fromOffset(LEFT_X, 16))
-	UiKit.Label({
+	phoneRefs.Subtitle = UiKit.Label({
 		Position = UDim2.fromOffset(LEFT_X + 150, 22),
 		Size = UDim2.fromOffset(520, 18),
 		Text = "Equip, rank and socket what your hero has learned.",
@@ -2615,7 +2670,7 @@ local function build()
 	OnlineUi.CloseButton(window, function()
 		AbilitiesUi.Close()
 	end)
-	UiKit.Create("Frame", {
+	phoneRefs.Rule = UiKit.Create("Frame", {
 		Position = UDim2.fromOffset(LEFT_X, 66),
 		Size = UDim2.new(1, -LEFT_X * 2, 0, 1),
 		BackgroundColor3 = OnlineUi.GoldDeep,
@@ -2624,8 +2679,37 @@ local function build()
 		Parent = window,
 	})
 
+	-- the three columns live in panes (clipped to their column on desktop; one at a time on a phone)
+	local function pane(name: string, x: number, w: number): (ScrollingFrame, Frame)
+		local frame: ScrollingFrame = UiKit.Create("ScrollingFrame", {
+			Name = name,
+			Position = UDim2.fromOffset(x, 0),
+			Size = UDim2.fromOffset(w, H),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 0,
+			ScrollBarImageColor3 = OnlineUi.GoldDeep,
+			ScrollingEnabled = false,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			CanvasSize = UDim2.fromOffset(0, 0),
+			Parent = window,
+		})
+		local inner = UiKit.Create("Frame", {
+			Name = "Inner",
+			Position = UDim2.fromOffset(-x, 0),
+			Size = UDim2.fromOffset(W, H),
+			BackgroundTransparency = 1,
+			Parent = frame,
+		})
+		panes[name] = { Frame = frame, Inner = inner, X = x, W = w }
+		return frame, inner
+	end
+	local _, leftInner = pane("Loadout", LEFT_X, LEFT_W)
+	local _, midInner = pane("Codex", MID_X, MID_W)
+	local _, rightInner = pane("Details", RIGHT_X, RIGHT_W)
+
 	-- left: slots and Vessel
-	UiKit.Label({
+	phoneRefs.LoadoutLabel = UiKit.Label({
 		Position = UDim2.fromOffset(LEFT_X, TOP - 2),
 		Size = UDim2.fromOffset(LEFT_W, 16),
 		Text = "LOADOUT",
@@ -2633,24 +2717,28 @@ local function build()
 		TextSize = 12,
 		TextColor3 = GOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = window,
+		Parent = leftInner,
 	})
 	local slotColumn = UiKit.Create("Frame", {
+		Name = "Slots",
 		Position = UDim2.fromOffset(LEFT_X, TOP + 20),
 		Size = UDim2.fromOffset(LEFT_W, 6 * (ROW_H + ROW_GAP)),
 		BackgroundTransparency = 1,
-		Parent = window,
+		Parent = leftInner,
 	})
 	for index, slot in SLOT_ORDER do
 		buildSlotRow(slotColumn, slot, index)
 	end
+	phoneRefs.Slots = slotColumn
 	local vesselY = TOP + 20 + 6 * (ROW_H + ROW_GAP) + 4
 	local vesselPanel = UiKit.Create("Frame", {
+		Name = "ClassPanel",
 		Position = UDim2.fromOffset(LEFT_X, vesselY),
 		Size = UDim2.fromOffset(LEFT_W, H - vesselY - 20),
-		BackgroundColor3 = Color3.fromRGB(14, 12, 22),
-		Parent = window,
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
+		Parent = leftInner,
 	}, { UiKit.Corner(10), UiKit.Stroke(OnlineUi.GoldDeep, 1.5) })
+	phoneRefs.ClassPanel = vesselPanel
 	-- the class (the character): badge, name, role and resource, its blurb, CHANGE CLASS
 	classBadge = UiKit.Create("Frame", {
 		Position = UDim2.fromOffset(12, 12),
@@ -2792,7 +2880,7 @@ local function build()
 	end)
 
 	-- centre: tabs, filters, the Codex grid
-	UiKit.Label({
+	phoneRefs.CodexLabel = UiKit.Label({
 		Position = UDim2.fromOffset(MID_X, TOP - 2),
 		Size = UDim2.fromOffset(200, 16),
 		Text = "THE CODEX",
@@ -2800,7 +2888,7 @@ local function build()
 		TextSize = 12,
 		TextColor3 = GOLD,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = window,
+		Parent = midInner,
 	})
 	countLabel = UiKit.Label({
 		AnchorPoint = Vector2.new(1, 0),
@@ -2811,20 +2899,20 @@ local function build()
 		TextSize = 11,
 		TextColor3 = Theme.Subtext,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = window,
+		Parent = midInner,
 	})
 	local tabWidth = math.floor((MID_W - 4 * 6) / 5)
 	for index, group in GROUPS do
 		local button: TextButton = UiKit.Create("TextButton", {
 			Position = UDim2.fromOffset(MID_X + (index - 1) * (tabWidth + 6), TOP + 20),
 			Size = UDim2.fromOffset(tabWidth, 34),
-			BackgroundColor3 = Color3.fromRGB(18, 16, 28),
+			BackgroundColor3 = OnlineUi.CellOff,
 			AutoButtonColor = false,
 			Text = string.upper(group),
 			Font = Enum.Font.GothamBlack,
 			TextSize = 13,
 			TextColor3 = Theme.Subtext,
-			Parent = window,
+			Parent = midInner,
 		}, { UiKit.Corner(8), UiKit.Stroke(Theme.PanelStroke, 1) })
 		local bar = UiKit.Create("Frame", {
 			AnchorPoint = Vector2.new(0.5, 1),
@@ -2850,7 +2938,7 @@ local function build()
 		Size = UDim2.fromOffset(92, 28),
 		Text = "LEARNED",
 		TextSize = 12,
-		Parent = window,
+		Parent = midInner,
 	}, false, function()
 		ownedOnly = true
 		refreshAll()
@@ -2860,7 +2948,7 @@ local function build()
 		Size = UDim2.fromOffset(62, 28),
 		Text = "ALL",
 		TextSize = 12,
-		Parent = window,
+		Parent = midInner,
 	}, false, function()
 		ownedOnly = false
 		refreshAll()
@@ -2870,12 +2958,12 @@ local function build()
 		Size = UDim2.fromOffset(200, 28),
 		Text = "ORIGIN: ALL  ▼",
 		TextSize = 12,
-		Parent = window,
+		Parent = midInner,
 	}, false, function()
 		OnlineUi.Sound("ui_click")
 		openOriginFilter()
 	end)
-	UiKit.Label({
+	phoneRefs.Legend = UiKit.Label({
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromOffset(MID_X + MID_W, filterY),
 		Size = UDim2.fromOffset(196, 28),
@@ -2884,7 +2972,7 @@ local function build()
 		TextSize = 11,
 		TextColor3 = Theme.Subtext,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = window,
+		Parent = midInner,
 	})
 	local gridY = filterY + 38
 	grid = UiKit.Create("ScrollingFrame", {
@@ -2897,7 +2985,7 @@ local function build()
 		ScrollBarThickness = 5,
 		ScrollBarImageColor3 = OnlineUi.GoldDeep,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		Parent = window,
+		Parent = midInner,
 	}, {
 		UiKit.Create("UIGridLayout", {
 			CellSize = UDim2.fromOffset(CARD.X, CARD.Y),
@@ -2905,24 +2993,26 @@ local function build()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	UiKit.Label({
+	phoneRefs.Hint = UiKit.Label({
 		Position = UDim2.fromOffset(MID_X, H - 38),
 		Size = UDim2.fromOffset(MID_W, 18),
 		Text = "Drag a card onto a slot  ·  or tap a slot, then a card  ·  double-click equips  ·  right-click a slot to clear it",
 		Font = Enum.Font.Gotham,
 		TextSize = 11,
 		TextColor3 = Theme.Subtext,
-		Parent = window,
+		Parent = midInner,
 	})
 
 	-- right: details
 	local detailPanel = UiKit.Create("Frame", {
+		Name = "DetailPanel",
 		Position = UDim2.fromOffset(RIGHT_X, TOP),
 		Size = UDim2.fromOffset(RIGHT_W, H - TOP - 20),
-		BackgroundColor3 = Color3.fromRGB(14, 12, 22),
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 		BackgroundTransparency = 0.1,
-		Parent = window,
+		Parent = rightInner,
 	}, { UiKit.Corner(10), UiKit.Stroke(OnlineUi.GoldDeep, 1.5) })
+	phoneRefs.DetailPanel = detailPanel
 	details = UiKit.Create("ScrollingFrame", {
 		Position = UDim2.fromOffset(14, 14),
 		Size = UDim2.new(1, -20, 1, -28),
@@ -2980,6 +3070,159 @@ local function build()
 		Parent = modal,
 	})
 	;(modal :: any).Activated:Connect(closeModal)
+
+	-- phone: LOADOUT | CODEX | DETAILS (hidden on desktop)
+	local bar = UiKit.Create("Frame", {
+		Name = "PhoneTabs",
+		Position = UDim2.fromOffset(LEFT_X, 54),
+		Size = UDim2.fromOffset(3 * 132, 32),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = window,
+	})
+	phoneRefs.Tabs = bar
+	for index, name in PHONE_TABS do
+		local button: TextButton = UiKit.Create("TextButton", {
+			Name = name,
+			Position = UDim2.fromOffset((index - 1) * 132, 0),
+			Size = UDim2.fromOffset(124, 32),
+			BackgroundColor3 = OnlineUi.CellOff,
+			AutoButtonColor = false,
+			Text = string.upper(name),
+			Font = Enum.Font.GothamBlack,
+			TextSize = 14,
+			TextColor3 = Theme.Text,
+			Parent = bar,
+		}, { UiKit.Corner(3) })
+		button.Activated:Connect(function()
+			OnlineUi.Sound("ui_click")
+			setPhoneTab(name)
+		end)
+		phoneTabButtons[name] = button
+	end
+end
+
+-- Remembered desktop placement of everything the phone layout moves.
+local savedLayout: { [GuiObject]: { Position: UDim2, Size: UDim2, Visible: boolean } } = {}
+local function keep(object: GuiObject?)
+	if object and not savedLayout[object] then
+		savedLayout[object] = { Position = object.Position, Size = object.Size, Visible = object.Visible }
+	end
+end
+local function place(object: GuiObject?, position: UDim2?, size: UDim2?, visible: boolean?)
+	if not object then
+		return
+	end
+	keep(object)
+	if position then
+		object.Position = position
+	end
+	if size then
+		object.Size = size
+	end
+	if visible ~= nil then
+		object.Visible = visible
+	end
+end
+
+setPhoneTab = function(name: string)
+	phoneTab = name
+	for _, tabName in PHONE_TABS do
+		local p = panes[tabName]
+		if p then
+			p.Frame.Visible = (not layoutPhone) or tabName == name
+		end
+		local button = phoneTabButtons[tabName]
+		if button then
+			OnlineUi.Select(button, tabName == name)
+		end
+	end
+end
+
+-- Desktop (three columns) or phone (tabs), by the screen (see the header).
+local function applyLayout()
+	if not window then
+		return
+	end
+	local phone = UiKit.IsPhone()
+	if phone == layoutPhone and window:GetAttribute("LayoutSet") then
+		return
+	end
+	window:SetAttribute("LayoutSet", true)
+	layoutPhone = phone
+	if not phone then
+		for object, saved in savedLayout do
+			object.Position = saved.Position
+			object.Size = saved.Size
+			object.Visible = saved.Visible
+		end
+		window.Size = UDim2.fromOffset(W, H)
+		for _, p in panes do
+			p.Frame.Position = UDim2.fromOffset(p.X, 0)
+			p.Frame.Size = UDim2.fromOffset(p.W, H)
+			p.Frame.CanvasSize = UDim2.fromOffset(0, 0)
+			p.Frame.ScrollingEnabled = false
+			p.Frame.ScrollBarThickness = 0
+			p.Frame.CanvasPosition = Vector2.zero
+			p.Inner.Position = UDim2.fromOffset(-p.X, 0)
+			p.Frame.Visible = true
+		end
+		phoneRefs.Tabs.Visible = false
+		return
+	end
+	local paneH = PH - PHONE_TOP - 8
+	window.Size = UDim2.fromOffset(PW, PH)
+	place(phoneRefs.Subtitle, nil, nil, false)
+	place(phoneRefs.Rule, nil, nil, false)
+	phoneRefs.Tabs.Visible = true
+	for _, p in panes do
+		p.Frame.Position = UDim2.fromOffset(0, PHONE_TOP)
+		p.Frame.Size = UDim2.fromOffset(PW, paneH)
+		p.Inner.Position = UDim2.fromOffset(0, 0)
+		p.Frame.CanvasPosition = Vector2.zero
+	end
+	-- LOADOUT: the six slots in two columns, the class panel under them (the pane scrolls)
+	place(phoneRefs.LoadoutLabel, nil, nil, false)
+	local columnGap = 12
+	place(phoneRefs.Slots, UDim2.fromOffset(LEFT_X, 4), UDim2.fromOffset(LEFT_W * 2 + columnGap, 3 * (ROW_H + ROW_GAP)))
+	for index, slot in SLOT_ORDER do
+		local row = slotRows[slot]
+		if row then
+			local column = (index - 1) % 2
+			local line = math.floor((index - 1) / 2)
+			place(row.Button, UDim2.fromOffset(column * (LEFT_W + columnGap), line * (ROW_H + ROW_GAP)), UDim2.fromOffset(LEFT_W, ROW_H))
+		end
+	end
+	local classY = 4 + 3 * (ROW_H + ROW_GAP) + 2
+	local classH = phoneRefs.ClassPanel.Size.Y.Offset
+	place(phoneRefs.ClassPanel, UDim2.fromOffset(LEFT_X, classY))
+	local loadout = panes.Loadout.Frame
+	loadout.CanvasSize = UDim2.fromOffset(0, classY + classH + 10)
+	loadout.ScrollingEnabled = true
+	loadout.ScrollBarThickness = 4
+	-- CODEX: the group tabs, the grid, the filters in a gutter on the right
+	place(phoneRefs.CodexLabel, nil, nil, false)
+	place(phoneRefs.Legend, nil, nil, false)
+	place(phoneRefs.Hint, nil, nil, false)
+	local tabWidth = math.floor((MID_W - 4 * 6) / 5)
+	for index, group in GROUPS do
+		local entry = tabButtons[group]
+		if entry then
+			place(entry.Button, UDim2.fromOffset(LEFT_X + (index - 1) * (tabWidth + 6), 4))
+		end
+	end
+	place(grid, UDim2.fromOffset(LEFT_X, 46), UDim2.fromOffset(MID_W, paneH - 50))
+	local gutterX = LEFT_X + MID_W + 12
+	local gutterW = PW - LEFT_X - gutterX
+	place(countLabel, UDim2.fromOffset(PW - LEFT_X, 8), UDim2.fromOffset(gutterW, 16))
+	place(ownedButton, UDim2.fromOffset(gutterX, 46), UDim2.fromOffset(gutterW, 30))
+	place(allButton, UDim2.fromOffset(gutterX, 82), UDim2.fromOffset(gutterW, 30))
+	place(vesselFilterButton, UDim2.fromOffset(gutterX, 118), UDim2.fromOffset(gutterW, 30))
+	panes.Codex.Frame.ScrollingEnabled = false
+	-- DETAILS: full width
+	place(phoneRefs.DetailPanel, UDim2.fromOffset(LEFT_X, 2), UDim2.fromOffset(PW - LEFT_X * 2, paneH - 4))
+	panes.Details.Frame.ScrollingEnabled = false
+	setPhoneTab(phoneTab)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -3005,6 +3248,10 @@ function AbilitiesUi.Open()
 		selectedAbility = slotAbility("Primary")
 	end
 	closeModal()
+	applyLayout()
+	if layoutPhone then
+		setPhoneTab("Loadout")
+	end
 	refreshAll()
 	window.Position = UDim2.new(0.5, 0, 0.5, 24)
 	TweenService:Create(window, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
@@ -3036,6 +3283,16 @@ end
 
 function AbilitiesUi.Start()
 	build()
+	applyLayout()
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			applyLayout()
+			if open then
+				refreshAll()
+			end
+		end)
+	end
 	OnlineClient.Changed:Connect(function(kind: string, data: any)
 		if kind == "Abilities" then
 			if type(data) == "table" then

@@ -180,7 +180,7 @@ local function notice(title: string, body: string, color: Color3, seconds: numbe
 	local card = UiKit.Create("Frame", {
 		Size = UDim2.fromOffset(300, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromRGB(14, 12, 22),
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 		BackgroundTransparency = 0.12,
 		LayoutOrder = -math.floor(os.clock() * 10),
 		Parent = notices,
@@ -399,7 +399,7 @@ function SecretsUi.BuildLore(parent: Instance)
 		local button = UiKit.Create("TextButton", {
 			LayoutOrder = index * 2,
 			Size = UDim2.new(1, -8, 0, 34),
-			BackgroundColor3 = if have1 then Color3.fromRGB(26, 34, 46) else Color3.fromRGB(22, 20, 32),
+			BackgroundColor3 = if have1 then Color3.fromRGB(26, 34, 46) else OnlineUi.CellOff,
 			AutoButtonColor = have1,
 			Text = "",
 			Parent = left,
@@ -454,16 +454,17 @@ local function updateMapBadge()
 	if not badge then
 		badge = UiKit.Label({
 			Name = "SecretsBadge",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 22, 1, -10),
-			Size = UDim2.fromOffset(420, 22),
+			-- the footer's right end: the map's control hint owns the left (they used to print over each other)
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -22, 1, -8),
+			Size = UDim2.fromOffset(300, 22),
 			Text = "",
 			RichText = true,
 			Font = Enum.Font.GothamBold,
 			TextSize = 14,
 			TextColor3 = GOLD,
 			TextStrokeTransparency = 0.4,
-			TextXAlignment = Enum.TextXAlignment.Left,
+			TextXAlignment = Enum.TextXAlignment.Right,
 			ZIndex = 20,
 			Parent = window,
 		})

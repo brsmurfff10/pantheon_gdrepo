@@ -123,11 +123,13 @@ local function ensureGui()
 	caption.Position = UDim2.new(1, -36, 1, -30)
 	caption.Size = UDim2.fromOffset(520, 30)
 	caption.BackgroundTransparency = 1
-	caption.Font = Enum.Font.Fondamento
-	caption.TextSize = 26
+	-- the display serif in bold (the thin calligraphic face read as an outline over the bright backdrop)
+	caption.FontFace = Font.new(Font.fromEnum(Enum.Font.Merriweather).Family, Enum.FontWeight.Bold)
+	caption.TextSize = 19
 	caption.TextXAlignment = Enum.TextXAlignment.Right
 	caption.TextColor3 = Color3.fromRGB(255, 232, 190)
-	caption.TextStrokeTransparency = 0.55
+	caption.TextStrokeColor3 = Color3.fromRGB(6, 4, 2)
+	caption.TextStrokeTransparency = 0.3
 	caption.TextTransparency = 1
 	caption.Text = ""
 	caption.Parent = gui

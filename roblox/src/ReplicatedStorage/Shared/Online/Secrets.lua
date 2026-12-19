@@ -224,7 +224,9 @@ Secrets.RareConfig = table.freeze({
 
 local rares: { [string]: { any } } = {
 	Outskirts = {
-		{ Id = "Rare_Sabu", Name = "Sabu", Title = "the Salt-Eater", MobId = "ammit_hound", Region = "HoundFlats", Elite = "Vampiric" },
+		-- Spot (bot pass 2026-12-19): its hashed spot sat 55 studs off Amunet's L5 escort route (Story m-act escort,
+		-- point (150, -80)); here it is ~150 studs from the route and ~90 from the Hound Flats packs
+		{ Id = "Rare_Sabu", Name = "Sabu", Title = "the Salt-Eater", MobId = "ammit_hound", Region = "HoundFlats", Elite = "Vampiric", Spot = Vector3.new(60, 0, -232) },
 		{ Id = "Rare_Hapi", Name = "Hapi-Ankh", Title = "the Wrapped Prophet", MobId = "mummified_priest", Region = "NecropolisApproach", Elite = "Shielded" },
 		{ Id = "Rare_Meretseger", Name = "Meretseger", Title = "Who Loves Silence", MobId = "serpopard", Region = "SerpentWadi", Elite = "Hasted" },
 		{ Id = "Rare_Duat", Name = "Duat-Shard", Title = "the Living Obelisk", MobId = "golem", Region = "ObeliskField", Elite = "Molten" },

@@ -1,6 +1,7 @@
 -- Pantheon Online (ONLINE.md "Client"): ground loot, drawn for the local player only (the server sends each player
 -- their own drops).
---  * "LootDrop" { Id, Kind = "Item" | "Gold" | "Echo" | "Rune", Item?, Amount?, AbilityId? (Echo), RuneId?, Count? (Rune), Position }: an item is a small rarity-coloured gem with a
+--  * "LootDrop" { Id, Kind = "Item" | "Gold" | "Echo" | "Rune" | "Potion", Item?, Amount?, AbilityId? (Echo), RuneId?,
+--    ConsumableId? (Potion: a healing potion, picked up by walking over it), Count? (Rune, Potion), Position }: an item is a small rarity-coloured gem with a
 --    light pillar (a Beam, taller for better rarities; Legendary+ also pulses, rings, chimes and pings the screen
 --    edge) and a ground label (BillboardGui) with its name; gold is a little coin pile with an amount label.
 --  * Labels show for Magic and better; hold LeftAlt to show every label. With the bag open (I), click a label to pick
@@ -110,6 +111,10 @@ local ECHO_COLOR = Color3.fromRGB(150, 220, 255)
 local RUNE_COLOR = Color3.fromRGB(190, 150, 255)
 local AbilityDefinitions = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AbilityDefinitions")) :: any
 local Runes: any = nil
+local Professions: any = nil
+pcall(function()
+	Professions = require(game:GetService("ReplicatedStorage").Shared:WaitForChild("Online"):WaitForChild("Professions"))
+end)
 pcall(function()
 	Runes = require(game:GetService("ReplicatedStorage").Shared:WaitForChild("Online"):WaitForChild("Runes"))
 end)
@@ -315,6 +320,10 @@ local function buildGold(drop: Drop)
 				* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, math.pi), math.rad(90) + rng:NextNumber(-0.3, 0.3)),
 			Parent = model,
 		})
+		-- (polish step 8) the pile pops out of the drop point: each coin hops from the centre to its place
+		local rest = coin.CFrame
+		coin.CFrame = CFrame.new(floor + Vector3.new(0, 1.2, 0)) * rest.Rotation
+		TweenService:Create(coin, TweenInfo.new(0.32 + index * 0.025, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), { CFrame = rest }):Play()
 		first = first or coin
 	end
 	local sparkle = Instance.new("Sparkles")
@@ -322,6 +331,69 @@ local function buildGold(drop: Drop)
 	sparkle.TimeScale = 0.6
 	sparkle.Parent = first
 	drop.Base = first :: BasePart
+end
+
+-- (polish step 8) "+N gold" beside the hero when the magnet lands, one tally for a run of pickups (GOLD_MERGE).
+local GOLD_MERGE = 0.9
+local tally: { Amount: number, At: number, Label: TextLabel, Gui: BillboardGui, Scale: UIScale }? = nil
+local function goldTally(amount: number)
+	if amount <= 0 then
+		return
+	end
+	local character = player.Character
+	local head = character and (character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart"))
+	if not head or not head:IsA("BasePart") then
+		return
+	end
+	local now = os.clock()
+	local current = tally
+	if current and current.Gui.Parent and now - current.At < GOLD_MERGE then
+		current.Amount += amount
+		current.At = now
+		current.Label.Text = "+" .. OnlineUi.Commas(current.Amount) .. " gold"
+		current.Label.TextTransparency = 0
+		current.Label.TextStrokeTransparency = 0.25
+		current.Scale.Scale = 1.2
+		TweenService:Create(current.Scale, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "GoldTally"
+	gui.Adornee = head
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.Size = UDim2.fromOffset(120, 22)
+	gui.StudsOffset = Vector3.new(2.4, 1.2, 0) -- beside the head, clear of the damage-taken numbers' lane
+	gui.Parent = player:FindFirstChildOfClass("PlayerGui")
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = OnlineUi.TextSize.Body
+	label.TextColor3 = GOLD_COIN
+	label.TextStrokeColor3 = OnlineUi.Ink
+	label.TextStrokeTransparency = 0.25
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Text = "+" .. OnlineUi.Commas(amount) .. " gold"
+	label.Parent = gui
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.6
+	scale.Parent = label
+	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	local entry = { Amount = amount, At = now, Label = label, Gui = gui, Scale = scale }
+	tally = entry
+	task.spawn(function()
+		while tally == entry and os.clock() - entry.At < GOLD_MERGE do
+			task.wait(0.1)
+		end
+		TweenService:Create(gui, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = gui.StudsOffset + Vector3.new(0, 1.2, 0) }):Play()
+		TweenService:Create(label, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		task.wait(0.65)
+		if tally == entry then
+			tally = nil
+		end
+		gui:Destroy()
+	end)
 end
 
 local function removeDrop(id: any, picked: boolean)
@@ -336,10 +408,13 @@ local function removeDrop(id: any, picked: boolean)
 	end
 	local model = drop.Model
 	if picked then
-		OnlineUi.Sound(if drop.Kind == "Gold" then "obol_pickup" else "boon_pickup", drop.Position)
+		OnlineUi.Sound(if drop.Kind == "Gold" then "obol_pickup" elseif drop.Kind == "Potion" then "heal" else "boon_pickup", drop.Position)
+		if drop.Kind == "Gold" then
+			goldTally(drop.Amount or 0)
+		end
 	end
 	-- pop: everything shrinks and rises away; picked-up gold flies into the hero instead (the gold magnet)
-	local magnetTo = if picked and drop.Kind == "Gold" then rootPosition() else nil
+	local magnetTo = if picked and (drop.Kind == "Gold" or drop.Kind == "Potion") then rootPosition() else nil
 	for _, child in model:GetDescendants() do
 		if child:IsA("BasePart") then
 			if magnetTo then
@@ -383,7 +458,7 @@ local function addDrop(data: any)
 	if drops[data.Id] then
 		removeDrop(data.Id, false)
 	end
-	local kind = if data.Kind == "Gold" or data.Kind == "Echo" or data.Kind == "Rune" then data.Kind else "Item"
+	local kind = if data.Kind == "Gold" or data.Kind == "Echo" or data.Kind == "Rune" or data.Kind == "Potion" then data.Kind else "Item"
 	local item = if kind == "Item" and type(data.Item) == "table" then data.Item else nil
 	if kind == "Item" and not item then
 		return
@@ -402,6 +477,11 @@ local function addDrop(data: any)
 		color = (rune and Runes.RarityColors and Runes.RarityColors[rune.Rarity]) or RUNE_COLOR
 		local count = tonumber(data.Count) or 1
 		specialText = (if rune then rune.Name else "Rune") .. (if count > 1 then (" ×" .. count) else "")
+	elseif kind == "Potion" then
+		local def = Professions and typeof(data.ConsumableId) == "string" and Professions.Consumable(data.ConsumableId)
+		rank, color = 2, (def and def.Color) or Color3.fromRGB(255, 90, 100)
+		local count = tonumber(data.Count) or 1
+		specialText = "✚ " .. (if def then def.Name else "Healing Potion") .. (if count > 1 then (" ×" .. count) else "")
 	end
 	-- snap to the floor under the drop (the server may send a mob's centre)
 	local position = data.Position
@@ -476,7 +556,7 @@ local function addDrop(data: any)
 	})
 	local button: TextButton = UiKit.Create("TextButton", {
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(8, 7, 14),
+		BackgroundColor3 = Color3.fromRGB(10, 8, 6),
 		BackgroundTransparency = 0.2,
 		AutoButtonColor = false,
 		Text = text,

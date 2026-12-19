@@ -28,7 +28,7 @@ local RaidUi = {}
 local player = Players.LocalPlayer
 local GOLD = OnlineUi.Gold
 local SUB = Color3.fromRGB(170, 160, 150)
-local VIOLET = Color3.fromRGB(170, 130, 255)
+local VIOLET = OnlineUi.Raid -- the raid accent (was violet)
 local ROW_H = 30
 local MAX_TIMERS = 6
 

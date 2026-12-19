@@ -2,6 +2,8 @@
 --  * BUY: the rotating stock (cells with rarity borders, item level, price; sold-out cells dimmed), a countdown to the
 --    next stock; hover = ItemTooltip with the equipped item to compare; click = buy (when affordable).
 --  * BUYBACK: the last items sold this session, for what they sold for.
+--  * SUPPLIES: healing potions (Shared/Online/Vendors.Supplies), unlimited; click buys 1, Shift-click 5
+--    (OnlineAction VendorBuySupply(id, count)).
 --  * GAMBLE: pick a slot, pay the seal, get a random item of that slot (never Common); the result pops up.
 --  * SELL: drag a bag item onto this window (or the sell bar), or right-click it in the bag while the shop is open
 --    (Legendary and better ask first). Uses InventoryUi.DropHandlers / ContextHandlers / HintSuffix.
@@ -13,11 +15,14 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChild("UiKit"))
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
 local OnlineClient = require(script.Parent:WaitForChild("OnlineClient"))
 local ItemTooltip = require(script.Parent:WaitForChild("ItemTooltip"))
+local StationWindows = require(script.Parent:WaitForChild("StationWindows"))
 
 local VendorUi = {}
 
@@ -47,6 +52,7 @@ local refreshAt = 0
 local confirm: { Index: number, Guid: string, At: number }? = nil
 local hooked = false
 local inventoryUi: any = nil
+local profState: any = nil -- the latest "Professions" payload (potion counts in the Supplies tab)
 
 local function getInventoryUi(): any
 	if inventoryUi == nil then
@@ -343,6 +349,43 @@ local function refreshGamble()
 	end
 end
 
+-- Supplies: healing potions, unlimited. Click buys one, Shift-click five.
+local function refreshSupplies()
+	local holder = grid(pages.Supplies)
+	local list = if data and type(data.Supplies) == "table" then data.Supplies else {}
+	local okProf, Professions = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Online"):WaitForChild("Professions"))
+	end)
+	local prof = OnlineClient.Get("Professions") or profState
+	for i, offer in list do
+		local def = if okProf then Professions.Consumable(offer.Id) else nil
+		local price = tonumber(offer.Price) or 0
+		local cell = makeCell(holder, i)
+		cell.Stroke.Color = if def then def.Color else OnlineUi.GoldDeep
+		cell.Stroke.Transparency = 0
+		cell.Glyph.Text = if def then def.Glyph else "✚"
+		cell.Glyph.TextColor3 = if def then def.Color else Color3.fromRGB(255, 90, 90)
+		local have = if type(prof) == "table" and type(prof.Bag) == "table" then tonumber(prof.Bag[offer.Id]) or 0 else 0
+		cell.Level.Text = `x{have}`
+		cell.Price.Text = "● " .. OnlineUi.Commas(price)
+		cell.Price.TextColor3 = if gold() >= price then GOLD else Theme.Bad
+		local name = if def then def.Name else offer.Id
+		cell.Button.MouseEnter:Connect(function()
+			sellText.Text = `<font color="#{(if def then def.Color else GOLD):ToHex()}">{name}</font>: {if def then def.Text else ""} Click: buy 1, Shift-click: buy 5.`
+		end)
+		cell.Button.Activated:Connect(function()
+			local n = if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift) then 5 else 1
+			if gold() < price * n then
+				OnlineUi.Sound("ui_click")
+				cell.Price.TextColor3 = Theme.Bad
+				return
+			end
+			OnlineClient.Send("VendorBuySupply", offer.Id, n)
+			OnlineUi.Sound("ui_purchase")
+		end)
+	end
+end
+
 local function refreshAll()
 	if not data then
 		return
@@ -353,6 +396,7 @@ local function refreshAll()
 	refreshBuy()
 	refreshBuyback()
 	refreshGamble()
+	refreshSupplies()
 end
 
 local function setTab(name: string)
@@ -483,10 +527,10 @@ local function build()
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	for i, name in { "Buy", "Buyback", "Gamble" } do
+	for i, name in { "Buy", "Supplies", "Buyback", "Gamble" } do
 		tabButtons[name] = OnlineUi.Button({
 			LayoutOrder = i,
-			Size = UDim2.fromOffset(128, 32),
+			Size = UDim2.fromOffset(100, 32),
 			Text = string.upper(name),
 			TextSize = 14,
 			Parent = tabs,
@@ -643,6 +687,10 @@ local function open(payload: any)
 		end
 		hook(true)
 		OnlineUi.Sound("ui_click")
+		-- walk away from the merchant and the shop closes; it closes the stash / Exchange too (no stacking)
+		StationWindows.Opened("Vendor", { NpcId = payload.NpcId, Range = 22 }, function()
+			VendorUi.Close()
+		end, VendorUi.IsOpen)
 	end
 	if type(payload.Gambled) == "table" then
 		showReveal(payload.Gambled)
@@ -650,8 +698,15 @@ local function open(payload: any)
 end
 
 local function hide()
+	local had = data ~= nil
 	data = nil
 	confirm = nil
+	StationWindows.Closed("Vendor")
+	if had then
+		-- closed here (walked off, the inventory closed, ×): the mount strip (JournalUi) listens for the server's
+		-- { Close = true }, so tell it too
+		OnlineClient.Changed:Fire("Vendor", { Close = true })
+	end
 	if window.Visible then
 		window.Visible = false
 		ItemTooltip.Hide()
@@ -681,6 +736,11 @@ function VendorUi.Start()
 				open(payload)
 			end
 		elseif kind == "Inventory" then
+			if window.Visible then
+				refreshAll()
+			end
+		elseif kind == "Professions" and type(payload) == "table" then
+			profState = payload
 			if window.Visible then
 				refreshAll()
 			end

@@ -20,6 +20,21 @@
 -- time), boss phase roars, elite / boss deaths. Scaled by the "ScreenShake" player attribute (CameraController).
 -- Kill bursts: a toon core + starburst + sparks (+ a shockwave for elites / bosses) where a mob dies, on top of
 -- MobBody's own death effect. Obols: coins pop out of a drop and fly to you, "+N" over your head.
+--
+-- Polish step 8 ("combat feel"):
+--  * Numbers use the Online UI palette (warm white, gold crits with an ink-red edge, Bad red for damage taken, Good
+--    green heals, muted parchment DoTs at ~60% size), ink strokes, and declutter: a number never starts over the
+--    hero (it is pushed out of a HERO_CLEAR radius and drifts away from the hero on screen), numbers on one target
+--    stack upward in lanes, the cap follows Gfx_Quality (NUMBER_CAP) and at the cap muted numbers (other players',
+--    DoTs) are dropped before your own are evicted. Damage you take floats beside the hero, not over it.
+--  * Impact sparks: a few pooled Neon slivers at the hit, along the hit direction, in the ability's colour (gold for
+--    crits); count scales with hit weight, and the pool size with Gfx_Quality (SPARK_CAP). Nothing is created per hit.
+--  * Shake is subtle by default (the user can turn it to 0 in Settings > Controls > Screen Shake): your own hits nudge
+--    0.1-0.16 studs, a crit or a kill a little more, damage taken at most 0.45, boss slams 0.6.
+--  * Kill bursts are small coloured pops (no white core blowout); when many mobs die at once (an AoE), only the first
+--    KILL_BURSTS in each KILL_WINDOW get the full burst, the rest a few sparks.
+--  * Combat startles ambient life: kills, big hits and slams call AmbientLife.Startle so nearby birds and critters
+--    scatter.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -30,6 +45,7 @@ local Debris = game:GetService("Debris")
 local Controllers = script.Parent.Parent
 local CameraController = require(Controllers:WaitForChild("CameraController"))
 local ToonFx = require(Controllers:WaitForChild("ToonFx"))
+local AbilityDefinitions = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AbilityDefinitions"))
 
 local CombatFeelController = {}
 
@@ -42,25 +58,37 @@ local NUMBER_RISE = 2.6 -- studs
 local NUMBER_SIDE = 1.6 -- studs: the arc's sideways reach (crits fly further)
 local DOT_MERGE = 1.4 -- s: a DoT tick this soon after the last one adds into its running number (ticks are 1 s apart)
 local DOT_LIFE = 1.35 -- s: a DoT number's life, renewed by every tick it absorbs
-local MAX_NUMBERS = 48
+local NUMBER_CAP = { Low = 16, Medium = 26, High = 40, Ultra = 48 } -- by Gfx_Quality
+local HERO_CLEAR = 3.2 -- studs: a number never starts closer than this to the hero's head
+local LANE = 0.85 -- studs between stacked numbers on one target
+local SPARK_CAP = { Low = 24, Medium = 48, High = 90, Ultra = 120 } -- pooled impact slivers by Gfx_Quality
+local KILL_BURSTS = 4 -- full kill bursts per KILL_WINDOW (the rest of an AoE wipe gets sparks only)
+local KILL_WINDOW = 0.25
+-- one AoE sweep: the first AOE_FULL own numbers inside AOE_WINDOW show full size, the rest at AOE_SHRINK
+local AOE_WINDOW = 0.15
+local AOE_FULL = 3
+local AOE_SHRINK = 0.72
+local aoeAt, aoeCount = 0, 0
 local BIG_HIT = 35 -- damage at or above which a hit is "big" (also any killing blow)
 local HITSTOP_BIG = 0.05
 local HITSTOP_KILL = 0.07
 local HITSTOP_CRIT = 0.065
+-- The Online UI palette (Controllers/Online/OnlineUi tokens, step 7), so numbers read as part of the HUD.
 local COLORS = {
-	Own = Color3.fromRGB(255, 240, 150),
-	OwnBig = Color3.fromRGB(255, 150, 50),
-	Crit = Color3.fromRGB(255, 214, 60),
-	CritStroke = Color3.fromRGB(120, 10, 0),
-	Dot = Color3.fromRGB(205, 160, 235),
-	Taken = Color3.fromRGB(255, 80, 80),
-	Other = Color3.fromRGB(205, 205, 215),
-	Heal = Color3.fromRGB(110, 240, 120),
-	Absorb = Color3.fromRGB(185, 220, 255),
+	Own = Color3.fromRGB(255, 244, 222), -- warm white
+	OwnBig = Color3.fromRGB(255, 186, 96), -- amber
+	Crit = Color3.fromRGB(255, 214, 90), -- OnlineUi.Gold, brighter
+	CritStroke = Color3.fromRGB(110, 22, 8),
+	Stroke = Color3.fromRGB(24, 15, 8), -- OnlineUi.Ink
+	Dot = Color3.fromRGB(210, 200, 180), -- parchment grey
+	Taken = Color3.fromRGB(255, 104, 84), -- OnlineUi.Bad
+	Other = Color3.fromRGB(186, 174, 152), -- OnlineUi.Subtext
+	Heal = Color3.fromRGB(110, 230, 120), -- OnlineUi.Good
+	Absorb = Color3.fromRGB(150, 200, 255), -- OnlineUi.Essence
 	Obol = Color3.fromRGB(255, 205, 70),
-	Kill = Color3.fromRGB(255, 235, 170),
+	Kill = Color3.fromRGB(255, 196, 120),
 	Elite = Color3.fromRGB(255, 150, 60),
-	Boss = Color3.fromRGB(200, 120, 255),
+	Boss = Color3.fromRGB(236, 120, 92), -- OnlineUi.Raid (ember): bosses no longer burst violet
 }
 
 -- ------------------------------------------------------------------ helpers
@@ -183,6 +211,41 @@ local function hitStop(model: Model, seconds: number, direction: Vector3?, knock
 	end
 end
 
+-- The Gfx_Quality preset (GraphicsSettings), for the effect caps.
+local function quality(): string
+	local q = player:GetAttribute("Gfx_Quality")
+	return if type(q) == "string" and NUMBER_CAP[q] then q else "High"
+end
+
+-- AmbientLife (Online) is optional: looked up lazily; Startle scatters birds and critters near combat.
+local ambientLife: any = nil
+local ambientLooked = false
+local lastStartle = 0
+local function startle(position: Vector3?, radius: number)
+	if typeof(position) ~= "Vector3" then
+		return
+	end
+	local now = os.clock()
+	if now - lastStartle < 0.2 then
+		return
+	end
+	lastStartle = now
+	if not ambientLooked then
+		ambientLooked = true
+		local online = Controllers:FindFirstChild("Online")
+		local module = online and online:FindFirstChild("AmbientLife")
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module)
+			if ok and type(result) == "table" and type(result.Startle) == "function" then
+				ambientLife = result
+			end
+		end
+	end
+	if ambientLife then
+		pcall(ambientLife.Startle, position, radius)
+	end
+end
+
 local function fxSafe(fn, ...)
 	local ok, err = pcall(fn, ...)
 	if not ok then
@@ -219,6 +282,7 @@ local numbersEnabled = false
 local active: { Number } = {}
 local pool: { Number } = {}
 local lastByKey: { [Instance]: { [string]: Number } } = {}
+local takenSide = 1 -- the side of the hero the next "taken" number floats on
 
 local function newNumber(): Number
 	local anchor = Instance.new("Attachment")
@@ -239,7 +303,7 @@ local function newNumber(): Number
 	label.Font = Enum.Font.GothamBlack
 	label.TextScaled = true
 	label.TextStrokeTransparency = 0
-	label.TextStrokeColor3 = Color3.new(0, 0, 0)
+	label.TextStrokeColor3 = COLORS.Stroke
 	label.Parent = billboard
 	local scale = Instance.new("UIScale")
 	scale.Parent = label
@@ -330,23 +394,63 @@ local function showNumber(target: Model, key: string, amount: number, color: Col
 	if not top then
 		return
 	end
-	local entry: Number
-	if #pool > 0 then
-		entry = table.remove(pool) :: Number
-	elseif #active >= MAX_NUMBERS then
-		entry = table.remove(active, 1) :: Number
-		release(entry)
-		table.remove(pool)
-	else
-		entry = newNumber()
+	-- the cap (by graphics preset): at the cap muted numbers are dropped, else the oldest muted one (or the oldest)
+	-- makes room
+	local cap = NUMBER_CAP[quality()] or 40
+	if #active >= cap then
+		if dim >= 0.3 or style == "dot" then
+			return
+		end
+		local victim = 1
+		for i, other in active do
+			if other.Dim >= 0.3 or other.Style == "dot" then
+				victim = i
+				break
+			end
+		end
+		release(table.remove(active, victim) :: Number)
 	end
-	-- the arc: away from centre on a random side (screen-relative, so it reads the same at any camera yaw)
-	local sideSign = if math.random() < 0.5 then -1 else 1
+	local entry: Number = if #pool > 0 then table.remove(pool) :: Number else newNumber()
+	-- lanes: a fresh number on a target that already shows one starts a step higher (at most three steps)
+	local lane = 0
+	for _, other in active do
+		if other.Target == target and now - other.BornAt < 0.45 then
+			lane += 1
+		end
+	end
+	top += Vector3.new(0, math.min(lane, 3) * LANE, 0)
+	-- the arc: sideways (screen-relative, so it reads the same at any camera yaw), away from the hero on screen
 	local camera = workspace.CurrentCamera
 	local right = if camera then camera.CFrame.RightVector else Vector3.xAxis
 	right = Vector3.new(right.X, 0, right.Z)
 	right = if right.Magnitude > 1e-3 then right.Unit else Vector3.xAxis
+	local sideSign = if math.random() < 0.5 then -1 else 1
 	local offset = sideSign * (0.3 + math.random() * 0.9)
+	local character = player.Character
+	local heroRoot = rootOf(character)
+	if target == character and heroRoot then
+		-- damage you take: beside the hero (alternating sides), never over the body
+		takenSide = -takenSide
+		sideSign = takenSide
+		offset = sideSign * (2 + math.random() * 0.4)
+		top -= Vector3.new(0, 1.2, 0)
+	elseif heroRoot and camera then
+		local head = heroRoot.Position + Vector3.new(0, 2.5, 0)
+		local heroScreen = camera:WorldToViewportPoint(head)
+		local startScreen = camera:WorldToViewportPoint(top)
+		local dx = startScreen.X - heroScreen.X
+		if math.abs(dx) > 6 then
+			sideSign = if dx > 0 then 1 else -1
+			offset = sideSign * math.abs(offset)
+		end
+		-- too close to the hero on screen: push the start out sideways (about HERO_CLEAR studs)
+		local gap = Vector2.new(dx, startScreen.Y - heroScreen.Y).Magnitude
+		local pixelsPerStud = math.max((Vector2.new(camera:WorldToViewportPoint(head + right).X, 0) - Vector2.new(heroScreen.X, 0)).Magnitude, 1)
+		local clear = HERO_CLEAR * pixelsPerStud
+		if gap < clear then
+			offset = sideSign * (math.abs(offset) + (clear - gap) / pixelsPerStud)
+		end
+	end
 	entry.Start = top + right * offset
 	if style == "dot" then
 		entry.Drift = right * (sideSign * 0.25) + Vector3.new(0, NUMBER_RISE * 0.55, 0)
@@ -357,7 +461,7 @@ local function showNumber(target: Model, key: string, amount: number, color: Col
 	entry.Style = style
 	entry.Life = if style == "dot" then DOT_LIFE elseif style == "crit" then NUMBER_LIFE + 0.2 else NUMBER_LIFE
 	entry.MergeWindow = if style == "dot" then DOT_MERGE else MERGE_WINDOW
-	entry.Label.TextStrokeColor3 = if style == "crit" then COLORS.CritStroke else Color3.new(0, 0, 0)
+	entry.Label.TextStrokeColor3 = if style == "crit" then COLORS.CritStroke else COLORS.Stroke
 	entry.BornAt = now
 	entry.PoppedAt = now
 	entry.BaseSize = size
@@ -428,6 +532,124 @@ local function stepNumbers()
 		end
 		i += 1
 	end
+end
+
+-- ------------------------------------------------------------------ impact sparks (pooled)
+-- Thin Neon slivers flung from the hit point along the hit, fading as they fly. A fixed pool (SPARK_CAP by quality),
+-- reused round-robin: an AoE that hits twenty mobs recycles the oldest slivers instead of creating parts.
+
+type Spark = { Part: BasePart, From: Vector3, Dir: Vector3, Travel: number, Born: number, Life: number, Length: number, Live: boolean }
+local sparks: { Spark } = {}
+local sparkNext = 1
+local sparkFolder: Folder? = nil
+local sparkLive = 0
+local HIDDEN = CFrame.new(0, -10000, 0)
+
+local function sparkPart(): BasePart
+	local part = Instance.new("Part")
+	part.Name = "ImpactSpark"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Size = Vector3.new(0.14, 0.14, 1)
+	part.CFrame = HIDDEN
+	part.Transparency = 1
+	part.Parent = sparkFolder
+	return part
+end
+
+-- count slivers of `color` from `position`, flung along `direction` (a cone; nil = all round, upward-biased).
+local function impactSparks(position: Vector3, color: Color3, count: number, reach: number, direction: Vector3?)
+	if not sparkFolder then
+		return
+	end
+	local cap = SPARK_CAP[quality()] or 90
+	if count <= 0 or cap <= 0 then
+		return
+	end
+	local now = os.clock()
+	local flat = if direction and direction.Magnitude > 1e-3 then Vector3.new(direction.X, 0, direction.Z) else nil
+	flat = if flat and flat.Magnitude > 1e-3 then flat.Unit else nil
+	local hot = color:Lerp(Color3.new(1, 1, 1), 0.3)
+	for _ = 1, count do
+		if sparkNext > cap then
+			sparkNext = 1
+		end
+		local spark = sparks[sparkNext]
+		if not spark then
+			spark = { Part = sparkPart(), From = position, Dir = Vector3.yAxis, Travel = 1, Born = 0, Life = 0.2, Length = 1, Live = false }
+			sparks[sparkNext] = spark
+		end
+		sparkNext += 1
+		local dir: Vector3
+		if flat then
+			local yaw = (math.random() - 0.5) * math.rad(80)
+			local d = CFrame.Angles(0, yaw, 0):VectorToWorldSpace(flat)
+			dir = (d + Vector3.new(0, 0.25 + math.random() * 0.6, 0)).Unit
+		else
+			local a = math.random() * math.pi * 2
+			dir = Vector3.new(math.cos(a), 0.4 + math.random() * 0.8, math.sin(a)).Unit
+		end
+		if not spark.Live then
+			sparkLive += 1
+		end
+		spark.Live = true
+		spark.From = position
+		spark.Dir = dir
+		spark.Travel = reach * (0.55 + math.random() * 0.6)
+		spark.Born = now
+		spark.Life = 0.16 + math.random() * 0.1
+		spark.Length = 0.7 + math.random() * 0.7
+		spark.Part.Color = if math.random() < 0.35 then hot else color
+	end
+end
+
+local sparkParts: { BasePart } = {}
+local sparkFrames: { CFrame } = {}
+local function stepSparks()
+	if sparkLive <= 0 then
+		return
+	end
+	table.clear(sparkParts)
+	table.clear(sparkFrames)
+	local now = os.clock()
+	for _, spark in sparks do
+		if spark.Live then
+			local u = (now - spark.Born) / spark.Life
+			if u >= 1 then
+				spark.Live = false
+				sparkLive -= 1
+				spark.Part.Transparency = 1
+				table.insert(sparkParts, spark.Part)
+				table.insert(sparkFrames, HIDDEN)
+			else
+				local e = 1 - (1 - u) * (1 - u)
+				local at = spark.From + spark.Dir * spark.Travel * e
+				local length = spark.Length * (1 - u * 0.7)
+				spark.Part.Size = Vector3.new(0.14, 0.14, length)
+				spark.Part.Transparency = u * u
+				table.insert(sparkParts, spark.Part)
+				table.insert(sparkFrames, CFrame.lookAt(at, at + spark.Dir))
+			end
+		end
+	end
+	if #sparkParts > 0 then
+		workspace:BulkMoveTo(sparkParts, sparkFrames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+-- The colour of a hit's sparks: the ability's own colour (its "damage type"), kept saturated; gold for crits.
+local function hitColor(abilityId: any, crit: boolean): Color3
+	if crit then
+		return COLORS.Crit
+	end
+	local definition = type(abilityId) == "string" and AbilityDefinitions[abilityId]
+	local color = if definition and typeof(definition.Color) == "Color3" then definition.Color else COLORS.Own
+	local h, sat, v = color:ToHSV()
+	return Color3.fromHSV(h, math.clamp(sat * 1.1, 0, 0.85), math.clamp(v, 0.7, 0.95))
 end
 
 -- ------------------------------------------------------------------ hurt vignette
@@ -508,20 +730,27 @@ local function onDamage(data)
 		if dealt > 0 and data.Dot == true and (own or isSelf) then
 			-- a burn / poison tick: one running number per target and ability
 			local key = "dot:" .. tostring(data.AbilityId or "")
-			showNumber(target, key, dealt, if isSelf then COLORS.Taken else COLORS.Dot, 0.72, 0.1, nil, nil, "dot")
+			showNumber(target, key, dealt, if isSelf then COLORS.Taken else COLORS.Dot, 0.6, 0.15, nil, nil, "dot")
 		elseif dealt > 0 and data.Dot == true then
-			showNumber(target, "dot:other", dealt, COLORS.Other, 0.55, 0.45, nil, nil, "dot")
+			showNumber(target, "dot:other", dealt, COLORS.Other, 0.5, 0.45, nil, nil, "dot")
 		elseif dealt > 0 then
 			if isSelf then
-				showNumber(target, "taken", dealt, COLORS.Taken, 0.95, 0)
+				showNumber(target, "taken", dealt, COLORS.Taken, 0.85, 0)
 			elseif own then
 				local size = math.clamp(0.9 + dealt / 90, 0.9, 1.3)
+				-- AoE declutter: past the first few numbers of one sweep, the rest come in smaller
+				local clock = os.clock()
+				if clock - aoeAt > AOE_WINDOW then
+					aoeAt, aoeCount = clock, 0
+				end
+				aoeCount += 1
+				local shrink = if aoeCount > AOE_FULL then AOE_SHRINK else 1
 				if data.Crit == true then
-					showNumber(target, "own", dealt, COLORS.Crit, math.max(size, 1.3) + 0.3, 0, nil, "!", "crit")
+					showNumber(target, "own", dealt, COLORS.Crit, (math.max(size, 1.3) + 0.3) * shrink, 0, nil, "!", "crit")
 				elseif big then
-					showNumber(target, "own", dealt, COLORS.OwnBig, math.max(size, 1.25) + 0.15, 0, nil, "!")
+					showNumber(target, "own", dealt, COLORS.OwnBig, (math.max(size, 1.25) + 0.15) * shrink, 0, nil, "!")
 				else
-					showNumber(target, "own", dealt, COLORS.Own, size, 0)
+					showNumber(target, "own", dealt, COLORS.Own, size * shrink, 0)
 				end
 			else
 				showNumber(target, "other", dealt, COLORS.Other, 0.62, 0.35)
@@ -538,19 +767,32 @@ local function onDamage(data)
 	if isSelf and dealt > 0 then
 		local fraction = dealt / math.max(maxHealth, 1)
 		if data.Dot ~= true then
-			shake(math.clamp(fraction * 3, 0.15, 0.7), 0.22)
+			shake(math.clamp(fraction * 2, 0.1, 0.45), 0.2)
 		end
 		hurtFlash(math.clamp(0.25 + fraction * 2, 0.3, 0.65))
 	elseif own and dealt > 0 then
+		local crit = data.Crit == true
+		if data.Dot ~= true and targetRoot then
+			-- impact sparks along the hit, in the ability's colour; more for heavier hits
+			local count = if crit then 7 elseif lethal or big then 5 else 3
+			local at = targetRoot.Position + Vector3.new(0, 0.6, 0)
+			local flat = if direction then Vector3.new(direction.X, 0, direction.Z) else nil
+			if flat and flat.Magnitude > 1e-3 then
+				at -= flat.Unit * math.min(numberAttr(target, "HitboxRadius", 1.5) * 0.6, 2)
+			end
+			impactSparks(at, hitColor(data.AbilityId, crit), count, if crit then 4.5 elseif big then 3.6 else 2.6, direction)
+		end
 		if lethal then
 			hitStop(target, HITSTOP_KILL, direction, 1)
-			shake(0.22, 0.12, direction)
-		elseif data.Crit == true then
+			shake(0.12, 0.12, direction)
+		elseif crit then
 			hitStop(target, HITSTOP_CRIT, direction, 1)
-			shake(0.26, 0.12, direction)
+			shake(0.16, 0.12, direction)
+			startle(if targetRoot then targetRoot.Position else nil, 26)
 		elseif big then
 			hitStop(target, HITSTOP_BIG, direction, 0.8)
-			shake(0.18, 0.1, direction)
+			shake(0.1, 0.1, direction)
+			startle(if targetRoot then targetRoot.Position else nil, 22)
 		elseif data.Dot ~= true then
 			hitStop(target, 0, direction, 0.35) -- the flinch (a DoT tick does not knock)
 		end
@@ -570,15 +812,51 @@ local function onHeal(data)
 		return
 	end
 	local mine = target == player.Character or isOwnSource(data.Source)
-	showNumber(target, "heal", amount, COLORS.Heal, if mine then 0.85 else 0.6, if mine then 0 else 0.35, "+")
+	if not mine and isMob(target) then
+		return -- (polish step 8) a mob's regen / leash reset is not news: no green numbers over enemies
+	end
+	showNumber(target, "heal", amount, COLORS.Heal, if mine then 0.8 else 0.55, if mine then 0 else 0.35, "+")
 end
 
+-- Kill bursts are small coloured pops: a translucent core (never a white bloom blob), a floor star and sparks, plus a
+-- shockwave for elites / bosses. In an AoE wipe only the first KILL_BURSTS per KILL_WINDOW get the full burst.
+local burstTimes: { number } = {}
 local function killBurst(position: Vector3, color: Color3, scale: number, wave: boolean)
 	local floor = floorBelow(position)
-	local center = floor + Vector3.new(0, 2 * scale, 0)
-	fxSafe(ToonFx.Core, center, color, 3.2 * scale, 0.16)
-	fxSafe(ToonFx.Starburst, floor + Vector3.new(0, 0.15, 0), color, 4 * scale, 0.26, 10)
-	fxSafe(ToonFx.Sparks, center, color, math.round(7 * math.min(scale, 2)), 5.5 * scale, 0.3)
+	local center = floor + Vector3.new(0, 1.6 * math.min(scale, 2), 0)
+	local now = os.clock()
+	for i = #burstTimes, 1, -1 do
+		if now - burstTimes[i] > KILL_WINDOW then
+			table.remove(burstTimes, i)
+		end
+	end
+	local full = wave or #burstTimes < (if quality() == "Low" then 2 else KILL_BURSTS)
+	if not full then
+		impactSparks(center, color, 3, 3 * scale, nil)
+		return
+	end
+	table.insert(burstTimes, now)
+	local core = color:Lerp(Color3.new(1, 1, 1), 0.25)
+	fxSafe(function()
+		local part = ToonFx.Part({
+			Name = "KillCore",
+			Shape = Enum.PartType.Ball,
+			Color = core,
+			Transparency = 0.45,
+			Size = Vector3.one * 0.6,
+			Position = center,
+		})
+		local size = 2.2 * math.min(scale, 2.2)
+		TweenService:Create(part, TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.one * size }):Play()
+		task.delay(0.07, function()
+			if part.Parent then
+				TweenService:Create(part, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = Vector3.one * 0.1, Transparency = 1 }):Play()
+			end
+		end)
+		Debris:AddItem(part, 0.25)
+	end)
+	fxSafe(ToonFx.Starburst, floor + Vector3.new(0, 0.15, 0), color, 3.2 * scale, 0.24, 8)
+	impactSparks(center, color, math.round(5 * math.min(scale, 2)), 4.5 * scale, nil)
 	if wave then
 		fxSafe(ToonFx.Shockwave, floor + Vector3.new(0, 0.1, 0), color, 10 * scale, 0.4)
 	end
@@ -604,10 +882,11 @@ local function onDeath(data)
 	local scale = math.clamp(numberAttr(target, "HitboxRadius", 1.5) / 1.5, 0.8, 3)
 	local color = if boss then COLORS.Boss elseif elite then COLORS.Elite elseif own then COLORS.Kill else Color3.fromRGB(235, 225, 210)
 	killBurst(position, color, if own then scale else scale * 0.8, boss or elite)
+	startle(position, if boss then 60 elseif elite then 40 else 28)
 	if boss then
-		shake(1.2, 0.7)
+		shake(0.7, 0.6)
 	elseif elite then
-		shake(0.5, 0.3)
+		shake(0.3, 0.28)
 	end
 end
 
@@ -658,10 +937,11 @@ local function onTelegraph(data)
 			return
 		end
 		local falloff = 1 - math.clamp(distance / reach, 0, 1) * 0.6
+		startle(position, reach)
 		if danger == "Boss" then
-			shake(0.9 * falloff, 0.35)
+			shake(0.6 * falloff, 0.32)
 		else
-			shake(0.35 * falloff, 0.22)
+			shake(0.25 * falloff, 0.2)
 		end
 	end)
 	if typeof(id) == "number" then
@@ -675,7 +955,7 @@ local function onMobFx(data)
 		return
 	end
 	if data.Kind == "Special" and data.Phase ~= nil and model:GetAttribute("Boss") == true then
-		shake(0.5, 0.6)
+		shake(0.35, 0.5)
 	end
 end
 
@@ -817,10 +1097,18 @@ function CombatFeelController.Start()
 		end
 	end)
 
+	local sparkHolder = Instance.new("Folder")
+	sparkHolder.Name = "ImpactSparks"
+	sparkHolder.Parent = workspace
+	sparkFolder = sparkHolder
 	RunService.RenderStepped:Connect(function()
 		local ok, err = pcall(stepNumbers)
 		if not ok then
 			warn("[CombatFeel] numbers:", err)
+		end
+		local okSparks, errSparks = pcall(stepSparks)
+		if not okSparks then
+			warn("[CombatFeel] sparks:", errSparks)
 		end
 	end)
 	player.CharacterAdded:Connect(function()

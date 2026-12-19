@@ -17,7 +17,7 @@ UiKit.Theme = table.freeze({
 	PanelStroke = Color3.fromRGB(116, 88, 52),
 	Text = Color3.fromRGB(246, 239, 226),
 	Subtext = Color3.fromRGB(186, 174, 152),
-	Accent = Color3.fromRGB(170, 130, 255),
+	Accent = Color3.fromRGB(240, 196, 92), -- gold (was a violet that leaked into Trials and menu buttons)
 	Ally = Color3.fromRGB(90, 185, 255),
 	Enemy = Color3.fromRGB(255, 90, 90),
 	Good = Color3.fromRGB(110, 230, 120),
@@ -43,8 +43,38 @@ function UiKit.Create(className: string, props: { [string]: any }, children: { I
 	return instance
 end
 
+-- One corner language for every screen (the carved-plate look, Ui/Ornament): rectangles get the 3 px token corner;
+-- a radius big enough to make its frame a pill or a circle (2 x radius >= 70% of the short side) is kept as asked.
+-- Decided once the frame has a size, and again if it is resized.
+UiKit.Radius = 3
 function UiKit.Corner(radius: number): UICorner
-	return UiKit.Create("UICorner", { CornerRadius = UDim.new(0, radius) })
+	local corner = UiKit.Create("UICorner", { CornerRadius = UDim.new(0, radius) })
+	if radius <= UiKit.Radius + 1 then
+		return corner
+	end
+	local watched: Instance? = nil
+	local function fit()
+		local frame = corner.Parent
+		if frame and frame:IsA("GuiObject") then
+			-- unscaled size where the frame is sized in pixels (a UIScale above shrinks both it and the corner)
+			local size = frame.Size
+			local w = if size.X.Scale == 0 and size.X.Offset > 0 then size.X.Offset else frame.AbsoluteSize.X
+			local h = if size.Y.Scale == 0 and size.Y.Offset > 0 then size.Y.Offset else frame.AbsoluteSize.Y
+			local short = math.min(w, h)
+			if short > 0 then
+				corner.CornerRadius = UDim.new(0, if radius * 2 >= short * 0.7 then radius else UiKit.Radius)
+			end
+		end
+	end
+	corner.AncestryChanged:Connect(function()
+		local frame = corner.Parent
+		if frame and frame ~= watched and frame:IsA("GuiObject") then
+			watched = frame
+			frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		end
+		fit()
+	end)
+	return corner
 end
 
 function UiKit.Stroke(color: Color3, thickness: number): UIStroke
@@ -151,8 +181,19 @@ end
 -- the scale is capped so the whole window (its unscaled size) fits inside its ScreenGui with a margin.
 -- Refits when the screen or the window's own Size changes (e.g. a picker that grows with the roster).
 local FIT_MARGIN = 12
+local PHONE_SHORT_SIDE = 520 -- px: a screen whose short side is under this is a phone
+local PHONE_FLOOR = 0.85 -- the least a window that fits is scaled to on a phone
 
-function UiKit.AutoScale(root: GuiObject, referenceHeight: number)
+-- `bottomReserve` (px) keeps that much of the screen's foot free (the hotbar): the window fits the screen above it.
+-- `phoneFloor` (windows, not HUD pieces): on a phone the window is drawn at least that big (UiKit.PhoneFloor = 0.85)
+-- when it still fits, instead of 0.65 (8 px text).
+UiKit.PhoneFloor = PHONE_FLOOR
+function UiKit.IsPhone(): boolean
+	local camera = workspace.CurrentCamera
+	local size = if camera then camera.ViewportSize else Vector2.new(1920, 1080)
+	return math.min(size.X, size.Y) < PHONE_SHORT_SIDE
+end
+function UiKit.AutoScale(root: GuiObject, referenceHeight: number, bottomReserve: number?, phoneFloor: number?)
 	local scale = UiKit.Create("UIScale", { Parent = root })
 	local camera = workspace.CurrentCamera
 	local function available(): Vector2
@@ -168,7 +209,13 @@ function UiKit.AutoScale(root: GuiObject, referenceHeight: number)
 		-- the settings window's Interface Scale (local player attribute UiScale, set by GraphicsSettings)
 		local localPlayer = game:GetService("Players").LocalPlayer
 		local uiScale = localPlayer and localPlayer:GetAttribute("UiScale")
-		local base = math.clamp(screen.Y / referenceHeight, 0.65, 1.3) * (if typeof(uiScale) == "number" then math.clamp(uiScale, 0.6, 1.5) else 1)
+		local raw = math.clamp(screen.Y / referenceHeight, 0.65, 1.3)
+		if phoneFloor and math.min(screen.X, screen.Y) < PHONE_SHORT_SIDE then
+			-- phones (a ~390 px tall landscape screen): 0.65 x 13 px text read as 8 px; a window that fits is drawn
+			-- at phoneFloor at least (the fit below still keeps it on screen, so it is never smaller than before)
+			raw = math.max(raw, phoneFloor)
+		end
+		local base = raw * (if typeof(uiScale) == "number" then math.clamp(uiScale, 0.6, 1.5) else 1)
 		-- The window's size before scaling: offsets plus the scale parts of its parent's size.
 		local parent = root.Parent
 		local parentSize = if parent and parent:IsA("GuiBase2d") then parent.AbsoluteSize else screen
@@ -179,7 +226,7 @@ function UiKit.AutoScale(root: GuiObject, referenceHeight: number)
 			fit = math.min(fit, (screen.X - FIT_MARGIN * 2) / width)
 		end
 		if height > 0 then
-			fit = math.min(fit, (screen.Y - FIT_MARGIN * 2) / height)
+			fit = math.min(fit, (screen.Y - FIT_MARGIN * 2 - (bottomReserve or 0)) / height)
 		end
 		local value = math.max(math.min(base, fit), 0.2)
 		scale:SetAttribute("Fit", value) -- Ornament.Pop scales in towards this

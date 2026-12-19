@@ -643,18 +643,19 @@ return table.freeze({
 	Scatter = scatter,
 	LightScale = 0.8, -- the lava already lights the marches: lamps only warm their own pools
 	MaxLights = 72,
-	-- obsidian black, ash-brown earth, rust rock, sulphur yellow, the lava's crust (dark enough that the sky reads)
+	-- obsidian black, ash-brown earth, rust rock, sulphur yellow, the lava's crust (dark enough that the sky reads).
+	-- Polish step 2: basalt and slate lifted a step, so the forge and the marches separate from their shadows
 	MaterialColors = table.freeze({
-		Ground = Color3.fromRGB(96, 74, 62),
-		Basalt = Color3.fromRGB(46, 38, 42),
-		Slate = Color3.fromRGB(78, 66, 66),
-		Rock = Color3.fromRGB(104, 76, 62),
-		CrackedLava = Color3.fromRGB(214, 96, 46),
+		Ground = Color3.fromRGB(82, 68, 64), -- less orange: oxblood-grey cinders
+		Basalt = Color3.fromRGB(62, 50, 52),
+		Slate = Color3.fromRGB(90, 76, 74),
+		Rock = Color3.fromRGB(92, 74, 68),
+		CrackedLava = Color3.fromRGB(180, 72, 34), -- deeper: the lava glowed flat neon yellow
 		Sandstone = Color3.fromRGB(190, 160, 72),
-		Sand = Color3.fromRGB(150, 118, 88),
-		Pavement = Color3.fromRGB(122, 100, 84),
-		Cobblestone = Color3.fromRGB(110, 86, 70),
-		Mud = Color3.fromRGB(62, 44, 40),
+		Sand = Color3.fromRGB(128, 108, 92),
+		Pavement = Color3.fromRGB(76, 72, 74), -- cool basalt grey: the warm Gehenna light adds the orange
+		Cobblestone = Color3.fromRGB(80, 74, 74),
+		Mud = Color3.fromRGB(58, 46, 44),
 		Grass = Color3.fromRGB(90, 72, 52),
 		LeafyGrass = Color3.fromRGB(84, 66, 48),
 		WoodPlanks = Color3.fromRGB(90, 62, 46),

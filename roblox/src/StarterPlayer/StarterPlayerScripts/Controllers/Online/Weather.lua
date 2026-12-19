@@ -6,11 +6,14 @@
 --   Weather.Clock() -> { Active, Phase ("Day" | "Dusk" | "Night" | "Dawn"), Position (s into the cycle), Length,
 --                        Lengths = { Day, Dusk, Night, Dawn }, Weights = { Dusk, Night, Dawn } (smooth 0..1 blend
 --                        weights, the rest is day), Night (0..1: 1 = full night, dusk / dawn count half) }
---   Weather.Hour(clock, from, to) -> number   the sun's hour: from..to over the day, setting at dusk, a moonlit sweep
---                        through the night, rising at dawn (hours may run past 24; callers use % 24)
+--   Weather.Hour(clock, from, to, dusk?) -> number   the sun's hour: from..to over the day, on to `dusk` (default
+--                        sunset) over the dusk, a moonlit sweep through the night, rising at dawn (hours may run past
+--                        24; callers use % 24)
 -- Weather: the server picks each zone's state (attributes Weather_<zone>, WeatherSince_<zone>, WeatherUntil_<zone>),
 -- so all players see the same sky. States: Outskirts Clear | Heat | Sandstorm; Yomi Clear | Mist | Rain; Asphodel
--- Motes | Ash | SoulTide. A state eases in over its first FADE seconds and out over its last.
+-- Motes | Ash | SoulTide; Labyrinth Brine | SeaFog | Squall; Gehenna Smolder | Ashfall | Brimstone; Pandemonium
+-- Gloom | Eclipse | SoulStorm; Frostveil Crisp | Snowfall | Blizzard; Sundered Calm | Riftstorm (polish step 2).
+-- A state eases in over its first FADE seconds and out over its last.
 --   Weather.State(zoneId?) -> (state, intensity 0..1)
 --   Weather.Wind() -> Vector3 (horizontal; magnitude ~0..1.3 = calm..gale)
 --   Weather.Focus() -> Vector3?   the ground point the camera looks at (the hero, else the camera's floor point)
@@ -118,7 +121,7 @@ end
 
 local SUNSET, SUNRISE = 19.2, 29.0 -- hours (29 = 5:00 the next morning)
 
-function Weather.Hour(clock: any, from: number, to: number): number
+function Weather.Hour(clock: any, from: number, to: number, dusk: number?): number
 	if not clock or not clock.Active then
 		return from + (to - from) * 0.5
 	end
@@ -129,7 +132,12 @@ function Weather.Hour(clock: any, from: number, to: number): number
 	end
 	p -= L.Day
 	if p < L.Dusk then
-		return to + (SUNSET - to) * (p / math.max(L.Dusk, 1e-3))
+		-- eased in: the sun lingers 15-25 degrees up for most of the dusk (warm side light, readable ground) and
+		-- drops through the last few degrees at the end; a linear sweep left it under 10 degrees for half the
+		-- phase, where every ridge and prop shadowed the whole frame into a flat wash
+		-- `dusk` stops it higher in zones whose low western sun is blocked by ridges (the Sundered Fields)
+		local t = p / math.max(L.Dusk, 1e-3)
+		return to + ((dusk or SUNSET) - to) * t * t
 	end
 	p -= L.Dusk
 	if p < L.Night then
@@ -175,6 +183,8 @@ local WIND_BASE = {
 	Labyrinth = { Brine = 0.45, SeaFog = 0.15, Squall = 1.4 },
 	Gehenna = { Smolder = 0.3, Ashfall = 0.5, Brimstone = 0.8 },
 	Pandemonium = { Gloom = 0.2, Eclipse = 0.15, SoulStorm = 1.2 },
+	Frostveil = { Crisp = 0.35, Snowfall = 0.45, Blizzard = 1.4 },
+	Sundered = { Calm = 0.3, Riftstorm = 1 },
 }
 
 function Weather.Wind(): Vector3
@@ -458,6 +468,34 @@ local LAYERS: { [string]: { [string]: Spec } } = {
 		},
 	},
 	Asphodel = {
+		Mist = { -- a low pale mist always lying over the fields (polish step 2), thicker in the ash and at night
+			Holder = "Ground",
+			Props = {
+				Texture = TEX.Smoke,
+				FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4,
+				FlipbookMode = Enum.ParticleFlipbookMode.Loop,
+				Size = seq(0, 14, 1, 22),
+				Transparency = seq(0, 1, 0.3, 0.84, 0.7, 0.86, 1, 1),
+				Lifetime = NumberRange.new(8, 12),
+				Speed = NumberRange.new(0.3, 1),
+				SpreadAngle = Vector2.new(180, 15),
+				Drag = 0.3,
+				Rotation = NumberRange.new(0, 360),
+				RotSpeed = NumberRange.new(-6, 6),
+				LightEmission = 0,
+				LightInfluence = 1,
+				Color = ColorSequence.new(rgb(206, 218, 200)),
+			},
+			Rate = function(env)
+				return 2 + 1.5 * env.Night + 3 * when(env, "Ash")
+			end,
+			Tint = function(env)
+				return rgb(206, 218, 200):Lerp(rgb(120, 156, 150), env.Night)
+			end,
+			Accel = function(env)
+				return env.Wind * 1.2
+			end,
+		},
 		Motes = {
 			Holder = "Ground",
 			Props = {
@@ -736,6 +774,99 @@ local LAYERS: { [string]: { [string]: Spec } } = {
 			end,
 		},
 	},
+	-- polish step 2: Frostveil's snow and the Sundered Fields' rift weather (the server's states, WorldClockService)
+	Frostveil = {
+		Snow = { -- a few flakes always drifting down; a steady fall in Snowfall, a driving one in a Blizzard
+			Holder = "Sky",
+			Props = {
+				Texture = TEX.Circle,
+				Size = seq(0, 0.26, 1, 0.2),
+				Transparency = seq(0, 1, 0.08, 0.1, 0.9, 0.15, 1, 1),
+				Lifetime = NumberRange.new(7, 9),
+				Speed = NumberRange.new(3.5, 5),
+				EmissionDirection = Enum.NormalId.Bottom,
+				SpreadAngle = Vector2.new(25, 25),
+				Drag = 0.4,
+				LightEmission = 0.15,
+				LightInfluence = 0.9,
+				Color = ColorSequence.new(rgb(240, 246, 255)),
+			},
+			Rate = function(env)
+				return 8 + 46 * when(env, "Snowfall") + 110 * when(env, "Blizzard")
+			end,
+			Accel = function(env)
+				return env.Wind * 5 + Vector3.new(0, -0.3, 0)
+			end,
+		},
+		Spindrift = { -- snow smoke blown low over the ground
+			Holder = "Ground",
+			Props = {
+				Texture = TEX.Smoke,
+				FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4,
+				FlipbookMode = Enum.ParticleFlipbookMode.Loop,
+				LightEmission = 0,
+				LightInfluence = 1,
+				Size = seq(0, 6, 1, 13),
+				Transparency = seq(0, 1, 0.25, 0.7, 0.7, 0.78, 1, 1),
+				Lifetime = NumberRange.new(3, 5),
+				Speed = NumberRange.new(1, 3),
+				SpreadAngle = Vector2.new(180, 10),
+				Drag = 0.5,
+				Rotation = NumberRange.new(0, 360),
+				RotSpeed = NumberRange.new(-30, 30),
+				Color = ColorSequence.new(rgb(232, 240, 252)),
+			},
+			Rate = function(env)
+				return 1 + 4 * when(env, "Snowfall") + 26 * when(env, "Blizzard")
+			end,
+			Accel = function(env)
+				return env.Wind * 12
+			end,
+		},
+	},
+	Sundered = {
+		Dust = { -- gold dust on the Concord's light, any calm day
+			Holder = "Ground",
+			Props = {
+				Texture = TEX.Circle,
+				Size = seq(0, 0, 0.2, 0.22, 0.8, 0.18, 1, 0),
+				Transparency = seq(0, 0.2, 1, 0.6),
+				Lifetime = NumberRange.new(5, 8),
+				Speed = NumberRange.new(0.3, 0.9),
+				SpreadAngle = Vector2.new(180, 180),
+				Acceleration = Vector3.new(0, 0.3, 0),
+				Drag = 0.4,
+				LightEmission = 0.6,
+				LightInfluence = 0.4,
+				Color = ColorSequence.new(rgb(255, 226, 170)),
+			},
+			Rate = function(env)
+				return 4 * env.Day * (1 - when(env, "Riftstorm"))
+			end,
+		},
+		Rift = { -- violet rift-light motes; a gale of them in a Riftstorm
+			Holder = "Ground",
+			Props = {
+				Texture = TEX.Circle,
+				Size = seq(0, 0, 0.15, 0.36, 0.85, 0.26, 1, 0),
+				Transparency = seq(0, 0.05, 1, 0.4),
+				Lifetime = NumberRange.new(4, 6),
+				Speed = NumberRange.new(0.5, 2),
+				SpreadAngle = Vector2.new(180, 180),
+				Drag = 0.3,
+				LightEmission = 1,
+				LightInfluence = 0,
+				Brightness = 2,
+				Color = ColorSequence.new(rgb(200, 160, 255), rgb(150, 120, 255)),
+			},
+			Rate = function(env)
+				return 3 + 3 * env.Night + 60 * when(env, "Riftstorm")
+			end,
+			Accel = function(env)
+				return env.Wind * 8 + Vector3.new(0, 0.6, 0)
+			end,
+		},
+	},
 }
 
 -- Atmosphere / grade lean per state (DungeonLighting.SetWorldWeather; weight = the state's intensity).
@@ -786,6 +917,18 @@ local MOODS: { [string]: any } = {
 	SoulStorm = {
 		Atmosphere = { Color = rgb(170, 140, 230), Decay = rgb(90, 70, 160), Glare = 0.3, Haze = 2.2 },
 		Grade = { TintColor = rgb(236, 226, 255), Contrast = 0.08 },
+	},
+	-- polish step 2: Crisp and Calm are fair weather (the zone presets carry it)
+	Snowfall = { Atmosphere = { Density = 0.3, Haze = 2, Color = rgb(214, 226, 242) }, Grade = { Saturation = -0.08 } },
+	Blizzard = {
+		Lighting = { Brightness = 1.4, ColorShift_Top = rgb(210, 224, 240), ShadowSoftness = 0.6 },
+		Atmosphere = { Density = 0.42, Haze = 2.8, Glare = 0, Color = rgb(220, 230, 244), Decay = rgb(170, 186, 210) },
+		Grade = { Saturation = -0.12, Contrast = 0.05 },
+	},
+	Riftstorm = {
+		Lighting = { Brightness = 1.6, ColorShift_Top = rgb(200, 170, 255) },
+		Atmosphere = { Color = rgb(170, 130, 220), Decay = rgb(90, 60, 160), Glare = 0.3, Haze = 2 },
+		Grade = { TintColor = rgb(240, 228, 255), Contrast = 0.08 },
 	},
 }
 
@@ -848,14 +991,18 @@ local function setLayer(layer: string, name: string?)
 	end
 end
 
+-- GraphicsSettings' Quality preset (Gfx_Quality) thins the particles on phones; Roblox's own slider still scales them.
+local PRESET_SCALE = { Low = 0.35, Medium = 0.6 }
+
 local function qualityScale(): number
+	local preset = PRESET_SCALE[player:GetAttribute("Gfx_Quality") :: any] or 1
 	local ok, level = pcall(function()
 		return (UserSettings():GetService("UserGameSettings") :: any).SavedQualityLevel.Value
 	end)
 	if not ok or type(level) ~= "number" or level == 0 then
-		return 1 -- automatic
+		return preset -- automatic
 	end
-	return math.clamp(0.3 + level * 0.07, 0.35, 1) -- level 1..10
+	return preset * math.clamp(0.3 + level * 0.07, 0.35, 1) -- level 1..10
 end
 
 local function holder(name: string, size: Vector3, parent: Instance): BasePart
@@ -1198,6 +1345,14 @@ function Weather.Badge(parent: Instance, position: UDim2?, zIndex: number?): Fra
 			disc(art, 6, rgb(120, 80, 170), UDim2.new(0.5, 8, 0.5, 8), z + 4)
 		elseif weather == "SoulStorm" then
 			disc(art, 6, rgb(200, 150, 255), UDim2.new(0.5, 8, 0.5, 8), z + 4)
+		elseif weather == "Snowfall" or weather == "Blizzard" then
+			disc(art, 3, rgb(236, 244, 255), UDim2.new(0.5, 6, 0.5, 8), z + 4)
+			disc(art, 3, rgb(236, 244, 255), UDim2.new(0.5, 9, 0.5, 5), z + 4)
+			if weather == "Blizzard" then
+				bar(art, 9, 2, rgb(210, 226, 244), 7, 10, 0, z + 4)
+			end
+		elseif weather == "Riftstorm" then
+			disc(art, 6, rgb(170, 130, 255), UDim2.new(0.5, 8, 0.5, 8), z + 4)
 		end
 	end
 

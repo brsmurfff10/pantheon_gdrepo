@@ -12,15 +12,18 @@ local RunService = game:GetService("RunService")
 local MIN_SHOWN = 2.5
 local MENU_TIMEOUT = 20
 local PRELOAD_STALL = 4 -- seconds without a finished mesh before the screen stops waiting on the preload
-local ACCENT = Color3.fromRGB(170, 130, 255)
-local TEXT = Color3.fromRGB(240, 238, 250)
-local SUBTEXT = Color3.fromRGB(170, 165, 200)
+-- the mythic palette (Ui/Ornament): gold accent, ivory text, parchment subtext on umber falling to black
+local ACCENT = Color3.fromRGB(240, 196, 92)
+local TEXT = Color3.fromRGB(246, 239, 226)
+local SUBTEXT = Color3.fromRGB(186, 174, 152)
 local TIPS = {
-	"Practice lets you swap champions without leaving the range.",
-	"In practice, the brawlers go after your allies. Healers, keep them standing.",
-	"Press Y to switch between the free and the locked camera.",
-	"Press M to open the menu and rebind your keys.",
-	"Matches are 2v2. First team to win 3 rounds takes it.",
+	-- Pantheon Online (the arena-era tips spoke of 2v2 matches and an M menu)
+	"Follow the gold arrow at your feet to your next objective.",
+	"Press M for the world map. Waypoints carry you across a zone.",
+	"Your look is only cosmetic: change it any time under Appearance (K).",
+	"At level 25 you pledge yourself to a patron god.",
+	"World bosses rise on a timetable. Press H to see who comes next.",
+	"Rebind any key from MENU, then Settings.",
 }
 
 ReplicatedFirst:RemoveDefaultLoadingScreen()
@@ -55,7 +58,7 @@ local background = create("Frame", {
 	Parent = gui,
 }, {
 	create("UIGradient", {
-		Color = ColorSequence.new(Color3.fromRGB(36, 24, 70), Color3.fromRGB(8, 7, 14)),
+		Color = ColorSequence.new(Color3.fromRGB(52, 38, 28), Color3.fromRGB(8, 6, 4)),
 		Rotation = 90,
 	}),
 })
@@ -95,7 +98,7 @@ create("TextLabel", {
 	Position = UDim2.fromOffset(230, 90),
 	Size = UDim2.fromOffset(100, 100),
 	BackgroundTransparency = 1,
-	Text = "M",
+	Text = "P",
 	Font = Enum.Font.GothamBlack,
 	TextSize = 56,
 	TextColor3 = ACCENT,
@@ -125,7 +128,7 @@ local track = create("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.fromOffset(230, 294),
 	Size = UDim2.fromOffset(380, 6),
-	BackgroundColor3 = Color3.fromRGB(40, 34, 66),
+	BackgroundColor3 = Color3.fromRGB(60, 46, 34),
 	BorderSizePixel = 0,
 	Parent = center,
 }, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })

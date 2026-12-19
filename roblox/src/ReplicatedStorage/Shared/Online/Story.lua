@@ -24,7 +24,16 @@
 --           Dist, Yaw2? / Pitch2? / Dist2? (eased toward over Time), Height? (focus lift), Fov?; never blocks
 --     "Line" Who (speaker id: Story.Speakers key), Text, Time      "Emote" Npc, Kind ("Wave" | "Open" | "Lift" | "WaveL")
 --     "Title" Kicker, Title, Sub?, Time     "Dark" To (0..1 violet-black veil), Time (never blocks)
---   Story.Bosses[key] = { MobId, Name, Epithet, Zone, Position, Level, HealthMult, DamageMult, Color }
+--   Story.Bosses[key] = { MobId, Name, Epithet, Zone, Position, Level, HealthMult, DamageMult, Color,
+--                         Hold? (a scene id: while that scene plays the boss and its adds are held and the hero can't
+--                         be hurt), Adds? = { Mob, Count, HealthMult?, DamageMult? } (risen with it),
+--                         Ember? = { At (boss health fraction), HeroAt (hero health fraction), After (s of fighting),
+--                         Scene, Duration, Damage, MoveSpeed, Cooldown, Burst } (the first hour's set piece: when any
+--                         trigger is met the Scene plays, then the hero borrows the class god's Champion Form,
+--                         PatronService.Borrow, and a burst hits everything near for Burst x its max health) }
+--   Main quest fields for the first hour: Since = questId (an old hero who already has that one skips this quest),
+--   Steps[i].SceneDelay (s before the step's Scene), StoryBoss objective RaiseAfter (s after its step began)
+--   Scene lines: Who = "@God" speaks as the scene's God (the class's god, sent with the scene); Texts = { [god] = text }
 --   Story.Codex[id] = { Title, Text, Act }
 --
 --   Story.Act(n), Story.ActOf(questId), Story.Ordered() -> { def } in story order, Story.Next(doneSet) -> def?,
@@ -74,6 +83,8 @@ Story.Codex = {
 		Text = "Once, the gods of the sand, the lantern road and the marble heights sat at one hearth on Olympus: the Pantheon. A season ago something rose through the cracks beneath the world and broke them. Their light fell everywhere, as embers." },
 	codex_ember_born = { Act = 1, Title = "The Ember-Born",
 		Text = "Some embers of the Pantheon did not go out. They took a shape and stood up. Ithra calls them Godforged. They do not remember being born, only the fire." },
+	codex_echo = { Act = 1, Title = "The Echo in the Ember",
+		Text = "Every ember-born carries a shard of the Pantheon. In need, the god inside can answer and lend its shape for a few heartbeats. A hero who walks far enough (the Oracle says to the twenty-fifth step of the road) may swear to one of them as a patron, and wear that god's form whenever the hour is darkest." },
 	codex_hoard = { Act = 1, Title = "The Hollow Hoard",
 		Text = "Plutus fell into his own vault and the dark found him there. It taught him to hoard light the way he once hoarded gold. Freed, he remembered one thing: a voice under the world, asking for every coin of the sun." },
 	codex_weaver = { Act = 2, Title = "The Weaver Below",
@@ -104,11 +115,22 @@ Story.Speakers = {
 	Hero = { Name = "You", Portrait = { Kind = "Npc", Id = "Hero", Glyph = "★", Color = GOLD } },
 }
 
+-- The god who answers a class in "The Ember Answers" (Classes.DefaultBody: the class's own first god).
+Story.EmberGods = { Guardian = "Khepri", Slayer = "Korrin", Shadow = "Nyx", Arcanist = "Vex", Oracle = "Ostra" }
+
 ----------------------------------------------------------------------------------------------------
 -- Story bosses (raised per hero by StoryService; health scaled for a solo hero)
 ----------------------------------------------------------------------------------------------------
 
 Story.Bosses = {
+	-- the first hour's set piece (ONLINE.md "First 15 minutes"): a sand colossus filled with the Unlit rises at the
+	-- Dune Fringe; the hero's class god answers and lends its Champion Form. (Its spot sits ~90 studs south-east of the
+	-- wraith camp's spots: sand wraiths aggro at 60 and respawn in 45 s, and at v(-78, 296) a respawned pack joined the
+	-- fight and killed a level-2 hero in seconds.)
+	unlit_colossus = { MobId = "story_unlit_colossus", Name = "The Unlit Colossus", Epithet = "the Dark Beneath the Sand", Zone = "Outskirts", Position = v(-55, 245), Level = 2, HealthMult = 1.0, DamageMult = 0.4, Color = UNLIT,
+		Hold = "unlit_rise",
+		Adds = { Mob = "raid_umbral_shade", Count = 3, HealthMult = 0.3, DamageMult = 0.3 },
+		Ember = { At = 0.55, HeroAt = 0.4, After = 40, Scene = "ember_answers", Duration = 22, Damage = 2.0, MoveSpeed = 0.3, Cooldown = 0.35, Burst = 0.15, Guard = 0.5 } },
 	plutus = { MobId = "boss_plutus", Name = "Plutus", Epithet = "the Hollow Hoard", Zone = "Outskirts", Position = v(1205, 160), Level = 15, HealthMult = 0.45, DamageMult = 0.8, Color = rgb(255, 196, 80) },
 	weaver = { MobId = "boss_atlach_nacha", Name = "Atlach-Nacha", Epithet = "the Weaver Below", Zone = "Yomi", Position = v(205, -170), Level = 23, HealthMult = 0.45, DamageMult = 0.85, Color = rgb(200, 180, 255) },
 	pluto = { MobId = "boss_pluto", Name = "Pluto", Epithet = "the Unlit King", Zone = "Asphodel", Position = v(-40, 80), Level = 34, HealthMult = 0.45, DamageMult = 0.85, Color = rgb(170, 150, 255) },
@@ -276,6 +298,37 @@ Story.Scenes = {
 		{ T = "Sound", Id = "ui_aspect" },
 		{ T = "Title", Kicker = "ACT I", Title = "THE EMBER WAKES", Sub = "The gods are shattered. In Helios' Rest an ember stands up and learns to walk.", Time = 3.4 },
 	} },
+	-- the first hour's set piece: the Unlit Colossus rises (m1_unlit step 2), and the god who answers (its Ember)
+	unlit_rise = { Beats = {
+		{ T = "Cam", Focus = { Zone = "Outskirts", At = v(-55, 245) }, Yaw = 250, Pitch = 22, Dist = 70, Yaw2 = 205, Pitch2 = 16, Dist2 = 44, Time = 10, Height = 7 },
+		{ T = "Sound", Id = "cast_shadow" },
+		{ T = "Dark", To = 0.45, Time = 1.2 },
+		{ T = "Line", Who = "Erebus", Text = "...There you are, little ember. I felt you wake.", Time = 3.2 },
+		{ T = "Sound", Id = "boss_roar" },
+		{ T = "Flash" },
+		{ T = "Line", Who = "Erebus", Text = "This old stone still remembers the sun. I will teach it to forget. Then I will teach you.", Time = 4 },
+		{ T = "Dark", To = 0, Time = 1.2 },
+		{ T = "Cam", Focus = "Hero", Yaw = 160, Pitch = 20, Dist = 20, Yaw2 = 200, Pitch2 = 24, Dist2 = 30, Time = 2.6, Height = 3 },
+		{ T = "Wait", Time = 1.2 },
+	} },
+	ember_answers = { Beats = {
+		{ T = "Cam", Focus = "Hero", AwayFrom = "Boss", Yaw = 150, Pitch = 12, Dist = 18, Yaw2 = 190, Pitch2 = 18, Dist2 = 11, Time = 9, Height = 2.5 },
+		{ T = "Sound", Id = "cast_shadow" },
+		{ T = "Dark", To = 0.7, Time = 0.8 },
+		{ T = "Line", Who = "Erebus", Text = "Kneel, ember. Your gods are broken glass. I am the one who broke them.", Time = 3.4 },
+		{ T = "Sound", Id = "cast_holy" },
+		{ T = "Flash" },
+		{ T = "Dark", To = 0, Time = 0.5 },
+		{ T = "Line", Who = "@God", Text = "Not this one, Unlit. Stand up, ember. Take my shape a while.", Time = 3.6, Texts = {
+			Khepri = "Ten thousand mornings I pushed the sun up from below. Push with me, ember. Take my shape.",
+			Korrin = "On your feet. My kind do not kneel to shadows. Take my blade, and my shape with it.",
+			Nyx = "He is my brother, little ember, and I know where he is soft. Wear my night.",
+			Vex = "Unlit? Then we bring the light. All of it, at once. Take my fire.",
+			Ostra = "Breathe. The dawn is still in you. Bloom, ember: take my shape.",
+		} },
+		{ T = "Sound", Id = "ui_aspect" },
+		{ T = "Title", Kicker = "CHAMPION FORM", Title = "THE EMBER ANSWERS", Sub = "A god of the shattered Pantheon lends you its shape. At level 25 you will swear to a patron god and take its form at will.", Time = 3.4 },
+	} },
 	act2 = intro(2, "Yomi", v(-370, 40), {
 		{ "Shirabe", "Can you hear them? Every lantern on this road is a soul finding its way." },
 		{ "Shirabe", "Someone is putting them out. One by one. And under the road, a god is crying." },
@@ -346,7 +399,7 @@ q("m1_awaken", {
 	Recap = "I woke in the ashes of Helios' Rest. Ithra the Oracle called me ember-born: a spark of the shattered Pantheon that took a shape.",
 	Steps = {
 		{ Text = "Speak with the Oracle.", Objectives = {
-			{ Type = "Choice", Npc = "Oracle", Key = "origin", Text = "Speak with Ithra at the shrine",
+			{ Type = "Choice", Npc = "Oracle", Key = "origin", Text = "Speak with Ithra at the shrine", Choice = "What happened to me?",
 				Lines = {
 					"There you are. Still smoking a little. That will pass.",
 					"You are ember-born, child: a spark of the gods that fell when the Pantheon shattered. You found a shape and stood up.",
@@ -362,19 +415,16 @@ q("m1_awaken", {
 	Rewards = { Xp = 60, Gold = 20, Lore = "codex_ember_born" },
 })
 
+-- (first hour, 2026-12-18: no turn-in, so the set piece below follows the last wraith at once; the braziers sit on
+-- the road from the shrine to the east gate, past Captain Nebet, instead of across the whole town)
 q("m1_cold_sun", {
 	Act = 1, Order = 2, Level = 1, MinLevel = 1, Requires = { "m1_awaken" },
 	Name = "The Sun Will Not Rise",
-	TurnIn = "Oracle",
 	Summary = "The town's sun-braziers are going cold. Relight them with your ember, then drive the sand wraiths back from the walls.",
 	Recap = "I relit the sun-braziers of Helios' Rest with my own fire and drove the sand wraiths from the walls. The dawn came a little earlier.",
-	Complete = {
-		"You hear that? Nothing. No wraiths scratching at the gate. You did that.",
-		"The braziers burn brighter for you than for any priest. The gods are in you, ember. Some of them, anyway.",
-	},
 	Steps = {
 		{ Text = "Relight the sun-braziers.", Objectives = {
-			{ Type = "Interact", Object = "Brazier", Prompt = "Relight", Name = "Sun-Brazier", Positions = { v(-402, 206), v(-300, 290), v(-334, 182) }, Text = "Relight the sun-braziers of Helios' Rest" },
+			{ Type = "Interact", Object = "Brazier", Prompt = "Relight", Name = "Sun-Brazier", Positions = { v(-288, 214), v(-262, 252), v(-242, 236) }, Text = "Relight the sun-braziers on the road to the east gate" },
 		} },
 		{ Text = "Drive back the wraiths.", Objectives = {
 			{ Type = "Kill", Mob = "sand_wraith", Count = 5, Text = "Slay sand wraiths outside the walls" },
@@ -383,8 +433,45 @@ q("m1_cold_sun", {
 	Rewards = { Xp = 140, Gold = 40, Item = { Rarity = "Magic", Slot = "Weapon" } },
 })
 
+-- The first hour's set piece (ONLINE.md "First 15 minutes"): a colossus of the Unlit rises out of the Dune Fringe,
+-- the hero's class god answers (a borrowed Champion Form, a taste of the level-25 patron), and the reward is a Rare
+-- weapon (exactly Rare: a first-hour Legendary would cheapen the later ones) and the first mount (Mounts: sand_skiff unlocks on this quest).
+q("m1_unlit", {
+	Act = 1, Order = 3, Level = 2, MinLevel = 1, Requires = { "m1_cold_sun" }, Since = "m1_crossing",
+	Name = "The Dark Beneath the Sand",
+	Summary = "The dunes past the wraiths are trembling. Something under the sand heard you light the braziers.",
+	Recap = "Past the Dune Fringe a colossus of old stone stood up full of the Unlit. It nearly had me, and then a god inside my ember answered and lent me its shape.",
+	Steps = {
+		{ Text = "Find what is moving under the sand.", Objectives = {
+			{ Type = "Explore", Position = v(-55, 245), Radius = 30, Text = "Find what is moving under the dunes" },
+		} },
+		{ Text = "Break the Unlit Colossus.", Scene = "unlit_rise", SceneDelay = 1.5, Objectives = {
+			{ Type = "StoryBoss", Boss = "unlit_colossus", RaiseAfter = 4.4, Text = "Defeat the Unlit Colossus" },
+		} },
+	},
+	Rewards = { Xp = 160, Gold = 60, Item = { Rarity = "Rare", Slot = "Weapon" }, Lore = "codex_echo" },
+})
+
+q("m1_echo", {
+	Act = 1, Order = 4, Level = 3, MinLevel = 1, Requires = { "m1_unlit" }, Since = "m1_crossing",
+	Name = "The God in the Ember",
+	Summary = "A god answered you at the Dune Fringe. Ride back to Ithra on your new sand-skiff and tell her what you saw.",
+	Recap = "Ithra told me what answered me: a shard of the Pantheon in my own ember. At the twenty-fifth step of my road I can swear to one of them as my patron.",
+	Steps = {
+		{ Text = "Return to the Oracle.", Objectives = {
+			{ Type = "Talk", Npc = "Oracle", Text = "Tell Ithra what answered you", Choice = "A god answered me out there.",
+				Lines = {
+					"I saw the light from the shrine. Half the town did. Sit, before you fall down.",
+					"That was a god of your own calling, ember: a shard of the Pantheon, still burning in you. It lent you its shape.",
+					"It won't come so easily again. Walk far enough, to the twenty-fifth step of your road, and you can swear to one of them as your patron. Then the shape is yours to call. Until then, grow. Shadows are walking at Sphinx Crossing in broad daylight; go and hold it.",
+				} },
+		} },
+	},
+	Rewards = { Xp = 120, Gold = 40 },
+})
+
 q("m1_crossing", {
-	Act = 1, Order = 3, Level = 3, MinLevel = 3, Requires = { "m1_cold_sun" },
+	Act = 1, Order = 5, Level = 3, MinLevel = 3, Requires = { "m1_cold_sun" },
 	Name = "Shadows at the Crossing",
 	TurnIn = "Merit",
 	Summary = "Shadows walk at Sphinx Crossing in broad daylight. Hold the crossroads until they break.",
@@ -405,7 +492,7 @@ q("m1_crossing", {
 })
 
 q("m1_pilgrim", {
-	Act = 1, Order = 4, Level = 5, MinLevel = 5, Requires = { "m1_crossing" },
+	Act = 1, Order = 6, Level = 5, MinLevel = 5, Requires = { "m1_crossing" },
 	Name = "The Pilgrim's Road",
 	Summary = "Amunet, a sun-pilgrim, saw the night the gods fell. See her safely across the Hound Flats to Colossus Watch.",
 	Recap = "I walked the pilgrim Amunet across the Hound Flats. She saw the Shattering from the road: the sky cracked, and a black light fell upward.",
@@ -420,7 +507,7 @@ q("m1_pilgrim", {
 })
 
 q("m1_scarab", {
-	Act = 1, Order = 5, Level = 8, MinLevel = 7, Requires = { "m1_pilgrim" },
+	Act = 1, Order = 7, Level = 8, MinLevel = 7, Requires = { "m1_pilgrim" },
 	Name = "Echo of the Scarab",
 	Summary = "Amunet says a sun-altar sleeps among the Broken Colossi. Clear its keepers and wake it.",
 	Recap = "Among the Broken Colossi I woke a sun-altar, and Khepri, the scarab who pushes up the dawn, rose from it: a shard of a god, fading.",
@@ -445,7 +532,7 @@ q("m1_scarab", {
 })
 
 q("m1_dark_gold", {
-	Act = 1, Order = 6, Level = 11, MinLevel = 10, Requires = { "m1_scarab" },
+	Act = 1, Order = 8, Level = 11, MinLevel = 10, Requires = { "m1_scarab" },
 	Name = "Gold Gone Dark",
 	Summary = "Plutus' hoard is spilling into the Reach as unlit coins that drink the light. Find where they come from.",
 	Recap = "Across the Gilded Reach the mimic jars were full of unlit coins that drank the light. I broke the urns of the Gilded Vaults and found the trail to the Hollow.",
@@ -462,7 +549,7 @@ q("m1_dark_gold", {
 })
 
 q("m1_hollow", {
-	Act = 1, Order = 7, Level = 14, MinLevel = 13, Requires = { "m1_dark_gold" },
+	Act = 1, Order = 9, Level = 14, MinLevel = 13, Requires = { "m1_dark_gold" },
 	Name = "The Hollow Hoard",
 	SetFlag = "story_plutus",
 	Summary = "Plutus waits in the Gilded Hollow, swollen with stolen light. Break his hoard and set the god free.",

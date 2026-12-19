@@ -24,7 +24,8 @@
 -- no-op: the clips own the arms); IsSkinned tells HeroAnimator to keep to root motion (lean, recoil, level-up spin).
 --
 -- Pantheon Online (ONLINE.md "Patrons" / "Look"): a character's FormBody attribute (Champion Form, PatronService: a
--- temporary patron body) is drawn instead of its ChampionId while set; LookPalette (Shared/Online/HeroLook) tints a
+-- temporary patron body) is drawn instead of its ChampionId while set; otherwise the hero's class base body (LookBody,
+-- Shared/Online/HeroLook + BaseBodies) when its meshes are imported, else the ChampionId body. LookPalette tints a
 -- skinned body when no status look applies (and not in Champion Form).
 
 local Players = game:GetService("Players")
@@ -54,6 +55,16 @@ end
 BODIES.Plutus = { Id = "plutus_model", Kit = "Plutus", Scale = 2 }
 BODIES.Mammon = { Id = "mammon_model", Kit = "Mammon", Scale = 2 }
 BODIES.TamamoClone = { Id = "tamamo_model", Kit = "Tamamo", Scale = 3 }
+-- class base bodies (Base_<Class>_<Frame>): skinned only (HeroBody), never a reel figure
+local baseSpecs: { [string]: { Id: string, Kit: string, Scale: number } } = {}
+local function baseSpec(bodyId: string)
+	local spec = baseSpecs[bodyId]
+	if not spec then
+		spec = { Id = "", Kit = bodyId, Scale = 3 }
+		baseSpecs[bodyId] = spec
+	end
+	return spec
+end
 
 local STONE = Color3.fromRGB(150, 150, 158)
 local DOWNED_TINT = Color3.fromRGB(170, 170, 190)
@@ -262,6 +273,14 @@ local function step()
 		local form = model:GetAttribute("FormBody")
 		local champion = if typeof(form) == "string" and BODIES[form] then form else model:GetAttribute("ChampionId")
 		local spec = typeof(champion) == "string" and BODIES[champion] or nil
+		-- the class base body (attribute LookBody, Shared/Online/HeroLook) unless in Champion Form; while its meshes
+		-- aren't imported the champion body (ChampionId) stays the fallback
+		if not (typeof(form) == "string" and BODIES[form]) then
+			local base = model:GetAttribute("LookBody")
+			if typeof(base) == "string" and HeroBody.Available(base) then
+				spec = baseSpec(base)
+			end
+		end
 		if spec and HeroBody.Available(spec.Kit) then
 			local root = rootOf(model)
 			if root then

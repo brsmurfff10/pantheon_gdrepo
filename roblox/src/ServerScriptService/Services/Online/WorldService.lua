@@ -257,6 +257,19 @@ end)
 local leveling = lazy("Shared/Online/Leveling", function()
 	return child(ReplicatedStorage, "Shared", "Online", "Leveling")
 end)
+local zoneGround = lazy("Shared/Online/ZoneGround", function()
+	return child(ReplicatedStorage, "Shared", "Online", "ZoneGround")
+end)
+local terrainPainter = lazy("TerrainPainter", function()
+	return child(script.Parent, "TerrainPainter")
+end)
+-- polish step 4: the themed prop kits (PropKit) and the per-zone set dressing lists (ZoneDress)
+local propKit = lazy("PropKit", function()
+	return child(script.Parent, "PropKit")
+end)
+local zoneDress = lazy("ZoneDress", function()
+	return child(script.Parent, "ZoneDress")
+end)
 local mobsData = lazy("Shared/Trials/Mobs", function()
 	return child(ReplicatedStorage, "Shared", "Trials", "Mobs")
 end)
@@ -567,11 +580,14 @@ local function newZone(data: any): any
 			Radius = c.Radius or 40,
 			LevelMin = (c.Level and c.Level[1]) or zone.LevelMin,
 			LevelMax = (c.Level and c.Level[2]) or zone.LevelMax,
-			Count = c.Count or 5,
+			-- pack density cap (bot pass 2026-12-19): a camp pulls as one pack (its spots sit inside one aggro range), so
+			-- at most CampMaxSize mobs live at once whatever the data says; PackMax caps it with summoned adds
+			Count = math.min(c.Count or 5, setting("CampMaxSize", 6)),
+			Adds = {} :: { [Model]: boolean },
 			Spots = spots,
 			Live = {} :: { [Model]: boolean },
 			LiveCount = 0,
-			Remaining = c.Count or 5,
+			Remaining = math.min(c.Count or 5, setting("CampMaxSize", 6)),
 			RespawnAt = nil :: number?,
 			Active = false,
 			IdleSince = nil :: number?,
@@ -673,7 +689,14 @@ local function fillBlockChunked(terrain: Terrain, center: Vector3, size: Vector3
 end
 
 local function fillShape(terrain: Terrain, zone: any, shape: any)
-	local material = materialOf(shape.Material)
+	-- a fill name that is not a terrain material (Marble) is laid as the zone's stand-in (ZoneGround Fill), which
+	-- the ground painter turns into its custom material
+	local fillName = shape.Material
+	local ground = zoneGround()
+	if ground and type(fillName) == "string" then
+		fillName = ground.FillMaterial(zone.Id, fillName)
+	end
+	local material = materialOf(fillName)
 	local center = zone.Origin + v3(shape.Center)
 	local kind = shape.Shape
 	if kind == "Block" then
@@ -800,6 +823,60 @@ local function setVisual(part: BasePart, shadow: boolean)
 	part.CastShadow = shadow
 end
 
+-- Flame particles on a part (the engine's fire sprite): `size` is about the flame's width in studs. Used for the kit's
+-- flame pieces and the procedural braziers, so no fire in the world is a bare neon blob (polish step 4).
+local FIRE_SPRITE = "rbxasset://textures/particles/fire_main.dds"
+local function addFlameParticles(part: BasePart, color: Color3, secondary: Color3, size: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Flames"
+	e.Texture = FIRE_SPRITE
+	e.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, color:Lerp(Color3.new(1, 0.95, 0.8), 0.5)),
+		ColorSequenceKeypoint.new(0.45, color),
+		ColorSequenceKeypoint.new(1, secondary),
+	})
+	e.LightEmission = 1 -- the fire sprite has a black ground: it needs full additive blending
+	e.LightInfluence = 0
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 * size), NumberSequenceKeypoint.new(0.6, 0.75 * size), NumberSequenceKeypoint.new(1, 0.12 * size) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.7, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(0.45, 0.8)
+	e.Rate = math.clamp(10 + size * 5, 10, 36)
+	e.Speed = NumberRange.new(1.4 * size, 2.6 * size)
+	e.SpreadAngle = Vector2.new(10, 10)
+	e.Rotation = NumberRange.new(-30, 30)
+	e.RotSpeed = NumberRange.new(-60, 60)
+	e.Acceleration = Vector3.new(0, 1.2 * size, 0)
+	e.Parent = part
+end
+
+-- The flame colour for the kit piece being placed (placeKitPiece sets it: the Asphodel kit burns pale sea-green soul-fire
+-- in the open world; nil is the kit's warm fire).
+local flameTint: Color3? = nil
+
+-- The kit's flame pieces (flame_*, onibi_*) read as solid neon toys, and the Asphodel kit's as teal-textured stone: a
+-- see-through core in the zone's fire colour with real flame particles rising off it (polish step 4).
+local function burnFlame(parts: { BasePart })
+	for _, part in parts do
+		part.Material = Enum.Material.Neon
+		if part:IsA("MeshPart") then
+			pcall(function()
+				(part :: MeshPart).TextureID = ""
+			end)
+		end
+		for _, child in part:GetChildren() do
+			if child:IsA("SurfaceAppearance") then
+				child:Destroy()
+			end
+		end
+		part.Transparency = 0.4
+		part.Color = if flameTint then flameTint:Lerp(Color3.new(1, 1, 1), 0.2) else Color3.fromRGB(255, 170, 90)
+	end
+	if parts[1] then
+		local tint = flameTint or GLOW_COLOR
+		addFlameParticles(parts[1], tint, if flameTint then flameTint:Lerp(Color3.fromRGB(60, 90, 110), 0.5) else Color3.fromRGB(255, 90, 30), parts[1].Size.X)
+	end
+end
+
 -- A kit piece (MeshPart or Model) with its ground-centre pivot at `cf` (DungeonBuilder's clonePiece).
 local function clonePiece(template: Instance, cf: CFrame, scale: number, info: any?): (Instance?, { BasePart })
 	local clone = template:Clone()
@@ -833,10 +910,15 @@ local function clonePiece(template: Instance, cf: CFrame, scale: number, info: a
 		return nil, parts
 	end
 	if info and info.Glow then
+		-- the kit's flame domes (flame_*, onibi_*) read as solid neon toys: a soft, see-through core with real flame
+		-- particles rising off it (polish step 4); paper lanterns keep their glow
 		for _, part in parts do
 			part.Material = Enum.Material.Neon
 			part.Color = GLOW_COLOR
 		end
+	end
+	if string.match(template.Name, "^flame") ~= nil or string.match(template.Name, "^onibi") ~= nil then
+		burnFlame(parts)
 	end
 	return clone, parts
 end
@@ -864,7 +946,7 @@ type Ctx = {
 	Rng: Random,
 }
 
-local function addLight(ctx: Ctx, at: Vector3, color: Color3, range: number, brightness: number)
+local function addLight(ctx: Ctx, at: Vector3, color: Color3, range: number, brightness: number): PointLight
 	local anchor = decor({ Name = "LightAnchor", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(at), Transparency = 1 }, ctx.Lights)
 	local light = Instance.new("PointLight")
 	light.Color = color
@@ -876,13 +958,35 @@ local function addLight(ctx: Ctx, at: Vector3, color: Color3, range: number, bri
 	light.Shadows = false
 	light.Parent = anchor
 	table.insert(ctx.LightList, light)
+	return light
+end
+
+local KIT_FIRE: { [string]: Color3 } = {
+	Olympus = Color3.fromRGB(255, 176, 96),
+	Frostveil = Color3.fromRGB(255, 170, 90),
+	Labyrinth = Color3.fromRGB(255, 176, 96),
+	Gehenna = Color3.fromRGB(255, 140, 60),
+	Pandemonium = Color3.fromRGB(196, 140, 255),
+	Sundered = Color3.fromRGB(255, 176, 96),
+}
+
+-- The kit's light colour as an open-world zone shows it: the Asphodel kit's dungeon teal (90, 255, 204) is softened
+-- toward a pale sea-green (about 150, 230, 210) under the open sky (polish step 4; the Trials keep the kit's own).
+local function kitLightColor(ctx: Ctx, l: any): Color3
+	local color = Color3.new(tonumber(l[5]) or 1, tonumber(l[6]) or 0.6, tonumber(l[7]) or 0.3)
+	if ctx.Zone.Data and ctx.Zone.Data.Kit == "Asphodel" then
+		-- the other worlds borrow the Asphodel kit's pieces: their fires burn their own colour, not its soul-teal
+		local own = KIT_FIRE[ctx.Zone.Id]
+		color = if own then own else color:Lerp(Color3.fromRGB(200, 206, 212), 0.45)
+	end
+	return color
 end
 
 -- The kit's lights for a piece (piece-local { x, y, z, range, r, g, b, brightness }).
 local function addKitLights(ctx: Ctx, info: any?, cf: CFrame, scale: number)
 	for _, l in (info and info.Lights) or {} do
 		local at = (cf * CFrame.new(Vector3.new(tonumber(l[1]) or 0, tonumber(l[2]) or 4, tonumber(l[3]) or 0) * scale)).Position
-		addLight(ctx, at, Color3.new(tonumber(l[5]) or 1, tonumber(l[6]) or 0.6, tonumber(l[7]) or 0.3), (tonumber(l[4]) or 24) * scale, tonumber(l[8]) or 1.5)
+		addLight(ctx, at, kitLightColor(ctx, l), (tonumber(l[4]) or 24) * scale, tonumber(l[8]) or 1.5)
 	end
 end
 
@@ -893,11 +997,15 @@ local function greyboxBrazier(ctx: Ctx, cf: CFrame, scale: number, info: any?)
 	local flame = Palette.Flame
 	local kitLight = info and info.Lights and info.Lights[1]
 	if ctx.Zone.Data and ctx.Zone.Data.Theme and kitLight then
-		flame = Color3.new(tonumber(kitLight[5]) or 1, tonumber(kitLight[6]) or 0.55, tonumber(kitLight[7]) or 0.3)
+		flame = kitLightColor(ctx, kitLight)
 	end
 	decor({ Name = "BrazierStand", Size = Vector3.new(size.X * 0.45, size.Y * 0.8, size.Z * 0.45), CFrame = CFrame.new(at + Vector3.new(0, size.Y * 0.4, 0)), Material = Enum.Material.Metal, Color = Palette.Gold }, ctx.Pieces)
 	decor({ Name = "BrazierBowl", Shape = Enum.PartType.Cylinder, Size = Vector3.new(size.Y * 0.25, size.X, size.Z), CFrame = CFrame.new(at + Vector3.new(0, size.Y * 0.85, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Metal, Color = Palette.SandstoneDark }, ctx.Pieces)
-	decor({ Name = "BrazierFlame", Shape = Enum.PartType.Ball, Size = Vector3.new(1.7, 2.2, 1.7) * scale * (size.X / 3.6), CFrame = CFrame.new(at + Vector3.new(0, size.Y + 0.9 * scale, 0)), Material = Enum.Material.Neon, Color = flame }, ctx.Pieces)
+	local flamePart = decor({ Name = "BrazierFlame", Size = Vector3.new(1.3, 2, 1.3) * scale * (size.X / 3.6), CFrame = CFrame.new(at + Vector3.new(0, size.Y + 0.9 * scale, 0)), Material = Enum.Material.Neon, Color = flame, Transparency = 0.2 }, ctx.Pieces)
+	local flameMesh = Instance.new("SpecialMesh")
+	flameMesh.MeshType = Enum.MeshType.Sphere
+	flameMesh.Parent = flamePart
+	addFlameParticles(flamePart, flame, flame:Lerp(Color3.new(0.5, 0.1, 0.05), 0.5), 1.8 * scale * (size.X / 3.6))
 	if not (info and info.Lights) then
 		addLight(ctx, at + Vector3.new(0, size.Y + 2, 0), flame, 28, 1.8)
 	end
@@ -958,6 +1066,7 @@ end
 -- kit collision.
 local function placeKitPiece(ctx: Ctx, pieceId: string, cf: CFrame, scale: number, options: any?)
 	local info = ctx.KitData[pieceId]
+	flameTint = if ctx.Zone.Data and ctx.Zone.Data.Kit == "Asphodel" then (KIT_FIRE[ctx.Zone.Id] or Color3.fromRGB(150, 230, 210)) else nil
 	if info and info.Kind == "floor" then
 		cf += Vector3.new(0, 0.06, 0) -- tiles sit a hair above the terrain so they never z-fight it
 	end
@@ -976,6 +1085,18 @@ local function placeKitPiece(ctx: Ctx, pieceId: string, cf: CFrame, scale: numbe
 				setVisual(part, tall)
 				if tall then
 					part:SetAttribute("Fade", true)
+				end
+			end
+			-- polish step 4: the Asphodel kit's lamp crystals are dungeon-teal neon; under the open sky they are toned
+			-- to a pale sea-green glass (the kit's flames are left to clonePiece)
+			if ctx.Zone.Data and ctx.Zone.Data.Kit == "Asphodel" and not string.match(pieceId, "^flame") then
+				for _, part in parts do
+					local h, sat, val = part.Color:ToHSV()
+					if part.Material == Enum.Material.Neon and sat > 0.4 then
+						part.Color = Color3.fromHSV(h, sat * 0.45, math.min(val, 0.85))
+						part.Material = Enum.Material.Glass
+						part.Transparency = math.max(part.Transparency, 0.15)
+					end
 				end
 			end
 			clone.Parent = if tall then ctx.Tall else ctx.Pieces
@@ -1021,19 +1142,38 @@ end
 -- WorldService's own props ------------------------------------------------------------------------------------
 
 local Procedural: { [string]: (Ctx, CFrame, number, any?) -> () } = {}
+local propKitInstalled = false
 
+-- A date palm (polish step 6: it was a flat seven-slab star on a straight post). A two-piece trunk that curves with
+-- its lean and thins toward the crown, and seven fronds that each rise and then droop (an inner and an
+-- outer blade), so the crown reads as an arching umbrella with a dark centre from the iso camera. 19 parts.
 function Procedural.Palm(ctx: Ctx, cf: CFrame, scale: number)
 	local r = ctx.Rng
 	local at = cf.Position
-	local lean = CFrame.Angles(math.rad(r:NextNumber(-9, 9)), 0, math.rad(r:NextNumber(-9, 9)))
+	local leanX, leanZ = math.rad(r:NextNumber(-9, 9)), math.rad(r:NextNumber(-9, 9))
 	local height = r:NextNumber(10, 15) * scale
-	local trunk = CFrame.new(at + Vector3.new(0, height / 2, 0)) * lean
-	decor({ Name = "PalmTrunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(height, 1.1 * scale, 1.1 * scale), CFrame = trunk * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Wood, Color = Palette.Trunk, CastShadow = true }, ctx.Decor)
-	local top = (trunk * CFrame.new(0, height / 2, 0)).Position
+	local lower = height * 0.55
+	local upper = height - lower + 0.3 * scale
+	local trunkA = CFrame.new(at) * CFrame.Angles(leanX * 0.6, 0, leanZ * 0.6) * CFrame.new(0, lower / 2, 0)
+	decor({ Name = "PalmTrunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(lower, 1.2 * scale, 1.2 * scale), CFrame = trunkA * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Wood, Color = Palette.Trunk, CastShadow = true }, ctx.Decor)
+	local joint = trunkA * CFrame.new(0, lower / 2, 0)
+	local trunkB = CFrame.new(joint.Position) * CFrame.Angles(leanX * 1.5, 0, leanZ * 1.5) * CFrame.new(0, upper / 2 - 0.15 * scale, 0)
+	decor({ Name = "PalmTrunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(upper, 0.95 * scale, 0.95 * scale), CFrame = trunkB * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Wood, Color = Palette.Trunk:Lerp(Color3.new(0, 0, 0), 0.12), CastShadow = true }, ctx.Decor)
+	local top = (trunkB * CFrame.new(0, upper / 2, 0)).Position
+	local leaf = Palette.Palm
+	local dark = leaf:Lerp(Color3.fromRGB(30, 50, 26), 0.35)
+	local light = leaf:Lerp(Color3.fromRGB(170, 176, 80), 0.25)
 	for i = 0, 6 do
-		local yaw = math.rad(i * 360 / 7 + r:NextNumber(-12, 12))
-		local frond = CFrame.new(top) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(r:NextNumber(-26, -12)), 0, 0) * CFrame.new(0, 0, -2.8 * scale)
-		decor({ Name = "PalmFrond", Size = Vector3.new(1.7, 0.25, 5.8) * scale, CFrame = frond, Material = Enum.Material.Grass, Color = Palette.Palm, CastShadow = true }, ctx.Decor)
+		local yaw = math.rad(i * 360 / 7 + r:NextNumber(-14, 14))
+		local rise = math.rad(r:NextNumber(14, 26))
+		local base = CFrame.new(top) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(rise, 0, 0)
+		-- inner blade: rises out of the crown
+		local inner = base * CFrame.new(0, 0, -1.7 * scale)
+		decor({ Name = "PalmFrond", Size = Vector3.new(1.8, 0.22, 3.6) * scale, CFrame = inner, Material = Enum.Material.Grass, Color = dark, CastShadow = true }, ctx.Decor)
+		-- outer blade: hangs down from the inner one's tip, narrower and lighter
+		local droop = math.rad(r:NextNumber(38, 54))
+		local outer = base * CFrame.new(0, 0, -3.4 * scale) * CFrame.Angles(-droop - rise, 0, 0) * CFrame.new(0, 0, -1.7 * scale)
+		decor({ Name = "PalmFrond", Size = Vector3.new(1.3, 0.2, 3.5) * scale, CFrame = outer, Material = Enum.Material.Grass, Color = if i % 2 == 0 then leaf else light, CastShadow = true }, ctx.Decor)
 	end
 	for i = 0, 2 do
 		local yaw = math.rad(i * 120 + 30)
@@ -1147,7 +1287,8 @@ function Procedural.Waypoint(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 	local wp = ctx.Zone.Waypoints[id]
 	local at = cf.Position
 	decor({ Name = "WaypointPlinth", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 15, 15) * scale, CFrame = CFrame.new(at + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Sandstone, Color = Palette.SandstoneDark }, ctx.Decor)
-	decor({ Name = "WaypointRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 12, 12) * scale, CFrame = CFrame.new(at + Vector3.new(0, 0.32, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = Palette.Gold }, ctx.Decor)
+	-- a soft pale-gold glow: at Palette.Gold, opaque, the neon ring was the most saturated thing on screen (polish step 2)
+	decor({ Name = "WaypointRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 12, 12) * scale, CFrame = CFrame.new(at + Vector3.new(0, 0.32, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = Color3.fromRGB(226, 190, 126), Transparency = 0.45 }, ctx.Decor)
 	decor({ Name = "WaypointInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.34, 10.6, 10.6) * scale, CFrame = CFrame.new(at + Vector3.new(0, 0.33, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Sandstone, Color = Palette.Sandstone }, ctx.Decor)
 	if ctx.Kit and ctx.Kit:FindFirstChild("obelisk_0") then
 		placeKitPiece(ctx, "obelisk_0", cf, scale, { NoCollision = true })
@@ -1159,7 +1300,7 @@ function Procedural.Waypoint(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 		decor({ Name = "ObeliskCap", Size = Vector3.new(1.9, 1.9, 1.9) * scale, CFrame = CFrame.new(at + Vector3.new(0, 14.2, 0) * scale) * CFrame.Angles(math.rad(45), 0, math.rad(45)), Material = Enum.Material.Foil, Color = Palette.Gold }, ctx.Decor)
 	end
 	-- the sun disc that marks a waypoint from afar
-	decor({ Name = "WaypointSun", Shape = Enum.PartType.Ball, Size = Vector3.new(2.6, 2.6, 2.6) * scale, CFrame = CFrame.new(at + Vector3.new(0, 16.5, 0) * scale), Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 214, 120) }, ctx.Decor)
+	decor({ Name = "WaypointSun", Shape = Enum.PartType.Ball, Size = Vector3.new(2.6, 2.6, 2.6) * scale, CFrame = CFrame.new(at + Vector3.new(0, 16.5, 0) * scale), Material = Enum.Material.Neon, Color = Color3.fromRGB(240, 196, 116), Transparency = 0.15 }, ctx.Decor)
 	addLight(ctx, at + Vector3.new(0, 15, 0) * scale, Color3.fromRGB(255, 200, 110), 30, 1.6)
 	marker(ctx, "Waypoint_" .. id, CFrame.new(at + Vector3.new(0, 1, 0)), Vector3.new(12, 2, 12), {
 		Waypoint = id,
@@ -1401,6 +1542,23 @@ local function hangLantern(ctx: Ctx, cf: CFrame, s: number, tint: string?)
 	end
 end
 
+-- A smooth flagstone plaza (visual polish step 3; replaces the stair-stepped floor_big_4x4 mosaic in towns): a
+-- 36-stud square of large flags with a raised kerb and an inset band, nine parts, no collision (the terrain under it
+-- is the walkable floor). Options: Size (36), Flag / Kerb / Band colours.
+function Procedural.FlagPlaza(ctx: Ctx, cf: CFrame, scale: number, options: any)
+	local o = opt(options)
+	local size = (tonumber(o.Size) or 36) * scale
+	local flag = if typeof(o.Flag) == "Color3" then o.Flag else Color3.fromRGB(186, 160, 124)
+	local kerb = if typeof(o.Kerb) == "Color3" then o.Kerb else Color3.fromRGB(142, 108, 78)
+	local band = if typeof(o.Band) == "Color3" then o.Band else Color3.fromRGB(160, 124, 88)
+	slab(ctx.Decor, "PlazaFlags", Vector3.new(size, 0.6, size), cf * CFrame.new(0, -0.2, 0), Enum.Material.Pavement, flag)
+	for i = 0, 3 do
+		local side = cf * CFrame.Angles(0, i * math.pi / 2, 0)
+		slab(ctx.Decor, "PlazaKerb", Vector3.new(size + 2, 0.7, 2), side * CFrame.new(1, -0.2, size / 2), Enum.Material.Sandstone, kerb)
+		slab(ctx.Decor, "PlazaBand", Vector3.new(size * 0.7 + 1.2, 0.62, 1.2), side * CFrame.new(0.6, -0.2, size * 0.35), Enum.Material.Cobblestone, band)
+	end
+end
+
 local function gateMarker(ctx: Ctx, cf: CFrame, s: number, dungeon: string, gateId: string)
 	local gate = ctx.Zone.Gate
 	marker(ctx, "DungeonGate", cf, Vector3.new(18, 4, 8) * s, {
@@ -1617,6 +1775,23 @@ function Procedural.House(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 	gable(ctx.Tall, "HouseRoof", cf, w + 2.4 * s, d + 3.6 * s, h, 3.4 * s, Enum.Material.Slate, Palette.Tile)
 	slab(ctx.Tall, "HouseRidge", Vector3.new(w + 1.6 * s, 0.6 * s, 0.8 * s), cf * CFrame.new(0, h + 3.5 * s, 0), Enum.Material.Slate, Palette.Lacquer)
 	hangLantern(ctx, cf * CFrame.new(-w * 0.22 + 2.6 * s, 4.4 * s, -d / 2 - 0.9 * s), s * 0.7, "Red")
+	-- polish step 4 (the houses read as plain boxes): a stone footing, dark plank skirts, an engawa veranda along the
+	-- front, shoji panels by the door, and flared eave kickers along both long eaves
+	slab(ctx.Decor, "HouseFooting", Vector3.new(w + 0.8 * s, 0.8 * s, d + 0.8 * s), cf * CFrame.new(0, 0.4 * s, 0), Enum.Material.Slate, Palette.StoneDark, true)
+	for _, side in { -1, 1 } do
+		slab(ctx.Decor, "HouseSkirt", Vector3.new(w + 0.1 * s, 1.8 * s, 0.25 * s), cf * CFrame.new(0, 1.7 * s, side * (d / 2 + 0.05 * s)), wood, Palette.Bark)
+	end
+	slab(ctx.Decor, "Engawa", Vector3.new(w * 0.95, 0.4 * s, 2.4 * s), cf * CFrame.new(0, 1.2 * s, -d / 2 - 1.3 * s), Enum.Material.WoodPlanks, Palette.Timber, true)
+	for _, x in { -0.45, 0.45 } do
+		slab(ctx.Decor, "EngawaPost", Vector3.new(0.4 * s, 1.1 * s, 0.4 * s), cf * CFrame.new(x * w, 0.55 * s, -d / 2 - 2.2 * s), wood, Palette.Bark)
+	end
+	for k = 0, 1 do
+		slab(ctx.Decor, "Shoji", Vector3.new(1.7 * s, 3.2 * s, 0.12 * s), cf * CFrame.new(w * 0.06 + k * 1.9 * s - 0.9 * s, 3 * s, -d / 2 - 0.16 * s), Enum.Material.SmoothPlastic, Color3.fromRGB(236, 226, 200))
+	end
+	for _, side in { -1, 1 } do
+		local eave = cf * CFrame.new(0, h - 0.2 * s, side * (d / 2 + 1.8 * s))
+		wedgePart(ctx.Decor, "EaveKick", Vector3.new(w + 2.4 * s, 0.8 * s, 0.9 * s), eave * CFrame.Angles(0, if side < 0 then math.pi else 0, 0), Enum.Material.Slate, Palette.Tile)
+	end
 	solid(ctx, cf, 0, 0, w, d, h + 3 * s)
 end
 
@@ -1764,7 +1939,7 @@ function Procedural.Temple(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 	local r = ctx.Rng
 	local s = scale
 	local w, d = (tonumber(o.Width) or 40) * s, (tonumber(o.Depth) or 26) * s
-	local full = 15 * s
+	local full = (tonumber(o.Height) or 15) * s -- (polish step 4: Height, so the Sorrowing Colonnade can stand tall)
 	local marble = Enum.Material.Marble
 	slab(ctx.Decor, "Stylobate", Vector3.new(w + 6 * s, 0.3, d + 6 * s), cf * CFrame.new(0, 0.1, 0), marble, Palette.MarbleDark)
 	slab(ctx.Decor, "StylobateTop", Vector3.new(w + 3 * s, 0.3, d + 3 * s), cf * CFrame.new(0, 0.2, 0), marble, Palette.Marble)
@@ -2071,10 +2246,18 @@ function Procedural.Waygate(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 	local glow = if typeof(o.Color) == "Color3" then o.Color else Color3.fromRGB(255, 200, 110)
 	local material, stone, dark = worldLook(ctx)
 	local white = Color3.new(1, 1, 1)
+	-- polish step 4: the inlays, runes and rims glow in a softened tone of the portal colour (full neon read as toy
+	-- rings, worst in the dark worlds); the infernal worlds' arch is black iron, not gold leaf
+	local theme = ctx.Zone.Data and ctx.Zone.Data.Theme
+	local infernal = theme == "Gehenna" or theme == "Pandemonium"
+	local neon = glow:Lerp(Color3.fromRGB(120, 112, 122), if infernal or theme == "Asphodel" then 0.4 else 0.18)
+	local ringLight = if infernal then Color3.fromRGB(70, 62, 66) else Palette.GoldLeaf
+	local ringDark = if infernal then Color3.fromRGB(44, 38, 42) else Palette.GoldDeep
+	local ringMaterial = if infernal then Enum.Material.Metal else Enum.Material.Foil
 	-- the dais and its inlaid ring
 	dress(ctx.Decor, { Name = "WaygateDais", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 30 * s, 30 * s), CFrame = cf * CFrame.new(0, 0.25, 0) * UPRIGHT, Material = material, Color = dark })
 	local top = dress(ctx.Decor, { Name = "WaygateDaisTop", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 27 * s, 27 * s), CFrame = cf * CFrame.new(0, 0.8, 0) * UPRIGHT, Material = material, Color = stone })
-	dress(ctx.Decor, { Name = "WaygateInlay", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.32, 23 * s, 23 * s), CFrame = cf * CFrame.new(0, 0.82, 0) * UPRIGHT, Material = Enum.Material.Neon, Color = glow })
+	dress(ctx.Decor, { Name = "WaygateInlay", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.32, 23 * s, 23 * s), CFrame = cf * CFrame.new(0, 0.82, 0) * UPRIGHT, Material = Enum.Material.Neon, Color = neon })
 	dress(ctx.Decor, { Name = "WaygateInlayInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.34, 21.6 * s, 21.6 * s), CFrame = cf * CFrame.new(0, 0.83, 0) * UPRIGHT, Material = material, Color = stone })
 	motes(top, glow, 10, 0.5 * s, 2.5)
 	-- the standing stones (none where the arch stands, on local ±X)
@@ -2084,8 +2267,8 @@ function Procedural.Waygate(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 		local x, z = math.cos(a) * 15.5 * s, math.sin(a) * 15.5 * s
 		local at = cf * CFrame.new(x, 0, z) * CFrame.Angles(0, -a + math.pi / 2, 0)
 		slab(ctx.Tall, "WaygateStone", Vector3.new(2.8 * s, h, 1.7 * s), at * CFrame.new(0, h / 2, 0) * CFrame.Angles(math.rad(-3), 0, 0), material, stone, true)
-		slab(ctx.Tall, "WaygateRune", Vector3.new(0.45 * s, h * 0.6, 1.8 * s), at * CFrame.new(0, h * 0.5, 0), Enum.Material.Neon, glow)
-		ball(ctx.Decor, "WaygateStoneOrb", 1 * s, at * CFrame.new(0, h + 0.8 * s, 0), Enum.Material.Neon, glow)
+		slab(ctx.Tall, "WaygateRune", Vector3.new(0.45 * s, h * 0.6, 1.8 * s), at * CFrame.new(0, h * 0.5, 0), Enum.Material.Neon, neon)
+		ball(ctx.Decor, "WaygateStoneOrb", 1 * s, at * CFrame.new(0, h + 0.8 * s, 0), Enum.Material.Neon, neon)
 		solid(ctx, cf, x, z, 2.8 * s, 2.8 * s, h)
 	end
 	-- the arch: a gilded ring on a plinth, a keystone gem, an inner rim of light
@@ -2096,12 +2279,12 @@ function Procedural.Waygate(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 	for i = 0, segments - 1 do
 		local a = i * (2 * math.pi / segments)
 		local seg = center * CFrame.Angles(0, 0, a)
-		slab(ctx.Tall, "WaygateRing", Vector3.new(2 * math.pi * radius / segments + 0.35 * s, 2.3 * s, 2.6 * s), seg * CFrame.new(0, radius, 0), Enum.Material.Foil, if i % 2 == 0 then Palette.GoldLeaf else Palette.GoldDeep, true)
-		slab(ctx.Tall, "WaygateRim", Vector3.new(2 * math.pi * (radius - 1.3 * s) / segments + 0.2, 0.35 * s, 0.7 * s), seg * CFrame.new(0, radius - 1.3 * s, 0), Enum.Material.Neon, glow)
+		slab(ctx.Tall, "WaygateRing", Vector3.new(2 * math.pi * radius / segments + 0.35 * s, 2.3 * s, 2.6 * s), seg * CFrame.new(0, radius, 0), ringMaterial, if i % 2 == 0 then ringLight else ringDark, true)
+		slab(ctx.Tall, "WaygateRim", Vector3.new(2 * math.pi * (radius - 1.3 * s) / segments + 0.2, 0.35 * s, 0.7 * s), seg * CFrame.new(0, radius - 1.3 * s, 0), Enum.Material.Neon, neon)
 	end
-	ball(ctx.Tall, "WaygateKeystone", 2.4 * s, center * CFrame.new(0, radius + 1.2 * s, 0), Enum.Material.Neon, glow)
+	ball(ctx.Tall, "WaygateKeystone", 2.4 * s, center * CFrame.new(0, radius + 1.2 * s, 0), Enum.Material.Neon, neon)
 	for _, side in { -1, 1 } do
-		wedgePart(ctx.Tall, "WaygateFin", Vector3.new(1.2 * s, 3 * s, 2.6 * s), center * CFrame.new(side * 1.6 * s, radius + 1.6 * s, 0) * CFrame.Angles(0, math.rad(side * 90), 0), Enum.Material.Foil, Palette.GoldLeaf)
+		wedgePart(ctx.Tall, "WaygateFin", Vector3.new(1.2 * s, 3 * s, 2.6 * s), center * CFrame.new(side * 1.6 * s, radius + 1.6 * s, 0) * CFrame.Angles(0, math.rad(side * 90), 0), ringMaterial, ringLight)
 	end
 	-- the portal surface: two discs of light (the client spins a swirl over them) and drifting sparks
 	local disc = dress(ctx.Decor, { Name = "WaygatePortal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2 * radius - 1.8 * s, 2 * radius - 1.8 * s), CFrame = center * CFrame.Angles(0, math.rad(90), 0), Material = Enum.Material.Neon, Color = glow, Transparency = 0.45 })
@@ -2145,8 +2328,10 @@ function Procedural.WorldWaypoint(ctx: Ctx, cf: CFrame, scale: number, options: 
 	local frost = ctx.Zone.Data.Theme == "Frostveil"
 	local infernal = ctx.Zone.Data.Theme == "Gehenna" or ctx.Zone.Data.Theme == "Pandemonium"
 	local material, stone, dark, glow = worldLook(ctx)
+	-- polish step 4: the dark worlds' ring and seams glow softer (their full neon read as road paint at night)
+	local neon = if infernal then glow:Lerp(Color3.fromRGB(110, 100, 110), 0.4) else glow
 	decor({ Name = "WaypointPlinth", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 15, 15) * s, CFrame = CFrame.new(at + Vector3.new(0, 0.2, 0)) * UPRIGHT, Material = material, Color = dark }, ctx.Decor)
-	decor({ Name = "WaypointRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 12, 12) * s, CFrame = CFrame.new(at + Vector3.new(0, 0.32, 0)) * UPRIGHT, Material = Enum.Material.Neon, Color = glow }, ctx.Decor)
+	decor({ Name = "WaypointRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 12, 12) * s, CFrame = CFrame.new(at + Vector3.new(0, 0.32, 0)) * UPRIGHT, Material = Enum.Material.Neon, Color = neon }, ctx.Decor)
 	decor({ Name = "WaypointInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.34, 10.6, 10.6) * s, CFrame = CFrame.new(at + Vector3.new(0, 0.33, 0)) * UPRIGHT, Material = material, Color = stone }, ctx.Decor)
 	if frost then
 		slab(ctx.Decor, "WaypointBase", Vector3.new(5, 1.4, 4) * s, cf * CFrame.new(0, 0.7 * s, 0), material, dark, true)
@@ -2167,7 +2352,7 @@ function Procedural.WorldWaypoint(ctx: Ctx, cf: CFrame, scale: number, options: 
 		wedgePart(ctx.Tall, "WaypointCap", Vector3.new(2.8, 1.6, 1.4) * s, cf * CFrame.new(0, 13.2 * s, -0.7 * s), material, dark, true)
 		wedgePart(ctx.Tall, "WaypointCap", Vector3.new(2.8, 1.6, 1.4) * s, cf * CFrame.new(0, 13.2 * s, 0.7 * s) * CFrame.Angles(0, math.pi, 0), material, dark, true)
 		for k = 0, 3 do
-			slab(ctx.Decor, "WaypointRunes", Vector3.new(0.4, 8, 0.1) * s, cf * CFrame.Angles(0, math.rad(k * 90), 0) * CFrame.new(0, 7 * s, 1.45 * s), Enum.Material.Neon, glow)
+			slab(ctx.Decor, "WaypointRunes", Vector3.new(0.4, 8, 0.1) * s, cf * CFrame.Angles(0, math.rad(k * 90), 0) * CFrame.new(0, 7 * s, 1.45 * s), Enum.Material.Neon, neon)
 		end
 		local flame = blob(ctx.Decor, "WaypointFlame", Vector3.new(1.6, 2.4, 1.6) * s, cf * CFrame.new(0, 15 * s, 0), Enum.Material.Neon, glow, false, 0.15)
 		fireOn(flame, 3 * s, glow, Palette.Ember)
@@ -2192,19 +2377,35 @@ end
 
 -- Olympus ---------------------------------------------------------------------------------------------------
 
--- A bridge of light over a chasm: a glowing translucent deck along local Z with golden rails, posts and pylons at both
--- ends. Options: Length (studs), Width (14). Visual only: the zone's void collision leaves the bridge's band open.
+-- The bands of Iris's rainbow across a bridge of light (polish step 2: the deck was one white-gold neon slab that
+-- bloomed out with no form; now a pale glass deck carrying soft rainbow bands, the neon kept thin).
+local IRIS_BANDS = {
+	Color3.fromRGB(255, 150, 140),
+	Color3.fromRGB(255, 200, 130),
+	Color3.fromRGB(250, 236, 150),
+	Color3.fromRGB(160, 226, 170),
+	Color3.fromRGB(140, 200, 250),
+	Color3.fromRGB(196, 160, 250),
+}
+
+-- A bridge of light over a chasm: a translucent glass deck along local Z striped with Iris's rainbow, golden rails,
+-- posts and pylons at both ends. Options: Length (studs), Width (14). Visual only: the zone's void collision leaves
+-- the bridge's band open.
 function Procedural.LightBridge(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 	local o = opt(options)
 	local length = (tonumber(o.Length) or 60) * scale
 	local width = (tonumber(o.Width) or 14) * scale
-	local deck = slab(ctx.Decor, "LightDeck", Vector3.new(width, 0.4, length), cf * CFrame.new(0, -0.12, 0), Enum.Material.Neon, Palette.LightDeck, false, 0.45)
-	slab(ctx.Decor, "LightCore", Vector3.new(width * 0.3, 0.45, length), cf * CFrame.new(0, -0.08, 0), Enum.Material.Neon, Color3.new(1, 1, 1), false, 0.35)
-	slab(ctx.Decor, "LightVeil", Vector3.new(width * 0.8, 4, length - 4), cf * CFrame.new(0, -2.6, 0), Enum.Material.Neon, Palette.LightDeck, false, 0.88)
+	local deck = slab(ctx.Decor, "LightDeck", Vector3.new(width, 0.4, length), cf * CFrame.new(0, -0.12, 0), Enum.Material.Glass, Palette.LightDeck, false, 0.35)
+	local band = (width * 0.8) / #IRIS_BANDS
+	for i, color in IRIS_BANDS do
+		local x = -width * 0.4 + band * (i - 0.5)
+		slab(ctx.Decor, "LightBand", Vector3.new(band * 0.9, 0.42, length), cf * CFrame.new(x, -0.09, 0), Enum.Material.Neon, color, false, 0.55)
+	end
+	slab(ctx.Decor, "LightVeil", Vector3.new(width * 0.8, 4, length - 4), cf * CFrame.new(0, -2.6, 0), Enum.Material.Glass, Palette.LightDeck, false, 0.9)
 	motes(deck, Palette.SunGlow, math.clamp(length / 12, 4, 16), 0.5, 1.5)
 	for _, side in { -1, 1 } do
 		local x = side * (width / 2 - 0.4)
-		rod(ctx.Decor, "LightRail", cf * CFrame.new(x, 2.7, 0) * CFrame.Angles(0, math.rad(90), 0), length, 0.35, Enum.Material.Neon, Palette.GoldLeaf)
+		rod(ctx.Decor, "LightRail", cf * CFrame.new(x, 2.7, 0) * CFrame.Angles(0, math.rad(90), 0), length, 0.35, Enum.Material.Foil, Palette.GoldLeaf)
 		local posts = math.max(math.floor(length / 18), 2)
 		for k = 0, posts do
 			local z = -length / 2 + length * k / posts
@@ -2218,6 +2419,30 @@ function Procedural.LightBridge(ctx: Ctx, cf: CFrame, scale: number, options: an
 		end
 	end
 	addLight(ctx, (cf * CFrame.new(0, 3, 0)).Position, Palette.SunGlow, math.min(length * 0.5, 40), 0.9)
+	-- polish step 4: the island grass blades poked up through the glass deck where it lands; under the deck's
+	-- footprint the grass becomes bare ground (Terrain:ReplaceMaterial on the 4-stud grid round it)
+	local corners = {}
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			table.insert(corners, (cf * CFrame.new(x * (width / 2 + 2), 0, z * (length / 2 + 2))).Position)
+		end
+	end
+	local lo, hi = corners[1], corners[1]
+	for _, c in corners do
+		lo, hi = lo:Min(c), hi:Max(c)
+	end
+	local function grid(v: number, up: boolean): number
+		return if up then math.ceil(v / 4) * 4 else math.floor(v / 4) * 4
+	end
+	local region = Region3.new(
+		Vector3.new(grid(lo.X, false), grid(cf.Position.Y - 8, false), grid(lo.Z, false)),
+		Vector3.new(grid(hi.X, true), grid(cf.Position.Y + 4, true), grid(hi.Z, true))
+	)
+	for _, material in { Enum.Material.Grass, Enum.Material.LeafyGrass } do
+		pcall(function()
+			workspace.Terrain:ReplaceMaterial(region, 4, material, Enum.Material.Ground)
+		end)
+	end
 end
 
 -- A drifting cloud bank: a few soft ellipsoids (decor; place it with a y offset).
@@ -2307,51 +2532,88 @@ function Procedural.GodStatue(ctx: Ctx, cf: CFrame, scale: number, options: any?
 	slab(ctx.Tall, "StatuePlinth", Vector3.new(8, 3, 8) * s, cf * CFrame.new(0, 1.5 * s, 0), marble, Palette.MarbleDark, true)
 	slab(ctx.Tall, "StatuePlinthBand", Vector3.new(8.3, 0.6, 8.3) * s, cf * CFrame.new(0, 2.6 * s, 0), metal, Palette.GoldDeep)
 	local base = cf * CFrame.new(0, 3 * s, 0)
-	blob(ctx.Tall, "StatueRobe", Vector3.new(5.2, 12, 4.4) * s, base * CFrame.new(0, 6 * s, 0), marble, body, true)
-	blob(ctx.Tall, "StatueTorso", Vector3.new(5.8, 6.4, 3.8) * s, base * CFrame.new(0, 12.4 * s, 0), marble, body, true)
-	slab(ctx.Tall, "StatueSash", Vector3.new(0.8, 7, 4) * s, base * CFrame.new(0.6 * s, 12 * s, 0) * CFrame.Angles(0, 0, math.rad(-30)), metal, gold)
-	-- the lowered left arm
-	rod(ctx.Tall, "StatueArm", base * CFrame.new(-3.3 * s, 11.6 * s, 0) * CFrame.Angles(0, 0, math.rad(82)), 6.4 * s, 1.5 * s, marble, body, true)
-	local leftHand = base * CFrame.new(-3.6 * s, 8.4 * s, 0.4 * s)
-	-- the right arm: raised (Zeus, Apollo, Poseidon) or holding a staff upright (Athena, Hera)
+	-- (polish step 6) The body is carved, not blobbed: a fluted chiton (a column with a flared hem and fold ridges), a
+	-- broad shoulder line, a himation drape across the chest, a neck, hair cap and beard, and jointed arms (upper arm,
+	-- forearm, hand), so the iso camera sees a figure: shoulders, raised arm, head. Front = local +Z.
+	local shade = Palette.MarbleDark:Lerp(body, 0.35)
+	slab(ctx.Tall, "StatuePlinthStep", Vector3.new(9.6, 1, 9.6) * s, cf * CFrame.new(0, 0.5 * s, 0), marble, Palette.MarbleDark, true)
+	column(ctx.Tall, "StatueRobe", base * CFrame.new(0, 5 * s, 0), 10 * s, 5.4 * s, marble, body, true)
+	column(ctx.Tall, "StatueHem", base * CFrame.new(0, 0.6 * s, 0.1 * s), 1.2 * s, 6.3 * s, marble, shade, true)
+	for i = 0, 3 do
+		local a = math.rad(i * 90 + 45)
+		slab(ctx.Tall, "StatueFold", Vector3.new(0.55, 9.2, 0.55) * s, base * CFrame.new(math.sin(a) * 2.65 * s, 5 * s, math.cos(a) * 2.65 * s), marble, shade)
+	end
+	blob(ctx.Tall, "StatueWaist", Vector3.new(4.8, 3, 3.4) * s, base * CFrame.new(0, 10.4 * s, 0), marble, body, true)
+	slab(ctx.Tall, "StatueChest", Vector3.new(5.8, 4.6, 3.4) * s, base * CFrame.new(0, 13 * s, 0), marble, body, true)
+	rod(ctx.Tall, "StatueShoulders", base * CFrame.new(0, 15.1 * s, 0), 8.2 * s, 2.3 * s, marble, body, true)
+	-- the himation: from the left shoulder down across the chest to the right hip, a gold hem along it
+	local drape = base * CFrame.new(-0.3 * s, 12.6 * s, 0.35 * s) * CFrame.Angles(0, 0, math.rad(32))
+	slab(ctx.Tall, "StatueDrape", Vector3.new(2.4, 9.4, 3.9) * s, drape, marble, shade, true)
+	slab(ctx.Tall, "StatueSash", Vector3.new(0.45, 9.4, 4.0) * s, drape * CFrame.new(1.2 * s, 0, 0), metal, gold)
+	column(ctx.Tall, "StatueNeck", base * CFrame.new(0, 16.6 * s, 0.1 * s), 1.6 * s, 1.7 * s, marble, body)
+	local function limb(name: string, a: Vector3, b: Vector3, diameter: number)
+		local from = (base * CFrame.new(a * s)).Position
+		local to = (base * CFrame.new(b * s)).Position
+		rod(ctx.Tall, name, CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.rad(90), 0), (to - from).Magnitude + diameter * 0.5, diameter, marble, body, true)
+	end
+	-- the lowered left arm: upper arm down, forearm forward, the hand out in front
+	limb("StatueArm", Vector3.new(-3.9, 15.1, 0), Vector3.new(-4.3, 11.6, 0.2), 1.6 * s)
+	limb("StatueForearm", Vector3.new(-4.3, 11.6, 0.2), Vector3.new(-4.1, 10.2, 2.6), 1.4 * s)
+	local leftHand = base * CFrame.new(-4.1 * s, 10.2 * s, 2.6 * s)
+	ball(ctx.Tall, "StatueHand", 1.5 * s, leftHand, marble, body)
+	-- the right arm: raised (Zeus, Poseidon) or holding a staff upright (Athena, Hera, Apollo)
 	local raised = god == "Zeus" or god == "Poseidon"
 	local rightHand: CFrame
 	if raised then
 		if not broken then
-			rod(ctx.Tall, "StatueArm", base * CFrame.new(3.8 * s, 17.2 * s, 0) * CFrame.Angles(0, 0, math.rad(70)), 6.4 * s, 1.5 * s, marble, body, true)
+			limb("StatueArm", Vector3.new(3.9, 15.1, 0), Vector3.new(5.6, 18.2, 0.3), 1.6 * s)
+			limb("StatueForearm", Vector3.new(5.6, 18.2, 0.3), Vector3.new(5.4, 21.6, 0.9), 1.4 * s)
+			ball(ctx.Tall, "StatueHand", 1.6 * s, base * CFrame.new(5.4 * s, 21.8 * s, 0.9 * s), marble, body)
 		end
-		rightHand = base * CFrame.new(4.9 * s, 20.2 * s, 0)
+		rightHand = base * CFrame.new(5.4 * s, 21.8 * s, 0.9 * s)
 	else
-		rod(ctx.Tall, "StatueArm", base * CFrame.new(3.4 * s, 12.6 * s, 0.6 * s) * CFrame.Angles(0, 0, math.rad(100)), 5.6 * s, 1.5 * s, marble, body, true)
-		rightHand = base * CFrame.new(3.9 * s, 10 * s, 1.2 * s)
+		limb("StatueArm", Vector3.new(3.9, 15.1, 0), Vector3.new(4.4, 11.8, 0.4), 1.6 * s)
+		limb("StatueForearm", Vector3.new(4.4, 11.8, 0.4), Vector3.new(4.2, 10.8, 2.4), 1.4 * s)
+		ball(ctx.Tall, "StatueHand", 1.5 * s, base * CFrame.new(4.2 * s, 10.8 * s, 2.4 * s), marble, body)
+		rightHand = base * CFrame.new(4.2 * s, 10 * s, 2.4 * s)
 	end
 	if broken then
 		ball(ctx.Decor, "StatueHeadFallen", 2.9 * s, cf * CFrame.new(5.6 * s, 1.4 * s, 4.8 * s), marble, body)
 		slab(ctx.Decor, "StatueRubble", Vector3.new(2.4, 1.2, 1.8) * s, cf * CFrame.new(-5 * s, 0.6 * s, 4.4 * s) * CFrame.Angles(0, 0.6, 0.2), marble, Palette.MarbleDark)
-		slab(ctx.Tall, "StatueBreak", Vector3.new(3, 1, 2.2) * s, base * CFrame.new(0, 15.8 * s, 0) * CFrame.Angles(0.2, 0, -0.25), marble, Palette.MarbleDark)
+		slab(ctx.Tall, "StatueBreak", Vector3.new(3, 1, 2.2) * s, base * CFrame.new(0, 16.6 * s, 0) * CFrame.Angles(0.2, 0, -0.25), marble, Palette.MarbleDark)
 	else
-		ball(ctx.Tall, "StatueHead", 2.9 * s, base * CFrame.new(0, 17.2 * s, 0), marble, body)
+		ball(ctx.Tall, "StatueHead", 3 * s, base * CFrame.new(0, 18.6 * s, 0.1 * s), marble, body)
+		blob(ctx.Tall, "StatueHair", Vector3.new(3.3, 1.9, 3.4) * s, base * CFrame.new(0, 19.4 * s, -0.25 * s), marble, shade)
 		if god == "Zeus" or god == "Poseidon" then
-			blob(ctx.Tall, "StatueBeard", Vector3.new(2.2, 2.4, 1.6) * s, base * CFrame.new(0, 15.9 * s, 0.9 * s), marble, Palette.MarbleDark)
+			blob(ctx.Tall, "StatueBeard", Vector3.new(2.5, 2.9, 1.7) * s, base * CFrame.new(0, 17.2 * s, 1.05 * s), marble, shade)
 		end
 		if god == "Athena" then
-			blob(ctx.Tall, "StatueHelm", Vector3.new(3.2, 2.4, 3.4) * s, base * CFrame.new(0, 18 * s, 0), metal, gold)
-			slab(ctx.Tall, "StatueCrest", Vector3.new(0.5, 2.2, 3.8) * s, base * CFrame.new(0, 19.6 * s, -0.4 * s), Enum.Material.Fabric, Color3.fromRGB(170, 40, 36))
+			blob(ctx.Tall, "StatueHelm", Vector3.new(3.4, 2.4, 3.6) * s, base * CFrame.new(0, 19.5 * s, 0), metal, gold)
+			slab(ctx.Tall, "StatueCrest", Vector3.new(0.5, 2.2, 3.8) * s, base * CFrame.new(0, 21.1 * s, -0.4 * s), Enum.Material.Fabric, Color3.fromRGB(170, 40, 36))
 		elseif god == "Hera" then
-			column(ctx.Tall, "StatuePolos", base * CFrame.new(0, 19.2 * s, 0), 1.6 * s, 2.6 * s, metal, gold)
+			column(ctx.Tall, "StatuePolos", base * CFrame.new(0, 20.6 * s, 0), 1.6 * s, 2.6 * s, metal, gold)
 		elseif god == "Apollo" then
-			local halo = dress(ctx.Tall, { Name = "StatueHalo", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 8, 8) * s, CFrame = base * CFrame.new(0, 17.2 * s, -1.6 * s) * CFrame.Angles(0, math.rad(90), 0), Material = Enum.Material.Neon, Color = Palette.SunGlow, Transparency = 0.3 })
+			local halo = dress(ctx.Tall, { Name = "StatueHalo", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 8, 8) * s, CFrame = base * CFrame.new(0, 18.6 * s, -1.6 * s) * CFrame.Angles(0, math.rad(90), 0), Material = Enum.Material.Neon, Color = Palette.SunGlow, Transparency = 0.3 })
 			motes(halo, Palette.SunGlow, 6, 0.6 * s, 0.5)
 		else
-			for i = -1, 1 do
-				slab(ctx.Tall, "StatueLaurel", Vector3.new(0.8, 0.5, 0.8) * s, base * CFrame.new(i * 1.1 * s, 18.4 * s, 0.6 * s), metal, gold)
+			-- a gold laurel wreath round the hair
+			for i = 0, 4 do
+				local a = math.rad(-70 + i * 35)
+				slab(ctx.Tall, "StatueLaurel", Vector3.new(0.8, 0.5, 0.9) * s, base * CFrame.new(math.sin(a) * 1.55 * s, 19.3 * s, math.cos(a) * 1.4 * s) * CFrame.Angles(0, a, 0), metal, gold)
 			end
 		end
 	end
+	if god == "Zeus" and not broken then
+		-- the sceptre in the lowered hand, planted on the plinth: a tall vertical that reads from far off
+		column(ctx.Tall, "StatueSceptre", base * CFrame.new(-4.1 * s, 11.5 * s, 2.6 * s), 23 * s, 0.5 * s, metal, Palette.GoldDeep)
+		ball(ctx.Tall, "StatueSceptreCap", 1.3 * s, base * CFrame.new(-4.1 * s, 23.2 * s, 2.6 * s), metal, gold)
+	end
 	-- attributes
 	if god == "Zeus" and not broken then
-		for i, seg in { { 0, 0, 25 }, { 0.9, 2.2, -25 }, { 0, 4.4, 25 } } do
-			slab(ctx.Tall, "Thunderbolt" .. i, Vector3.new(0.7, 2.6, 0.7) * s, rightHand * CFrame.new(seg[1] * s, (0.6 + seg[2]) * s, 0) * CFrame.Angles(0, 0, math.rad(seg[3])), Enum.Material.Neon, Palette.Storm)
+		-- the thunderbolt: a zigzag held up in the fist, broad enough to read from the iso camera, its neon toned (it
+		-- bloomed into a white bar)
+		for i, seg in { { 0, 0, 28 }, { 1.0, 2.4, -30 }, { 0, 4.8, 28 }, { 1.0, 7.0, -18 } } do
+			slab(ctx.Tall, "Thunderbolt" .. i, Vector3.new(0.9, 2.9, 0.9) * s, rightHand * CFrame.new(seg[1] * s, (0.8 + seg[2]) * s, 0) * CFrame.Angles(0, 0, math.rad(seg[3])), Enum.Material.Neon, Palette.Storm:Lerp(Color3.fromRGB(40, 70, 140), 0.25), false, 0.15)
 		end
 		addLight(ctx, (rightHand * CFrame.new(0, 3 * s, 0)).Position, Palette.Storm, 20 * s, 1.2)
 	elseif god == "Athena" then
@@ -2372,7 +2634,7 @@ function Procedural.GodStatue(ctx: Ctx, cf: CFrame, scale: number, options: any?
 		end
 		slab(ctx.Tall, "LyreBar", Vector3.new(2.2, 0.3, 0.3) * s, leftHand * CFrame.new(0, 3.2 * s, 0.9 * s), metal, gold)
 	end
-	solid(ctx, cf, 0, 0, 8 * s, 8 * s, 22 * s)
+	solid(ctx, cf, 0, 0, 9.6 * s, 9.6 * s, 24 * s)
 end
 
 -- A golden tripod fire bowl. Options: Sacred (a big fire and sparks), Cold (no fire: an empty bowl).
@@ -2387,12 +2649,18 @@ function Procedural.FireBowl(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 	column(ctx.Decor, "Bowl", cf * CFrame.new(0, 4.3 * s, 0), 1 * s, 3.8 * s, Enum.Material.Foil, gold, true)
 	column(ctx.Decor, "BowlInside", cf * CFrame.new(0, 4.82 * s, 0), 0.1, 3.2 * s, Enum.Material.SmoothPlastic, Palette.Shadow)
 	if not o.Cold then
-		local flame = blob(ctx.Decor, "BowlFlame", Vector3.new(1.8, 2.6, 1.8) * s, cf * CFrame.new(0, 5.9 * s, 0), Enum.Material.Neon, Palette.Ember, false, 0.15)
+		-- polish step 4: a soft see-through core under real flames (the bare neon blob read as a toy dome)
+		local flame = blob(ctx.Decor, "BowlFlame", Vector3.new(1.4, 2.4, 1.4) * s, cf * CFrame.new(0, 5.9 * s, 0), Enum.Material.Neon, Color3.fromRGB(255, 130, 46), false, 0.2)
+		blob(ctx.Decor, "BowlFlameHeart", Vector3.new(0.8, 1.3, 0.8) * s, cf * CFrame.new(0, 5.6 * s, 0), Enum.Material.Neon, Color3.fromRGB(255, 220, 140))
 		fireOn(flame, (if o.Sacred then 6 else 3.2) * s, Palette.Ember, Palette.SunGlow)
+		addFlameParticles(flame, Palette.Ember, Color3.fromRGB(255, 90, 30), (if o.Sacred then 3.2 else 2) * s)
 		if o.Sacred then
 			motes(flame, Palette.SunGlow, 14, 0.5 * s, 4)
 		end
-		addLight(ctx, (cf * CFrame.new(0, 6.5 * s, 0)).Position, Palette.Ember, (if o.Sacred then 40 else 24) * s, if o.Sacred then 2.2 else 1.5)
+		local bowlLight = addLight(ctx, (cf * CFrame.new(0, 6.5 * s, 0)).Position, Palette.Ember, (if o.Sacred then 40 else 24) * s, if o.Sacred then 2.2 else 1.5)
+		if o.Sacred then
+			bowlLight:SetAttribute("Priority", true) -- a camp's sacred fire always gets its light (the budget skipped it)
+		end
 	end
 	solid(ctx, cf, 0, 0, 3 * s, 3 * s, 5 * s)
 end
@@ -2589,8 +2857,10 @@ function Procedural.Bonfire(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 		rod(ctx.Decor, "FireLog", cf * CFrame.new(0, 0.6 * s, 0) * CFrame.Angles(0, i * math.pi / 3, math.rad(18)), 4.4 * s, 0.7 * s, Enum.Material.Wood, if o.Cold then Color3.fromRGB(40, 36, 34) else Palette.TimberDark, true)
 	end
 	if not o.Cold then
-		local flame = blob(ctx.Decor, "Bonfire", Vector3.new(2.6, 3.4, 2.6) * s, cf * CFrame.new(0, 2 * s, 0), Enum.Material.Neon, Palette.Ember, false, 0.2)
+		local flame = blob(ctx.Decor, "Bonfire", Vector3.new(2.2, 3.4, 2.2) * s, cf * CFrame.new(0, 2 * s, 0), Enum.Material.Neon, Color3.fromRGB(255, 120, 40), false, 0.2)
+		blob(ctx.Decor, "BonfireHeart", Vector3.new(1.2, 1.8, 1.2) * s, cf * CFrame.new(0, 1.6 * s, 0), Enum.Material.Neon, Color3.fromRGB(255, 214, 130))
 		fireOn(flame, 7 * s, Palette.Ember, Palette.SunGlow)
+		addFlameParticles(flame, Palette.Ember, Color3.fromRGB(255, 90, 30), 3.4 * s)
 		motes(flame, Palette.Ember, 10, 0.35 * s, 6)
 		addLight(ctx, (cf * CFrame.new(0, 4 * s, 0)).Position, Palette.Ember, 36 * s, 2.2)
 	end
@@ -2615,8 +2885,20 @@ end
 -- A floe of sea ice adrift on the fjord (decor; the water's collision holds).
 function Procedural.IceFloe(ctx: Ctx, cf: CFrame, scale: number)
 	local r = ctx.Rng
-	slab(ctx.Decor, "IceFloe", Vector3.new(r:NextNumber(8, 14), 1.2, r:NextNumber(6, 10)) * scale, cf * CFrame.Angles(0, 0, math.rad(r:NextNumber(-4, 4))), Enum.Material.Glass, Palette.IceBlue, false, 0.2)
-	blob(ctx.Decor, "FloeSnow", Vector3.new(r:NextNumber(5, 8), 0.8, r:NextNumber(4, 6)) * scale, cf * CFrame.new(0, 0.6 * scale, 0), Enum.Material.Snow, Palette.Snow)
+	-- polish step 4: a broken floe, not a square tile: three to five slabs turned against each other round a centre
+	-- (the overlaps give a ragged outline), each tilted a little, snow on the biggest
+	local tilt = CFrame.Angles(math.rad(r:NextNumber(-3, 3)), 0, math.rad(r:NextNumber(-4, 4)))
+	local count = r:NextInteger(3, 5)
+	for i = 1, count do
+		local a = r:NextNumber(0, math.pi * 2)
+		local d = if i == 1 then 0 else r:NextNumber(2.5, 4.5)
+		local size = Vector3.new(r:NextNumber(4, 8), r:NextNumber(0.9, 1.3), r:NextNumber(3.5, 6.5)) * (if i == 1 then 1.3 else 1)
+		local piece = cf * tilt * CFrame.new(math.cos(a) * d * scale, r:NextNumber(-0.15, 0.1) * scale, math.sin(a) * d * scale) * CFrame.Angles(0, r:NextNumber(0, math.pi), 0)
+		slab(ctx.Decor, "IceFloe", size * scale, piece, Enum.Material.Glass, Palette.IceBlue:Lerp(Palette.Snow, r:NextNumber(0, 0.25)), false, 0.2)
+		if i == 1 then
+			blob(ctx.Decor, "FloeSnow", Vector3.new(size.X * 0.75, 0.35, size.Z * 0.6) * scale, piece * CFrame.new(r:NextNumber(-0.6, 0.6) * scale, size.Y * 0.5 * scale + 0.1, 0) * CFrame.Angles(0, r:NextNumber(-0.5, 0.5), 0), Enum.Material.Snow, Palette.Snow)
+		end
+	end
 end
 
 -- A frozen waterfall against a cliff: stacked ice in a long fall, pale streaks of light, a frozen pool at its foot.
@@ -2723,7 +3005,11 @@ function Procedural.Longship(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 		slab(ctx.Tall, "Sail", Vector3.new(12, 9, 0.3) * s, ship * CFrame.new(0, 15 * s, -2 * s), Enum.Material.Fabric, Color3.fromRGB(176, 60, 52), true)
 	end
 	blob(ctx.Decor, "HullIce", Vector3.new(13, 3.4, 40) * s, ship * CFrame.new(0, 0.4 * s, 0), Enum.Material.Glass, Palette.IceBlue, false, 0.3)
-	blob(ctx.Decor, "DeckSnow", Vector3.new(5, 1, 22) * s, ship * CFrame.new(0, 2.6 * s, 0), Enum.Material.Snow, Palette.Snow)
+	-- polish step 4: the deck's snow lies in thin drifts inside the hull (one oval blob poked through the planks)
+	for k, z in { -9, -1, 7.5 } do
+		slab(ctx.Decor, "DeckSnow", Vector3.new(4.4, 0.35, 5.5 + k) * s, ship * CFrame.new(0, 2.35 * s, z * s) * CFrame.Angles(0, math.rad(k * 3 - 6), 0), Enum.Material.Snow, Palette.Snow)
+		wedgePart(ctx.Decor, "DeckDrift", Vector3.new(4, 0.9, 1.6) * s, ship * CFrame.new(0, 2.9 * s, (z - 3.2) * s), Enum.Material.Snow, Palette.Snow)
+	end
 	solid(ctx, cf, 0, 0, 8 * s, 40 * s, 7 * s)
 end
 
@@ -2952,6 +3238,18 @@ end
 
 -- Molten lava over a sunk CrackedLava fill: a glowing sheet with darker crust plates and rising embers. Options:
 -- Length, Width (a strip along local Z), or Shape = "Disc" with Radius; Light = false skips the glow light.
+-- A raft of cooling crust on lava (polish step 4: the round black blobs read as holes in the glow): two or three
+-- thin angular plates turned against each other, warm grey-brown with a dull ember rim under them.
+local function lavaCrust(ctx: Ctx, r: Random, cf: CFrame, size: number)
+	local turn = r:NextNumber(0, math.pi)
+	for i = 1, r:NextInteger(2, 3) do
+		local plate = cf * CFrame.Angles(0, turn + i * r:NextNumber(0.5, 1.1), 0) * CFrame.new(r:NextNumber(-0.3, 0.3) * size, 0, r:NextNumber(-0.3, 0.3) * size)
+		local sx, sz = size * r:NextNumber(0.45, 0.8), size * r:NextNumber(0.35, 0.6)
+		slab(ctx.Decor, "LavaCrust", Vector3.new(sx, 0.35, sz), plate * CFrame.Angles(math.rad(r:NextNumber(-3, 3)), 0, math.rad(r:NextNumber(-3, 3))), Enum.Material.Basalt, Color3.fromRGB(70, 50, 44):Lerp(Color3.fromRGB(96, 60, 44), r:NextNumber()))
+		slab(ctx.Decor, "LavaCrustRim", Vector3.new(sx + 0.5, 0.2, sz + 0.5), plate * CFrame.new(0, -0.12, 0), Enum.Material.Neon, Color3.fromRGB(150, 60, 26), false, 0.4)
+	end
+end
+
 function Procedural.LavaFlow(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 	local o = opt(options)
 	local r = ctx.Rng
@@ -2963,7 +3261,7 @@ function Procedural.LavaFlow(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 		sheet = dress(ctx.Decor, { Name = "LavaSheet", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, radius * 2, radius * 2), CFrame = cf * UPRIGHT, Material = Enum.Material.Neon, Color = Palette.Lava, CanCollide = false, CanQuery = false })
 		for _ = 1, math.clamp(math.floor(radius / 4), 1, 6) do
 			local a, d = r:NextNumber(0, math.pi * 2), r:NextNumber(0, radius * 0.7)
-			blob(ctx.Decor, "LavaCrust", Vector3.new(r:NextNumber(2, 5), 0.5, r:NextNumber(2, 4)), cf * CFrame.new(math.cos(a) * d, 0.15, math.sin(a) * d) * CFrame.Angles(0, r:NextNumber(0, 3), 0), Enum.Material.Basalt, OBSIDIAN)
+			lavaCrust(ctx, r, cf * CFrame.new(math.cos(a) * d, 0.15, math.sin(a) * d), r:NextNumber(2, 5))
 		end
 	else
 		local length, width = (tonumber(o.Length) or 30) * scale, (tonumber(o.Width) or 30) * scale
@@ -2972,9 +3270,13 @@ function Procedural.LavaFlow(ctx: Ctx, cf: CFrame, scale: number, options: any?)
 		sheet.CanCollide = false
 		sheet.CanQuery = false
 		for _ = 1, math.clamp(math.floor(length / 10), 1, 8) do
-			blob(ctx.Decor, "LavaCrust", Vector3.new(r:NextNumber(3, 7), 0.5, r:NextNumber(3, 8)), cf * CFrame.new(r:NextNumber(-width / 3, width / 3), 0.15, r:NextNumber(-length / 2, length / 2)) * CFrame.Angles(0, r:NextNumber(0, 3), 0), Enum.Material.Basalt, OBSIDIAN)
+			lavaCrust(ctx, r, cf * CFrame.new(r:NextNumber(-width / 3, width / 3), 0.15, r:NextNumber(-length / 2, length / 2)), r:NextNumber(3, 7))
 		end
 	end
+	-- polish step 3: a deeper, part-see-through glow so the CrackedLava terrain under it reads (an opaque Neon sheet
+	-- rendered as a flat yellow decal from the iso camera)
+	sheet.Color = Color3.fromRGB(206, 78, 24)
+	sheet.Transparency = 0.3
 	local embers = motes(sheet, Palette.Ember, math.clamp(reach / 3, 2, 10), 0.5, 5)
 	embers.Lifetime = NumberRange.new(1.5, 3)
 	if o.Light ~= false then
@@ -3196,7 +3498,8 @@ function Procedural.HellLantern(ctx: Ctx, cf: CFrame, scale: number, options: an
 		local a = math.rad(k * 90 + 45)
 		slab(ctx.Decor, "LanternBar", Vector3.new(0.2, 2.2, 0.2) * s, cf * CFrame.new(math.cos(a) * 0.9 * s, 9.4 * s, math.sin(a) * 0.9 * s), Enum.Material.Metal, iron)
 	end
-	local flame = blob(ctx.Decor, "LanternFlame", Vector3.new(1.1, 1.6, 1.1) * s, cf * CFrame.new(0, 9.3 * s, 0), Enum.Material.Neon, glow, false, 0.1)
+	local flame = blob(ctx.Decor, "LanternFlame", Vector3.new(0.8, 1.3, 0.8) * s, cf * CFrame.new(0, 9.2 * s, 0), Enum.Material.Neon, glow, false, 0.15)
+	addFlameParticles(flame, glow, secondary, 1.3 * s)
 	motes(flame, glow, 3, 0.3 * s, 2)
 	if o.Light ~= false then
 		addLight(ctx, (cf * CFrame.new(0, 9.3 * s, 0)).Position, glow, 22 * s, 1.2)
@@ -3209,13 +3512,20 @@ function Procedural.SoulStream(ctx: Ctx, cf: CFrame, scale: number, options: any
 	local o = opt(options)
 	local r = ctx.Rng
 	local length, width = (tonumber(o.Length) or 30) * scale, (tonumber(o.Width) or 30) * scale
-	local sheet = slab(ctx.Decor, "SoulSheet", Vector3.new(width, 0.2, length), cf, Enum.Material.Neon, Color3.fromRGB(96, 60, 150), false, 0.6)
+	-- a faint glow under the water (polish step 3: was a saturated violet sheet that read as neon paint)
+	local sheet = slab(ctx.Decor, "SoulSheet", Vector3.new(width, 0.2, length), cf, Enum.Material.Neon, Color3.fromRGB(76, 60, 104), false, 0.78)
 	sheet.CanCollide = false
 	sheet.CanQuery = false
-	for _ = 1, math.clamp(math.floor(length / 14), 1, 6) do
-		local streak = slab(ctx.Decor, "SoulStreak", Vector3.new(r:NextNumber(1, 2), 0.25, r:NextNumber(6, 12)), cf * CFrame.new(r:NextNumber(-width / 3, width / 3), 0.1, r:NextNumber(-length / 2.4, length / 2.4)), Enum.Material.Neon, SOUL_PALE, false, 0.35)
-		streak.CanCollide = false
-		streak.CanQuery = false
+	-- polish step 4: the soul-wisps under the water drift as soft curved ribbons of fading blobs (the straight neon
+	-- dashes read as road markings from the camera)
+	local wisp = SOUL_PALE:Lerp(SOUL_VIOLET, 0.45)
+	for _ = 1, math.clamp(math.floor(length / 18), 1, 4) do
+		local at = cf * CFrame.new(r:NextNumber(-width / 3, width / 3), 0.08, r:NextNumber(-length / 2.6, length / 2.6)) * CFrame.Angles(0, r:NextNumber(-0.5, 0.5), 0)
+		local bend = r:NextNumber(-0.25, 0.25)
+		for k = 0, 2 do
+			at *= CFrame.Angles(0, bend, 0) * CFrame.new(0, 0, 3.2)
+			blob(ctx.Decor, "SoulWisp", Vector3.new(r:NextNumber(0.6, 1.1) * (1 - k * 0.2), 0.12, r:NextNumber(3, 4.4)), at, Enum.Material.Neon, wisp, false, 0.55 + k * 0.12)
+		end
 	end
 	motes(sheet, SOUL_PALE, math.clamp(length / 10, 2, 8), 0.6, 3)
 	addLight(ctx, cf.Position + Vector3.new(0, 3, 0), SOUL_VIOLET, math.clamp(length * 0.8, 20, 40), 0.8)
@@ -3249,7 +3559,8 @@ function Procedural.CityBlock(ctx: Ctx, cf: CFrame, scale: number, options: any?
 	local o = opt(options)
 	local s = scale
 	local length, width, h = (tonumber(o.Length) or 30) * s, (tonumber(o.Width) or 18) * s, (tonumber(o.Height) or 14) * s
-	local window = if o.Chapel then HOLY_GLOW else SOUL_VIOLET
+	-- (polish step 4: the lancet glow softened toward the stone; full SOUL_VIOLET neon read as magenta strip lights)
+	local window = (if o.Chapel then HOLY_GLOW else SOUL_VIOLET):Lerp(Color3.fromRGB(120, 104, 120), 0.35)
 	slab(ctx.Decor, "BlockPlinth", Vector3.new(length + 1, 1.2, width + 1), cf * CFrame.new(0, 0.6, 0), Enum.Material.Basalt, OBSIDIAN, true)
 	slab(ctx.Tall, "BlockBody", Vector3.new(length, h, width), cf * CFrame.new(0, h / 2 + 0.6, 0), Enum.Material.Slate, HELL_STONE, true)
 	slab(ctx.Tall, "BlockCornice", Vector3.new(length + 0.8, 0.8, width + 0.8), cf * CFrame.new(0, h + 0.6, 0), Enum.Material.Basalt, HELL_STONE_DARK, true)
@@ -3399,6 +3710,7 @@ end
 -- collision box, no water, solid floor), away from mob camps, the boss arena and the zone's exits. Ids are stable
 -- (<zone>_R_<region>) so unlocks save like authored ones.
 local REGION_WAYPOINT_GAP = 110 -- studs: an authored waypoint this close to the region's centre already serves it
+local REGION_WAYPOINT_CAMP_GAP = 70 -- studs from every camp pack spot when the region has room (mob aggro is ~60)
 local function addRegionWaypoints(ctx: Ctx, zone: any)
 	local data = zone.Data
 	if type(data.Regions) ~= "table" or not zone.Collision or data.NoRegionWaypoints == true then
@@ -3411,10 +3723,20 @@ local function addRegionWaypoints(ctx: Ctx, zone: any)
 	down.FilterType = Enum.RaycastFilterType.Include
 	down.FilterDescendantsInstances = { workspace.Terrain }
 	down.IgnoreWater = false
+	local strict = true
 	local function clear(at: Vector3): boolean
 		for _, camp in zone.CampList do
 			if flat(at - camp.Center).Magnitude < camp.Radius * 0.6 + 18 then
 				return false
+			end
+			-- (first pass) out of a pack's aggro: a hero who dies near a camp respawns here, and a waypoint 47 studs
+			-- from the Dune Fringe wraiths (aggro 60) spawn-killed level-2 heroes
+			if strict then
+				for _, packAt in camp.Spots or {} do
+					if flat(at - packAt).Magnitude < REGION_WAYPOINT_CAMP_GAP then
+						return false
+					end
+				end
 			end
 		end
 		if zone.Boss and flat(at - zone.Boss.Center).Magnitude < zone.Boss.Radius + 20 then
@@ -3456,14 +3778,20 @@ local function addRegionWaypoints(ctx: Ctx, zone: any)
 		end
 		local radius = region.Radius or 80
 		local spot: Vector3? = nil
-		for ring = 0, 6 do
-			local r = ring * radius * 0.12
-			local steps = if ring == 0 then 1 else 10
-			for i = 0, steps - 1 do
-				local angle = i * math.pi * 2 / steps + ring * 0.7
-				local at = Vector3.new(center.X + math.cos(angle) * r, zone.FloorY, center.Z + math.sin(angle) * r)
-				if clear(at) then
-					spot = at
+		for pass = 1, 2 do
+			strict = pass == 1 -- out of the packs' aggro (searching a little past the region's edge), else the old rule
+			for ring = 0, if strict then 10 else 6 do
+				local r = ring * radius * 0.12
+				local steps = if ring == 0 then 1 else 10
+				for i = 0, steps - 1 do
+					local angle = i * math.pi * 2 / steps + ring * 0.7
+					local at = Vector3.new(center.X + math.cos(angle) * r, zone.FloorY, center.Z + math.sin(angle) * r)
+					if clear(at) then
+						spot = at
+						break
+					end
+				end
+				if spot then
 					break
 				end
 			end
@@ -3543,9 +3871,16 @@ local function buildZone(zone: any)
 		end
 	end
 	if not otherZoneInUse then
-		for name, color in data.MaterialColors or {} do
-			local material = (Enum.Material :: any)[name]
-			if material and typeof(color) == "Color3" then
+		local colors = table.clone(data.MaterialColors or {})
+		local ground = zoneGround()
+		for name, color in (if ground then ground.Colors(zone.Id) else {}) do
+			colors[name] = color -- the ground painter's spare materials (Shared/Online/ZoneGround Slots)
+		end
+		for name, color in colors do
+			local ok, material = pcall(function()
+				return (Enum.Material :: any)[name]
+			end)
+			if ok and material and typeof(color) == "Color3" then
 				pcall(terrain.SetMaterialColor, terrain, material, color)
 			end
 		end
@@ -3559,6 +3894,18 @@ local function buildZone(zone: any)
 			addCollision(zone, boxEntry[1], boxEntry[2], "TerrainCollision")
 		end
 		spend(1, 10)
+	end
+	-- the ground painter (polish step 3, Shared/Online/ZoneGround): per-zone ground materials, frayed fill edges,
+	-- path shoulders, variation patches, rock on steep faces, bevelled drops (materials only; shapes stay as laid)
+	local painter = terrainPainter()
+	local paintSeconds = 0
+	if painter then
+		local ok, result, seconds = pcall(painter.Paint, zone)
+		if not ok then
+			warnOnce("paint", `the ground painter failed in {zone.Id}: {result}`)
+		else
+			paintSeconds = tonumber(seconds) or 0
+		end
 	end
 
 	-- the safety floor: nothing falls through a seam in the terrain
@@ -3590,6 +3937,18 @@ local function buildZone(zone: any)
 		KitData = kitData(data.Kit),
 		Rng = Random.new(1931),
 	}
+	zone.BuildCtx = ctx
+	-- the themed prop kits replace the shared town kit's builders (Stash, Vendor, Tent, Banner, Maple, Pine) and add
+	-- each culture's props and the landmarks (installed once, before the first zone's props)
+	local kit = propKit()
+	if kit and not propKitInstalled then
+		propKitInstalled = true
+		kit.Install(Procedural, {
+			AddLight = addLight,
+			AddLocalBox = addLocalBox,
+			Marker = marker,
+		})
+	end
 	if not ctx.Kit then
 		local kitName = if type(data.Kit) == "string" then data.Kit else "Necropolis"
 		warnOnce("kit:" .. kitName, `ReplicatedStorage.VfxMeshes.Dungeon.{kitName} is not imported; {zone.Id}'s kit pieces are greybox.`)
@@ -3620,6 +3979,19 @@ local function buildZone(zone: any)
 		spend(1, 120)
 	end
 
+	-- set pieces and landmarks (ZoneDress <zone>.Build): placed with their own collision, kept off waypoints, camps,
+	-- the boss arena, NPCs and exits
+	local dress = zoneDress()
+	local dressList = dress and dress[zone.Id]
+	if kit and type(dressList) == "table" and type(dressList.Build) == "table" then
+		local ok2, placed, skipped = pcall(kit.Dress, ctx, dressList.Build, false, placeProp)
+		if not ok2 then
+			warnOnce("dress:" .. zone.Id, `set pieces in {zone.Id} failed: {placed}`)
+		elseif (skipped :: number) > 0 then
+			print(`[WorldService] {zone.Id}: {placed} set pieces, {skipped} skipped (blocked)`)
+		end
+	end
+
 	-- the boss arena and the safe zones as markers (the client's map may read them)
 	if zone.Boss then
 		marker(ctx, "BossArena", CFrame.new(zone.Boss.Center + Vector3.new(0, 1, 0)), Vector3.new(4, 2, 4), {
@@ -3635,8 +4007,20 @@ local function buildZone(zone: any)
 
 	-- lights: the server keeps the first MaxWorldLights on (the client may manage its own near the player)
 	local maxLights = tonumber(data.MaxLights) or setting("MaxWorldLights", 48)
-	for i, light in ctx.LightList do
-		light.Enabled = i <= maxLights
+	-- lights marked Priority (camp fires) are kept first, the rest fill the budget in build order
+	local lit = 0
+	for _, light in ctx.LightList do
+		if light:GetAttribute("Priority") then
+			lit += 1
+		end
+	end
+	for _, light in ctx.LightList do
+		if light:GetAttribute("Priority") then
+			light.Enabled = true
+		else
+			lit += 1
+			light.Enabled = lit <= maxLights
+		end
 	end
 
 	-- BotService accepts spawns in the zone (future AI companions): its ExtraRegions list
@@ -3648,7 +4032,7 @@ local function buildZone(zone: any)
 	if not ok then
 		warnOnce("regionWaypoints:" .. zone.Id, `region waypoints in {zone.Id} failed: {err}`)
 	end
-	print(`[WorldService] built {zone.Id} in {math.floor((os.clock() - startedAt) * 10 + 0.5) / 10} s ({#(data.Props or {})} props, {#collision:GetChildren()} collision boxes, {#zone.WaypointList} waypoints)`)
+	print(`[WorldService] built {zone.Id} in {math.floor((os.clock() - startedAt) * 10 + 0.5) / 10} s ({#(data.Props or {})} props, {#collision:GetChildren()} collision boxes, {#zone.WaypointList} waypoints, ground painted in {math.floor(paintSeconds * 10 + 0.5) / 10} s)`)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -3787,9 +4171,17 @@ local function spawnCampMob(zone: any, camp: any): boolean
 		return false
 	end
 	local level = rng:NextInteger(camp.LevelMin, math.max(camp.LevelMax, camp.LevelMin))
-	local elite = if rng:NextNumber() < (def.EliteChance or 0) then randomAffix() else nil
+	-- at most CampMaxElites living elites per camp (one multi-affix elite per pack; bot pass 2026-12-19)
+	local liveElites = 0
+	for other in camp.Live do
+		if other.Parent and other:GetAttribute("Elite") ~= nil then
+			liveElites += 1
+		end
+	end
+	local eliteRoom = liveElites < setting("CampMaxElites", 1)
+	local elite = if eliteRoom and rng:NextNumber() < (def.EliteChance or 0) then randomAffix() else nil
 	local elites = eliteService() -- Online elite affixes: zone-tier chance floor, pity, Online bases (EliteService)
-	if elites and type(elites.RollCampElite) == "function" then
+	if eliteRoom and elites and type(elites.RollCampElite) == "function" then
 		local okElite, rolled = pcall(elites.RollCampElite, camp, level, def.EliteChance or 0)
 		if okElite then
 			elite = rolled
@@ -3809,6 +4201,28 @@ local function spawnCampMob(zone: any, camp: any): boolean
 		HealthMult = healthMult,
 		DamageMult = damageMult,
 		Elite = elite,
+		-- summoned adds count against the pack: camp mobs + living adds stay within PackMax
+		Pack = {
+			CanAdd = function(n: number): boolean
+				local live = 0
+				for m in camp.Live do
+					if m.Parent and CombatService.IsAlive(m) then
+						live += 1
+					end
+				end
+				for m in camp.Adds do
+					if m.Parent and CombatService.IsAlive(m) then
+						live += 1
+					else
+						camp.Adds[m] = nil
+					end
+				end
+				return live + n <= setting("PackMax", 8)
+			end,
+			Added = function(m: Model)
+				camp.Adds[m] = true
+			end,
+		},
 	})
 	if not ok or typeof(model) ~= "Instance" then
 		warnOnce("spawn:" .. tostring(mobId), `camp {camp.Id}: spawning {mobId} failed: {model}`)
@@ -3986,7 +4400,7 @@ local function tickMobs(zone: any)
 		-- the camp's dead come back once nobody stands in it
 		if camp.RespawnAt and now >= camp.RespawnAt then
 			if near > camp.Radius + 30 then
-				camp.Remaining = camp.Count
+				camp.Remaining = camp.Count -- (already capped to CampMaxSize at build)
 				camp.RespawnAt = nil
 			else
 				camp.RespawnAt = now + 5
@@ -4060,6 +4474,22 @@ function WorldService.EnsureZone(zoneId: string?): any?
 	if zone.Boss then
 		zone.Boss.RespawnAt = os.clock() + setting("BossFirstSpawnDelay", 0)
 	end
+	-- town dressing (ZoneDress <zone>.Town): once NPCs, stations, quest objects, secrets and gathering nodes stand,
+	-- so every entry can step round them (cosmetic, hidden on low graphics by the client's DecorDetail)
+	task.delay(setting("DressDelay", 8), function()
+		local kit = propKit()
+		local dress = zoneDress()
+		local list = dress and dress[id]
+		if not kit or type(list) ~= "table" or type(list.Town) ~= "table" or zones[id] ~= zone or not zone.Folder or not zone.Folder.Parent then
+			return
+		end
+		local ok2, placed, skipped, parts = pcall(kit.Dress, zone.BuildCtx, list.Town, true, placeProp)
+		if ok2 then
+			print(`[WorldService] dressed {id}: {placed} placed, {skipped} skipped, {parts} parts`)
+		else
+			warn(`[WorldService] dressing {id} failed: {placed}`)
+		end
+	end)
 	return zone
 end
 
@@ -4886,6 +5316,28 @@ local function onDamaged(target: Model, amount: number, source: Model?)
 	end
 end
 
+-- Out-of-combat regeneration (2026-12-19): an open-world hero who has neither dealt nor taken damage for
+-- Config.Online.RestDelay seconds gets back Config.Online.RestRegen of max health a second (full in ~25 s). Written
+-- straight to the Health attribute, not through CombatService.Heal: no heal numbers, and nothing that reacts to
+-- heals (lifesteal procs, the Oracle's Grace) feeds on it. Raids, dungeon runs and Trials have their own rules.
+local function restTick(dt: number)
+	local delay = setting("RestDelay", 5)
+	local rate = setting("RestRegen", 0.04)
+	for player, record in present do
+		local model = record.Model
+		if not model or player:GetAttribute("InRaid") == true or player:GetAttribute("InOnlineRun") == true
+			or player:GetAttribute("InTrial") == true or os.clock() - (record.LastCombat or 0) < delay
+			or not CombatService.IsAlive(model) then
+			continue
+		end
+		local maxHealth = tonumber(model:GetAttribute("MaxHealth")) or 0
+		local health = tonumber(model:GetAttribute("Health")) or maxHealth
+		if maxHealth > 0 and health < maxHealth then
+			model:SetAttribute("Health", math.min(health + maxHealth * rate * dt, maxHealth))
+		end
+	end
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Debug commands
 ----------------------------------------------------------------------------------------------------
@@ -5245,6 +5697,10 @@ function WorldService.Start()
 			local ok, err = pcall(waypointTick)
 			if not ok then
 				warnOnce("waypointTick", `waypoint tick failed: {err}`)
+			end
+			ok, err = pcall(restTick, 0.5)
+			if not ok then
+				warnOnce("restTick", `rest regen tick failed: {err}`)
 			end
 		end
 		if mobClock >= 1 then

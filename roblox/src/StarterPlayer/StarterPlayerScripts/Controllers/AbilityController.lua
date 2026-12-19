@@ -4,7 +4,7 @@
 -- Late aim: when a cast with a CastTime finishes locally, the current cursor point is sent as an
 -- AbilityRelease and the server fires in that direction. Dashes aim at the cursor on press, unless
 -- they have a CastTime: then the dash starts with the release, toward the cursor at that moment.
--- The Cancel Cast key (rebindable, default C) abandons a cast still winding up; the server refunds
+-- The Cancel Cast key (rebindable, default 2) abandons a cast still winding up; the server refunds
 -- its cooldown.
 -- Toggle abilities take two presses: the first starts the server's shuffle (no cooldown), the second
 -- sends the option this client sees lit. AimOnHold abilities aim while their key is held (AimStarted /
@@ -59,6 +59,7 @@ AbilityController.CooldownChanged = Signal.new() -- (slot)
 AbilityController.Rejected = Signal.new() -- (slot, reason)
 AbilityController.AimStarted = Signal.new() -- (slot, definition)
 AbilityController.AimEnded = Signal.new() -- (slot)
+AbilityController.CastCommitted = Signal.new() -- (slot, definition, aimPoint, castTime): a cast was sent (AbilityPreview)
 
 -- The key slots are rebindable (Shared/Keybinds actions AbilityQ / AbilityE / AbilityR / AbilitySpace).
 local KEY_SLOTS = { "Q", "E", "R", "Space" }
@@ -405,6 +406,7 @@ function AbilityController.TryCast(slot: string): boolean
 		durations[slot] = definition.Cooldown
 		AbilityRequest:FireServer(slot, aimPoint, pick)
 		AbilityController.CooldownChanged:Fire(slot)
+		AbilityController.CastCommitted:Fire(slot, definition, aimPoint, 0)
 		return true
 	end
 	-- AimWithMovement: along the held movement keys, at full reach, when any are held.
@@ -430,6 +432,7 @@ function AbilityController.TryCast(slot: string): boolean
 	-- where we stand now (melee cones strike from here: the server's copy of us trails by our latency)
 	AbilityRequest:FireServer(slot, aimPoint, comboStep, root.Position)
 	AbilityController.CooldownChanged:Fire(slot)
+	AbilityController.CastCommitted:Fire(slot, definition, aimPoint, definition.CastTime)
 	local prime = definition.PrimeCombo
 	if prime then
 		for _, id in Loadout.All(character) do

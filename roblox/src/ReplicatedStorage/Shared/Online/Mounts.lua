@@ -10,6 +10,7 @@
 --     Style        the client's procedural model: "Camel" | "Skiff" | "Scarab" | "Fox" | "Nightmare" | "Chariot" |
 --                  "Pegasus" | "Elk" | "Bull" | "Hound" | "Steed" | "Barque" | "Sleipnir" | "Phoenix"
 --     Colors       { Body, Accent, Trim, Glow } (Color3)
+--     BodyFill     optional: brightness of the soft fill lights MountController puts around a dark toon body
 --     SeatHeight   studs to raise the rider's toon body (its feet) while the player attribute Mounted is true (read
 --                  by HeroAnimator / HeroBody through the player attribute MountSeatHeight)
 --     Stance       "Sit" (astride a saddle) or "Stand" (in the chariot car / on a deck): the ride pose
@@ -31,9 +32,12 @@
 --   Mounts.CastTime                the summon cast (seconds; standing still; damage interrupts it)
 --   Mounts.CombatLock              seconds after dealing or taking damage before a mount can be summoned
 --   Mounts.Get(id) -> def?         Mounts.List() -> { def } (by Order)
---   Mounts.SeatHeight(id) -> number   (2.4 when unknown)
+--   Mounts.SeatHeight(id) -> number   (the toon body's SeatY - RiderDrop once imported, else the def's; 2.4 unknown)
+--   Mounts.Mesh(id) -> string?          the toon body (MountKits / VfxMeshes.Mounts name); Mounts.MeshImported(id)
 --   Mounts.UnlockText(unlock) -> string   "Sold by Djedi's Caravan: 2,500 gold" style text (Pets use it too)
 --   Mounts.SourceText(def) -> string      UnlockText(def.Unlock)
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Mounts = {}
 
@@ -58,7 +62,7 @@ local defs = {
 		Stance = "Stand",
 		Hover = true,
 		Trail = "Dust",
-		Unlock = { Kind = "Quest", Quest = "m1_crossing" },
+		Unlock = { Kind = "Quest", Quest = "m1_unlit" }, -- the first hour's set piece (was m1_crossing)
 	},
 	sand_strider = {
 		Order = 2,
@@ -139,6 +143,7 @@ local defs = {
 		Description = "A Daedalus automaton bull of riveted bronze, a furnace for a heart. It never tires and never forgives.",
 		Style = "Bull",
 		Colors = { Body = rgb(196, 128, 64), Accent = rgb(110, 70, 40), Trim = rgb(70, 160, 140), Glow = rgb(255, 150, 60) },
+		BodyFill = 1.1, -- its baked bronze reads near-black in daylight: MountController lights its flanks
 		SeatHeight = 2.3,
 		Stance = "Sit",
 		Trail = "Sparks",
@@ -268,7 +273,48 @@ function Mounts.List(): { any }
 	return table.clone(list)
 end
 
+-- The sculpted toon bodies (roblox/tools/mount_to_roblox.py -> vfx/Roblox/MountBodies.glb, imported into
+-- ReplicatedStorage.VfxMeshes.Mounts; MountKits/<Mesh> + Controllers/Online/MountBody): per mount the mesh it is drawn
+-- with and that mesh's saddle / deck height above the feet (the kit's SeatY). Mounts sharing a Style reuse a body.
+-- While a mesh is not imported the client draws the procedural Style model and SeatHeight stays the def's.
+Mounts.RiderDrop = 1.45 -- SeatY - SeatHeight: how far the Ride pose's seat sits above the hero's (raised) feet
+local MESHES: { [string]: { Mesh: string, SeatY: number } } = {
+	sand_skiff = { Mesh = "SandSkiff", SeatY = 3.24 },
+	sand_strider = { Mesh = "DesertCamel", SeatY = 4.61 },
+	scarab_strider = { Mesh = "ScarabStrider", SeatY = 2.85 },
+	lantern_fox = { Mesh = "KitsuneFox", SeatY = 3.64 },
+	frost_elk = { Mesh = "FrostElk", SeatY = 4.19 },
+	asphodel_nightmare = { Mesh = "AsphodelNightmare", SeatY = 4.19 },
+	pegasus = { Mesh = "Pegasus", SeatY = 4.19 },
+	bronze_bull = { Mesh = "BronzeBull", SeatY = 4.06 },
+	hellhound = { Mesh = "Hellhound", SeatY = 3.68 },
+	erebus_nightmare = { Mesh = "NightmareSteed", SeatY = 4.2 },
+	sun_chariot = { Mesh = "SunChariot", SeatY = 1.65 },
+	scarab_skiff = { Mesh = "SolarBarque", SeatY = 4.26 },
+	sleipnir_foal = { Mesh = "SleipnirFoal", SeatY = 4.19 },
+	ashen_phoenix = { Mesh = "AshenPhoenix", SeatY = 4.24 },
+	concord_griffin = { Mesh = "Pegasus", SeatY = 4.19 },
+	pact_nightmare = { Mesh = "NightmareSteed", SeatY = 4.2 },
+}
+
+-- The toon body's name (MountKits / VfxMeshes.Mounts) for a mount id, or nil.
+function Mounts.Mesh(id: any): string?
+	local m = type(id) == "string" and MESHES[id]
+	return if m then m.Mesh else nil
+end
+
+-- true when the mount's toon body is imported (both server and client see ReplicatedStorage.VfxMeshes)
+function Mounts.MeshImported(id: any): boolean
+	local name = Mounts.Mesh(id)
+	local root = name and ReplicatedStorage:FindFirstChild("VfxMeshes")
+	local folder = root and root:FindFirstChild("Mounts")
+	return folder ~= nil and folder:FindFirstChild(name :: string) ~= nil
+end
+
 function Mounts.SeatHeight(id: any): number
+	if Mounts.MeshImported(id) then
+		return math.max(MESHES[id].SeatY - Mounts.RiderDrop, 0)
+	end
 	local def = Mounts.Get(id)
 	return if def and def.SeatHeight then def.SeatHeight else Mounts.DefaultSeatHeight
 end

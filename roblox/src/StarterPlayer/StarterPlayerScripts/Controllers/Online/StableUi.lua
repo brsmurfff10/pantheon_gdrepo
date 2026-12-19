@@ -35,7 +35,7 @@ local GOLD = OnlineUi.Gold
 local GOLD_DEEP = OnlineUi.GoldDeep
 local INK = OnlineUi.Ink
 local GOOD = Color3.fromRGB(110, 230, 120)
-local AMBROSIA = Color3.fromRGB(150, 210, 255)
+local AMBROSIA = OnlineUi.Ambrosia
 local LOCKED = Color3.fromRGB(110, 104, 120)
 local WINDOW = Vector2.new(980, 600)
 local CARD = Vector2.new(136, 160)
@@ -141,14 +141,14 @@ local function preview(viewport: ViewportFrame, id: string, kind: string, petLev
 end
 
 local function viewportFrame(props: { [string]: any }): ViewportFrame
-	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromRGB(14, 12, 24)
+	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromRGB(26, 20, 15) -- warm umber well (was navy)
 	props.BackgroundTransparency = props.BackgroundTransparency or 0.15
 	props.Ambient = Color3.fromRGB(170, 160, 150)
 	props.LightColor = Color3.fromRGB(255, 240, 220)
 	props.LightDirection = Vector3.new(-0.4, -1, -0.6)
 	return UiKit.Create("ViewportFrame", props, {
 		UiKit.Corner(8),
-		UiKit.Create("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 140, 170)), Rotation = 90 }),
+		UiKit.Create("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(160, 140, 120)), Rotation = 90 }),
 	})
 end
 
@@ -437,7 +437,7 @@ local function petDetail(def: any)
 		local track = UiKit.Create("Frame", {
 			Position = UDim2.fromOffset(0, y),
 			Size = UDim2.new(1, 0, 0, 10),
-			BackgroundColor3 = Color3.fromRGB(14, 12, 24),
+			BackgroundColor3 = OnlineUi.CellOff,
 			Parent = detail,
 		}, { UiKit.Corner(5) })
 		UiKit.Create("Frame", { Size = UDim2.fromScale(frac, 1), BackgroundColor3 = GOLD, Parent = track }, { UiKit.Corner(5) })
@@ -645,6 +645,7 @@ local function buildWindow()
 		UiKit.Create("UIGridLayout", {
 			CellSize = UDim2.fromOffset(CARD.X, CARD.Y),
 			CellPadding = UDim2.fromOffset(10, 10),
+			HorizontalAlignment = Enum.HorizontalAlignment.Center, -- no dead column beside the detail panel
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		UiKit.Create("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 6) }),
@@ -670,7 +671,7 @@ local function buildWindow()
 		Size = UDim2.new(1, -40, 0, 30),
 		RichText = true,
 		TextWrapped = true,
-		Text = `<font color="{OnlineUi.Hex(GOLD)}">{Keybinds.ActionLabel(player, "Mount")}</font> summon your mount (1.5 s, standing, out of combat; open world only)   <font color="{OnlineUi.Hex(GOLD)}">{Keybinds.ActionLabel(player, "MountRandom")}</font> random favourite   <font color="{OnlineUi.Hex(GOLD)}">{Keybinds.ActionLabel(player, "Companion")}</font> call or send home your companion.  Attacking, taking damage or walking indoors dismounts you.`,
+		Text = `<font color="{OnlineUi.Hex(GOLD)}">[{Keybinds.ActionLabel(player, "Mount")}]</font> summon your mount (1.5 s, standing, out of combat; open world only)   <font color="{OnlineUi.Hex(GOLD)}">[{Keybinds.ActionLabel(player, "MountRandom")}]</font> random favourite   <font color="{OnlineUi.Hex(GOLD)}">[{Keybinds.ActionLabel(player, "Companion")}]</font> call or send home your companion.  Attacking, taking damage or walking indoors dismounts you.`,
 		Font = Enum.Font.GothamMedium,
 		TextSize = 12,
 		TextColor3 = Theme.Subtext,

@@ -11,6 +11,9 @@
 --   Vendors.SellValue(item) -> gold      what a vendor pays for it (always more than salvaging it)
 --   Vendors.GambleCost(level) -> gold    one sealed crate at that hero level
 --   Vendors.Epoch(vendorId, now?) -> number   the current stock period (stock rolls once per period)
+--   Vendors.Supplies                     consumables every general vendor sells, unlimited (bot pass 2026-12-19):
+--                                        { Id (Shared/Online/Professions consumable), MinLevel, Base, PerLevel }
+--   Vendors.SupplyPrice(id, level) -> gold?   one of them at that hero level (nil when not sold / not yet unlocked)
 --   Vendors.Mounts(vendorId) -> { mountId }     mounts this vendor sells (wave 3: Shared/Online/Mounts entries with
 --                                               Unlock.Kind "Vendor"; MountService sells them, JournalUi / the
 --                                               mount strip beside the shop shows them)
@@ -33,6 +36,27 @@ Vendors.Defs = table.freeze({
 		Gamble = true,
 	}),
 })
+
+-- healing potions: minor from level 1, standard from 15, greater from 35 (superior and divine stay Alchemy-only)
+Vendors.Supplies = table.freeze({
+	table.freeze({ Id = "potion_minor", MinLevel = 1, Base = 10, PerLevel = 1.5 }),
+	table.freeze({ Id = "potion_heal", MinLevel = 15, Base = 30, PerLevel = 4 }),
+	table.freeze({ Id = "potion_greater", MinLevel = 35, Base = 80, PerLevel = 7 }),
+})
+Vendors.SupplyMaxBuy = 20 -- one purchase buys at most this many
+
+function Vendors.SupplyPrice(id: any, level: number?): number?
+	local l = math.clamp(math.floor(tonumber(level) or 1), 1, 90)
+	for _, supply in Vendors.Supplies do
+		if supply.Id == id then
+			if l < supply.MinLevel then
+				return nil
+			end
+			return math.floor(supply.Base + supply.PerLevel * l + 0.5)
+		end
+	end
+	return nil
+end
 
 -- gold at item level 1, by rarity; prices grow with item level
 local BASE_PRICE = { Common = 18, Magic = 55, Rare = 200, Legendary = 1400, Set = 1400, Mythic = 6000 }

@@ -567,7 +567,7 @@ local function buildHud()
 		UiKit.Corner(6),
 		UiKit.Create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
 	})
-	OnlineUi.Plate(hudChip, GOLD)
+	OnlineUi.Chip(hudChip, GOLD)
 	hudChip.Activated:Connect(function()
 		OnlineUi.Sound("ui_click")
 		PatronUi.Open()

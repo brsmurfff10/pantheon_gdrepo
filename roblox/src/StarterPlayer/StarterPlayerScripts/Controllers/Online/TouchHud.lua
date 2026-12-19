@@ -24,7 +24,7 @@ local TouchHud = {}
 
 local player = Players.LocalPlayer
 local GOLD = OnlineUi.Gold
-local INK = Color3.fromRGB(16, 12, 30)
+local INK = Color3.fromRGB(20, 15, 12)
 local MIN_TOUCH = 48
 
 local gui: ScreenGui
@@ -174,7 +174,7 @@ local function update()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local want = InputMode.Get() == "Touch" and OnlineClient.InWorld() and humanoid ~= nil and humanoid.Health > 0
-		and not cutscenePlaying()
+		and not cutscenePlaying() and not OnlineUi.HudHidden()
 	if want ~= shown then
 		shown = want
 		gui.Enabled = want

@@ -40,6 +40,21 @@ end
 Professions.MaxLevel = 50
 Professions.PotionCooldown = 30
 Professions.StackCap = 9999 -- per material / consumable id
+Professions.StarterPotions = table.freeze({ Id = "potion_minor", Count = 5 }) -- given once to every hero (ProfessionService)
+-- healing potions dropped by world mobs (LootService): the chance per kill, and the potion by the mob's level
+Professions.PotionDrop = table.freeze({
+	Chance = 0.04, Elite = 0.35, Boss = 1, -- a boss drops 2
+	ByLevel = table.freeze({ { 1, "potion_minor" }, { 15, "potion_heal" }, { 35, "potion_greater" }, { 55, "potion_superior" } }),
+})
+function Professions.PotionForLevel(level: number): string
+	local id = "potion_minor"
+	for _, step in Professions.PotionDrop.ByLevel do
+		if level >= step[1] then
+			id = step[2]
+		end
+	end
+	return id
+end
 Professions.BuffCap = { Damage = 0.25, Guard = 0.25, Regen = 0.02, ProfXp = 1, FishLuck = 1, GatherSpeed = 0.5 }
 
 Professions.Skills = table.freeze({

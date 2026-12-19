@@ -179,7 +179,7 @@ end
 
 local function refreshRifts()
 	if not info then
-		rifts.Summary.Text = '<font color="#9a96b0">Asking the obelisk...</font>'
+		rifts.Summary.Text = '<font color="#A89C88">Asking the obelisk...</font>'
 		return
 	end
 	selectedTier = math.clamp(selectedTier, 1, math.max(info.Max or 1, 1))
@@ -190,7 +190,7 @@ local function refreshRifts()
 	)
 	rifts.Tier.Text = `<font color="{hex(Rifts.Colors.Rift)}">RIFT {selectedTier}</font>`
 	rifts.Scaling.Text = string.format(
-		'Monsters: <b>x%s</b> health, <b>x%s</b> damage<br/><font color="#9a96b0">on top of your party\'s level. Timer %s.</font>',
+		'Monsters: <b>x%s</b> health, <b>x%s</b> damage<br/><font color="#A89C88">on top of your party\'s level. Timer %s.</font>',
 		string.format("%.2f", Rifts.HealthScale(selectedTier)),
 		string.format("%.2f", Rifts.DamageScale(selectedTier)),
 		Rifts.FormatTime(Rifts.TimeLimit)
@@ -204,14 +204,14 @@ local function refreshRifts()
 		`● {OnlineUi.Commas(r.Gold)} gold x your level power`,
 		`● {r.Essence} Essence · {r.Materials} Arcane Dust (+ Forge shards) · a set piece chance`,
 		`▼ the next {if selectedTier < Rifts.MaxTier then "tiers unlock" else "nothing: the summit"}`,
-		`<font color="#9a96b0">Too slow: {slow.Items} item(s), half the rest, no unlock.</font>`,
+		`<font color="#A89C88">Too slow: {slow.Items} item(s), half the rest, no unlock.</font>`,
 	}, "<br/>")
 	local lines = { `<font color="{hex(GOLD)}"><b>YOUR PARTY</b></font>` }
 	for _, m in info.Party or {} do
 		local class = Classes and m.Class and Classes.Get(m.Class)
-		table.insert(lines, `● {rich(m.Name)}  <font color="#9a96b0">Lv {m.Level}{if class then " " .. class.DisplayName else ""}</font>`)
+		table.insert(lines, `● {rich(m.Name)}  <font color="#A89C88">Lv {m.Level}{if class then " " .. class.DisplayName else ""}</font>`)
 	end
-	table.insert(lines, `<font color="#9a96b0">Party members within {Rifts.PartyRadius} studs of the obelisk come along (up to 4).</font>`)
+	table.insert(lines, `<font color="#A89C88">Party members within {Rifts.PartyRadius} studs of the obelisk come along (up to 4).</font>`)
 	rifts.Party.Text = table.concat(lines, "<br/>")
 	rifts.Rules.Text = "Slay the rift's monsters to fill the bar (elites fill it faster). When it is full the <b>Rift Guardian</b> tears through: slay it to clear the rift. Clear it before the light runs out and deeper rifts open (fast clears skip tiers); your best clear goes on the obelisk's ladders."
 	local why = nil
@@ -300,13 +300,13 @@ local function refreshLadder()
 	local boardName = if ladderBoard == "All" then "Every class" else ((Classes and Classes.Get(ladderBoard) or {}).DisplayName or ladderBoard)
 	clearChildren(ladderUi.List)
 	if not ladder then
-		ladderUi.Title.Text = `<b>{rich(boardName)}</b>  <font color="#9a96b0">reading the obelisk...</font>`
+		ladderUi.Title.Text = `<b>{rich(boardName)}</b>  <font color="#A89C88">reading the obelisk...</font>`
 		ladderUi.Mine.Text = ""
 		return
 	end
-	ladderUi.Title.Text = `<b>{rich(boardName)}</b>  <font color="#9a96b0">{if ladder.Season then rich(ladder.SeasonName or "this season") else "all time"}{if ladder.Live then "" else " · this server only"}</font>`
+	ladderUi.Title.Text = `<b>{rich(boardName)}</b>  <font color="#A89C88">{if ladder.Season then rich(ladder.SeasonName or "this season") else "all time"}{if ladder.Live then "" else " · this server only"}</font>`
 	if #(ladder.Entries or {}) == 0 then
-		label({ Size = UDim2.new(1, 0, 0, 24), Text = '<font color="#9a96b0">No names on this face of the obelisk yet. Be the first.</font>', Parent = ladderUi.List })
+		label({ Size = UDim2.new(1, 0, 0, 24), Text = '<font color="#A89C88">No names on this face of the obelisk yet. Be the first.</font>', Parent = ladderUi.List })
 	end
 	for i, e in ladder.Entries or {} do
 		local me = e.UserId == player.UserId
@@ -317,7 +317,7 @@ local function refreshLadder()
 		label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -100, 0, 0), Size = UDim2.fromOffset(110, 28), Text = `<font color="{hex(Rifts.Colors.Rift)}"><b>Rift {e.Tier}</b></font>`, TextXAlignment = Enum.TextXAlignment.Right, Parent = row })
 		label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(80, 28), Text = Rifts.FormatTime(e.Time), TextXAlignment = Enum.TextXAlignment.Right, Parent = row })
 	end
-	ladderUi.Mine.Text = if ladder.Mine then `Your best here: <b>Rift {ladder.Mine.Tier}</b> in {Rifts.FormatTime(ladder.Mine.Time)}` else '<font color="#9a96b0">Clear a rift in time to put your name here.</font>'
+	ladderUi.Mine.Text = if ladder.Mine then `Your best here: <b>Rift {ladder.Mine.Tier}</b> in {Rifts.FormatTime(ladder.Mine.Time)}` else '<font color="#A89C88">Clear a rift in time to put your name here.</font>'
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -368,7 +368,7 @@ local function refreshParagon()
 	local xp = if paragon then paragon.Xp else (player:GetAttribute("ParagonXp") or 0)
 	local nextXp = if paragon then paragon.Next else (player:GetAttribute("ParagonNext") or Paragon.XpToNext(level))
 	local unspent = if paragon then paragon.Unspent else 0
-	para.Head.Text = `<font color="{hex(GOLD)}">◆ PARAGON {level}</font>   <font color="#9a96b0">{unspent} point{if unspent == 1 then "" else "s"} to spend</font>`
+	para.Head.Text = `<font color="{hex(GOLD)}">◆ PARAGON {level}</font>   <font color="#A89C88">{unspent} point{if unspent == 1 then "" else "s"} to spend</font>`
 	para.Fill.Size = UDim2.fromScale(math.clamp(xp / math.max(nextXp, 1), 0, 1), 1)
 	local atCap = paragon and paragon.AtCap
 	para.Sub.Text = if atCap or level > 0
@@ -379,8 +379,8 @@ local function refreshParagon()
 		local have = if paragon and paragon.Points then (paragon.Points[board.Id] or 0) else 0
 		ui.Count.Text = `<b>{have}</b> / {board.Cap}`
 		ui.Stats.Text = if have > 0
-			then `Now: {statLine(board.Stats, have)}<br/><font color="#9a96b0">Each point: {statLine(board.Stats, 1)}</font>`
-			else `<font color="#9a96b0">Each point: {statLine(board.Stats, 1)}</font>`
+			then `Now: {statLine(board.Stats, have)}<br/><font color="#A89C88">Each point: {statLine(board.Stats, 1)}</font>`
+			else `<font color="#A89C88">Each point: {statLine(board.Stats, 1)}</font>`
 		local can = unspent > 0 and have < board.Cap
 		OnlineUi.SetEnabled(ui.One, can, board.Color)
 		OnlineUi.SetEnabled(ui.Ten, can and unspent >= 1, board.Color)
@@ -422,7 +422,7 @@ local function refreshSeason()
 	if not season then
 		local current = Seasons.Current()
 		local nextOne = (info and info.NextSeason) or Seasons.Next()
-		seasonUi.Name.Text = if current then `<font color="{hex(GOLD)}">{rich(string.upper(current.Name))}</font>` else '<font color="#9a96b0">BETWEEN SEASONS</font>'
+		seasonUi.Name.Text = if current then `<font color="{hex(GOLD)}">{rich(string.upper(current.Name))}</font>` else '<font color="#A89C88">BETWEEN SEASONS</font>'
 		seasonUi.Theme.Text = if current then rich(current.Theme) else "The obelisk rests."
 		seasonUi.Time.Text = if nextOne then `Next: <b>{rich(nextOne.Name)}</b> in {duration(nextOne.Starts - os.time())}` else ""
 		return
@@ -431,7 +431,7 @@ local function refreshSeason()
 	seasonUi.Name.Text = `<font color="{hex(color)}">◆ {rich(string.upper(season.Name))}</font>`
 	seasonUi.Theme.Text = rich(season.Theme or "")
 	seasonUi.Time.Text = `Ends in <b>{duration((season.Ends or 0) - os.time())}</b>  ·  your season best: {if (season.Best or 0) > 0 then `<b>Rift {season.Best}</b> in {Rifts.FormatTime(season.BestTime or 0)}` else "none yet"}`
-	label({ Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 0, Text = `<font color="{hex(GOLD)}"><b>SEASON MILESTONES</b></font>  <font color="#9a96b0">clear the tier in time this season</font>`, Parent = seasonUi.List })
+	label({ Size = UDim2.new(1, 0, 0, 22), LayoutOrder = 0, Text = `<font color="{hex(GOLD)}"><b>SEASON MILESTONES</b></font>  <font color="#A89C88">clear the tier in time this season</font>`, Parent = seasonUi.List })
 	for i, m in season.Milestones or {} do
 		local row = card(seasonUi.List, { Size = UDim2.new(1, 0, 0, 30), LayoutOrder = i, BackgroundTransparency = if m.Claimed then 0 else 0.35 })
 		label({ Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(110, 30), Text = `<font color="{hex(Rifts.Colors.Rift)}"><b>Rift {m.Tier}</b></font>`, Parent = row })
@@ -441,7 +441,7 @@ local function refreshSeason()
 			Position = UDim2.new(1, -10, 0, 0),
 			Size = UDim2.fromOffset(100, 30),
 			TextXAlignment = Enum.TextXAlignment.Right,
-			Text = if m.Claimed then `<font color="{hex(GREEN)}"><b>✚ EARNED</b></font>` else '<font color="#9a96b0">—</font>',
+			Text = if m.Claimed then `<font color="{hex(GREEN)}"><b>✚ EARNED</b></font>` else '<font color="#A89C88">—</font>',
 			Parent = row,
 		})
 	end
@@ -494,11 +494,11 @@ local function refreshWeekly()
 	local name = (weekly and weekly.BossName) or ReplicatedStorage:GetAttribute("WeeklyBossName")
 	local endsAt = (weekly and weekly.EndsAt) or ReplicatedStorage:GetAttribute("WeeklyEndsAt")
 	if type(name) ~= "string" then
-		weeklyUi.Boss.Text = '<font color="#9a96b0">No weekly challenge this week.</font>'
+		weeklyUi.Boss.Text = '<font color="#A89C88">No weekly challenge this week.</font>'
 		weeklyUi.Where.Text, weeklyUi.Time.Text, weeklyUi.Mods.Text, weeklyUi.Chest.Text = "", "", "", ""
 		return
 	end
-	weeklyUi.Boss.Text = `<font color="{hex(RED)}">★ {rich(string.upper(name))}</font>{if weekly and weekly.BossTitle and weekly.BossTitle ~= "" then `  <font color="#9a96b0">{rich(weekly.BossTitle)}</font>` else ""}`
+	weeklyUi.Boss.Text = `<font color="{hex(RED)}">★ {rich(string.upper(name))}</font>{if weekly and weekly.BossTitle and weekly.BossTitle ~= "" then `  <font color="#A89C88">{rich(weekly.BossTitle)}</font>` else ""}`
 	local zone = (weekly and weekly.Zone) or ReplicatedStorage:GetAttribute("WeeklyZone")
 	weeklyUi.Where.Text = `This week's challenge · {rich(tostring(zone or "?"))}{if weekly and weekly.Level then ` · level {weekly.Level}` else ""}`
 	weeklyUi.Time.Text = if type(endsAt) == "number" then `A new challenge in <b>{duration(endsAt - os.time())}</b> (Monday 00:00 UTC)` else ""
@@ -510,9 +510,9 @@ local function refreshWeekly()
 	local chest = Weekly.Chest
 	local claimed = weekly and weekly.Claimed
 	weeklyUi.Chest.Text = table.concat({
-		`<font color="{hex(GOLD)}"><b>FIRST-KILL CHEST</b></font>  {if claimed then `<font color="{hex(GREEN)}">✚ claimed this week</font>` else '<font color="#9a96b0">not yet claimed</font>'}`,
+		`<font color="{hex(GOLD)}"><b>FIRST-KILL CHEST</b></font>  {if claimed then `<font color="{hex(GREEN)}">✚ claimed this week</font>` else '<font color="#A89C88">not yet claimed</font>'}`,
 		`◆ {chest.Items} items, {chest.MinRarity} or better · {chest.Essence} Essence · gold x the boss's level`,
-		'<font color="#9a96b0">Help kill it while it is up (it rises on the World Bosses timetable, H). Every hero who earns a tier gets the chest, once a week.</font>',
+		'<font color="#A89C88">Help kill it while it is up (it rises on the World Bosses timetable, H). Every hero who earns a tier gets the chest, once a week.</font>',
 	}, "<br/>")
 end
 
@@ -667,7 +667,7 @@ local function buildHud()
 		Visible = false,
 		Parent = hud,
 	}, { UiKit.Corner(6), UiKit.Create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }) })
-	OnlineUi.Plate(seasonChip) -- an engraved chip (bevel, bronze rim, top light)
+	OnlineUi.Chip(seasonChip)
 	seasonChip.Activated:Connect(function()
 		RiftUi.Toggle(true, "SEASON")
 	end)
@@ -745,7 +745,7 @@ local function refreshHud()
 	local narrow = layer ~= nil and layer.AbsoluteSize.X > 0 and layer.AbsoluteSize.X < 1000
 	if season and OnlineClient.InWorld() and not narrow then
 		seasonChip.Visible = true
-		seasonChip.Text = `<font color="{hex(season.Color)}">◆</font> {rich(season.Name)} · <font color="#9a96b0">{duration(season.Ends - os.time())} left</font>`
+		seasonChip.Text = `<font color="{hex(season.Color)}">◆</font> {rich(season.Name)} · <font color="#A89C88">{duration(season.Ends - os.time())} left</font>`
 	else
 		seasonChip.Visible = false
 	end

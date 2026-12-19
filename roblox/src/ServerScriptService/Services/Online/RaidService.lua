@@ -64,6 +64,9 @@ local EndgameData = require(script.Parent.EndgameData)
 
 local Services = script.Parent.Parent
 local CombatService = require(Services.CombatService)
+-- companions (BotService) dodge only what is marked here; raid telegraphs went to players only, so companions stood
+-- in every Tears of Achlys burst and death-mist pool and died at her 50% (bot party run, 2026-12-19)
+local BotIntel = require(Services.BotIntel)
 
 local getProfile = OnlineNet.Lazy("Online/ProfileService")
 local getDungeons = OnlineNet.Lazy("Online/DungeonGateService")
@@ -103,6 +106,7 @@ type Raid = {
 	Players: { Player },
 	Roles: { [Player]: string },
 	Weight: number,
+	Companions: number?, -- ally bots in the group (damageMult)
 	Encounter: any?,
 	Killed: { [string]: boolean },
 	Wipes: number,
@@ -258,6 +262,9 @@ local function telegraph(raid: Raid, data: { [string]: any }): number
 	for _, p in humansIn(raid) do
 		remote:FireClient(p, "Telegraph", data)
 	end
+	if data.Shape == "Circle" and data.Danger ~= "Safe" and typeof(data.Position) == "Vector3" then
+		BotIntel.Mark(nil, data.Position, tonumber(data.Radius) or 6, tonumber(data.Duration) or 1)
+	end
 	return id
 end
 
@@ -280,7 +287,10 @@ local function healthMult(raid: Raid, tuning: number): number
 end
 
 local function damageMult(raid: Raid, tuning: number): number
-	return Leveling.MobPower(raid.Level) * tuning
+	-- groups filled with companions take less (Raids Tuning.CompanionDamage, by the companions' share)
+	local companions = raid.Companions or 0
+	local share = companions / math.max(#raid.Players + companions, 1)
+	return Leveling.MobPower(raid.Level) * tuning * (1 - (1 - (T.CompanionDamage or 1)) * share)
 end
 
 local function roomOf(raid: Raid, roomId: string): any?
@@ -462,18 +472,22 @@ local function decorate(raid: Raid, run: any)
 		flame.Size = Vector3.new(2.6, 2.6, 2.6)
 		flame.CFrame = CFrame.new(at + Vector3.new(0, height + 1.2, 0))
 		flame.Parent = fxFolder
+		-- a wide, soft pool: the halls' preset is dim (DungeonLighting "Erebus"), so these pillars are what light the
+		-- obsidian floor between them (polish step 2: Range 22 left the floor black past the pillar's foot)
 		local light = Instance.new("PointLight")
-		light.Color = VIOLET
-		light.Range = 22
-		light.Brightness = 1.6
+		light.Color = VIOLET:Lerp(Color3.new(1, 1, 1), 0.25)
+		light.Range = 36
+		light.Brightness = 1.8
+		light.Shadows = false
 		light.Parent = flame
 	end
-	for _, roomId in { "H", "A", "T" } do
-		local room = d.Rooms[roomId]
-		if room then
+	-- every room, the start room too (bot pass 2026-12-19: only H / A / T had pillars, so the party woke up in a black
+	-- void); a small room still gets one pair
+	for _, room in d.Rooms do
+		if typeof(room.Min) == "Vector3" and typeof(room.Max) == "Vector3" and typeof(room.Center) == "Vector3" then
 			local min, max = room.Min, room.Max
 			local inset = 5
-			local count = math.floor((max.Z - min.Z) / 36)
+			local count = math.max(math.floor((max.Z - min.Z) / 36), 1)
 			for i = 1, count do
 				local z = min.Z + (max.Z - min.Z) * (i - 0.5) / count
 				column(Vector3.new(min.X + inset, room.Center.Y, z), 10)
@@ -915,6 +929,7 @@ local function tickAchlys(raid: Raid, e: any, run: any)
 						Parent = raid.Fx,
 					})
 					table.insert(e.Pools, { Part = pool, Position = at, Until = os.clock() + 9 })
+					BotIntel.Mark(nil, at, T.TearsRadius, 9)
 				end)
 			end
 		end
@@ -948,6 +963,7 @@ local function tickAchlys(raid: Raid, e: any, run: any)
 				OnlineRun = true,
 			})
 			if add then
+				add:SetAttribute("BotFocus", true) -- companions kill the mourners first (BotService chooseTarget)
 				table.insert(e.Adds, add)
 			end
 			if i == 1 then
@@ -1340,6 +1356,7 @@ local function tickErebus(raid: Raid, e: any, run: any, dt: number)
 					OnlineRun = true,
 				})
 				if add then
+					add:SetAttribute("BotFocus", true) -- companions break the shroud first (BotService chooseTarget)
 					table.insert(e.Adds, add)
 				end
 			end
@@ -1415,6 +1432,8 @@ local function tickErebus(raid: Raid, e: any, run: any, dt: number)
 				label.Text = `◆ 0 / {need}`
 				label.Parent = gui
 				table.insert(e.Soaks, { Part = part, Label = label, Position = at, Need = need, EndsAt = now + T.SoakTime, Index = i })
+				-- companions fill the circle too (BotService soakGoal): the nearest missing ones walk in
+				BotIntel.MarkGoal(nil, at, T.SoakRadius, T.SoakTime, need)
 			end
 		end
 		for i = #e.Soaks, 1, -1 do
@@ -1719,6 +1738,7 @@ function RaidService.Launch(players: { Player }, opts: { [string]: any }): (bool
 		Players = table.clone(players),
 		Roles = if type(opts.Roles) == "table" then opts.Roles else {},
 		Weight = #players + companions * T.CompanionWeight,
+		Companions = companions,
 		Encounter = nil,
 		Killed = {},
 		Wipes = 0,

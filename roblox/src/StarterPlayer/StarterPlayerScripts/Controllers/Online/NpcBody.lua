@@ -3,8 +3,14 @@
 -- from StarterPlayerScripts/NpcKits/<NpcId> (both made by roblox/tools/npc_to_roblox.py on the Myth vendor rig, baked
 -- like the mobs). NpcView asks for one before the generated avatar (NpcAvatars) and the part figure.
 --   NpcBody.Has(npcId) -> boolean                 a kit AND its imported mesh exist
---   NpcBody.Build(model, npcId, scale?) -> specs, height, radius   (NpcView's PartSpec list; the parts are anchored,
---                                                   NpcView moves them; this module only drives the bones)
+--   NpcBody.Build(model, npcId, scale?, tint?) -> specs, height, radius   (NpcView's PartSpec list; the parts are
+--                                                   anchored, NpcView moves them; this module only drives the bones).
+--                                                   tint multiplies the baked vertex colours (white = as authored):
+--                                                   a borrowed body (Npcs Figure.Body) or a townsfolk variant.
+--   NpcBody.SetWalking(model, moving, speed?)     loops the kit's Walk role while moving, its cycle rate matched to
+--                                                   speed (studs/s) against the kit's WalkSpeed (Townsfolk)
+--   NpcBody.HandPosition(model, "L" | "R") -> Vector3?   the hand bone's world position (a carried lantern)
+--   NpcBody.Triangles(npcId) -> number            the kit's triangle count (budgets)
 --   NpcBody.Is(model) -> boolean
 --   NpcBody.Greet(model)                          plays the kit's Greet role once (a dialog opened)
 --   NpcBody.Animate(model, dt, talking, headYaw, near)   per frame from NpcView: idle cycling (Idle loops, now and
@@ -259,7 +265,7 @@ local function cosmetic(part: BasePart)
 	part.CastShadow = true
 end
 
-function NpcBody.Build(model: Model, id: string, scale: number?): ({ any }, number, number)
+function NpcBody.Build(model: Model, id: string, scale: number?, tint: Color3?): ({ any }, number, number)
 	local info = prepare(id)
 	assert(info, `no NpcKit body for {id}`)
 	local kit = info.Kit
@@ -285,7 +291,7 @@ function NpcBody.Build(model: Model, id: string, scale: number?): ({ any }, numb
 		if d:IsA("BasePart") then
 			cosmetic(d)
 			if d:IsA("MeshPart") then
-				d.Color = Color3.new(1, 1, 1) -- the baked vertex colours multiply with Color (as MobBody does)
+				d.Color = tint or Color3.new(1, 1, 1) -- the baked vertex colours multiply with Color (as MobBody does)
 			end
 			-- NpcView places base * Offset with base authored facing -Z: the kit's model space faces +Z
 			table.insert(specs, { Part = d, Offset = HALF_TURN * gInv * main.CFrame:ToObjectSpace(d.CFrame) })
@@ -316,6 +322,12 @@ function NpcBody.Build(model: Model, id: string, scale: number?): ({ any }, numb
 		BlendAt = 0,
 		HeadYaw = 0,
 		Tick = rng:NextInteger(0, FAR_STEP - 1),
+		WalkClip = if roles.Walk and kit.Clips[roles.Walk] then roles.Walk else nil,
+		Moving = false,
+		WalkRate = 1,
+		WalkT = 0,
+		-- each body breathes and gestures at its own tempo, so a crowd on the same kit never moves in step
+		IdleRate = rng:NextNumber(0.86, 1.14),
 	}
 	local height = (kit.Height or 5.5) * s
 	local radius = math.clamp((kit.Width or 3) * s * 0.3, 1.1, 2.2)
@@ -330,6 +342,40 @@ local function play(body, clip: string, now: number)
 	body.BlendAt = now
 	body.Clip = clip
 	body.ClipAt = now
+	if clip == body.WalkClip then
+		body.WalkT = rng:NextNumber(0, 0.5) -- walkers that set off together don't stride in step
+	end
+end
+
+function NpcBody.SetWalking(model: Model, moving: boolean, speed: number?)
+	local body = bodies[model]
+	if not body then
+		return
+	end
+	body.Moving = moving and body.WalkClip ~= nil
+	if speed then
+		body.WalkRate = math.clamp(speed / (tonumber(body.Info.Kit.WalkSpeed) or 4.6), 0.6, 1.6)
+	end
+end
+
+function NpcBody.HandPosition(model: Model, side: string): Vector3?
+	local body = bodies[model]
+	if not body then
+		return nil
+	end
+	local want = if side == "L" then "LeftHand" else "RightHand"
+	for i, name in body.Info.Kit.Bones do
+		local bone = body.Bones[i]
+		if bone and string.sub(name, -#want) == want then
+			return bone.TransformedWorldCFrame.Position
+		end
+	end
+	return nil
+end
+
+function NpcBody.Triangles(id: string): number
+	local info = prepare(id)
+	return if info then tonumber(info.Kit.Triangles) or 0 else 0
 end
 
 function NpcBody.Greet(model: Model)
@@ -342,9 +388,17 @@ end
 
 -- The clip the body should be on now (Idle cycling, Greet once, Talk while talking).
 local function choose(body, talking: boolean, now: number)
+	if body.Moving then
+		play(body, body.WalkClip, now)
+		return
+	elseif body.Clip == body.WalkClip then
+		play(body, "Idle", now)
+		body.NextVariant = now + rng:NextNumber(VARIANT_MIN, VARIANT_MAX)
+		return
+	end
 	local kit = body.Info.Kit
 	local clip = kit.Clips[body.Clip or "Idle"]
-	local elapsed = now - body.ClipAt
+	local elapsed = (now - body.ClipAt) * (body.IdleRate or 1)
 	local done = clip and not clip.Loop and elapsed >= clip.Length
 	if body.Clip == body.GreetClip and not done then
 		return
@@ -375,6 +429,9 @@ function NpcBody.Animate(model: Model, dt: number, talking: boolean, headYaw: nu
 	end
 	local now = os.clock()
 	choose(body, talking, now)
+	if body.Clip == body.WalkClip then
+		body.WalkT += dt * body.WalkRate
+	end
 	body.Tick += 1
 	if not near and body.Tick % FAR_STEP ~= 0 then
 		return
@@ -384,7 +441,7 @@ function NpcBody.Animate(model: Model, dt: number, talking: boolean, headYaw: nu
 	if not tracks then
 		return
 	end
-	local f = (now - body.ClipAt) * tracks.Fps
+	local f = (if body.Clip == body.WalkClip then body.WalkT else (now - body.ClipAt) * (body.IdleRate or 1)) * tracks.Fps
 	local last = tracks.Frames - 1
 	if tracks.Loop and last > 0 then
 		f %= last

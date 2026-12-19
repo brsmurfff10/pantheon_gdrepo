@@ -1073,4 +1073,5 @@ def main():
     print("DONE", champ)
 
 
-main()
+if __name__ == "__main__":   # hero_bases.py imports this module for its helpers
+    main()

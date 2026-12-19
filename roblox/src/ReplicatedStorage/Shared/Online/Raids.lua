@@ -131,8 +131,12 @@ Raids.Erebus = table.freeze({
 		BossDamage = 1.0,
 		TrashHealth = 1.0,
 		TrashDamage = 1.0,
-		HealthPerMember = 0.45, -- every member past the first adds this much boss / trash health (companions count 0.6)
-		CompanionWeight = 0.6,
+		HealthPerMember = 0.45, -- every member past the first adds this much boss / trash health (companions count 0.45)
+		-- balance pass 2026-12-18 (ONLINE.md "Deeper combat"): one player + 6 companions wiped on the trash's third wave
+		-- and at Achlys' Wail. Companions now weigh 0.45 (was 0.6) and enemy damage eases toward CompanionDamage with
+		-- the share of companions in the group (1 player + 6: x0.74; 10 players: x1).
+		CompanionWeight = 0.45,
+		CompanionDamage = 0.7,
 		-- the trash hall
 		TrashWaves = 3,
 		TrashWaveGap = 4,

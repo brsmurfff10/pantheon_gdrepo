@@ -8,7 +8,7 @@
 --     1. the zone's docks (WorldService "DockDeck" parts): the deck's far end, over the water;
 --     2. the banks of the zone's water (Terrain fill entries of Material "Water" below the floor: round ponds and
 --        river / canal / sea blocks), sampled along their edges;
---     3. none found (e.g. the sky-island Olympus): a small spring pool is built near the town waypoint.
+--     3. none found (e.g. the sky-island Olympus): a small spring pool is built 52-118 studs out from the town waypoint.
 --   Every candidate is checked in the world (ProfessionPlacement): dry floor to stand on, real Terrain water under
 --   the bobber, no collision box, away from props, NPCs, waypoints, exits and other builders' secrets; spots keep
 --   SPOT_SPACING apart, at most MAX_SPOTS per zone.
@@ -191,14 +191,32 @@ local function addSpot(zone: any, folder: Instance, stand: Vector3, water: Vecto
 	spots[id] = { Id = id, ZoneId = zone.Id, Stand = stand, Water = water }
 end
 
--- A small spring pool (zones without reachable water): a stone ring round a still, glassy pool.
+-- The spring pool's look per zone (visual polish step 3): the water, its bed and its rim stones, so a town's pool
+-- belongs to its world (a green oasis spring in the desert, a grey-green Styx well in Asphodel, a lava basin in
+-- Gehenna, a brimstone pool in Pandemonium) instead of the same flat blue disc everywhere.
+local POOL_STYLES: { [string]: any } = {
+	Outskirts = { Water = Color3.fromRGB(52, 132, 118), Transparency = 0.25, Bed = Color3.fromRGB(46, 70, 56), Rim = Enum.Material.Sandstone, RimColor = Color3.fromRGB(196, 160, 118) },
+	Yomi = { Water = Color3.fromRGB(54, 90, 84), Transparency = 0.2, Bed = Color3.fromRGB(40, 46, 40), Rim = Enum.Material.Slate, RimColor = Color3.fromRGB(100, 102, 104) },
+	Asphodel = { Water = Color3.fromRGB(92, 116, 108), Transparency = 0.2, Bed = Color3.fromRGB(42, 50, 48), Rim = Enum.Material.Limestone, RimColor = Color3.fromRGB(168, 170, 166) },
+	Olympus = { Water = Color3.fromRGB(104, 168, 186), Transparency = 0.3, Bed = Color3.fromRGB(96, 122, 130), Rim = Enum.Material.Marble, RimColor = Color3.fromRGB(222, 216, 202) },
+	Frostveil = { Water = Color3.fromRGB(40, 70, 90), Transparency = 0.2, Bed = Color3.fromRGB(24, 36, 46), Rim = Enum.Material.Slate, RimColor = Color3.fromRGB(122, 130, 142) },
+	Labyrinth = { Water = Color3.fromRGB(42, 150, 148), Transparency = 0.25, Bed = Color3.fromRGB(64, 112, 108), Rim = Enum.Material.Limestone, RimColor = Color3.fromRGB(212, 196, 162) },
+	-- a lava basin: crusted lava, no glass, no reflections
+	Gehenna = { Water = Color3.fromRGB(200, 84, 36), Material = Enum.Material.CrackedLava, Transparency = 0, Reflectance = 0, Bed = Color3.fromRGB(40, 20, 16), Rim = Enum.Material.Basalt, RimColor = Color3.fromRGB(56, 48, 48) },
+	-- a brimstone pool: dark violet, glassy
+	Pandemonium = { Water = Color3.fromRGB(70, 46, 92), Transparency = 0.1, Reflectance = 0.4, Bed = Color3.fromRGB(22, 16, 30), Rim = Enum.Material.Basalt, RimColor = Color3.fromRGB(58, 52, 66) },
+}
+local DEFAULT_POOL = { Water = Color3.fromRGB(70, 150, 210), Transparency = 0.15, Bed = Color3.fromRGB(40, 60, 80), Rim = Enum.Material.Slate, RimColor = Color3.fromRGB(150, 146, 140) }
+
+-- A small spring pool (zones without reachable water): a stone ring round a still pool in the zone's style.
 local function buildPool(zone: any, folder: Instance, blockers: { any }): boolean
 	local wp = (zone.StartWaypoint and zone.Waypoints and zone.Waypoints[zone.StartWaypoint]) or (zone.WaypointList and zone.WaypointList[1])
 	if not wp then
 		return false
 	end
 	local center: Vector3 = wp.Position
-	for _, ring in { 30, 40, 52, 66 } do
+	-- outer rings first so the pool never sits in the spawn plaza; the inner rings are a last resort
+	for _, ring in { 70, 85, 100, 118, 52 } do
 		for step = 0, 11 do
 			local angle = step / 12 * math.pi * 2 + 0.4
 			local p = Vector3.new(center.X + math.cos(angle) * ring, zone.FloorY, center.Z + math.sin(angle) * ring)
@@ -221,17 +239,20 @@ local function buildPool(zone: any, folder: Instance, blockers: { any }): boolea
 						x.Parent = model
 						return x
 					end
-					local waterColor = Color3.fromRGB(70, 150, 210)
-					part({ Name = "Water", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 15, 15), CFrame = CFrame.new(at + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Glass, Color = waterColor, Transparency = 0.15, Reflectance = 0.25, CastShadow = false })
-					part({ Name = "Bed", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 15.5, 15.5), CFrame = CFrame.new(at + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Slate, Color = Color3.fromRGB(40, 60, 80), CastShadow = false })
+					local style = POOL_STYLES[zone.Id] or DEFAULT_POOL
+					part({ Name = "Water", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 15, 15), CFrame = CFrame.new(at + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = style.Material or Enum.Material.Glass, Color = style.Water, Transparency = style.Transparency, Reflectance = style.Reflectance or 0.25, CastShadow = false })
+					part({ Name = "Bed", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 15.5, 15.5), CFrame = CFrame.new(at + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Slate, Color = style.Bed, CastShadow = false })
+					-- rim stones of uneven size, a little jittered, so the ring isn't a perfect gear
+					local jitter = Random.new(hashString(zone.Id) + 7)
 					for i = 1, 14 do
-						local a = i / 14 * math.pi * 2
+						local a = (i + jitter:NextNumber(-0.2, 0.2)) / 14 * math.pi * 2
+						local w = jitter:NextNumber(1.9, 2.8)
 						part({
 							Name = "Rim",
-							Size = Vector3.new(2.2, 1, 1.4),
-							CFrame = CFrame.new(at + Vector3.new(math.cos(a) * 8, 0.45, math.sin(a) * 8)) * CFrame.Angles(0, -a + math.pi / 2, 0),
-							Material = Enum.Material.Slate,
-							Color = Color3.fromRGB(150, 146, 140),
+							Size = Vector3.new(w, jitter:NextNumber(0.8, 1.25), jitter:NextNumber(1.2, 1.7)),
+							CFrame = CFrame.new(at + Vector3.new(math.cos(a) * 8, 0.45, math.sin(a) * 8)) * CFrame.Angles(0, -a + math.pi / 2 + jitter:NextNumber(-0.15, 0.15), 0),
+							Material = style.Rim,
+							Color = style.RimColor,
 						})
 					end
 					model.Parent = folder
@@ -297,7 +318,8 @@ local function buildZone(zone: any)
 			end
 		end
 	end
-	if count < 2 then
+	-- a spring pool only where the zone has no real water to fish at all
+	if count == 0 then
 		if buildPool(zone, folder, blockers) then
 			count += 1
 		end

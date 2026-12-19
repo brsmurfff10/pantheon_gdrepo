@@ -13,8 +13,13 @@ export type Danger = { Id: number, Position: Vector3, Radius: number, EndsAt: nu
 -- along its live facing, so they are read from the caster each time.
 export type Lane = { Id: number, Caster: Model, HalfWidth: number, Length: number, StartedAt: number, EndsAt: number, TeamId: string }
 
+-- Spots the bots should stand IN (a raid's soak circles): Need bodies of team TeamId ("" = any) inside Radius until
+-- EndsAt. BotService sends the nearest bots that are still missing.
+export type Goal = { Id: number, Position: Vector3, Radius: number, Need: number, EndsAt: number, TeamId: string }
+
 local dangers: { Danger } = {}
 local lanes: { Lane } = {}
+local goals: { Goal } = {}
 local nextId = 0
 
 local function teamOf(model: Model?): string
@@ -90,10 +95,43 @@ function BotIntel.Dangers(): { Danger }
 	return dangers
 end
 
+-- Marks a circle the bots of `teamId` ("" or nil: any team) should fill with `need` bodies for `duration` seconds
+-- (bot pass 2026-12-19: the Halls of Erebus soak circles wiped companion groups; only players could see them).
+function BotIntel.MarkGoal(teamId: string?, position: Vector3, radius: number, duration: number, need: number?)
+	if typeof(position) ~= "Vector3" or not duration or not radius or duration <= 0 or radius <= 0 then
+		return
+	end
+	nextId += 1
+	table.insert(goals, {
+		Id = nextId,
+		Position = Vector3.new(position.X, 0, position.Z),
+		Radius = radius,
+		Need = math.max(math.floor(tonumber(need) or 1), 1),
+		EndsAt = os.clock() + duration,
+		TeamId = if typeof(teamId) == "string" then teamId else "",
+	})
+end
+
+-- The goal circles still open.
+function BotIntel.Goals(): { Goal }
+	local now = os.clock()
+	if #goals > 0 then
+		local kept = {}
+		for _, goal in goals do
+			if goal.EndsAt > now then
+				table.insert(kept, goal)
+			end
+		end
+		goals = kept
+	end
+	return goals
+end
+
 -- Forgets everything (MatchService clears the arena between rounds).
 function BotIntel.Clear()
 	table.clear(dangers)
 	table.clear(lanes)
+	table.clear(goals)
 end
 
 return BotIntel

@@ -301,7 +301,7 @@ Factions.Npcs = {
 		Look = "Eris, a sharp-featured Greek goddess of strife with wild black hair threaded with gold, a torn crimson-and-violet chiton, one golden apple held up in her palm and a bronze war-horn at her hip.",
 		Gender = "female",
 		Figure = {
-			Kind = "Figure", Skin = SKIN, Robe = rgb(120, 30, 46), Trim = rgb(214, 162, 52), Accent = rgb(184, 120, 255),
+			Kind = "Figure", Body = "Phaedra", Skin = SKIN, Robe = rgb(120, 30, 46), Trim = rgb(214, 162, 52), Accent = rgb(184, 120, 255),
 			Head = "Veil", Prop = "Lantern", Glow = true,
 		},
 		Portrait = { Kind = "Npc", Id = "WarHerald", Glyph = "⚔", Color = rgb(255, 120, 110) },

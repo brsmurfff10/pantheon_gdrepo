@@ -253,7 +253,7 @@ local function defaultChampion(player: Player): string
 	return if playableChampion(id) then id else Config.Combat.DefaultChampion
 end
 
-local function key(userId: number?): string
+local function key(userId: any): string
 	return tostring(userId or 0)
 end
 
@@ -2075,15 +2075,18 @@ endRun = function(run, victory: boolean)
 	end
 	despawnMobs(run)
 	local damage, boons, kills, roster = {}, {}, {}, {}
-	for _, member in run.Members do
+	for index, member in run.Members do
+		-- every member's damage and kills, AI allies (raid companions) too: the results rows read them by UserId, and
+		-- an AI ally has none, so it gets a stand-in id ("bot<index>") here (all of them shared key "0" before)
+		local id: any = if member.UserId ~= nil then member.UserId else `bot{index}`
+		damage[key(id)] = math.round(member.Damage or 0)
+		kills[key(id)] = member.Kills or 0
 		if not member.IsBot then
-			damage[key(member.UserId)] = math.round(member.Damage)
-			kills[key(member.UserId)] = member.Kills
 			if member.Player then
-				boons[key(member.UserId)] = BoonService.List(member.Player)
+				boons[key(id)] = BoonService.List(member.Player)
 			end
 		end
-		table.insert(roster, { UserId = member.UserId, Name = member.Name, ChampionId = member.ChampionId, IsBot = member.IsBot, Left = member.Left })
+		table.insert(roster, { UserId = id, Name = member.Name, ChampionId = member.ChampionId, IsBot = member.IsBot, Left = member.Left })
 		protect(member.Model, settings.EndDelay + 2)
 	end
 	for _, member in humans(run) do
@@ -2913,6 +2916,17 @@ local function onDied(model: Model, killer: Model?)
 			end
 			broadcastRun(run)
 			return
+		end
+	end
+	-- mobs a scripted Online room spawns straight through MobService (RaidService encounters) are not in run.Mobs;
+	-- they carry the run's id (attribute RunId), so the results screen still counts them
+	local runId = model:GetAttribute("RunId")
+	local run = if runId ~= nil then runs[runId] else nil
+	if run and run.Online and not model:GetAttribute("MobSummoned") then
+		run.Kills += 1
+		local killerOwner = killer and memberOfModel[killer]
+		if killerOwner and killerOwner.Run == run then
+			killerOwner.Member.Kills += 1
 		end
 	end
 end

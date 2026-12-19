@@ -32,11 +32,11 @@ local CHAIN_MIN = 3 -- kills before the banner shows
 local MASSACRE_AT = 6
 local BANNER_HOLD = 1.6 -- s the banner stays after the chain's last kill
 local KILLCAM = {
-	Elite = { Fov = 0.09, Time = 0.32, Freeze = 0.12, Color = Color3.fromRGB(255, 170, 60), Vignette = 0.55 },
-	Boss = { Fov = 0.16, Time = 0.5, Freeze = 0.2, Color = Color3.fromRGB(170, 90, 255), Vignette = 0.4 },
+	Elite = { Fov = 0.07, Time = 0.32, Freeze = 0.12, Color = Color3.fromRGB(255, 170, 60), Vignette = 0.55 },
+	Boss = { Fov = 0.12, Time = 0.5, Freeze = 0.2, Color = Color3.fromRGB(236, 120, 92), Vignette = 0.4 }, -- ember (OnlineUi.Raid)
 }
 local KILLCAM_RANGE = 120 -- studs: a party mate's kill only plays the kill cam this close to you
-local CRIT_PUNCH = { Fov = 0.035, Time = 0.14 }
+local CRIT_PUNCH = { Fov = 0.025, Time = 0.14 } -- subtle (polish step 8; ScreenShake 0 turns it off)
 local CRIT_GAP = 0.12 -- s: at most one crit punch this often
 local BANNER_GOLD = Color3.fromRGB(255, 214, 90)
 local BANNER_RED = Color3.fromRGB(255, 70, 50)

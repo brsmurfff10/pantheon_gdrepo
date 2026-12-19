@@ -5,3 +5,5 @@ __pycache__/
 *.blend1
 # staging copies of vfx/Roblox packs for Studio import
 vfx/Roblox/ImportNow/
+vfx/Roblox/ImportBlend/
+vfx/Roblox/ImportDec18/

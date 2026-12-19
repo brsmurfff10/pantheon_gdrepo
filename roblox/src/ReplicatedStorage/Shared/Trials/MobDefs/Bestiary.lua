@@ -112,6 +112,8 @@ return {
 	-- A towering skeleton built from the bones of the starved. It hunts the living in the dark.
 	gashadokuro = {
 		Name = "Gashadokuro",
+		PackRole = "Summoner", -- it pulls the hopping dead up out of the road
+		SummonId = "jiangshi",
 		Role = "Bruiser",
 		Archetype = "Bruiser",
 		Health = 504, -- Myth 1400
@@ -155,6 +157,7 @@ return {
 	-- The New Year beast. It charges horn first and tosses you -- and fears firecrackers.
 	nian = {
 		Name = "Nian",
+		PackRole = "Charger",
 		Role = "Bruiser",
 		Archetype = "Charge",
 		Health = 101, -- Myth 280
@@ -200,6 +203,7 @@ return {
 	-- An old river kappa. It drains the dish on its head and spits the water at you.
 	kappa_elder = {
 		Name = "Kappa Elder",
+		PackRole = "Mender", -- the elder of the river folk mends its kin
 		Role = "Ranged",
 		Archetype = "Kite",
 		Health = 32, -- Myth 90
@@ -249,6 +253,7 @@ return {
 	-- A screaming face torn out of a bark-and-smoke trunk; it dissolves into smoke to move and hurls crescent waves.
 	chthonic_spirit = {
 		Name = "Chthonic Spirit",
+		PackRole = "Mender", -- a spirit that knits the shades back together
 		Role = "Ranged",
 		Archetype = "Kite",
 		Health = 16, -- Myth 45
@@ -335,6 +340,7 @@ return {
 	-- An ambusher: it bursts out of the furrow when you walk close.
 	spartoi = {
 		Name = "Spartoi",
+		PackRole = "Leader", -- the dragon-tooth captain: kill it and the hoplites falter
 		Role = "Melee",
 		Archetype = "Chase",
 		Health = 20, -- Myth 55
@@ -368,6 +374,8 @@ return {
 	-- A screeching hag on greasy wings: she snatches you up and drops you, and her cry drags at your legs.
 	harpy = {
 		Name = "Harpy",
+		PackRole = "Summoner", -- it shrieks the flock down on you
+		SummonId = "stymphalian_bird",
 		Role = "Fast",
 		Archetype = "Chase",
 		Health = 22, -- Myth 60
@@ -542,6 +550,7 @@ return {
 	-- A shard of the bronze giant of Crete, still walking its round. Pull the plug at its ankle and the ichor runs out.
 	talos_fragment = {
 		Name = "Talos Fragment",
+		PackRole = "Bulwark", -- bronze shields locked in a line
 		Role = "Bruiser",
 		Archetype = "Bruiser",
 		Health = 115, -- Myth 320
@@ -716,6 +725,7 @@ return {
 	-- Myth revives it once (not ported).
 	draugr = {
 		Name = "Draugr",
+		PackRole = "Leader", -- the barrow-jarl drives its dead
 		Role = "Melee",
 		Archetype = "Chase",
 		Health = 47, -- Myth 130
@@ -964,6 +974,7 @@ return {
 	-- A young bull of the Labyrinth that rushes head-down at anything that moves. Make it hit a wall.
 	minotaur_calf = {
 		Name = "Minotaur Calf",
+		PackRole = "Charger",
 		Role = "Fast",
 		Archetype = "Charge",
 		Health = 58, -- Myth 160
@@ -1010,6 +1021,7 @@ return {
 	-- A Medusa archer on a serpent tail; her arrows find you from across the clearing.
 	gorgon = {
 		Name = "Gorgon",
+		PackRole = "Archer",
 		Role = "Ranged",
 		Archetype = "Kite",
 		Health = 54, -- Myth 150
@@ -1055,6 +1067,7 @@ return {
 	-- A starved goat-daemon on long hooked arms; it creeps up hidden, then tears in with both claws.
 	lamia = {
 		Name = "Lamia",
+		PackRole = "Mender", -- nursemaid of monsters
 		Role = "Fast",
 		Archetype = "Chase",
 		Health = 25, -- Myth 70
@@ -1085,6 +1098,8 @@ return {
 	-- Myth grows heads back unless burnt (not ported).
 	hydra_spawn = {
 		Name = "Hydra Spawn",
+		PackRole = "Summoner", -- its severed heads crawl off as leeches
+		SummonId = "lernaean_leech",
 		Role = "Melee",
 		Archetype = "Chase",
 		Health = 50, -- Myth 140
@@ -1114,6 +1129,7 @@ return {
 	-- Half woman, half sea-bird. Her screech is a wall of sound that rolls you off your feet.
 	siren = {
 		Name = "Siren",
+		PackRole = "Leader", -- its song drives the marsh things on
 		Role = "Ranged",
 		Archetype = "Chase",
 		Health = 31, -- Myth 85
@@ -1257,6 +1273,7 @@ return {
 	-- Hecate's servant on insect stilts, one leg of bronze: she rears and spears it into you.
 	empusa = {
 		Name = "Empusa",
+		PackRole = "Charger",
 		Role = "Melee",
 		Archetype = "Charge",
 		Health = 29, -- Myth 80
@@ -1302,6 +1319,7 @@ return {
 	-- A temple guardian on an emerald serpent body. A spirit cobra strikes from its trident.
 	naga_guard = {
 		Name = "Naga Guard",
+		PackRole = "Bulwark", -- temple guard: shield up, facing you
 		Role = "Melee",
 		Archetype = "Chase",
 		Health = 72, -- Myth 200
@@ -1335,6 +1353,7 @@ return {
 	-- A winged reptilian devil; it dives and whips its venom-barbed tail under its body.
 	abishai = {
 		Name = "Abishai",
+		PackRole = "Charger",
 		Role = "Melee",
 		Archetype = "Charge",
 		Health = 40, -- Myth 110
@@ -1380,6 +1399,7 @@ return {
 	-- An abishai of the black brood, its venom the colour of its scales.
 	abishai_black = {
 		Name = "Black Abishai",
+		PackRole = "Bulwark", -- black-scaled shield-bearers
 		Role = "Melee",
 		Archetype = "Charge",
 		Health = 40, -- Myth 110
@@ -1425,6 +1445,7 @@ return {
 	-- An abishai of the blue brood, its venom the colour of its scales.
 	abishai_blue = {
 		Name = "Blue Abishai",
+		PackRole = "Charger",
 		Role = "Melee",
 		Archetype = "Charge",
 		Health = 40, -- Myth 110
@@ -1470,6 +1491,7 @@ return {
 	-- An abishai of the green brood, its venom the colour of its scales.
 	abishai_green = {
 		Name = "Green Abishai",
+		PackRole = "Charger",
 		Role = "Melee",
 		Archetype = "Charge",
 		Health = 40, -- Myth 110
@@ -1515,6 +1537,7 @@ return {
 	-- An abishai of the white brood, its venom the colour of its scales.
 	abishai_white = {
 		Name = "White Abishai",
+		PackRole = "Mender", -- the white abishai tend the infernal ranks
 		Role = "Melee",
 		Archetype = "Charge",
 		Health = 40, -- Myth 110
@@ -1561,6 +1584,7 @@ return {
 	-- Myth's version explodes on contact; here it rams.
 	hellspawn = {
 		Name = "Hellspawn",
+		PackRole = "Charger",
 		Role = "Fast",
 		Archetype = "Charge",
 		Health = 16, -- Myth 45
@@ -1650,6 +1674,8 @@ return {
 	-- A one-eyed knuckle-walking brute; its ground pound sends a wave of rock spikes through the earth.
 	cacodemon = {
 		Name = "Cacodemon",
+		PackRole = "Summoner", -- it spits imps out of its maw
+		SummonId = "imp",
 		Role = "Bruiser",
 		Archetype = "Bruiser",
 		Health = 81, -- Myth 224
@@ -1691,6 +1717,7 @@ return {
 	-- Myth drags you in with its chain; Pantheon has no pull, so the chain roots.
 	gallu = {
 		Name = "Gallu",
+		PackRole = "Leader", -- the underworld bailiff: the pack hunts at its word
 		Role = "Bruiser",
 		Archetype = "Bruiser",
 		Health = 58, -- Myth 160
@@ -1736,6 +1763,7 @@ return {
 	-- The corpse-eating daemon of the underworld, cloaked in a vulture skin; it pounces and snaps.
 	eurynomos = {
 		Name = "Eurynomos",
+		PackRole = "Charger",
 		Role = "Fast",
 		Archetype = "Charge",
 		Health = 31, -- Myth 85
@@ -1781,6 +1809,7 @@ return {
 	-- A wind demon that breathes locust clouds and spins a sandstorm round its prey.
 	pazuzu_locust = {
 		Name = "Pazuzu Locust",
+		PackRole = "Archer",
 		Role = "Ranged",
 		Archetype = "Kite",
 		Health = 25, -- Myth 70
@@ -1827,6 +1856,7 @@ return {
 	-- Myth teleports between volleys (not ported); its pillars are a fire slam round itself.
 	ifrit = {
 		Name = "Ifrit",
+		PackRole = "Archer",
 		Role = "Ranged",
 		Archetype = "Kite",
 		Health = 43, -- Myth 120
@@ -1887,6 +1917,7 @@ return {
 	-- The dark-green brood: it lunges in and rakes with black-inked claws.
 	hellspawn_v2 = {
 		Name = "Green Hellspawn",
+		PackRole = "Charger",
 		Role = "Fast",
 		Archetype = "Charge",
 		Health = 16, -- Myth 45
@@ -1932,6 +1963,7 @@ return {
 	-- A nightmare hag that leaps onto your shoulders and seals your hands: while she rides you, you cannot cast.
 	mara = {
 		Name = "Mara",
+		PackRole = "Charger",
 		Role = "Fast",
 		Archetype = "Charge",
 		Health = 23, -- Myth 65
@@ -1978,6 +2010,7 @@ return {
 	-- The skinless sea-devil of the Orkneys. Its breath is a plague; stand near it and you sicken.
 	nuckelavee = {
 		Name = "Nuckelavee",
+		PackRole = "Bulwark", -- a skinless wall of horse and rider
 		Role = "Bruiser",
 		Archetype = "Bruiser",
 		Health = 86, -- Myth 240
@@ -2018,6 +2051,8 @@ return {
 	-- A star demon of the Aztec night. She dives from the sky claws-first, like a falling star.
 	tzitzimitl = {
 		Name = "Tzitzimitl",
+		PackRole = "Summoner", -- star demons call the night-mares down
+		SummonId = "mara",
 		Role = "Fast",
 		Archetype = "Chase",
 		Health = 40, -- Myth 110
@@ -2061,6 +2096,7 @@ return {
 	-- A tiger-faced noble with backward hands. Four rakes, then the illusion shatters into glass.
 	rakshasa = {
 		Name = "Rakshasa",
+		PackRole = "Leader", -- a demon noble: the court fights harder while it lives
 		Role = "Melee",
 		Archetype = "Chase",
 		Health = 61, -- Myth 170
@@ -2090,6 +2126,7 @@ return {
 	-- Lion, goat and serpent in one young body: pounce, breath of fire and a whipping tail.
 	chimera_cub = {
 		Name = "Chimera Cub",
+		PackRole = "Charger",
 		Role = "Fast",
 		Archetype = "Charge",
 		Health = 65, -- Myth 180
@@ -2148,6 +2185,7 @@ return {
 	-- Myth fans five spines; here one spine per volley, faster.
 	manticore = {
 		Name = "Manticore",
+		PackRole = "Archer",
 		Role = "Ranged",
 		Archetype = "Kite",
 		Health = 94, -- Myth 260
@@ -2193,6 +2231,7 @@ return {
 	-- Her wail marks you for death: everything hits you harder while it rings.
 	banshee = {
 		Name = "Banshee",
+		PackRole = "Mender", -- its keening knits the dead
 		Role = "Ranged",
 		Archetype = "Chase",
 		Health = 25, -- Myth 70

@@ -494,12 +494,15 @@ local function build()
 		Size = UDim2.new(1, 20, 0, 18),
 		Text = "",
 		Font = MapKit.LabelFont,
-		TextSize = 17,
+		TextSize = 15,
 		TextColor3 = GOLD,
-		TextStrokeTransparency = 0.4,
+		TextStrokeColor3 = Color3.fromRGB(6, 4, 2),
+		TextStrokeTransparency = 0.25,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Parent = root,
 	})
+	-- the display serif (the thin calligraphic face blurred into an outline at this size over a bright world)
+	nameLabel.FontFace = OnlineUi.Display
 	coordLabel = UiKit.Label({
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, DIAMETER + 36),

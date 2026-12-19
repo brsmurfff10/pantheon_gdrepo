@@ -9,7 +9,10 @@
 --   "FeelSwarm" (playerName?, count?, kind?, mobId?)   spawns `count` (default 6) one-hit world mobs in a ring round the
 --                                              hero to test the multi-kill banner; kind "elite" / "boss" spawns one
 --                                              elite / boss instead (one-hit too: the kill cam). They swing at you,
---                                              so their telegraphs show as well.
+--                                              so their telegraphs show as well. healthMult (5th, optional): their
+--                                              health multiplier instead of one-hit (e.g. 1 = normal health, for
+--                                              damage-number and AoE frame-time tests). damageMult (6th, optional):
+--                                              their damage multiplier (default 0.2; 0.01 keeps a test hero alive).
 --
 -- API: CombatFeelDebug.Start() (Main.server.lua).
 
@@ -91,7 +94,7 @@ local function feel(playerName: string?, kind: string?, count: number?)
 	return true
 end
 
-local function swarm(playerName: string?, count: number?, kind: string?, mobId: string?)
+local function swarm(playerName: string?, count: number?, kind: string?, mobId: string?, healthMult: number?, damageMult: number?)
 	local player = playerOf(playerName)
 	local root = rootOf(player)
 	if not player or not root then
@@ -106,8 +109,8 @@ local function swarm(playerName: string?, count: number?, kind: string?, mobId: 
 		Region = region,
 		World = true,
 		Level = player:GetAttribute("OnlineLevel") or 1,
-		HealthMult = 0.001, -- one hit
-		DamageMult = 0.2,
+		HealthMult = if type(healthMult) == "number" and healthMult > 0 then healthMult else 0.001, -- one hit by default
+		DamageMult = if type(damageMult) == "number" and damageMult >= 0 then damageMult else 0.2,
 		Leash = { Center = floor, Radius = 60 },
 	}
 	local n = math.clamp(tonumber(count) or 6, 1, 20)

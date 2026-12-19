@@ -24,7 +24,12 @@
 --   ClassService.Attach(model, classId)   LoadoutService.Apply (keeps the value when the class is unchanged)
 --   ClassService.Detach(model)            LoadoutService.Clear
 --   ClassService.Get(model) -> (classId?, value, max)
---   ClassService.ModProviders             { (model, key) -> multiplier? } talent hooks: Gain / Decay / Spend / Vent
+--   ClassService.ModProviders             { (model, key) -> multiplier? } talent hooks: Gain / Decay / Spend / Vent /
+--                                         Silence (x the vent's self-silence; 0 = none)
+--   ClassService.SpendListeners           { (model, classId, spent, slot, abilityId?) -> () } after a resource is spent
+--                                         (slot "Vent" for the Arcanist's overflow vent); legendary powers
+--                                         (Online/LegendaryPowers)
+--   ClassService.Add(model, amount)       adds (or removes) resource, clamped; returns the new value
 --   ClassService.Start()
 
 local Players = game:GetService("Players")
@@ -58,6 +63,8 @@ local TICK = 0.2
 -- "Spend" (what spending gives: the Resolve shield, the Fury / Combo / Overload damage bonus, the Grace heal bonus) and
 -- "Vent" (the Overload burst's damage). Every provider's answer is multiplied in; none = 1.
 ClassService.ModProviders = {} :: { (Model, string) -> number? }
+-- Spend hooks (header): called deferred (after the cast that spent), pcall'd.
+ClassService.SpendListeners = {} :: { (Model, string, number, string, string?) -> () }
 
 type State = {
 	Class: string,
@@ -74,6 +81,7 @@ type State = {
 }
 
 local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
+local soloCache: { [Model]: { At: number, Solo: boolean } } = {} -- ClassService isSolo (balance pass)
 local healGuard = false
 local started = false
 local combatEvent: RemoteEvent? = nil
@@ -120,6 +128,20 @@ local function modOf(model: Model, key: string): number
 		end
 	end
 	return mult
+end
+
+local function notifySpend(model: Model, class: string, spent: number, slot: string, abilityId: string?)
+	if #ClassService.SpendListeners == 0 or spent <= 0 then
+		return
+	end
+	task.defer(function()
+		for _, listener in ClassService.SpendListeners do
+			local ok, err = pcall(listener, model, class, spent, slot, abilityId)
+			if not ok then
+				warn(`[ClassService] spend listener failed: {err}`)
+			end
+		end
+	end)
 end
 
 local function isProc(abilityId: string?): boolean
@@ -170,6 +192,7 @@ function ClassService.Detach(model: Model)
 	if typeof(model) ~= "Instance" then
 		return
 	end
+	soloCache[model] = nil
 	if states[model] then
 		states[model] = nil
 		model:SetAttribute("ClassId", nil)
@@ -187,6 +210,17 @@ function ClassService.DebugSet(model: Model, value: number): string
 	end
 	set(model, state, value)
 	return `{state.Class} {state.Value}/{state.Max}`
+end
+
+-- Adds `amount` (negative removes) to the body's resource, clamped to 0..max. Returns the new value (0 when the body has
+-- no class).
+function ClassService.Add(model: Model, amount: number): number
+	local state = states[model]
+	if not state or type(amount) ~= "number" or amount ~= amount then
+		return 0
+	end
+	set(model, state, state.Value + amount)
+	return state.Value
 end
 
 function ClassService.Get(model: Model): (string?, number, number)
@@ -223,11 +257,52 @@ local function vent(model: Model, state: State)
 			end
 		end
 	end
-	CombatService.ApplyStatus(model, model, CombatTypes.Status.Silenced or "Silenced", t.Silence)
+	local silence = t.Silence * modOf(model, "Silence")
+	if silence > 0 then
+		CombatService.ApplyStatus(model, model, CombatTypes.Status.Silenced or "Silenced", silence)
+	end
 	fire("ClassVent", { Source = model, Position = center, Radius = t.VentRadius })
+	notifySpend(model, "Arcanist", state.Max, "Vent", nil)
 end
 
 -- Hooks --------------------------------------------------------------------------------------------------------------
+
+-- Classes' DamageMult / SoloDamageMult (balance pass 2026-12-18, ONLINE.md "Deeper combat"). Solo = a player in the
+-- open world (not a dungeon run or raid) with no party; checked at most every SOLO_CHECK seconds per hero.
+local SOLO_CHECK = 1
+local getWorld = OnlineNet.Lazy("Online/WorldService")
+local getParty = OnlineNet.Lazy("Online/PartyService")
+local function isSolo(model: Model): boolean
+	local cached = soloCache[model]
+	local t = now()
+	if cached and t - cached.At < SOLO_CHECK then
+		return cached.Solo
+	end
+	local player = Players:GetPlayerFromCharacter(model)
+	local solo = false
+	if player and not player:GetAttribute("InRaid") then
+		local world, party = getWorld(), getParty()
+		local inWorld = world ~= nil and type(world.IsInWorld) == "function" and world.IsInWorld(player)
+		local members = if party and type(party.Members) == "function" then #party.Members(player) else 1
+		solo = inWorld and members <= 1
+	end
+	soloCache[model] = { At = t, Solo = solo }
+	return solo
+end
+
+local function classMult(source: Model, target: Model, classId: string): number
+	local def = Classes.Get(classId)
+	-- PvE only: never in duels / the Coliseum / faction war
+	if not def or target:GetAttribute("MobId") == nil then
+		return 1
+	end
+	local mult = (def :: any).DamageMult or 1
+	local solo = (def :: any).SoloDamageMult
+	if solo and isSolo(source) then
+		mult *= solo
+	end
+	return mult
+end
 
 local function filterDamage(target: Model, amount: number, source: Model?, abilityId: string?): number
 	if amount <= 0 or source == nil or source == target or isProc(abilityId) then
@@ -237,7 +312,7 @@ local function filterDamage(target: Model, amount: number, source: Model?, abili
 	if not state then
 		return amount
 	end
-	local mult = 1
+	local mult = if abilityId ~= nil then classMult(source, target, state.Class) else 1
 	if state.Class == "Arcanist" and abilityId ~= nil then
 		mult *= 1 + state.Value * TUNING.Arcanist.DamagePer * modOf(source, "Spend")
 	end
@@ -334,6 +409,7 @@ local function onCast(context: any)
 			set(model, state, 0)
 			CombatService.AddShield(model, spent * TUNING.Guardian.ShieldPer * modOf(model, "Spend"), TUNING.Guardian.ShieldTime, model)
 			fire("ClassSpend", { Source = model, Class = class, Amount = spent })
+			notifySpend(model, class, spent, slot, definition.Id)
 		end
 	elseif class == "Slayer" then
 		if SKILL_SLOTS[slot] and state.Value >= 1 then
@@ -341,6 +417,7 @@ local function onCast(context: any)
 			state.Pending = { AbilityId = definition.Id, Mult = 1 + spent * TUNING.Slayer.DamagePer * modOf(model, "Spend"), Until = t + TUNING.Slayer.Window }
 			set(model, state, 0)
 			fire("ClassSpend", { Source = model, Class = class, Amount = spent })
+			notifySpend(model, class, spent, slot, definition.Id)
 		end
 	elseif class == "Shadow" then
 		if SPENDER_SLOTS[slot] and state.Value >= 1 then
@@ -348,6 +425,7 @@ local function onCast(context: any)
 			state.Pending = { AbilityId = definition.Id, Mult = 1 + spent * TUNING.Shadow.DamagePer * modOf(model, "Spend"), Until = t + TUNING.Shadow.Window }
 			set(model, state, 0)
 			fire("ClassSpend", { Source = model, Class = class, Amount = spent })
+			notifySpend(model, class, spent, slot, definition.Id)
 		end
 	elseif class == "Arcanist" then
 		local gain = (if slot == "Primary" then TUNING.Arcanist.PerPrimary else TUNING.Arcanist.PerCast) * modOf(model, "Gain")
@@ -367,6 +445,7 @@ local function onCast(context: any)
 			table.clear(state.Cleansed)
 			set(model, state, 0)
 			fire("ClassSpend", { Source = model, Class = class, Amount = state.Max })
+			notifySpend(model, class, state.Max, slot, definition.Id)
 		end
 	end
 end

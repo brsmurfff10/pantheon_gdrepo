@@ -4,8 +4,11 @@
 --
 -- Onboarding funnel (LogOnboardingFunnelStepEvent; one-time per player, repeats are ignored by Roblox and deduped
 -- here per session to save rate limit):
---   1 Menu (joined) · 2 Class Picked · 3 Look Chosen · 4 Awakened (hero created) · 5 First Kill · 6 First Quest Done ·
---   7 Level 5 · 8 First Dungeon · 9 Patron Pledged
+--   1 Menu (joined) · 2 Class Picked · 3 Look Chosen · 4 Awakened (hero created) · 5 First Quest Done (Ithra) ·
+--   6 First Kill · 7 Level 2 (Q unlocks) · 8 First Ability Used (Q / E / R) · 9 Colossus Rises (the first hour's set
+--   piece, StoryService) · 10 Champion Form (the borrowed god form, StoryService) · 11 Colossus Defeated (m1_unlit) ·
+--   12 First Ride (first mounted) · 13 Level 5 · 14 First Dungeon · 15 Level 10 · 16 Patron Pledged
+-- (2026-12-18 first-hour overhaul: steps 7-12 and 15 added, First Quest moved before First Kill: Ithra comes first.)
 -- Economy (LogEconomyEvent, currency "Gold"): every InventoryService.AddGold (Source) / SpendGold (Sink) and the
 -- direct sinks (respec, patron change, talents, vendors). The transaction type comes from the calling service
 -- (LootService -> Gameplay "Loot", VendorService -> Shop, AchievementService -> TimedReward, ...) and the itemSku
@@ -13,8 +16,10 @@
 -- every kill never hit the rate limit (120 + 20 x CCU per minute).
 --
 -- API (server):
---   Telemetry.Onboarding(player, stepKey)          stepKey: "Menu" | "Class" | "Look" | "Awaken" | "FirstKill" |
---                                                  "FirstQuest" | "Level5" | "FirstDungeon" | "Patron"
+--   Telemetry.Onboarding(player, stepKey)          stepKey: "Menu" | "Class" | "Look" | "Awaken" | "FirstQuest" |
+--                                                  "FirstKill" | "Level2" | "FirstAbility" | "SetPiece" |
+--                                                  "ChampionForm" | "SetPieceWon" | "FirstRide" | "Level5" |
+--                                                  "FirstDungeon" | "Level10" | "Patron"
 --   Telemetry.Gold(player, flow: "Source" | "Sink", amount, endingBalance, source: string?)   source = a service
 --                                                  name or reason ("Vendor", "Respec"); nil = taken from the caller
 --   Telemetry.Start()                              hooks QuestService / ProgressionService / MobService / dungeon
@@ -35,11 +40,18 @@ local STEPS: { [string]: { Index: number, Name: string } } = {
 	Class = { Index = 2, Name = "Class Picked" },
 	Look = { Index = 3, Name = "Look Chosen" },
 	Awaken = { Index = 4, Name = "Awakened" },
-	FirstKill = { Index = 5, Name = "First Kill" },
-	FirstQuest = { Index = 6, Name = "First Quest Done" },
-	Level5 = { Index = 7, Name = "Level 5" },
-	FirstDungeon = { Index = 8, Name = "First Dungeon" },
-	Patron = { Index = 9, Name = "Patron Pledged" },
+	FirstQuest = { Index = 5, Name = "First Quest Done" },
+	FirstKill = { Index = 6, Name = "First Kill" },
+	Level2 = { Index = 7, Name = "Level 2" },
+	FirstAbility = { Index = 8, Name = "First Ability Used" },
+	SetPiece = { Index = 9, Name = "Colossus Rises" },
+	ChampionForm = { Index = 10, Name = "Champion Form" },
+	SetPieceWon = { Index = 11, Name = "Colossus Defeated" },
+	FirstRide = { Index = 12, Name = "First Ride" },
+	Level5 = { Index = 13, Name = "Level 5" },
+	FirstDungeon = { Index = 14, Name = "First Dungeon" },
+	Level10 = { Index = 15, Name = "Level 10" },
+	Patron = { Index = 16, Name = "Patron Pledged" },
 }
 
 -- calling service -> (transaction type, sku)
@@ -187,14 +199,37 @@ function Telemetry.Start()
 			signal:Connect(fn)
 		end
 	end
-	connect("Online/QuestService", "Completed", function(player: Player)
+	connect("Online/QuestService", "Completed", function(player: Player, questId: string?)
 		Telemetry.Onboarding(player, "FirstQuest")
-	end)
-	connect("Online/ProgressionService", "LevelChanged", function(player: Player, level: number)
-		if type(level) == "number" and level >= 5 then
-			Telemetry.Onboarding(player, "Level5")
+		if questId == "m1_unlit" then
+			Telemetry.Onboarding(player, "SetPieceWon")
 		end
 	end)
+	connect("Online/ProgressionService", "LevelChanged", function(player: Player, level: number)
+		if type(level) ~= "number" then
+			return
+		end
+		if level >= 2 then
+			Telemetry.Onboarding(player, "Level2")
+		end
+		if level >= 5 then
+			Telemetry.Onboarding(player, "Level5")
+		end
+		if level >= 10 then
+			Telemetry.Onboarding(player, "Level10")
+		end
+	end)
+	-- the first Q / E / R cast in the world (AbilityService.CastListeners; context.Player is set for players)
+	local abilities = OnlineNet.Lazy("AbilityService")()
+	if abilities and type(abilities.CastListeners) == "table" then
+		table.insert(abilities.CastListeners, function(context: any)
+			local slot = context and context.Slot
+			local player = context and context.Player
+			if (slot == "Q" or slot == "E" or slot == "R") and typeof(player) == "Instance" and player:GetAttribute("InWorld") == true then
+				Telemetry.Onboarding(player, "FirstAbility")
+			end
+		end)
+	end
 	connect("Online/DungeonGateService", "DungeonCleared", function(player: Player)
 		Telemetry.Onboarding(player, "FirstDungeon")
 	end)
@@ -206,11 +241,18 @@ function Telemetry.Start()
 			end
 		end
 	end)
-	Players.PlayerAdded:Connect(function(player)
+	local function joined(player: Player)
 		Telemetry.Onboarding(player, "Menu")
-	end)
+		-- the first ride (MountService's player attribute Mounted)
+		player:GetAttributeChangedSignal("Mounted"):Connect(function()
+			if player:GetAttribute("Mounted") == true then
+				Telemetry.Onboarding(player, "FirstRide")
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(joined)
 	for _, player in Players:GetPlayers() do
-		Telemetry.Onboarding(player, "Menu")
+		joined(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		flush(player)

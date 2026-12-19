@@ -6,7 +6,8 @@
 --     Id, Zone (zone id), Name, Title, Role = "Oracle" | "Merchant" | "Stash" | "Quest" | "Bounty" | "Flavour",
 --     Position = Vector3 (zone-local X/Z; Y ignored: NPCs stand on the zone's FloorY), Yaw (degrees; 0 faces +Z, the
 --     camera side), Figure = { Kind = "Figure" | "Board", Skin, Robe, Trim, Accent, Head, Prop, Scale?, Glow? } (the
---     part-built stand-in NpcView draws while no generated avatar exists; wave 1-3 defs called this table Look),
+--     part-built stand-in NpcView draws while no generated avatar exists; wave 1-3 defs called this table Look;
+--     Body = "<NpcKit id>" borrows another zone's toon body for an NPC without a kit, BodyTint = Color3 tints it),
 --     Look = "<one vivid sentence: the costume, for the avatar generator>" and Gender = "male" | "female" (ONLINE.md
 --     wave 4 NPC contract: the coordinator generates ReplicatedStorage.NpcAvatars.<NpcId> from them),
 --     Portrait = { Kind = "Npc", Id, Glyph, Color } (IconKit kind / key, and the fallback glyph),
@@ -88,7 +89,7 @@ defs.Oracle = {
 		Root = {
 			First = {
 				"So. The ember spat out another one.",
-				"Don't look so lost, Godforged. You were poured into that Vessel the same way bronze is poured into a mould: hot, and in a hurry.",
+				"Don't look so lost, ember-born. The ashes poured you into that shape the same way bronze is poured into a mould: hot, and in a hurry.",
 				"I am Ithra. I read the light, and I keep the echoes of what the gods once did. Come to me when you want to learn more of them.",
 			},
 			Lines = {
@@ -198,7 +199,7 @@ defs.AgoraBroker = {
 	Look = "Philon, a lean Greek market broker in a crisp white chiton with a purple-and-gold border, a wax tablet and stylus in one hand, a heavy bronze seal ring and a coin pouch on a cord around his neck.",
 	Gender = "male",
 	Figure = {
-		Kind = "Figure", Skin = SKIN_MID, Robe = rgb(232, 226, 210), Trim = rgb(110, 50, 140), Accent = rgb(240, 196, 92),
+		Kind = "Figure", Body = "Kallias", BodyTint = rgb(250, 244, 236), Skin = SKIN_MID, Robe = rgb(232, 226, 210), Trim = rgb(110, 50, 140), Accent = rgb(240, 196, 92),
 		Head = "Bald", Prop = "Scroll",
 	},
 	Portrait = { Kind = "Npc", Id = "AgoraBroker", Glyph = "◆", Color = rgb(240, 196, 92) },
@@ -287,7 +288,7 @@ defs.Forgemaster = {
 	Look = "Hephaestia, a broad-shouldered Greek smith-priestess in a soot-stained leather apron over a red chiton, bronze vambraces, a braided copper crown of hair and a heavy forge hammer resting on her shoulder.",
 	Gender = "female",
 	Figure = {
-		Kind = "Figure", Skin = SKIN_MID, Robe = rgb(150, 52, 40), Trim = rgb(96, 66, 44), Accent = rgb(255, 138, 30),
+		Kind = "Figure", Body = "Ulfhild", BodyTint = rgb(255, 236, 222), Skin = SKIN_MID, Robe = rgb(150, 52, 40), Trim = rgb(96, 66, 44), Accent = rgb(255, 138, 30),
 		Head = "Wrap", Prop = "WoodSword",
 	},
 	Portrait = { Kind = "Npc", Id = "Forgemaster", Glyph = "⚔", Color = rgb(255, 138, 30) },
@@ -2112,7 +2113,7 @@ defs.RiftWarden = {
 	Look = "Seshat, a tall Egyptian scribe-priestess in a violet leopard-spotted robe over white linen, a seven-pointed star crowning her headdress, a reed pen and a glowing star-chart scroll in her hands.",
 	Gender = "female",
 	Figure = {
-		Kind = "Figure", Skin = SKIN_WARM, Robe = rgb(76, 48, 128), Trim = rgb(214, 162, 52), Accent = rgb(190, 130, 255),
+		Kind = "Figure", Body = "Akakallis", BodyTint = rgb(236, 226, 255), Skin = SKIN_WARM, Robe = rgb(76, 48, 128), Trim = rgb(214, 162, 52), Accent = rgb(190, 130, 255),
 		Head = "Nemes", Prop = "SunStaff", Glow = true,
 	},
 	Portrait = { Kind = "Npc", Id = "RiftWarden", Glyph = "◆", Color = rgb(190, 130, 255) },
@@ -2159,7 +2160,7 @@ defs.Coliseum = {
 	Look = "Brennus, a broad, scarred Gaulish lanista with a grey braided beard, a crimson cloak over a bronze muscle cuirass, a laurel crown of hammered gold and a wooden training sword tucked under his arm.",
 	Gender = "male",
 	Figure = {
-		Kind = "Figure", Skin = SKIN_MID, Robe = rgb(150, 36, 40), Trim = rgb(214, 162, 52), Accent = rgb(255, 120, 90),
+		Kind = "Figure", Body = "Deukalion", Skin = SKIN_MID, Robe = rgb(150, 36, 40), Trim = rgb(214, 162, 52), Accent = rgb(255, 120, 90),
 		Head = "Helm", Prop = "WoodSword",
 	},
 	Portrait = { Kind = "Npc", Id = "Coliseum", Glyph = "⚔", Color = rgb(255, 120, 90) },
@@ -2205,7 +2206,7 @@ defs.HousingSteward = {
 	Look = "Djedi, a portly, cheerful Egyptian steward in a striped blue-and-gold linen kilt and shawl, a heavy ring of bronze keys on his belt, a rolled papyrus floor plan under one arm and a reed pen behind his ear.",
 	Gender = "male",
 	Figure = {
-		Kind = "Figure", Skin = SKIN_MID, Robe = rgb(48, 78, 160), Trim = rgb(214, 162, 52), Accent = rgb(255, 200, 90),
+		Kind = "Figure", Body = "Myrtilos", BodyTint = rgb(236, 240, 255), Skin = SKIN_MID, Robe = rgb(48, 78, 160), Trim = rgb(214, 162, 52), Accent = rgb(255, 200, 90),
 		Head = "Wrap", Prop = "Scroll",
 	},
 	Portrait = { Kind = "Npc", Id = "HousingSteward", Glyph = "◆", Color = rgb(255, 200, 90) },
@@ -2250,7 +2251,7 @@ defs.Fishmonger = {
 	Look = "Old Hapu, a wiry, sun-browned Egyptian fisherman with a white stubble beard, a faded reed sun hat, a rolled-up linen kilt, a woven fish basket on his hip and a long reed fishing pole over his shoulder.",
 	Gender = "male",
 	Figure = {
-		Kind = "Figure", Skin = SKIN_DARK, Robe = rgb(196, 182, 150), Trim = rgb(70, 130, 170), Accent = rgb(120, 200, 255),
+		Kind = "Figure", Body = "Gonbei", BodyTint = rgb(255, 248, 232), Skin = SKIN_DARK, Robe = rgb(196, 182, 150), Trim = rgb(70, 130, 170), Accent = rgb(120, 200, 255),
 		Head = "Cap", Prop = "Spear",
 	},
 	Portrait = { Kind = "Npc", Id = "Fishmonger", Glyph = "▼", Color = rgb(120, 200, 255) },
@@ -2296,7 +2297,7 @@ defs.UmbralVendor = {
 	Look = "Melinoë, a pale, half-shadowed goddess of ghosts in a layered black-and-saffron peplos, one side of her body ink-dark and one side moon-white, a silver lantern burning with violet flame in her hand.",
 	Gender = "female",
 	Figure = {
-		Kind = "Figure", Skin = rgb(214, 206, 220), Robe = rgb(28, 22, 44), Trim = rgb(214, 162, 52), Accent = rgb(170, 120, 255),
+		Kind = "Figure", Body = "Kallista", BodyTint = rgb(226, 220, 240), Skin = rgb(214, 206, 220), Robe = rgb(28, 22, 44), Trim = rgb(214, 162, 52), Accent = rgb(170, 120, 255),
 		Head = "Veil", Prop = "Lantern", Glow = true,
 	},
 	Portrait = { Kind = "Npc", Id = "UmbralVendor", Glyph = "◆", Color = rgb(170, 120, 255) },

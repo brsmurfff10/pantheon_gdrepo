@@ -45,6 +45,7 @@ return {
 	-- Melee in packs: dead spearmen of a forgotten phalanx; a long, narrow spear thrust over the shield rim.
 	skeletal_hoplite = {
 		Name = "Skeletal Hoplite",
+		PackRole = "Bulwark", -- hoplon up: flank it
 		Role = "Melee",
 		Archetype = "Pack",
 		Health = 62, -- Myth 95 (realm 1 pack 50 x1.25)
@@ -74,6 +75,7 @@ return {
 	-- lash slows. A weak backhand if you corner her.
 	erinyes = {
 		Name = "Erinys",
+		PackRole = "Archer",
 		Role = "Ranged",
 		Archetype = "Kite",
 		Health = 33, -- Myth 70 (realm 1 kiter 26 x1.25)
@@ -120,6 +122,7 @@ return {
 	-- (stops on the first body, knocks it back), winded after.
 	keres = {
 		Name = "Ker",
+		PackRole = "Charger",
 		Role = "Fast",
 		Archetype = "Charge",
 		Health = 50, -- Myth 45 (realm 1 charger 40 x1.25)
@@ -164,6 +167,7 @@ return {
 	-- Fast: a three-headed hellhound pup. Lunges from mid range; up close its three heads bite in a wide arc.
 	cerberus_whelp = {
 		Name = "Cerberus Whelp",
+		PackRole = "Charger",
 		Role = "Fast",
 		Archetype = "Chase",
 		Health = 58, -- Myth 60 (realm 1 fast 46 x1.25)
@@ -207,6 +211,8 @@ return {
 	-- circle that leaves you slimed (slowed). It feeds on the fallen: kill the pack away from it.
 	lemure = {
 		Name = "Lemure",
+		PackRole = "Summoner", -- restless dead call more of the restless dead
+		SummonId = "shade",
 		Role = "Bruiser",
 		Archetype = "Bruiser",
 		Health = 175, -- Myth 75, rescaled as the bruiser (realm 1 golem 140 x1.25)
@@ -350,6 +356,12 @@ return {
 				WindupMult = 0.85,
 				SpeedMult = 1.2,
 				Transition = { Duration = 1.8, Attack = "Roar" },
+				-- 2026-12-18: all three heads breathe at once: three beams of hellfire sweep round him. Keep moving round
+				-- the circle with them, or get behind a gap.
+				Mechanics = {
+					{ Kind = "Sweep", Every = 16, Delay = 4, Count = 3, Length = 34, Width = 4, Turn = 140, Duration = 5,
+						Warn = 1.4, DamageScale = 0.5, Name = "Hellfire of the Three Heads" },
+				},
 			},
 		},
 	},

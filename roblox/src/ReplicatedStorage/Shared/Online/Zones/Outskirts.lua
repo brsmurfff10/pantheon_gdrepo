@@ -478,7 +478,7 @@ end
 prop("Bridge", -427, 236, yawOf(26, 28) + 90, 1) -- spans the channel
 
 -- the waypoint plaza
-prop("floor_big_4x4", -300, 250, 0)
+prop("FlagPlaza", -300, 250, 0) -- smooth flagstones (was the stair-stepped floor_big_4x4 mosaic)
 prop("Waypoint", -300, 250, 0, 1, 0, { Id = "Outskirts_Town" })
 prop("Stash", -322, 212, 180)
 prop("Vendor", -335, 294, 0, 1, 0, { Id = "Weapons", Name = "Weaponsmith" })
@@ -589,10 +589,12 @@ prop("brazier_1", 276, -78, 0)
 prop("brazier_1", 274, -42, 0)
 
 -- Broken Colossi (7-8): fallen giants of the old kings
-prop("ColossusLegs", 350, -302, -15, 1.2)
-prop("ColossusLegs", 456, -214, 20, 1)
-prop("ColossusHead", 440, -305, 30, 1)
-prop("ColossusHand", 342, -206, -20, 1)
+-- (polish step 4: scaled up so they read as colossi from the camera, not stumps the height of a tent; the pharaoh's
+-- fallen colossus, ServerScriptService/Services/Online/ZoneDress, lies south-east of them)
+prop("ColossusLegs", 346, -308, -15, 2.1)
+prop("ColossusLegs", 462, -210, 20, 1.8)
+prop("ColossusHead", 424, -318, 30, 1.9)
+prop("ColossusHand", 334, -200, -20, 1.7)
 prop("pillar_2", 372, -282, 0)
 prop("pillar_2", 428, -246, 90)
 prop("pillar_2", 410, -196, 200)
@@ -612,9 +614,7 @@ for i = 0, 15 do
 		prop(if i % 2 == 0 then "pillar_0" else "pillar_2", ARENA.X + math.cos(r) * 56, ARENA.Z + math.sin(r) * 56, angle + 90)
 	end
 end
-for _, d in { { 18, 18 }, { -18, 18 }, { 18, -18 }, { -18, -18 } } do
-	prop("floor_big_4x4", ARENA.X + d[1], ARENA.Z + d[2], 0)
-end
+prop("FlagPlaza", ARENA.X, ARENA.Z, 0, 1, 0, { Size = 72 })
 for _, angle in { 45, 135, 225, 315, 270 } do
 	local r = math.rad(angle)
 	prop("brazier_1", ARENA.X + math.cos(r) * 42, ARENA.Z + math.sin(r) * 42, 0)
@@ -872,7 +872,18 @@ for i = 0, 17 do
 	local diff = math.abs(((angle - 270 + 180) % 360) - 180)
 	if diff > 30 then
 		local r = math.rad(angle)
-		ball(if i % 3 == 0 then "Rock" else "Sandstone", HOLLOW.X + math.cos(r) * 76, FLOOR + rng:NextNumber(1, 5), HOLLOW.Z + math.sin(r) * 76, rng:NextNumber(13, 17))
+		local material = if i % 3 == 0 then "Rock" else "Sandstone"
+		local x, z = HOLLOW.X + math.cos(r) * 76, HOLLOW.Z + math.sin(r) * 76
+		local y, radius = FLOOR + rng:NextNumber(1, 5), rng:NextNumber(13, 17)
+		-- the rim on the camera's side (south-east: the iso camera looks from +X +Z) is a low flat-topped bank (6
+		-- studs, the same or a wider collision footprint) with its hump pushed 14 studs outward, so it stays a wall
+		-- but no longer hides the hero fighting in the court (audit shot 37); same random draws as before
+		if math.abs(((angle - 45 + 180) % 360) - 180) <= 70 then
+			cylinder(material, x, FLOOR + 1, z, 10, radius)
+			ball(material, HOLLOW.X + math.cos(r) * 90, FLOOR - 3, HOLLOW.Z + math.sin(r) * 90, radius * 0.9)
+		else
+			ball(material, x, y, z, radius)
+		end
 	end
 end
 mesa(1380, -60, 26, 20)
@@ -887,7 +898,7 @@ strip("Pavement", 1380, EXIT_Z, 1470, EXIT_Z, 18)
 -- props ---------------------------------------------------------------------------------------------
 
 -- the Last Well: a caravanserai of tents round the waypoint and the pool, braziers, banners, a windbreak wall north
-prop("floor_big_4x4", WELL.X, WELL.Z, 0)
+prop("FlagPlaza", WELL.X, WELL.Z, 0)
 prop("Waypoint", WELL.X, WELL.Z, 0, 1, 0, { Id = "Outskirts_Well" })
 for _, p in { { 744, 4 }, { 776, 4 }, { 744, 36 }, { 776, 36 } } do
 	prop("brazier_0", p[1], p[2], 0)
@@ -991,8 +1002,7 @@ for _, angle in { 30, 150, 210, 330 } do
 	prop("FireBowl", HOLLOW.X + math.cos(r) * 42, HOLLOW.Z + math.sin(r) * 42, 0)
 end
 prop("GodStatue", HOLLOW.X, HOLLOW.Z + 38, 180, 1.2, 0, { God = "Plutus", Broken = true })
-prop("floor_big_4x4", HOLLOW.X - 18, HOLLOW.Z, 0)
-prop("floor_big_4x4", HOLLOW.X + 18, HOLLOW.Z, 0)
+prop("FlagPlaza", HOLLOW.X, HOLLOW.Z, 0, 1, 0, { Size = 54 })
 
 -- the Sunrise Pass: sphinxes and obelisks before the gap, and the exit to the Lantern Road
 prop("statue_sphinx", 1400, EXIT_Z - 26, 90)
@@ -1081,7 +1091,7 @@ return table.freeze({
 		Salt = Color3.fromRGB(236, 224, 200),
 		Pavement = Color3.fromRGB(184, 156, 118),
 		Cobblestone = Color3.fromRGB(166, 136, 104),
-		Ground = Color3.fromRGB(156, 108, 74),
+		Ground = Color3.fromRGB(154, 114, 82),
 		Rock = Color3.fromRGB(128, 100, 82),
 		Basalt = Color3.fromRGB(92, 76, 68),
 		Mud = Color3.fromRGB(112, 86, 60),

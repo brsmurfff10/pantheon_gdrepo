@@ -170,6 +170,17 @@ local function island(lobes: { { number } }, top: string)
 			local d = rng:NextNumber(0.55, 0.9) * r
 			ball(if rng:NextNumber() < 0.5 then "Rock" else "Sandstone", x + math.cos(a) * d, FLOOR - rng:NextNumber(20, 34), z + math.sin(a) * d, rng:NextNumber(7, 13), false)
 		end
+		-- cliff lips under the rim (visual polish step 3): a ring of rock bulges just under the edge, so the island
+		-- reads as a crag with an underside, not a pancake. They stay below the floor (never walkable; the void
+		-- collision still does the stopping) and draw from their own seed, so nothing after them moves.
+		local crag = Random.new(math.floor(x * 7 + z * 13 + r))
+		local count = math.max(math.floor(2 * math.pi * r / 16), 8)
+		for i = 1, count do
+			local a = (i + crag:NextNumber(-0.3, 0.3)) / count * math.pi * 2
+			local d = r - crag:NextNumber(2, 7)
+			local size = crag:NextNumber(8, 13)
+			ball(if crag:NextNumber() < 0.6 then "Rock" else "Slate", x + math.cos(a) * d, FLOOR - 4 - size - crag:NextNumber(0, 6), z + math.sin(a) * d, size, false)
+		end
 	end
 end
 
@@ -613,12 +624,12 @@ return table.freeze({
 	MaxLights = 64,
 	-- warm marble, golden meadows, sun-gilded rock
 	MaterialColors = table.freeze({
-		Grass = Color3.fromRGB(150, 168, 88),
-		LeafyGrass = Color3.fromRGB(128, 152, 80),
+		Grass = Color3.fromRGB(104, 146, 78), -- alpine green (was a yellow-olive that clashed with the marble)
+		LeafyGrass = Color3.fromRGB(88, 132, 68),
 		Ground = Color3.fromRGB(176, 150, 110),
-		Limestone = Color3.fromRGB(238, 230, 212),
-		Pavement = Color3.fromRGB(226, 218, 200),
-		Salt = Color3.fromRGB(248, 242, 228),
+		Limestone = Color3.fromRGB(208, 202, 188), -- mid-value marble so lamps read as pools (was near white)
+		Pavement = Color3.fromRGB(196, 190, 178),
+		Salt = Color3.fromRGB(216, 210, 198),
 		Sandstone = Color3.fromRGB(214, 180, 128),
 		Rock = Color3.fromRGB(170, 150, 128),
 		Slate = Color3.fromRGB(140, 124, 110),

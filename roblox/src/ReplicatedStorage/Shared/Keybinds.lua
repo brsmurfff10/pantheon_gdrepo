@@ -54,18 +54,41 @@ Keybinds.Actions = table.freeze({
 	}),
 	CancelCast = table.freeze({
 		Label = "Cancel Cast",
-		Default = "C",
+		-- (bot pass 2026-12-19) was C, shared with the Character Sheet: one press did both. Then 2, until the item
+		-- hotbar took 1-4 (2026-12-19).
+		Default = "Five",
 		Description = "Cancel the ability you are casting before it fires (refunds its cooldown), or end your counter early.",
 		Category = "Combat",
 		Order = 5,
-		SharesWith = table.freeze({ CharacterSheet = true }),
 	}),
 	QuickPotion = table.freeze({
-		Label = "Healing Potion",
+		Label = "Hotbar Slot 1: Healing Potion",
 		Default = "One",
-		Description = "Drink your strongest healing potion (brewed at an Alchemy Table).",
+		Description = "Drink your strongest healing potion (sold by merchants, or brewed at an Alchemy Table).",
 		Category = "Combat",
 		Order = 6,
+	}),
+	-- the item hotbar's other slots (Online/ProfessionsUi; put elixirs, meals or a chosen potion on them from the bag)
+	BeltSlot2 = table.freeze({
+		Label = "Hotbar Slot 2",
+		Default = "Two",
+		Description = "Use the item on hotbar slot 2.",
+		Category = "Combat",
+		Order = 6.2,
+	}),
+	BeltSlot3 = table.freeze({
+		Label = "Hotbar Slot 3",
+		Default = "Three",
+		Description = "Use the item on hotbar slot 3.",
+		Category = "Combat",
+		Order = 6.3,
+	}),
+	BeltSlot4 = table.freeze({
+		Label = "Hotbar Slot 4",
+		Default = "Four",
+		Description = "Use the item on hotbar slot 4.",
+		Category = "Combat",
+		Order = 6.4,
 	}),
 	-- Interface
 	Inventory = table.freeze({
@@ -81,7 +104,6 @@ Keybinds.Actions = table.freeze({
 		Description = "Open or close your character's stats.",
 		Category = "Interface",
 		Order = 11,
-		SharesWith = table.freeze({ CancelCast = true }),
 	}),
 	Abilities = table.freeze({
 		Label = "Abilities",

@@ -415,7 +415,7 @@ local function buildFrame(member: any): any
 	local bar = UiKit.Create("Frame", {
 		Position = UDim2.fromOffset(58, 25),
 		Size = UDim2.new(1, -66, 0, 10),
-		BackgroundColor3 = Color3.fromRGB(26, 22, 34),
+		BackgroundColor3 = OnlineUi.CellOff,
 		BorderSizePixel = 0,
 		Parent = holder,
 	}, { UiKit.Corner(4), UiKit.Stroke(Color3.new(0, 0, 0), 1) })
@@ -1149,7 +1149,7 @@ local function showInspect(data: any)
 				Size = UDim2.fromScale(1, 1),
 				Text = OnlineUi.SlotGlyph(slot),
 				TextSize = 20,
-				TextColor3 = Color3.fromRGB(70, 66, 90),
+				TextColor3 = OnlineUi.Muted,
 				Parent = cell,
 			})
 		end

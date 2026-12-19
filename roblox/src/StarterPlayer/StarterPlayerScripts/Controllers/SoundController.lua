@@ -522,6 +522,42 @@ end
 
 local combat = {}
 
+-- Voice limiting for combat one-shots (polish step 8): an AoE that hits twenty mobs fires twenty Damage events in one
+-- frame. Per-name Gap / Max already keep one name from stacking; this caps all combat sounds together. Within
+-- BURST_WINDOW at most BURST_MAX combat sounds start (hurt voices of every mob kind share HURT_MAX of those), and each
+-- one in a burst plays a little quieter than the last, so a pack wipe is one solid crunch, not a wall of noise.
+local BURST_WINDOW = 0.12
+local BURST_MAX = 5
+local HURT_MAX = 2
+local burst: { { At: number, Hurt: boolean } } = {}
+local function combatPlay(name: string?, at: any?, options: { Volume: number?, Speed: number? }?, hurt: boolean?): Sound?
+	if not name then
+		return nil
+	end
+	local now = os.clock()
+	for i = #burst, 1, -1 do
+		if now - burst[i].At > BURST_WINDOW then
+			table.remove(burst, i)
+		end
+	end
+	local hurtCount = 0
+	for _, e in burst do
+		if e.Hurt then
+			hurtCount += 1
+		end
+	end
+	if #burst >= BURST_MAX or (hurt and hurtCount >= HURT_MAX) then
+		return nil
+	end
+	local duck = 1 / math.sqrt(1 + #burst * 0.45)
+	local volume = ((options and options.Volume) or 1) * duck
+	local sound = SoundController.Play(name, at, { Volume = volume, Speed = options and options.Speed })
+	if sound then
+		table.insert(burst, { At = now, Hurt = hurt == true })
+	end
+	return sound
+end
+
 function combat.Damage(data)
 	local target = data.Target
 	if typeof(target) ~= "Instance" or not target.Parent then
@@ -550,13 +586,21 @@ function combat.Damage(data)
 		local mobId, bodyOf = mobIds(target)
 		local health = target:GetAttribute("Health")
 		if not (typeof(health) == "number" and health <= 0) then
-			SoundController.Play(Sounds.ForMob(mobId, bodyOf, "Hurt") or "hit", target, { Volume = if own then 1 else 0.7 })
+			combatPlay(Sounds.ForMob(mobId, bodyOf, "Hurt") or "hit", target, { Volume = if own then 1 else 0.7 }, true)
 		end
 	end
 	if own then
 		local health = target:GetAttribute("Health")
-		local big = dealt >= 35 or (typeof(health) == "number" and health <= 0)
-		SoundController.Play(if big then "hit_big" else "hit", target)
+		local big = dealt >= 35 or data.Crit == true or (typeof(health) == "number" and health <= 0)
+		-- layering: the hit (or the big hit), plus a bright crit accent on a critical strike; DoT ticks stay quiet
+		if data.Dot == true then
+			combatPlay("hit", target, { Volume = 0.45 })
+		else
+			combatPlay(if big then "hit_big" else "hit", target)
+			if data.Crit == true then
+				combatPlay("hit_crit", target)
+			end
+		end
 	end
 end
 
@@ -581,9 +625,10 @@ function combat.Death(data)
 	local at = if typeof(position) == "Vector3" then position else target
 	if isMob(target) then
 		local mobId, bodyOf = mobIds(target)
-		SoundController.Play(Sounds.ForMob(mobId, bodyOf, "Death") or "kill", at)
+		-- the death voice, then your kill sting; both go through the combat voice limit (a pack wipe stays one crunch)
+		combatPlay(Sounds.ForMob(mobId, bodyOf, "Death") or "kill", at)
 		if isOwn(data.Killer) then
-			SoundController.Play("kill", at)
+			combatPlay("kill", at)
 		end
 	elseif target == player.Character then
 		SoundController.Play("downed")

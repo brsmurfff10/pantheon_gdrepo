@@ -594,13 +594,14 @@ return table.freeze({
 	Scatter = scatter,
 	LightScale = 0.85, -- a low pale sun: the fires carry the warmth
 	MaxLights = 64,
-	-- blue-white snow, green-blue glacier ice, dark wet rock, frozen earth
+	-- blue-white snow, green-blue glacier ice, dark wet rock, frozen earth. Polish step 2: the snow a shade off white
+	-- and the slate paths lighter, so the snowfield keeps its form under the sun and the paths stop reading as stains
 	MaterialColors = table.freeze({
-		Snow = Color3.fromRGB(232, 240, 248),
+		Snow = Color3.fromRGB(198, 208, 222), -- a touch darker and bluer: the bright snow blew out
 		Glacier = Color3.fromRGB(150, 206, 232),
 		Ice = Color3.fromRGB(186, 224, 244),
 		Rock = Color3.fromRGB(92, 100, 114),
-		Slate = Color3.fromRGB(74, 82, 96),
+		Slate = Color3.fromRGB(96, 106, 120),
 		Basalt = Color3.fromRGB(48, 54, 66),
 		Ground = Color3.fromRGB(120, 112, 104),
 		Grass = Color3.fromRGB(126, 142, 126),

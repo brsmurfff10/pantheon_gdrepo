@@ -30,7 +30,7 @@ local FinderUi = {}
 local player = Players.LocalPlayer
 local GOLD = OnlineUi.Gold
 local SUB = Color3.fromRGB(170, 160, 150)
-local VIOLET = Color3.fromRGB(170, 130, 255)
+local VIOLET = OnlineUi.Raid -- the raid accent (was violet)
 local WIDTH, HEIGHT = 720, 470
 
 local state: any = nil
@@ -275,7 +275,8 @@ local function build()
 		local button = OnlineUi.Button({
 			Position = UDim2.fromOffset(16 + (i - 1) * 128, 212),
 			Size = UDim2.fromOffset(118, 40),
-			Text = `{info.Glyph}  {string.upper(info.Name)}`,
+			Text = `<font color="{OnlineUi.Hex(roleColor(role))}">{info.Glyph}</font>  {string.upper(info.Name)}`,
+			RichText = true,
 			TextSize = 14,
 			Parent = detail,
 		}, false, function()
@@ -407,8 +408,9 @@ refresh = function()
 	local myRole = if queued then queued.Role else chosenRole
 	for role, button in roleButtons do
 		local enabled = allowed[role] == true and not queued
-		button.BackgroundColor3 = if role == myRole then roleColor(role) else UiKit.Theme.PanelLight
-		button.TextColor3 = if role == myRole then OnlineUi.Ink elseif allowed[role] then Color3.new(1, 1, 1) else Color3.fromRGB(110, 100, 96)
+		-- the shared selection look (gold edge on a lifted cell); the role keeps its colour in the glyph only
+		OnlineUi.Select(button, role == myRole)
+		button.TextColor3 = if role == myRole then OnlineUi.GoldPale elseif allowed[role] then OnlineUi.Text else OnlineUi.Muted
 		button.AutoButtonColor = false
 		button.Active = enabled
 	end
@@ -434,7 +436,7 @@ refresh = function()
 		queueButton.Text = if state and state.PartySize and state.PartySize > 1 then "QUEUE PARTY" else "QUEUE"
 		anywayButton.Visible = false
 		noteLabel.Text = if state and state.Leader == false then "Only your party leader can queue the party." else
-			string.format("Press %s to open the Finder anywhere in the world.", keyText())
+			string.format("Press [%s] to open the Finder anywhere in the world.", keyText())
 	end
 	OnlineUi.SetEnabled(queueButton, queued ~= nil or (level >= activity.MinLevel and (state == nil or state.Leader ~= false)))
 	if queued then
@@ -467,7 +469,7 @@ local function buildChip()
 	local stroke = UiKit.Stroke(VIOLET, 1)
 	stroke.Transparency = 0.4
 	stroke.Parent = chip
-	OnlineUi.Plate(chip, VIOLET)
+	OnlineUi.Chip(chip)
 	chipLabel = UiKit.Label({
 		Size = UDim2.fromScale(0, 1),
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -490,7 +492,7 @@ local function placeChip()
 		return
 	end
 	local since = workspace:GetServerTimeNow() - (tonumber(queued.Since) or workspace:GetServerTimeNow())
-	chipLabel.Text = string.format('<font color="%s">◆ FINDER</font>  %s  <font color="#9a96b0">%s · est %s</font>',
+	chipLabel.Text = string.format('<font color="%s">◆ FINDER</font>  %s  <font color="#A89C88">%s · est %s</font>',
 		OnlineUi.Hex(VIOLET), OnlineUi.EscapeRich(queued.Name or ""), fmtTime(since), fmtTime(tonumber(queued.EstWait) or 0))
 	-- under the Season Pass button when it's there
 	local playerGui = player:FindFirstChildOfClass("PlayerGui")

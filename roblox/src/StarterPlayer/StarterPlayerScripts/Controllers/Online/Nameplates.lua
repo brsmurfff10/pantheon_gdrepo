@@ -468,7 +468,7 @@ local function styleChat()
 		local bubble = TextChatService:FindFirstChildOfClass("BubbleChatConfiguration")
 		if bubble then
 			bubble.Enabled = true
-			bubble.BackgroundColor3 = Color3.fromRGB(24, 21, 36)
+			bubble.BackgroundColor3 = OnlineUi.CellOff
 			bubble.BackgroundTransparency = 0.08
 			bubble.TextColor3 = Color3.fromRGB(240, 236, 226)
 			bubble.FontFace = Font.fromEnum(Enum.Font.GothamMedium)
@@ -501,13 +501,13 @@ local function styleChat()
 		end
 		local window = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
 		if window then
-			window.BackgroundColor3 = Color3.fromRGB(14, 12, 22)
+			window.BackgroundColor3 = Color3.fromRGB(20, 16, 13)
 			window.BackgroundTransparency = 0.35
 			window.FontFace = Font.fromEnum(Enum.Font.GothamMedium)
 		end
 		local inputBar = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
 		if inputBar then
-			inputBar.BackgroundColor3 = Color3.fromRGB(22, 20, 34)
+			inputBar.BackgroundColor3 = OnlineUi.CellOff
 			inputBar.FontFace = Font.fromEnum(Enum.Font.GothamMedium)
 		end
 	end)

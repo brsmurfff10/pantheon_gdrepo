@@ -271,9 +271,22 @@ patch("Cobblestone", PASS_WP.X, PASS_WP.Z, 20)
 patch("Pavement", PASS_WP.X, PASS_WP.Z, 12)
 patch("Cobblestone", -280, -362, 30)
 strip("Pavement", -280, -345, -280, -384, 16)
-patch("Ground", BOSS.X, BOSS.Z, 62)
-patch("Cobblestone", BOSS.X, BOSS.Z, 46)
-patch("Pavement", BOSS.X, BOSS.Z, 22)
+-- the sake hall's court: worn earth, an uneven cobbled yard and a few great flags (visual polish step 3: was three
+-- concentric rings; its own seed, so nothing else in the zone moves)
+do
+	local court = Random.new(2501)
+	patch("Ground", BOSS.X, BOSS.Z, 62)
+	patch("Cobblestone", BOSS.X, BOSS.Z, 38)
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2 + court:NextNumber(-0.3, 0.3)
+		local d = court:NextNumber(30, 40)
+		patch("Cobblestone", BOSS.X + math.cos(a) * d, BOSS.Z + math.sin(a) * d, court:NextNumber(7, 12))
+	end
+	for _ = 1, 6 do
+		local a, d = court:NextNumber(0, math.pi * 2), court:NextNumber(0, 18)
+		patch("Pavement", BOSS.X + math.cos(a) * d, BOSS.Z + math.sin(a) * d, court:NextNumber(5, 9))
+	end
+end
 patch("Ground", -240, -220, 50) -- Tengu Crags
 patch("LeafyGrass", 210, -215, 56) -- Silk Hollow
 patch("Mud", 220, -205, 16)
@@ -443,13 +456,15 @@ outcrop(470, 230, 18, 9)
 outcrop(-450, 250, 22, 10)
 
 -- the sake hall's rim of rock, open to the south where the steps come in, low on the south-east
+local rimJitter = Random.new(7402)
 for i = 0, 17 do
 	local angle = i * 20
 	local diff = math.abs(((angle - 90 + 180) % 360) - 180)
 	if diff > 34 then
-		local r = math.rad(angle)
+		local r = math.rad(angle + rimJitter:NextNumber(-3, 3))
 		local low = angle < 90
-		ball(if i % 3 == 0 then "Slate" else "Rock", BOSS.X + math.cos(r) * 74, FLOOR + (if low then rng:NextNumber(-7, -4) else rng:NextNumber(1, 5)), BOSS.Z + math.sin(r) * 74, rng:NextNumber(13, 17))
+		local d = 74 + rimJitter:NextNumber(-3, 3) -- uneven, not a perfect ring (still closed: the humps overlap)
+		ball(if i % 3 == 0 then "Slate" else "Rock", BOSS.X + math.cos(r) * d, FLOOR + (if low then rng:NextNumber(-7, -4) else rng:NextNumber(1, 5)), BOSS.Z + math.sin(r) * d, rng:NextNumber(13, 17))
 	end
 end
 
@@ -831,13 +846,13 @@ return table.freeze({
 	MaterialColors = table.freeze({
 		Grass = Color3.fromRGB(66, 90, 56),
 		LeafyGrass = Color3.fromRGB(78, 102, 60),
-		Ground = Color3.fromRGB(88, 72, 56),
-		Mud = Color3.fromRGB(62, 52, 44),
+		Ground = Color3.fromRGB(104, 88, 70), -- lighter paths and town ground (the town was dark mud)
+		Mud = Color3.fromRGB(74, 64, 54),
 		Rock = Color3.fromRGB(84, 86, 92),
 		Slate = Color3.fromRGB(72, 74, 82),
 		Basalt = Color3.fromRGB(52, 52, 60),
 		Cobblestone = Color3.fromRGB(110, 108, 102),
-		Pavement = Color3.fromRGB(126, 122, 112),
+		Pavement = Color3.fromRGB(138, 134, 124),
 	}),
 	WaterColor = Color3.fromRGB(44, 76, 84),
 	WaterTransparency = 0.4,

@@ -69,11 +69,42 @@ EliteAffixes.Defs = table.freeze({
 		Cooldown = 5, MinRange = 9, Delay = 1.5, Radius = 4.5, Count = 2, CountHigh = 3, Spread = 6, Stagger = 0.25,
 		DamageScale = 0.9,
 	}),
+	-- 2026-12-18 (ONLINE.md "Deeper combat"): four more affixes with a mechanic to play around.
+	-- Two waves of frost round itself: the inner circle first, the outer ring Gap seconds later. Step out of both, or
+	-- step back in once the first has burst. Each wave hurts and Slows for Slow seconds.
+	Frostnova = table.freeze({
+		Name = "Frostnova", Glyph = "✱", Color = Color3.fromRGB(170, 235, 255),
+		Desc = "Bursts in two rings of frost: step out, or step back in after the first.",
+		Cooldown = 9, Warn = 1.3, Inner = 7, Outer = 15, Gap = 0.75, DamageScale = 0.9, Slow = 2,
+	}),
+	-- Chained to a pack-mate by a crackling tether: damage to either is split between the two (kill them together), and
+	-- the tether burns whoever stands in it. Passive: no cooldown.
+	Linked = table.freeze({
+		Name = "Linked", Glyph = "∞", Color = Color3.fromRGB(255, 120, 200), Passive = true,
+		Desc = "Chained to a pack-mate: damage is shared between them, and the chain burns.",
+		Range = 40, Share = 0.5, Width = 2, DamageScale = 0.3, HitEvery = 0.6,
+	}),
+	-- Raises a mirrored shell (Warn seconds of shimmer first, then Duration): while it holds, Reflect of every hit comes
+	-- back at the attacker (at most MaxPct of their health a hit). Stop hitting it, or kill it fast.
+	Reflecting = table.freeze({
+		Name = "Reflecting", Glyph = "◈", Color = Color3.fromRGB(230, 230, 255),
+		Desc = "Raises a mirrored shell that turns damage back on its attackers.",
+		Cooldown = 10, Warn = 1.0, Duration = 2.5, Reflect = 0.35, MaxPct = 0.06,
+	}),
+	-- Arcane orbs wheel round it (Count, Radius studs out) for Duration after a Warn ring: they hurt whoever they touch.
+	-- Fight it from inside the ring, or from range.
+	Orbiter = table.freeze({
+		Name = "Orbiter", Glyph = "✺", Color = Color3.fromRGB(150, 110, 255),
+		Desc = "Wheels arcane orbs around itself: get inside the ring or stay out of it.",
+		Cooldown = 13, Warn = 1.0, Duration = 7, Count = 3, CountHigh = 4, Radius = 9, Speed = 80, OrbRadius = 2,
+		DamageScale = 0.45, HitEvery = 0.6,
+	}),
 })
 
 -- Display / roll order (extras are drawn from the non-BaseOnly ones).
 EliteAffixes.Order = table.freeze({
 	"Molten", "Vampiric", "Fast", "Shielding", "Frozen", "Teleporter", "Arcane", "Waller", "Plagued", "Mortar",
+	"Frostnova", "Linked", "Reflecting", "Orbiter",
 })
 
 -- MobService bases an Online elite spawns with (Shared/Trials/Mobs.Affixes keys), rolled evenly.

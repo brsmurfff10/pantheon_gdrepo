@@ -57,6 +57,7 @@ return {
 	marble_sentinel = {
 		VariantOf = "golem",
 		Name = "Marble Sentinel",
+		PackRole = "Leader", -- the temple sentinel commands the automatons
 		Color = rgb(236, 232, 220),
 		BodyTint = rgb(248, 244, 232),
 		BodyTintAmount = 0.85,
@@ -83,6 +84,23 @@ return {
 		BodyTintAmount = 0.15,
 		HealthMult = 1.3,
 		AttackOverrides = { Summon = { MobId = "bronze_hoplite" } },
+		-- 2026-12-18: his own phase 2 (not the Warden's wardstones): Red-Hot. His ichor boils and he pulses fire round
+		-- himself four times as he walks; stay out of his reach.
+		Phases = {
+			{ Until = 0.5, Attacks = { "Slam", "Basic" } },
+			{
+				Until = 0,
+				Attacks = { "Summon", "Shockwave", "Slam", "Basic" },
+				CooldownMult = 0.65,
+				WindupMult = 0.85,
+				SpeedMult = 1.2,
+				Transition = { Duration = 1.8, Attack = "Roar" },
+				Mechanics = {
+					{ Kind = "Pulses", Every = 14, Delay = 3, Count = 4, Radius = 12, Interval = 0.9, Warn = 1.1,
+						DamageScale = 0.8, Dot = { Kind = "Burn", Damage = 4, Ticks = 3 }, Name = "Red-Hot" },
+				},
+			},
+		},
 	},
 
 	------------------------------------------------------------------------------------------------
@@ -115,6 +133,7 @@ return {
 	valkyrie = {
 		VariantOf = "erinyes",
 		Name = "Fallen Valkyrie",
+		PackRole = "Mender", -- a fallen chooser of the slain, still raising them
 		Color = rgb(214, 222, 240),
 		BodyTint = rgb(226, 232, 250),
 		BodyTintAmount = 0.75,
@@ -152,5 +171,33 @@ return {
 		BodyTintAmount = 0.12,
 		HealthMult = 1.35,
 		AttackOverrides = { Summon = { MobId = "frost_wraith" } },
+		-- 2026-12-18: his own phases (not Shuten-doji's sake jars): the Long Winter. He roots himself and calls the
+		-- frost; three gold circles of warmth open round him and everyone outside one takes 45% of their health and
+		-- freezes.
+		Phases = {
+			{ Until = 0.6, Attacks = { "Slam", "Basic" } },
+			{
+				Until = 0.25,
+				Attacks = { "Summon", "Quake", "Slam", "Basic" },
+				CooldownMult = 0.85,
+				Transition = { Duration = 1.8, Attack = "Roar" },
+				Mechanics = {
+					{ Kind = "Cataclysm", Every = 28, Delay = 3, Channel = 4, SafeCount = 3, SafeRadius = 6,
+						SafeDistance = 18, DamagePct = 0.45, Freeze = 1.5, Name = "The Long Winter" },
+				},
+			},
+			{
+				Until = 0,
+				Attacks = { "Rampage", "Summon", "Quake", "Slam", "Basic" },
+				CooldownMult = 0.65,
+				WindupMult = 0.85,
+				SpeedMult = 1.25,
+				Transition = { Duration = 1.8, Attack = "Roar" },
+				Mechanics = {
+					{ Kind = "Cataclysm", Every = 22, Delay = 4, Channel = 3.5, SafeCount = 2, SafeRadius = 6,
+						SafeDistance = 18, DamagePct = 0.45, Freeze = 1.5, Name = "The Long Winter" },
+				},
+			},
+		},
 	},
 }

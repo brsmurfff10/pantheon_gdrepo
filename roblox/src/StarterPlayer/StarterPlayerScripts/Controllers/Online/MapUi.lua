@@ -290,7 +290,7 @@ local function clearMarkers()
 end
 
 local function makeLabel(text: string, size: number, color: Color3, parentMarker: GuiObject, below: boolean, zIndex: number): TextLabel
-	return UiKit.Label({
+	local label = UiKit.Label({
 		Name = "Label",
 		AnchorPoint = Vector2.new(0.5, if below then 0 else 1),
 		Position = UDim2.new(0.5, 0, if below then 1 else 0, if below then 1 else -1),
@@ -306,6 +306,63 @@ local function makeLabel(text: string, size: number, color: Color3, parentMarker
 		ZIndex = zIndex,
 		Parent = parentMarker,
 	})
+	-- the calligraphic face only where it is big enough to read; small marker names use the display serif
+	if size < 18 then
+		label.FontFace = OnlineUi.Display
+	end
+	return label
+end
+
+-- Label collision: bigger labels win, a smaller one that overlaps a kept one hides (its marker's hover tooltip still
+-- names it). Runs a few times a second while the map is open (pan, zoom and rebuilt markers all move labels).
+local function declutter()
+	if not canvas then
+		return
+	end
+	local labels = {}
+	local markers: { GuiObject } = {}
+	for _, d in canvas:GetDescendants() do
+		if d:IsA("TextLabel") and d.Name == "Label" and d.Text ~= "" then
+			local marker = d.Parent
+			if marker and marker:IsA("GuiObject") and marker.Visible then
+				table.insert(labels, d)
+				table.insert(markers, marker)
+			end
+		end
+	end
+	table.sort(labels, function(a, b)
+		if a.TextSize ~= b.TextSize then
+			return a.TextSize > b.TextSize
+		end
+		return a.ZIndex > b.ZIndex
+	end)
+	local kept: { { Vector2 } } = {}
+	local named: { [string]: boolean } = {}
+	for _, label in labels do
+		local at, size = label.AbsolutePosition, label.AbsoluteSize
+		-- one name once (a town and its waypoint both say "Helios' Rest"): the bigger plaque keeps it
+		local clash = named[label.Text] == true
+		named[label.Text] = true
+		-- nor over another marker's pin (the label would print across it); town and zone plaques always show
+		for _, marker in markers do
+			if not clash and label.TextSize < 18 and marker ~= label.Parent then
+				local mp, ms = marker.AbsolutePosition, marker.AbsoluteSize
+				if at.X < mp.X + ms.X and at.X + size.X > mp.X and at.Y < mp.Y + ms.Y and at.Y + size.Y > mp.Y then
+					clash = true
+				end
+			end
+		end
+		for _, rect in kept do
+			if at.X < rect[2].X and at.X + size.X > rect[1].X and at.Y < rect[2].Y and at.Y + size.Y > rect[1].Y then
+				clash = true
+				break
+			end
+		end
+		label.Visible = not clash
+		if not clash then
+			table.insert(kept, { at, at + size })
+		end
+	end
 end
 
 -- A marker at zone-local (x, z): an icon button with an optional label; `tip` = { Title, Body } for hover.
@@ -883,7 +940,7 @@ local function refreshSidebar()
 		local row = UiKit.Create("TextButton", {
 			LayoutOrder = index,
 			Size = UDim2.new(1, -6, 0, 30),
-			BackgroundColor3 = Color3.fromRGB(28, 24, 40),
+			BackgroundColor3 = OnlineUi.CellOff,
 			BackgroundTransparency = 0.2,
 			AutoButtonColor = false,
 			Text = "",
@@ -1192,7 +1249,7 @@ refreshTabs = function()
 			LayoutOrder = 0,
 			Size = UDim2.fromOffset(0, 34),
 			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = if atlasOpen then Color3.fromRGB(60, 46, 22) else Color3.fromRGB(26, 22, 38),
+			BackgroundColor3 = if atlasOpen then OnlineUi.CellOn else OnlineUi.CellOff,
 			BackgroundTransparency = if atlasOpen then 0 else 0.25,
 			AutoButtonColor = false,
 			Text = "",
@@ -1229,7 +1286,7 @@ refreshTabs = function()
 			LayoutOrder = index,
 			Size = UDim2.fromOffset(0, 34),
 			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = if selected then Color3.fromRGB(60, 46, 22) else Color3.fromRGB(26, 22, 38),
+			BackgroundColor3 = if selected then OnlineUi.CellOn else OnlineUi.CellOff,
 			BackgroundTransparency = if selected then 0 else 0.25,
 			AutoButtonColor = false,
 			Text = "",
@@ -1331,7 +1388,7 @@ local function zoomButton(parent: Instance, text: string, order: number, onClick
 		Size = UDim2.fromOffset(34, 34),
 		Text = text,
 		TextSize = 18,
-		BackgroundColor3 = Color3.fromRGB(22, 18, 32),
+		BackgroundColor3 = OnlineUi.CellOff,
 		BackgroundTransparency = 0.1,
 		TextColor3 = GOLD,
 		Parent = parent,
@@ -1356,7 +1413,7 @@ local function build()
 		Size = UDim2.fromOffset(WINDOW.X, WINDOW.Y),
 		Parent = gui,
 	})
-	uiScale = UiKit.AutoScale(window, 940)
+	uiScale = UiKit.AutoScale(window, 940, nil, UiKit.PhoneFloor)
 	OnlineUi.Title(window, "WORLD MAP", UDim2.fromOffset(PAD + 2, 18))
 	OnlineUi.CloseButton(window, function()
 		MapUi.Toggle(false)
@@ -1539,7 +1596,7 @@ local function build()
 		Name = "Tooltip",
 		Size = UDim2.fromOffset(240, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromRGB(14, 12, 22),
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 		BackgroundTransparency = 0.05,
 		Visible = false,
 		ZIndex = 40,
@@ -1581,7 +1638,7 @@ local function build()
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(PAD + VIEW.X / 2, HEADER + VIEW.Y / 2),
 		Size = UDim2.fromOffset(360, 150),
-		BackgroundColor3 = Color3.fromRGB(24, 20, 36),
+		BackgroundColor3 = OnlineUi.CellOff,
 		BackgroundTransparency = 0.02,
 		Visible = false,
 		ZIndex = 50,
@@ -1875,6 +1932,14 @@ function MapUi.Start()
 	RunService.RenderStepped:Connect(function()
 		if open then
 			updateLive()
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.3)
+			if open then
+				pcall(declutter)
+			end
 		end
 	end)
 end

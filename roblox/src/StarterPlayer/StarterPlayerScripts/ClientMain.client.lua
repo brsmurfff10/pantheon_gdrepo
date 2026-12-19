@@ -41,9 +41,11 @@ CameraController.Start()
 DashController.Start()
 AbilityController.Start()
 EffectsController.Start()
+require(Controllers:WaitForChild("AbilityPreview")).Start() -- the caster's own impact-area previews
 -- Champions' Blender toon bodies in place of the avatars (when their meshes are imported)
 require(Controllers:WaitForChild("ToonBody")).Start()
 require(Controllers:WaitForChild("HeroAnimator")).Start()
+require(Controllers:WaitForChild("HighlightController")).Start() -- the hero readability rim (polish step 6)
 HealthBarController.Start()
 HudController.Start()
 LobbyController.Start()
@@ -88,6 +90,7 @@ task.spawn(function()
 	startTrials("TutorialController")
 	startTrials("DownedController")
 	startTrials("BoonFx")
+	startTrials("MobRoleFx") -- pack roles + boss mechanics tells (ONLINE.md "Deeper combat")
 	startTrials("DungeonController")
 end)
 
@@ -110,7 +113,7 @@ local function startOnline(name: string)
 end
 -- OnlineClient first (the others read state through it); before the main menu, whose ADVENTURE card opens
 -- HeroSetup (wave 2; CharacterSelect is the wave-1 screen and is skipped once it's removed). Missing modules are skipped.
-for _, name in { "OnlineClient", "EmoteUi", "IconKit", "WorldHud", "ItemTooltip", "InventoryUi", "LootController", "HeroSetup", "CharacterSelect", "AbilitiesUi", "MapUi", "Minimap", "DialogUi", "QuestUi", "VendorUi", "DungeonPrompt", "WorldEventUi", "SecretsUi", "WorldBossUi","CosmeticFx", "ShopUi", "Nameplates", "SocialUi", "TradeUi", "MountController", "JournalUi", "ClickToMove", "WorldLighting", "Weather", "AmbientLife", "Occluder", "MobPlates", "EliteFx", "RegionBanner", "Environment", "PortalUi", "ClassResourceUi", "RiftUi", "TalentsUi", "ClassAbilityFx", "GuildUi", "HousingUi", "ProfessionsUi", "FishingUi", "GatheringUi" } do
+for _, name in { "OnlineClient", "EmoteUi", "IconKit", "WorldHud", "ItemTooltip", "InventoryUi", "LootController", "HeroSetup", "CharacterSelect", "AbilitiesUi", "MapUi", "Minimap", "DialogUi", "QuestUi", "VendorUi", "DungeonPrompt", "WorldEventUi", "SecretsUi", "WorldBossUi","CosmeticFx", "ShopUi", "Nameplates", "SocialUi", "TradeUi", "MountController", "JournalUi", "ClickToMove", "WorldLighting", "Weather", "AmbientLife", "Occluder", "MobPlates", "EliteFx", "RegionBanner", "Environment", "DecorDetail", "PortalUi", "ClassResourceUi", "RiftUi", "TalentsUi", "ClassAbilityFx", "GuildUi", "HousingUi", "ProfessionsUi", "FishingUi", "GatheringUi", "Townsfolk" } do
 	startOnline(name)
 end
 -- Combat feel moments: kill cam, crit punch, multi-kill banner (ONLINE.md "Combat feel and telegraphs")

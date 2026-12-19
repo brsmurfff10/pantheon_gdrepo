@@ -129,7 +129,7 @@ local function build()
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(WHEEL - 8, WHEEL - 8),
-		BackgroundColor3 = Color3.fromRGB(30, 26, 46),
+		BackgroundColor3 = OnlineUi.CellOff,
 		BackgroundTransparency = 0.18,
 		Parent = group,
 	}, {

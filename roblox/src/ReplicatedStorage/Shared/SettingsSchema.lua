@@ -43,8 +43,8 @@ local LIST: { Setting } = {
 	},
 	{
 		Key = "ScreenShake", Label = "Screen Shake", Tab = "Controls", Section = "Camera", Scope = "Device",
-		Description = "How strongly big hits and slams shake the camera. 0% turns it off.",
-		Type = "number", Default = 1, Min = 0, Max = 1, Step = 0.05, Format = "percent",
+		Description = "How strongly big hits, crits and slams shake and punch the camera. 0% turns all camera motion from combat off.",
+		Type = "number", Default = 0.6, Min = 0, Max = 1, Step = 0.05, Format = "percent",
 	},
 
 	-- Audio
@@ -155,6 +155,11 @@ local LIST: { Setting } = {
 	{
 		Key = "TutorialTips", Label = "Tutorial Tips", Tab = "Gameplay", Section = "Guidance", Scope = "Account",
 		Description = "Show how-to-play prompts.",
+		Type = "bool", Default = true,
+	},
+	{
+		Key = "AbilityPreview", Label = "Ability Range Preview", Tab = "Gameplay", Section = "Combat", Scope = "Account",
+		Description = "Show where your abilities will land (lanes, circles, cones and dash paths) while you aim and cast them.",
 		Type = "bool", Default = true,
 	},
 	{

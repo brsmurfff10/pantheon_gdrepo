@@ -153,7 +153,7 @@ local function pickLegendary(rng: Random, slot: string, itemLevel: number, champ
 		options = Legendaries.ForSlot(slot, ItemGen.MAX_ITEM_LEVEL, championId) -- ignore MinLevel rather than lose it
 	end
 	local picked = weightedPick(rng, options, function(o)
-		return if o.Champion ~= nil then 2 else 1
+		return if o.Champion ~= nil or o.Class ~= nil then 2 else 1
 	end)
 	return if picked then picked.Id else nil
 end
@@ -219,7 +219,7 @@ function ItemGen.RollDrop(sourceLevel: number, rng: Random, opts: { [string]: an
 		end
 		local picked = weightedPick(rng, pool, function(o)
 			-- your own champion's legendaries come up a little more often
-			return if o.Champion ~= nil then 2 else 1
+			return if o.Champion ~= nil or o.Class ~= nil then 2 else 1
 		end)
 		if picked then
 			legendaryId = picked.Id

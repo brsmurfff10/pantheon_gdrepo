@@ -3,14 +3,18 @@
 --
 --   LookPicker.Build(parent, opts) -> Picker     builds into `parent`. opts = { Position: UDim2, Size: Vector2 (px),
 --                                                Body: championId?, Look: { Palette, Glow }?, OnChanged: (body, look)?,
---                                                Note: string? (the line under the swatches) }
---     Picker.Get() -> (body, look)    Picker.Set(body?, look?)    Picker.Destroy()
+--                                                Note: string? (the line under the swatches), Class: classId? }
+--     Picker.Get() -> (body, look)    Picker.Set(body?, look?)    Picker.SetClass(classId?)    Picker.Destroy()
 --   LookPicker.Open(opts) -> ()                  the APPEARANCE window (its own ScreenGui, over the Abilities window):
 --                                                opts = { Body, Look, Title?, Note?, OnConfirm: (body, look, bodyChanged,
 --                                                lookChanged) -> () }
 --
--- Bodies: the 16 class champions (Shared/Online/Classes, in class order), any body for any class (cosmetic).
--- Customization: what the skinned bodies support (Shared/Online/HeroLook): a whole-body Palette tint and a Glow colour.
+-- Bodies: with a Class whose base body is imported (Shared/Online/BaseBodies, HeroBody.Available("Base_<Class>_<F|M>"))
+-- the middle column is the CLASS BASE BODY's customization (HeroLook: frame, head style, skin, hair colour, primary and
+-- secondary outfit colours); the body (championId) is then left as it is (the champion bodies are the patron form).
+-- Fallback (no class, or the base meshes not imported yet): the champion grid, a class's own champions only
+-- (Classes.BodyAllowed).
+-- Customization: a whole-body Palette tint and a Glow colour (both modes).
 -- Preview: a ViewportFrame + WorldModel holding a stand-in Model that Controllers/HeroBody draws every frame in Preview
 -- mode (the real skinned body playing its Idle clip, tinted), framed from its bounding box; drag to turn it. The glow
 -- shows as a halo behind the body (ViewportFrames don't render lights). A body whose mesh isn't imported shows its
@@ -25,6 +29,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChampionDefinitions = require(Shared:WaitForChild("ChampionDefinitions")) :: any
 local Classes = require(Shared:WaitForChild("Online"):WaitForChild("Classes")) :: any
 local HeroLook = require(Shared:WaitForChild("Online"):WaitForChild("HeroLook")) :: any
+local BaseBodies = require(Shared:WaitForChild("Online"):WaitForChild("BaseBodies")) :: any
 local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChild("UiKit"))
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
 
@@ -83,7 +88,8 @@ function LookPicker.Build(parent: Instance, opts: { [string]: any }): any
 	local size: Vector2 = opts.Size or Vector2.new(900, 460)
 	local bodies = bodyList()
 	local body: string = if type(opts.Body) == "string" and ChampionDefinitions[opts.Body] then opts.Body else bodies[1]
-	local look = HeroLook.Sanitize(opts.Look)
+	local pickerClass: string? = if Classes.IsValid(opts.Class) then opts.Class else nil
+	local look = HeroLook.Sanitize(opts.Look, pickerClass, body)
 	local alive = true
 	local connections: { RBXScriptConnection } = {}
 
@@ -194,6 +200,22 @@ function LookPicker.Build(parent: Instance, opts: { [string]: any }): any
 		}),
 	})
 	local bodyStrokes: { [string]: UIStroke } = {}
+	local bodyCards: { [string]: GuiObject } = {}
+	-- the class base body's customization (in the grid's place; rebuilt per class / frame: the head styles differ)
+	local baseScroller = UiKit.Create("ScrollingFrame", {
+		Position = UDim2.fromOffset(gridX, 22),
+		Size = UDim2.fromOffset(gridW, size.Y - 22),
+		CanvasSize = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 5,
+		ScrollBarImageColor3 = OnlineUi.GoldDeep,
+		Visible = false,
+		Parent = root,
+	})
+	local baseStrokes: { { Field: string, Id: string, Stroke: UIStroke } } = {}
+	local baseNames: { [string]: TextLabel } = {}
+	local baseBuiltFor: string? = nil
 
 	-- the customization ---------------------------------------------------------------------------------------
 	local customX = gridX + gridW + 16
@@ -248,7 +270,55 @@ function LookPicker.Build(parent: Instance, opts: { [string]: any }): any
 	local dragging = false
 	local lastX = 0
 
+	local function baseId(): string?
+		local id = pickerClass and BaseBodies.BodyId(pickerClass, look.Frame)
+		return if id and HeroBody and HeroBody.Available(id) then id else nil
+	end
+
+	local function baseMode(): boolean
+		if not (pickerClass and HeroBody) then
+			return false
+		end
+		for _, frame in BaseBodies.Frames do
+			if HeroBody.Available(BaseBodies.BodyId(pickerClass, frame)) then
+				return true
+			end
+		end
+		return false
+	end
+
+	local LIST_OF = { Skin = "Skins", HairColor = "HairColors", Primary = "Cloths", Secondary = "Cloths" }
+	local function nameIn(field: string, id: any): string
+		if field == "Frame" then
+			return BaseBodies.FrameNames[id] or tostring(id)
+		elseif field == "Hair" then
+			for _, st in BaseBodies.Styles(pickerClass, look.Frame) do
+				if st.Id == id then
+					return st.Name
+				end
+			end
+			return tostring(id)
+		end
+		for _, e in (HeroLook :: any)[LIST_OF[field]] do
+			if e.Id == id then
+				return e.Name
+			end
+		end
+		return tostring(id)
+	end
+
 	local function redraw()
+		local base = baseMode()
+		scroller.Visible = not base
+		baseScroller.Visible = base
+		for _, entry in baseStrokes do
+			local on = (look :: any)[entry.Field] == entry.Id
+			entry.Stroke.Color = if on then GOLD else OnlineUi.Ink
+			entry.Stroke.Thickness = if on then 3 else 1.5
+		end
+		for field, nameText in baseNames do
+			nameText.Text = nameIn(field, (look :: any)[field])
+		end
 		for id, stroke in bodyStrokes do
 			stroke.Color = if id == body then GOLD else Theme.PanelStroke
 			stroke.Thickness = if id == body then 2.5 else 1.2
@@ -262,7 +332,10 @@ function LookPicker.Build(parent: Instance, opts: { [string]: any }): any
 			stroke.Thickness = if id == look.Glow then 3 else 1.5
 		end
 		local def = ChampionDefinitions[body]
-		nameLabel.Text = string.upper(def and def.DisplayName or body)
+		local classDef = pickerClass and Classes.Get(pickerClass)
+		nameLabel.Text = if base and classDef
+			then string.upper(`{classDef.DisplayName} · {BaseBodies.FrameNames[look.Frame] or look.Frame}`)
+			else string.upper(def and def.DisplayName or body)
 		for _, p in HeroLook.Palettes do
 			if p.Id == look.Palette then
 				paletteName.Text = p.Name
@@ -284,8 +357,123 @@ function LookPicker.Build(parent: Instance, opts: { [string]: any }): any
 	local function changed()
 		redraw()
 		if opts.OnChanged then
-			task.spawn(opts.OnChanged, body, HeroLook.Sanitize(look))
+			task.spawn(opts.OnChanged, body, HeroLook.Sanitize(look, pickerClass, body))
 		end
+	end
+
+	-- the base body's options: FRAME and STYLE as named buttons, the colours as swatch rows
+	local function buildBase()
+		local key = `{pickerClass}/{look.Frame}`
+		if baseBuiltFor == key then
+			return
+		end
+		baseBuiltFor = key
+		for _, child in baseScroller:GetChildren() do
+			child:Destroy()
+		end
+		table.clear(baseStrokes)
+		table.clear(baseNames)
+		local width = gridW - 10
+		local y = 0
+		local function heading(text: string, field: string)
+			label({ Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(90, 16), Text = text, Font = Enum.Font.GothamBlack, TextSize = 12, TextColor3 = GOLD, Parent = baseScroller })
+			baseNames[field] = label({
+				Position = UDim2.fromOffset(92, y + 1),
+				Size = UDim2.fromOffset(width - 92, 14),
+				Text = "",
+				TextSize = 11,
+				TextColor3 = Theme.Subtext,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Parent = baseScroller,
+			})
+			y += 22
+		end
+		local function buttons(field: string, entries: { { Id: string, Name: string } }, columns: number, pick: (string) -> ())
+			local gap = 8
+			local w = math.floor((width - (columns - 1) * gap) / columns)
+			for index, entry in entries do
+				local col = (index - 1) % columns
+				local row = math.floor((index - 1) / columns)
+				local button: TextButton = UiKit.Create("TextButton", {
+					Position = UDim2.fromOffset(col * (w + gap), y + row * 38),
+					Size = UDim2.fromOffset(w, 32),
+					BackgroundColor3 = OnlineUi.Cell,
+					AutoButtonColor = false,
+					Text = entry.Name,
+					Font = Enum.Font.GothamBold,
+					TextSize = 12,
+					TextColor3 = Theme.Text,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					Parent = baseScroller,
+				}, { UiKit.Corner(8) })
+				local stroke = UiKit.Stroke(OnlineUi.Ink, 1.5)
+				stroke.Parent = button
+				table.insert(baseStrokes, { Field = field, Id = entry.Id, Stroke = stroke })
+				button.Activated:Connect(function()
+					OnlineUi.Sound("ui_click")
+					pick(entry.Id)
+				end)
+			end
+			y += math.ceil(#entries / columns) * 38 + 10
+		end
+		local function swatches(field: string, entries: { any })
+			local sw, gap = 26, 7
+			local per = math.max(math.floor((width + gap) / (sw + gap)), 4)
+			for index, entry in entries do
+				local col = (index - 1) % per
+				local row = math.floor((index - 1) / per)
+				local button: TextButton = UiKit.Create("TextButton", {
+					Position = UDim2.fromOffset(col * (sw + gap), y + row * (sw + gap)),
+					Size = UDim2.fromOffset(sw, sw),
+					BackgroundColor3 = entry.Color,
+					AutoButtonColor = false,
+					Text = "",
+					Parent = baseScroller,
+				}, { UiKit.Create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+				local stroke = UiKit.Stroke(OnlineUi.Ink, 1.5)
+				stroke.Parent = button
+				table.insert(baseStrokes, { Field = field, Id = entry.Id, Stroke = stroke })
+				button.Activated:Connect(function()
+					OnlineUi.Sound("ui_click")
+					if (look :: any)[field] ~= entry.Id then
+						(look :: any)[field] = entry.Id
+						changed()
+					end
+				end)
+			end
+			y += math.ceil(#entries / per) * (sw + gap) + 12
+		end
+		local frames = {}
+		for _, frame in BaseBodies.Frames do
+			if HeroBody and HeroBody.Available(BaseBodies.BodyId(pickerClass, frame)) then
+				table.insert(frames, { Id = frame, Name = BaseBodies.FrameNames[frame] })
+			end
+		end
+		heading("FRAME", "Frame")
+		buttons("Frame", frames, 2, function(id)
+			if look.Frame ~= id then
+				look = HeroLook.Sanitize({ Palette = look.Palette, Glow = look.Glow, Frame = id, Skin = look.Skin, HairColor = look.HairColor, Primary = look.Primary, Secondary = look.Secondary }, pickerClass)
+				yaw = FACE_CAMERA
+				buildBase() -- the frame's own head styles
+				changed()
+			end
+		end)
+		heading("STYLE", "Hair")
+		buttons("Hair", BaseBodies.Styles(pickerClass, look.Frame), 2, function(id)
+			if look.Hair ~= id then
+				look.Hair = id
+				changed()
+			end
+		end)
+		heading("SKIN", "Skin")
+		swatches("Skin", HeroLook.Skins)
+		heading("HAIR", "HairColor")
+		swatches("HairColor", HeroLook.HairColors)
+		heading("PRIMARY", "Primary")
+		swatches("Primary", HeroLook.Cloths)
+		heading("SECONDARY", "Secondary")
+		swatches("Secondary", HeroLook.Cloths)
+		baseScroller.CanvasSize = UDim2.fromOffset(0, y)
 	end
 
 	for index, id in bodies do
@@ -301,6 +489,7 @@ function LookPicker.Build(parent: Instance, opts: { [string]: any }): any
 		local stroke = UiKit.Stroke(Theme.PanelStroke, 1.2)
 		stroke.Parent = card
 		bodyStrokes[id] = stroke
+		bodyCards[id] = card
 		UiKit.Create("Frame", {
 			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundColor3 = def.Appearance and def.Appearance.Trim or Theme.PanelLight,
@@ -412,22 +601,27 @@ function LookPicker.Build(parent: Instance, opts: { [string]: any }): any
 			yaw += dt * IDLE_TURN
 		end
 		local drawn = false
-		if HeroBody and HeroBody.Available(body) then
+		local base = baseId()
+		local drawId = base or body
+		if base then
+			HeroLook.Apply(stand, look, pickerClass) -- the stand-in carries the look like a hero body (BaseBodyLook)
+		end
+		if HeroBody and HeroBody.Available(drawId) then
 			state.Yaw = yaw
 			state.Tint = HeroLook.Tint(look.Palette)
-			local ok, result = pcall(HeroBody.Draw, stand, body, state)
+			local ok, result = pcall(HeroBody.Draw, stand, drawId, state)
 			drawn = ok and result == true
 		elseif HeroBody then
 			HeroBody.Release(stand)
 		end
 		fallback.Visible = not drawn
 		viewport.Visible = drawn
-		if drawn and framedFor ~= body then
+		if drawn and framedFor ~= drawId then
 			-- frame the body from its bounding box (the frame after it was built and placed)
 			frameWait += 1
 			if frameWait >= 2 then
 				frameWait = 0
-				framedFor = body
+				framedFor = drawId
 				local ok, cf, extents = pcall(function()
 					return stand:GetBoundingBox()
 				end)
@@ -442,18 +636,51 @@ function LookPicker.Build(parent: Instance, opts: { [string]: any }): any
 		end
 	end))
 
+	-- only the class's own bodies (all of them without a class); the class's base body options
+	local function applyClass(classId: string?)
+		local before = pickerClass
+		pickerClass = if Classes.IsValid(classId) then classId else nil
+		if pickerClass ~= before then
+			-- another class: same frame and colours, the class's own default head style
+			look = HeroLook.Sanitize({ Palette = look.Palette, Glow = look.Glow, Frame = look.Frame }, pickerClass)
+		end
+		if baseMode() then
+			buildBase()
+		end
+		local shownCount = 0
+		for id, card in bodyCards do
+			card.Visible = pickerClass == nil or Classes.BodyAllowed(pickerClass, id)
+			if card.Visible then
+				shownCount += 1
+			end
+		end
+		scroller.CanvasSize = UDim2.fromOffset(0, math.ceil(shownCount / columns) * (cellH + 8))
+		if pickerClass and not Classes.BodyAllowed(pickerClass, body) then
+			body = Classes.DefaultBody(pickerClass) or body
+			yaw = FACE_CAMERA
+		end
+	end
+	applyClass(opts.Class)
+
 	redraw()
 
 	local picker = {}
+	function picker.SetClass(classId: string?)
+		applyClass(classId)
+		redraw()
+	end
 	function picker.Get(): (string, any)
-		return body, HeroLook.Sanitize(look)
+		return body, HeroLook.Sanitize(look, pickerClass, body)
 	end
 	function picker.Set(newBody: string?, newLook: any?)
-		if type(newBody) == "string" and ChampionDefinitions[newBody] then
+		if type(newBody) == "string" and ChampionDefinitions[newBody] and (pickerClass == nil or Classes.BodyAllowed(pickerClass, newBody)) then
 			body = newBody
 		end
 		if newLook ~= nil then
-			look = HeroLook.Sanitize(newLook)
+			look = HeroLook.Sanitize(newLook, pickerClass, body)
+			if baseMode() then
+				buildBase()
+			end
 		end
 		redraw()
 	end
@@ -496,7 +723,8 @@ end
 function LookPicker.Open(opts: { [string]: any })
 	closeWindow()
 	local startBody = opts.Body
-	local startLook = HeroLook.Sanitize(opts.Look)
+	local startClass = if Classes.IsValid(opts.Class) then opts.Class else nil
+	local startLook = HeroLook.Sanitize(opts.Look, startClass, startBody)
 	local gui = OnlineUi.Gui("OnlineLookPicker", 38) -- over the abilities (35) / talents (37), under the game menu (40)
 	windowGui = gui
 	local backdrop = UiKit.Create("TextButton", {
@@ -519,7 +747,9 @@ function LookPicker.Open(opts: { [string]: any })
 	label({
 		Position = UDim2.fromOffset(24, 54),
 		Size = UDim2.new(1, -96, 0, 16),
-		Text = "Any body for any class, tinted and glowing as you like. Free; the body changes at the shrine of Helios' Rest (or in a town).",
+		Text = if startClass and HeroBody and HeroBody.Available(BaseBodies.BodyId(startClass, startLook.Frame))
+			then "Your class's body: its frame, style and colours, tinted and glowing as you like. Free, anywhere. Your patron's form shows when you cast your Ultimate."
+			else "Your class's champion bodies, tinted and glowing as you like. Free; the body changes at the shrine of Helios' Rest (or in a town).",
 		Font = Enum.Font.Gotham,
 		TextSize = 12,
 		TextColor3 = Theme.Subtext,
@@ -542,6 +772,7 @@ function LookPicker.Open(opts: { [string]: any })
 		Body = startBody,
 		Look = startLook,
 		Note = opts.Note,
+		Class = opts.Class,
 		OnChanged = function(body, look)
 			if confirm then
 				update(body, look)

@@ -4,13 +4,17 @@
 --   * Sky: a per-zone Sky (the place's own skybox textures, so it darkens to stars and a moon at night): sun size,
 --     moon, star count, sunless for Asphodel. The place's Sky is parked while ours shows and put back after.
 --   * Clouds: Terrain Clouds per zone and phase (cover, density, colour), heavier in rain, mist, sandstorms and ash.
---     Their shadows drift over the ground, the main thing the high isometric camera sees of the sky.
+--     Their shadows drift over the ground, the main thing the high isometric camera sees of the sky. Polish step 2:
+--     fair-weather cover stays at or under ~0.45; above that the cloud shadows covered most of the frame (Yomi read
+--     dark and murky at midday under 0.58).
 --   * Post FX: the place's Bloom / SunRays tuned per zone and phase (the arena's values come back after). Depth of
 --     field is left alone (off for the isometric view). GraphicsSettings (stream F) switches the effects themselves.
 --   * Terrain grass length per zone.
 --   * Near the hero (open world only): drifting dust motes in sunlight, soft god-ray shafts slanting along the sun,
 --     heat shimmer over the desert by day, and ground detail (pebbles, dry tufts, flowers) scattered on the terrain
---     round the camera focus in cells, by ground material, density from GraphicsSettings Foliage.
+--     round the camera focus in cells, by ground material, density from GraphicsSettings Foliage. Polish step 5: on the
+--     step-3 stand-in ground (ZoneGround slots) the scatter is chosen per zone slot (SLOT_SCATTER: leaf litter, cinder
+--     shards, twigs, stones), and every cell model is tagged DecorDetail so the Low / low-Foliage hiding applies.
 --
 -- Owners: it dresses only while DungeonLighting shows an open-world preset (owner "world", or "menu" for WorldBackdrop's
 -- title shots; DungeonLighting.Current). A Trials or Online dungeon run (owner "run") and the arena get their own sky
@@ -19,6 +23,7 @@
 --   Environment.Start()      idempotent
 --   Environment.Profile(id?) -> the dressing table for a DungeonLighting preset id (debug / other modules)
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -76,21 +81,23 @@ local PROFILES: { [string]: any } = {
 	Outskirts = { -- desert gold: a big white-gold sun, thin high cloud, clear starry nights
 		Sky = { SunAngularSize = 15, MoonAngularSize = 12, StarCount = 3500, CelestialBodiesShown = true },
 		Clouds = {
-			Day = { Cover = 0.42, Density = 0.3, Color = rgb(255, 246, 232) },
-			Dusk = { Cover = 0.5, Density = 0.36, Color = rgb(255, 184, 140) },
+			Day = { Cover = 0.36, Density = 0.26, Color = rgb(255, 246, 232) },
+			Dusk = { Cover = 0.42, Density = 0.3, Color = rgb(255, 184, 140) },
 			Night = { Cover = 0.32, Density = 0.22, Color = rgb(96, 108, 150) },
 			Dawn = { Cover = 0.45, Density = 0.3, Color = rgb(255, 206, 200) },
 		},
 		Bloom = {
-			Day = { Intensity = 0.35, Size = 26, Threshold = 1.25 }, -- the bright sand must not bloom
-			Dusk = { Intensity = 0.5, Size = 28, Threshold = 1.05 },
-			Night = { Intensity = 0.7, Size = 30, Threshold = 0.9 }, -- torches and lanterns glow
+			Day = { Intensity = 0.3, Size = 24, Threshold = 1.4 }, -- the bright sand and white plaster must not bloom
+			Dusk = { Intensity = 0.4, Size = 26, Threshold = 1.25 },
+			-- torches and lanterns glow; was Threshold 0.9 / Intensity 0.7, which with the lamps at x3.2 turned every
+			-- lamp pool on the sand into a white disc (audit 47)
+			Night = { Intensity = 0.5, Size = 26, Threshold = 1.15 },
 		},
 		SunRays = {
-			Day = { Intensity = 0.05, Spread = 0.45 },
-			Dusk = { Intensity = 0.14, Spread = 0.7 },
+			Day = { Intensity = 0.03, Spread = 0.4 },
+			Dusk = { Intensity = 0.1, Spread = 0.6 },
 			Night = { Intensity = 0, Spread = 0.3 },
-			Dawn = { Intensity = 0.1, Spread = 0.6 },
+			Dawn = { Intensity = 0.08, Spread = 0.55 },
 		},
 		GrassLength = 0.5, -- the oasis's grass: short and dry
 		GodRays = { Color = rgb(255, 228, 176), Count = 3, Strength = 0.9, Width = 9 },
@@ -102,18 +109,18 @@ local PROFILES: { [string]: any } = {
 	LanternRoad = { -- misty violet dusk: a smaller sun low in the haze, a large moon over the pass
 		Sky = { SunAngularSize = 9, MoonAngularSize = 17, StarCount = 2600, CelestialBodiesShown = true },
 		Clouds = {
-			Day = { Cover = 0.58, Density = 0.42, Color = rgb(255, 222, 196) },
-			Dusk = { Cover = 0.62, Density = 0.46, Color = rgb(222, 168, 208) },
-			Night = { Cover = 0.45, Density = 0.32, Color = rgb(110, 112, 168) },
-			Dawn = { Cover = 0.55, Density = 0.4, Color = rgb(250, 200, 214) },
+			Day = { Cover = 0.4, Density = 0.3, Color = rgb(236, 240, 250) },
+			Dusk = { Cover = 0.46, Density = 0.34, Color = rgb(222, 168, 208) },
+			Night = { Cover = 0.4, Density = 0.28, Color = rgb(110, 112, 168) },
+			Dawn = { Cover = 0.42, Density = 0.3, Color = rgb(250, 200, 214) },
 		},
 		Bloom = {
-			Day = { Intensity = 0.45, Size = 28, Threshold = 1.1 },
-			Night = { Intensity = 0.8, Size = 32, Threshold = 0.85 }, -- paper lanterns
+			Day = { Intensity = 0.35, Size = 26, Threshold = 1.3 },
+			Night = { Intensity = 0.55, Size = 28, Threshold = 1.1 }, -- paper lanterns
 		},
 		SunRays = {
-			Day = { Intensity = 0.12, Spread = 0.65 },
-			Dusk = { Intensity = 0.14, Spread = 0.75 },
+			Day = { Intensity = 0.05, Spread = 0.5 },
+			Dusk = { Intensity = 0.1, Spread = 0.65 },
 			Night = { Intensity = 0, Spread = 0.3 },
 		},
 		GrassLength = 0.9,
@@ -125,12 +132,14 @@ local PROFILES: { [string]: any } = {
 	AsphodelFields = { -- sunless underworld: no sun, no moon, no stars; a low grey-teal overcast
 		Sky = { SunAngularSize = 0, MoonAngularSize = 0, StarCount = 0, CelestialBodiesShown = false },
 		Clouds = {
-			Day = { Cover = 0.62, Density = 0.4, Color = rgb(176, 198, 200) },
-			Night = { Cover = 0.6, Density = 0.38, Color = rgb(70, 98, 118) },
+			Day = { Cover = 0.5, Density = 0.32, Color = rgb(190, 200, 186) },
+			Night = { Cover = 0.5, Density = 0.32, Color = rgb(70, 98, 104) },
 		},
 		Bloom = {
-			Day = { Intensity = 0.6, Size = 30, Threshold = 0.95 }, -- soul-fire braziers
-			Night = { Intensity = 0.85, Size = 32, Threshold = 0.85 },
+			-- soul-fire braziers; polish step 2: the pale pavement under the teal lamps bloomed into a white haze at
+			-- night (1.05), so the threshold now sits above the lit floor
+			Day = { Intensity = 0.4, Size = 26, Threshold = 1.4 },
+			Night = { Intensity = 0.4, Size = 26, Threshold = 1.6 },
 		},
 		SunRays = { Day = { Intensity = 0, Spread = 0.3 } },
 		GrassLength = 0.8,
@@ -145,15 +154,16 @@ local PROFILES: { [string]: any } = {
 	Frostveil = { -- the drowned glacier: a low pale sun, aurora nights
 		Sky = { SunAngularSize = 8, MoonAngularSize = 15, StarCount = 3800, CelestialBodiesShown = true },
 		Clouds = {
-			Day = { Cover = 0.6, Density = 0.4, Color = rgb(226, 234, 246) },
-			Dusk = { Cover = 0.58, Density = 0.38, Color = rgb(232, 196, 214) },
+			Day = { Cover = 0.44, Density = 0.3, Color = rgb(226, 234, 246) },
+			Dusk = { Cover = 0.46, Density = 0.32, Color = rgb(232, 196, 214) },
 			Night = { Cover = 0.35, Density = 0.25, Color = rgb(84, 112, 140) },
 		},
 		Bloom = {
-			Day = { Intensity = 0.25, Size = 20, Threshold = 1.6 },
-			Night = { Intensity = 0.4, Size = 22, Threshold = 1.35 },
+			-- polish step 2: the snowfield and the Frost Elk still bloomed white at 1.6; lit snow now sits under 1.8
+			Day = { Intensity = 0.2, Size = 18, Threshold = 1.8 },
+			Night = { Intensity = 0.35, Size = 22, Threshold = 1.4 },
 		},
-		SunRays = { Day = { Intensity = 0.04, Spread = 0.4 }, Night = { Intensity = 0, Spread = 0.3 } },
+		SunRays = { Day = { Intensity = 0.02, Spread = 0.35 }, Night = { Intensity = 0, Spread = 0.3 } },
 		GrassLength = 0.4,
 		Motes = { Color = rgb(236, 246, 255), Rate = 3 }, -- drifting ice glitter
 		Scatter = "Meadow",
@@ -162,15 +172,16 @@ local PROFILES: { [string]: any } = {
 	Olympus = { -- the Shattered Heights: golden afternoon over a sea of cloud
 		Sky = { SunAngularSize = 13, MoonAngularSize = 14, StarCount = 3000, CelestialBodiesShown = true },
 		Clouds = {
-			Day = { Cover = 0.45, Density = 0.3, Color = rgb(255, 238, 210) },
-			Dusk = { Cover = 0.5, Density = 0.34, Color = rgb(255, 190, 150) },
+			Day = { Cover = 0.36, Density = 0.24, Color = rgb(250, 248, 244) },
+			Dusk = { Cover = 0.44, Density = 0.3, Color = rgb(255, 190, 150) },
 			Night = { Cover = 0.4, Density = 0.28, Color = rgb(120, 116, 170) },
 		},
 		Bloom = {
-			Day = { Intensity = 0.35, Size = 24, Threshold = 1.3 }, -- white marble: keep it under the threshold
-			Night = { Intensity = 0.6, Size = 28, Threshold = 1.05 },
+			-- white marble and the bridges of light: the bridges bloomed into white slabs at 1.3 (audit 17)
+			Day = { Intensity = 0.25, Size = 22, Threshold = 1.6 },
+			Night = { Intensity = 0.4, Size = 24, Threshold = 1.6 }, -- lamp-lit marble bloomed white at 1.25
 		},
-		SunRays = { Day = { Intensity = 0.1, Spread = 0.6 }, Dusk = { Intensity = 0.14, Spread = 0.7 }, Night = { Intensity = 0, Spread = 0.3 } },
+		SunRays = { Day = { Intensity = 0.05, Spread = 0.5 }, Dusk = { Intensity = 0.1, Spread = 0.6 }, Night = { Intensity = 0, Spread = 0.3 } },
 		GrassLength = 0.7,
 		GodRays = { Color = rgb(255, 226, 160), Count = 3, Strength = 0.8, Width = 9 },
 		Motes = { Color = rgb(255, 236, 190), Rate = 4 },
@@ -186,10 +197,10 @@ local PROFILES: { [string]: any } = {
 			Night = { Cover = 0.36, Density = 0.26, Color = rgb(84, 112, 140) },
 		},
 		Bloom = {
-			Day = { Intensity = 0.3, Size = 22, Threshold = 1.35 },
-			Night = { Intensity = 0.5, Size = 26, Threshold = 1.1 },
+			Day = { Intensity = 0.25, Size = 22, Threshold = 1.5 },
+			Night = { Intensity = 0.4, Size = 24, Threshold = 1.55 }, -- lamp-lit limestone, as on Olympus
 		},
-		SunRays = { Day = { Intensity = 0.08, Spread = 0.5 }, Night = { Intensity = 0, Spread = 0.3 } },
+		SunRays = { Day = { Intensity = 0.04, Spread = 0.45 }, Night = { Intensity = 0, Spread = 0.3 } },
 		GrassLength = 0.6,
 		Motes = { Color = rgb(200, 250, 240), Rate = 3 },
 		Scatter = "Meadow",
@@ -198,32 +209,33 @@ local PROFILES: { [string]: any } = {
 	Gehenna = { -- the Burning Marches: a smoke-red sky, embers on the wind
 		Sky = { SunAngularSize = 16, MoonAngularSize = 16, StarCount = 600, CelestialBodiesShown = true },
 		Clouds = {
-			Day = { Cover = 0.62, Density = 0.5, Color = rgb(150, 92, 72) },
-			Dusk = { Cover = 0.66, Density = 0.55, Color = rgb(170, 80, 60) },
-			Night = { Cover = 0.6, Density = 0.5, Color = rgb(96, 40, 36) },
+			Day = { Cover = 0.48, Density = 0.36, Color = rgb(150, 92, 72) },
+			Dusk = { Cover = 0.52, Density = 0.4, Color = rgb(170, 80, 60) },
+			Night = { Cover = 0.5, Density = 0.38, Color = rgb(96, 40, 36) },
 		},
 		Bloom = {
-			Day = { Intensity = 0.45, Size = 26, Threshold = 1.2 }, -- the lava should bloom, the ash should not
-			Night = { Intensity = 0.6, Size = 28, Threshold = 1.05 },
+			Day = { Intensity = 0.38, Size = 24, Threshold = 1.25 }, -- the lava should bloom, the ash should not
+			Night = { Intensity = 0.5, Size = 26, Threshold = 1.1 },
 		},
 		SunRays = { Day = { Intensity = 0.05, Spread = 0.4 }, Night = { Intensity = 0, Spread = 0.3 } },
 		GrassLength = 0.3,
 		Motes = { Color = rgb(255, 170, 80), Rate = 4 },
+		Shimmer = { Rate = 3 }, -- polish step 5: heat haze off the cinder plains (High / Ultra only: PostFX)
 		Scatter = "Underworld",
 		Flowers = { rgb(200, 60, 40), rgb(255, 150, 60) },
 	},
 	Pandemonium = { -- the Throne of Sin: an endless violet twilight over black spires
 		Sky = { SunAngularSize = 9, MoonAngularSize = 22, StarCount = 4000, CelestialBodiesShown = true },
 		Clouds = {
-			Day = { Cover = 0.5, Density = 0.38, Color = rgb(170, 140, 196) },
-			Dusk = { Cover = 0.55, Density = 0.42, Color = rgb(196, 120, 160) },
-			Night = { Cover = 0.45, Density = 0.36, Color = rgb(70, 56, 120) },
+			Day = { Cover = 0.42, Density = 0.3, Color = rgb(170, 140, 196) },
+			Dusk = { Cover = 0.46, Density = 0.34, Color = rgb(196, 120, 160) },
+			Night = { Cover = 0.4, Density = 0.3, Color = rgb(70, 56, 120) },
 		},
 		Bloom = {
-			Day = { Intensity = 0.4, Size = 26, Threshold = 1.2 },
-			Night = { Intensity = 0.6, Size = 28, Threshold = 1.05 },
+			Day = { Intensity = 0.38, Size = 24, Threshold = 1.2 }, -- the sigils are the accents: let them glow
+			Night = { Intensity = 0.5, Size = 26, Threshold = 1.1 },
 		},
-		SunRays = { Day = { Intensity = 0.06, Spread = 0.5 }, Night = { Intensity = 0, Spread = 0.3 } },
+		SunRays = { Day = { Intensity = 0.04, Spread = 0.45 }, Night = { Intensity = 0, Spread = 0.3 } },
 		GrassLength = 0.3,
 		Motes = { Color = rgb(210, 190, 255), Rate = 4 },
 		Scatter = "Underworld",
@@ -232,15 +244,15 @@ local PROFILES: { [string]: any } = {
 	Sundered = { -- the Faction War's Sundered Fields: a split sky, gold sun west, violet haze rising from the Rift
 		Sky = { SunAngularSize = 12, MoonAngularSize = 18, StarCount = 3500, CelestialBodiesShown = true },
 		Clouds = {
-			Day = { Cover = 0.5, Density = 0.34, Color = rgb(250, 214, 196) },
-			Dusk = { Cover = 0.55, Density = 0.38, Color = rgb(230, 150, 170) },
+			Day = { Cover = 0.42, Density = 0.3, Color = rgb(250, 214, 196) },
+			Dusk = { Cover = 0.46, Density = 0.32, Color = rgb(230, 150, 170) },
 			Night = { Cover = 0.42, Density = 0.3, Color = rgb(96, 80, 140) },
 		},
 		Bloom = {
-			Day = { Intensity = 0.38, Size = 24, Threshold = 1.25 },
-			Night = { Intensity = 0.6, Size = 28, Threshold = 1.05 },
+			Day = { Intensity = 0.32, Size = 24, Threshold = 1.35 },
+			Night = { Intensity = 0.5, Size = 26, Threshold = 1.15 },
 		},
-		SunRays = { Day = { Intensity = 0.08, Spread = 0.55 }, Dusk = { Intensity = 0.12, Spread = 0.65 }, Night = { Intensity = 0, Spread = 0.3 } },
+		SunRays = { Day = { Intensity = 0.05, Spread = 0.5 }, Dusk = { Intensity = 0.1, Spread = 0.6 }, Night = { Intensity = 0, Spread = 0.3 } },
 		GrassLength = 0.5,
 		GodRays = { Color = rgb(255, 216, 170), Count = 2, Strength = 0.6, Width = 8 },
 		Motes = { Color = rgb(255, 220, 230), Rate = 3 },
@@ -256,8 +268,8 @@ local DEFAULT_PROFILE = {
 		Day = { Cover = 0.5, Density = 0.35, Color = rgb(255, 255, 255) },
 		Night = { Cover = 0.4, Density = 0.28, Color = rgb(100, 110, 150) },
 	},
-	Bloom = { Day = { Intensity = 0.3, Size = 24, Threshold = 1.3 }, Night = { Intensity = 0.5, Size = 26, Threshold = 1.1 } },
-	SunRays = { Day = { Intensity = 0.08, Spread = 0.5 }, Night = { Intensity = 0, Spread = 0.3 } },
+	Bloom = { Day = { Intensity = 0.3, Size = 24, Threshold = 1.4 }, Night = { Intensity = 0.45, Size = 26, Threshold = 1.15 } },
+	SunRays = { Day = { Intensity = 0.04, Spread = 0.45 }, Night = { Intensity = 0, Spread = 0.3 } },
 	Scatter = "Meadow",
 	Flowers = { rgb(246, 244, 255), rgb(255, 214, 120) },
 }
@@ -267,16 +279,19 @@ local DEFAULT_PROFILE = {
 local WEATHER_CLOUDS: { [string]: any } = {
 	Sandstorm = { Cover = 0.7, Density = 0.55, Color = rgb(214, 168, 112), ShaftCut = 1, MoteCut = 1 },
 	Heat = { Cover = 0.2, Density = 0.2, ShaftCut = 0, MoteCut = 0 },
-	Mist = { Cover = 0.72, Density = 0.5, Color = rgb(214, 216, 232), ShaftCut = 0.5, MoteCut = 0.6 },
+	Mist = { Cover = 0.6, Density = 0.4, Color = rgb(214, 216, 232), ShaftCut = 0.5, MoteCut = 0.6 },
 	Rain = { Cover = 0.88, Density = 0.72, Color = rgb(130, 138, 156), ShaftCut = 1, MoteCut = 1 },
 	Ash = { Cover = 0.78, Density = 0.6, Color = rgb(132, 132, 140), ShaftCut = 0.8, MoteCut = 1 },
 	SoulTide = { Color = rgb(150, 226, 214), ShaftCut = 0, MoteCut = 0 },
-	SeaFog = { Cover = 0.74, Density = 0.5, Color = rgb(190, 214, 214), ShaftCut = 0.5, MoteCut = 0.6 },
+	SeaFog = { Cover = 0.6, Density = 0.4, Color = rgb(190, 214, 214), ShaftCut = 0.5, MoteCut = 0.6 },
 	Squall = { Cover = 0.9, Density = 0.74, Color = rgb(116, 136, 146), ShaftCut = 1, MoteCut = 1 },
 	Ashfall = { Cover = 0.8, Density = 0.62, Color = rgb(104, 84, 80), ShaftCut = 0.8, MoteCut = 0.5 },
 	Brimstone = { Cover = 0.7, Density = 0.55, Color = rgb(200, 120, 60), ShaftCut = 1, MoteCut = 0 },
 	Eclipse = { Cover = 0.7, Density = 0.5, Color = rgb(90, 70, 120), ShaftCut = 1, MoteCut = 0 },
 	SoulStorm = { Cover = 0.8, Density = 0.6, Color = rgb(150, 120, 200), ShaftCut = 1, MoteCut = 0 },
+	Snowfall = { Cover = 0.62, Density = 0.42, Color = rgb(214, 222, 236), ShaftCut = 0.7, MoteCut = 0.3 },
+	Blizzard = { Cover = 0.85, Density = 0.65, Color = rgb(200, 210, 226), ShaftCut = 1, MoteCut = 1 },
+	Riftstorm = { Cover = 0.72, Density = 0.52, Color = rgb(130, 100, 180), ShaftCut = 1, MoteCut = 0.5 },
 }
 
 -- Ground detail by Terrain material: weighted item kinds per sample ("None" leaves the spot bare).
@@ -318,6 +333,81 @@ local SCATTER_RULES: { [string]: { [string]: { [string]: number } } } = {
 		Sand = { Pebble = 0.3, None = 0.7 },
 	},
 }
+
+-- Polish step 5: the step-3 stand-in ground "slots" (Shared/Online/ZoneGround: a zone paints its own shades with
+-- default materials it doesn't otherwise use, e.g. Outskirts Basalt = cracked clay, Frostveil Sand = snow shade). A
+-- material that is a slot in the zone takes these rules instead of the default-name ones above (which would dress
+-- Frostveil's snow shade as sand); a slot with no entry stays bare. Kinds: Pebble, Tuft, DryTuft, Flower, Leaf (litter
+-- chips in the slot's own autumn colours), Shard (angular cinder / obsidian chips), Twig.
+local SLOT_SCATTER: { [string]: { [string]: { [string]: number } } } = {
+	Outskirts = {
+		CrackedClay = { Pebble = 0.3, DryTuft = 0.12, Shard = 0.1, None = 0.48 },
+		DuneShade = { DryTuft = 0.08, Pebble = 0.05, None = 0.87 },
+		Shoulder = { Pebble = 0.35, Twig = 0.05, None = 0.6 },
+		CliffFace = { Pebble = 0.4, None = 0.6 },
+	},
+	Yomi = {
+		MossEarth = { Tuft = 0.35, Flower = 0.1, Pebble = 0.12, None = 0.43 },
+		LeafLitter = { Leaf = 0.55, Twig = 0.15, None = 0.3 },
+		TrailEdge = { Pebble = 0.3, Tuft = 0.15, None = 0.55 },
+	},
+	Asphodel = {
+		Ash = { Pebble = 0.2, DryTuft = 0.12, None = 0.68 },
+		GreySoil = { DryTuft = 0.25, Pebble = 0.2, Flower = 0.08, None = 0.47 },
+	},
+	Olympus = {
+		Kerb = { Tuft = 0.12, None = 0.88 },
+		Hollow = { Tuft = 0.35, Flower = 0.3, None = 0.35 },
+	},
+	Frostveil = {
+		SnowShade = { Pebble = 0.08, Twig = 0.05, None = 0.87 },
+		PackedSnow = { Pebble = 0.06, None = 0.94 },
+		FrozenStreet = { Pebble = 0.12, Twig = 0.06, None = 0.82 },
+		Shingle = { Pebble = 0.55, Twig = 0.08, None = 0.37 },
+		DarkRock = { Pebble = 0.35, None = 0.65 },
+	},
+	Labyrinth = {
+		TerraRossa = { DryTuft = 0.3, Pebble = 0.2, Flower = 0.08, None = 0.42 },
+		Kerb = { Pebble = 0.2, Tuft = 0.06, None = 0.74 },
+	},
+	Gehenna = {
+		Ash = { Shard = 0.2, Pebble = 0.15, None = 0.65 },
+		Cinder = { Shard = 0.35, Pebble = 0.1, None = 0.55 },
+	},
+	Pandemonium = {
+		Onyx = { Shard = 0.08, None = 0.92 },
+		Obsidian = { Shard = 0.4, None = 0.6 },
+		Kerb = { Pebble = 0.15, None = 0.85 },
+	},
+	Sundered = {
+		WhiteMarble = { Pebble = 0.12, Tuft = 0.05, None = 0.83 },
+		GoldMeadow = { Tuft = 0.3, Flower = 0.3, None = 0.4 },
+		Blight = { DryTuft = 0.25, Shard = 0.2, None = 0.55 },
+		RidgeEdge = { Pebble = 0.4, None = 0.6 },
+	},
+}
+
+-- zone -> { [default material name] = slot name }, from ZoneGround (lazily; nil entry = not a slot)
+local slotIndex: { [string]: { [string]: string } } = {}
+local zoneGround: any = nil
+local function slotOf(zone: string, material: string): string?
+	local index = slotIndex[zone]
+	if not index then
+		index = {}
+		if zoneGround == nil then
+			local ok, result = pcall(function()
+				return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Online"):WaitForChild("ZoneGround"))
+			end)
+			zoneGround = if ok and type(result) == "table" then result else false
+		end
+		local cfg = zoneGround and zoneGround.Get(zone)
+		for name, slot in (cfg and cfg.Slots) or {} do
+			index[slot.Material] = name
+		end
+		slotIndex[zone] = index
+	end
+	return index[material]
+end
 
 local CELL = 14 -- studs per scatter cell
 local SCATTER_RADIUS = 84 -- cells whose centre is this close to the focus are dressed
@@ -961,6 +1051,30 @@ local function spawnItem(parent: Instance, kind: string, at: Vector3, normal: Ve
 			-- squashed balls half sunk in the ground read as smooth stones (boxes read as crates/litter from above)
 			detailPart(parent, "Pebble", Vector3.new(s * r:NextNumber(1, 1.4), s * 0.5, s), base * CFrame.new(offset) * CFrame.Angles(0, r:NextNumber(0, 6.28), 0), color, Enum.Material.Slate, Enum.PartType.Ball)
 		end
+	elseif kind == "Leaf" then
+		-- litter: flat chips in the ground's own (slot) colour, some brighter and redder
+		local tone = materialColor(ground)
+		for _ = 1, r:NextInteger(3, 6) do
+			local s = r:NextNumber(0.28, 0.45)
+			local offset = Vector3.new(r:NextNumber(-1.6, 1.6), 0.04, r:NextNumber(-1.6, 1.6))
+			local color = shade(tone:Lerp(rgb(160, 66, 36), r:NextNumber(0, 0.45)):Lerp(rgb(176, 124, 56), r:NextNumber(0, 0.25)), r:NextNumber(0.85, 1))
+			detailPart(parent, "Leaf", Vector3.new(s, 0.05, s * 0.7), base * CFrame.new(offset) * CFrame.Angles(r:NextNumber(-0.2, 0.2), r:NextNumber(0, 6.28), r:NextNumber(-0.2, 0.2)), color, Enum.Material.SmoothPlastic)
+		end
+	elseif kind == "Shard" then
+		-- angular chips (cinder, obsidian, flint): small wedges, darker than the ground
+		local tone = materialColor(ground)
+		for _ = 1, r:NextInteger(1, 3) do
+			local s = r:NextNumber(0.3, 0.65)
+			local offset = Vector3.new(r:NextNumber(-1.3, 1.3), s * 0.2, r:NextNumber(-1.3, 1.3))
+			detailPart(parent, "Shard", Vector3.new(s * 0.7, s * 0.6, s * 1.2), base * CFrame.new(offset) * CFrame.Angles(r:NextNumber(-0.4, 0.4), r:NextNumber(0, 6.28), 0), shade(tone, r:NextNumber(0.55, 0.8)), Enum.Material.Slate, Enum.PartType.Wedge)
+		end
+	elseif kind == "Twig" then
+		local color = rgb(104, 78, 56)
+		for _ = 1, r:NextInteger(1, 2) do
+			local length = r:NextNumber(1, 2.2)
+			local offset = Vector3.new(r:NextNumber(-1.2, 1.2), 0.06, r:NextNumber(-1.2, 1.2))
+			detailPart(parent, "Twig", Vector3.new(0.12, 0.1, length), base * CFrame.new(offset) * CFrame.Angles(0, r:NextNumber(0, 6.28), 0), shade(color, r:NextNumber(0.8, 1.1)), Enum.Material.Wood)
+		end
 	elseif kind == "Tuft" or kind == "DryTuft" then
 		local color = if kind == "Tuft" then materialColor(Enum.Material.Grass):Lerp(GRASS_TINT, 0.3) else rgb(196, 170, 112)
 		local blades = r:NextInteger(4, 7)
@@ -1015,7 +1129,8 @@ local function buildCell(zone: string, cx: number, cz: number, ground: number, p
 			-- terrain only (a part above the ground, a floor, a wall or a prop, leaves the spot bare); flat-ish ground
 			-- near the walkable floor
 			if hit and hit.Instance:IsA("Terrain") and hit.Material ~= Enum.Material.Water and hit.Normal.Y > 0.75 and math.abs(hit.Position.Y - ground) < 6 then
-				local weights = rules[hit.Material.Name]
+				local slot = slotOf(zone, hit.Material.Name)
+				local weights = if slot then (SLOT_SCATTER[zone] or {})[slot] else rules[hit.Material.Name]
 				if weights then
 					local total = 0
 					for _, w in weights do
@@ -1138,6 +1253,9 @@ local function stepScatter(zone: string, focus: Vector3, profile: any)
 		if not state.Cells[key] then
 			local model = buildCell(zone, nextCell.X, nextCell.Z, ground, profile, gfx.Foliage)
 			if model then
+				-- polish step 5: tagged like the server's set dressing, so DecorDetail hides it with the rest on a low
+				-- Foliage setting
+				CollectionService:AddTag(model, "DecorDetail")
 				model.Parent = state.Folder
 			end
 			state.Cells[key] = { Model = model :: any, X = nextCell.X, Z = nextCell.Z }

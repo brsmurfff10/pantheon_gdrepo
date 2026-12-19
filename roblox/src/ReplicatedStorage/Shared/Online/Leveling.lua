@@ -100,6 +100,14 @@ local DEF_NORMALIZE: { [string]: number } = {
 	-- authored at realm-1 numbers (MobDefs/Bestiary.lua), so they need no entry.
 	storm_ker = REALM2, valkyrie = REALM2, hrimthurs = REALM3,
 }
+-- Damage only (balance pass 2026-12-18, ONLINE.md "Deeper combat"): the Myth bosses (Shared/Trials/MobDefs/Bosses) hit
+-- for ~27-34% of a level's base hero health per Basic against ~13-21% for the other zone bosses; their health is in line.
+local DEF_DAMAGE_NORMALIZE: { [string]: number } = {
+	boss_zodd = 0.75, boss_moloch = 0.6, boss_lucifer = 0.6,
+	-- the Sunken Warden (world boss, L10) and the sand wraiths it summons (they inherit its multiplier): a solo L12 in
+	-- Rare gear took 274% of max health over a 70 s kill (bot pass 2026-12-19), ~2 potions too many for the first boss
+	golem_warden = 0.75,
+}
 
 local function clampLevel(level: number): number
 	if typeof(level) ~= "number" or level ~= level then
@@ -192,6 +200,7 @@ end
 function Leveling.MobDamageMult(level: number, mobId: string?): number
 	local l = clampLevel(level)
 	return Leveling.Power(l) * mobScale() * (1 + Leveling.MobDamageGrowth * (l - 1)) * Leveling.DefNormalize(mobId)
+		* ((mobId and DEF_DAMAGE_NORMALIZE[mobId]) or 1)
 end
 
 function Leveling.LevelDiffDamage(mobLevel: number, heroLevel: number): number

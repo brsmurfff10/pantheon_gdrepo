@@ -120,6 +120,10 @@ local SEARCH_SPEED = 0.6 -- fraction of its speed while searching
 -- (room to finish a swing at someone on the edge without flickering); one walking home snaps there after
 -- RETURN_TIMEOUT; with nothing to fight and IDLE_QUIET seconds unhurt it regains IDLE_REGEN of its health a think.
 local LEASH_SLACK = 15
+-- a mob still being hurt keeps chasing further (ranged heroes kite: user 2026-12-19, "the mobs just run back immune
+-- all the time"): within LEASH_HURT_GRACE s of its last damage its leash stretches by LEASH_HURT_EXTRA studs
+local LEASH_HURT_GRACE = 5
+local LEASH_HURT_EXTRA = 45
 local RETURN_TIMEOUT = 12
 local IDLE_REGEN = 0.08
 local IDLE_QUIET = 4
@@ -148,6 +152,13 @@ type Action = {
 	Pending: { any }?,
 	-- Leap
 	Landing: Vector3?,
+	-- Dash Chain (attacks left after this one), Mend (damage taken while channelling), Evade (where it looks)
+	ChainLeft: number?,
+	Taken: number?,
+	Face: Vector3?,
+	-- Cataclysm (boss mechanic channel)
+	Mech: any?,
+	Safe: { Vector3 }?,
 }
 
 type Mob = {
@@ -204,6 +215,25 @@ type Mob = {
 	-- Taunted (MobService.Taunt; the Online Guardian's Taunt): must target TauntBy until TauntUntil (os.clock())
 	TauntBy: Model?,
 	TauntUntil: number?,
+	-- Pack roles and boss mechanics (ONLINE.md "Deeper combat"; Mobs.Roles / Phases[i].Mechanics)
+	Role: string?, -- def.PackRole
+	BuffUntil: number?, -- os.clock(): a leader's aura / rally makes its hits deal 1 + BuffMult
+	BuffMult: number?,
+	RalliedShown: boolean?, -- the "Rallied" attribute is set
+	LeaderActive: boolean?,
+	LeaderSince: number?, -- election order: two leaders that meet keep the earlier one
+	LeaderReadyAt: number?,
+	Guarding: boolean?,
+	BlockFxAt: number?,
+	MendPick: Model?,
+	MechNext: { [number]: number }?,
+	Wards: { Model }?,
+	WardEffect: any?, -- the Wards mechanic that raised them
+	MendClock: number?,
+	Anchored: boolean, -- opts.Anchored: wards; never walks, never pushed, no pack role
+	Passive: boolean, -- opts.Passive: never attacks (a wardstone is a target, not a fighter)
+	Feeder: Mob?, -- opts.Feeder: a boss's offering, walking to it
+	FeedAt: number?, -- when its kneeling offering bursts
 }
 
 local mobs: { [Model]: Mob } = {}
@@ -215,6 +245,16 @@ local rng = Random.new()
 
 type Pool = { RunId: string?, Owner: Model?, Position: Vector3, Radius: number, EndsAt: number, NextTick: number, Damage: number, Tick: number }
 local pools: { Pool } = {}
+
+-- Boss mechanics in flight (ONLINE.md "Deeper combat"): delayed circle hits (Pulses) and turning beams (Sweep).
+type Strike = { At: number, Mob: Mob, Position: Vector3, Radius: number, Damage: number, Attack: any, Key: string }
+local strikes: { Strike } = {}
+type Sweep = { Mob: Mob, Center: Vector3, Angles: { number }, Speed: number, StartAt: number, EndsAt: number, Length: number,
+	Width: number, Damage: number, LastHit: { [Model]: number }, Mech: any }
+local sweeps: { Sweep } = {}
+local guards: { [Mob]: boolean } = {} -- bulwarks holding their guard
+local Roles = Mobs.Roles
+local leaderSerial = 0 -- Leader election order (roleThink)
 
 -- ------------------------------------------------------------------ helpers
 
@@ -338,8 +378,12 @@ local function canPursue(mob: Mob, position: Vector3): boolean
 		return false
 	end
 	local leash = mob.Leash
-	if leash and flat(position - leash.Center).Magnitude > leash.Radius then
-		return false
+	if leash then
+		-- being hurt (a ranged hero shooting from past the edge) stretches it, as in leashThink
+		local reach = leash.Radius + (if os.clock() - mob.HurtAt < LEASH_HURT_GRACE then LEASH_HURT_EXTRA else 0)
+		if flat(position - leash.Center).Magnitude > reach then
+			return false
+		end
 	end
 	return true
 end
@@ -550,8 +594,47 @@ end
 
 -- ------------------------------------------------------------------ hits
 
+-- A leader's aura / war cry (Mobs.Roles.Leader) makes the pack hit harder while it lasts.
+local function buffMult(mob: Mob): number
+	if mob.BuffUntil and os.clock() < mob.BuffUntil then
+		return 1 + (mob.BuffMult or 0)
+	end
+	return 1
+end
+
 local function damageOf(mob: Mob, attack): number
-	return (attack.Damage or 0) * mob.DamageMult
+	return (attack.Damage or 0) * mob.DamageMult * buffMult(mob)
+end
+
+-- Calls fn(other) for every living mob of the same run (world mobs: every world mob) within `radius` of `mob`, itself
+-- excluded. Bosses, wards and offerings are skipped unless `everyone`.
+local function eachAlly(mob: Mob, radius: number, fn: (Mob) -> (), everyone: boolean?)
+	local function consider(other: Mob)
+		if other == mob or other.Dead or other.Returning then
+			return
+		end
+		if not everyone and (other.Boss or other.Anchored or other.Feeder) then
+			return
+		end
+		if flat(other.Position - mob.Position).Magnitude <= radius then
+			fn(other)
+		end
+	end
+	local runSet = if mob.RunId then runs[mob.RunId] else nil
+	if runSet then
+		for model in runSet do
+			local other = mobs[model]
+			if other then
+				consider(other)
+			end
+		end
+	else
+		for _, other in mobs do
+			if other.RunId == nil then
+				consider(other)
+			end
+		end
+	end
 end
 
 -- Lands one hit of `amount` from the mob on `target`. Melee and projectile hits can be countered (returns true,
@@ -669,6 +752,15 @@ local function interrupt(mob: Mob)
 	end
 	if action.Phase == "Windup" then
 		mob.Cooldowns[action.Key] = math.min(mob.Cooldowns[action.Key] or 0, os.clock() + 1.2)
+		local kind = action.Attack and action.Attack.Kind
+		if kind == "Mend" or kind == "Rally" then
+			-- the channel's beam / war cry stops on every client (MobRoleFx)
+			mobFx(mob, "Role", { Role = if kind == "Mend" then "MendBroken" else "RallyBroken", Target = action.Target })
+			-- an interrupted mender waits its whole cooldown: the reward for stopping it
+			if kind == "Mend" then
+				mob.Cooldowns[action.Key] = os.clock() + (action.Attack.Cooldown or 6)
+			end
+		end
 	end
 	endAction(mob)
 end
@@ -699,6 +791,10 @@ local function spawnSummons(mob: Mob, action: Action)
 		if ok and summoned then
 			summoned:SetAttribute("MobSummoned", true)
 			table.insert(mob.Summons, summoned)
+			local pack = mob.Opts and mob.Opts.Pack
+			if type(pack) == "table" and type(pack.Added) == "function" then
+				pcall(pack.Added, summoned)
+			end
 			local child = mobs[summoned]
 			if child then
 				child.Summoner = mob
@@ -800,6 +896,40 @@ local function resolve(mob: Mob, action: Action, now: number)
 			strike(mob, target, amount, attack, action.Key, nil, nil)
 		end
 		recover(mob, action, now)
+	elseif kind == "Mend" then
+		-- the channel finished: the ally it was pouring into is healed and shielded
+		local ally = action.Target
+		if ally and CombatService.IsAlive(ally) and CombatService.IsAlive(mob.Model) then
+			local maxHealth = ally:GetAttribute("MaxHealth") or 0
+			CombatService.Heal(mob.Model, ally, maxHealth * (attack.HealPct or 0.2))
+			if (attack.ShieldPct or 0) > 0 then
+				CombatService.AddShield(ally, maxHealth * attack.ShieldPct, attack.ShieldTime or 5, mob.Model)
+			end
+			mobFx(mob, "Role", { Role = "MendLand", Target = ally })
+		end
+		recover(mob, action, now)
+	elseif kind == "Rally" then
+		-- the war cry: haste, a shield and the leader's damage buff for every ally in reach (and itself)
+		local leader = Roles.Leader
+		local radius = (attack.Radius or leader.Radius) * scale
+		local function rally(other: Mob)
+			local model = other.Model
+			CharacterStateService.BeginHaste(model, attack.Duration or 4, attack.Haste or 1.25)
+			local maxHealth = model:GetAttribute("MaxHealth") or 0
+			if (attack.ShieldPct or 0) > 0 then
+				CombatService.AddShield(model, maxHealth * attack.ShieldPct, attack.Duration or 4, mob.Model)
+			end
+			other.BuffUntil = math.max(other.BuffUntil or 0, now + (attack.Duration or 4))
+			other.BuffMult = leader.DamageBuff
+		end
+		eachAlly(mob, radius, rally)
+		rally(mob)
+		mobFx(mob, "Role", { Role = "Rally", Radius = radius })
+		recover(mob, action, now)
+	elseif kind == "Evade" then
+		action.Phase = "Dash"
+		action.Travelled = 0
+		action.HitSet = {}
 	elseif kind == "Buff" then
 		local model = mob.Model
 		if attack.SelfHeal then
@@ -814,6 +944,22 @@ local function resolve(mob: Mob, action: Action, now: number)
 	end
 end
 
+local startAttack: (Mob, string, Model, Vector3, number, any?) -> ()
+
+-- A chained dash (attack.Chain, Zodd's Frenzy): as one dash ends, the next winds up at the target's new spot.
+local function chainOrRecover(mob: Mob, action: Action, now: number)
+	local left = action.ChainLeft or 0
+	local target = action.Target
+	if left > 0 and target and CombatService.IsAlive(target) and CombatService.IsAlive(mob.Model) and not disabled(mob.Model) then
+		local record = CombatService.Get(target)
+		if record and not hasAny(target, UNSEEN) and canPursue(mob, record.Root.Position) then
+			startAttack(mob, action.Key, target, record.Root.Position, now, { ChainLeft = left - 1 })
+			return
+		end
+	end
+	recover(mob, action, now)
+end
+
 local function stepDash(mob: Mob, action: Action, dt: number, now: number)
 	local attack = action.Attack
 	local length = action.DashLength or 0
@@ -823,24 +969,26 @@ local function stepDash(mob: Mob, action: Action, dt: number, now: number)
 	local moved = flat(after - before).Magnitude
 	mob.Position = after
 	action.Travelled = (action.Travelled or 0) + moved
-	local reach = attack.Width * attackScale(mob) * 0.5
 	local stopped = false
-	for _, target in victims(mob, function(position, hitbox)
-		return distanceToSegment(position, before, after) <= reach + hitbox * 0.5
-	end) do
-		local hitSet = action.HitSet :: { [Model]: boolean }
-		if not hitSet[target] then
-			hitSet[target] = true
-			strike(mob, target, damageOf(mob, attack), attack, action.Key, CombatTypes.Delivery.Melee, action.Direction)
-			if attack.StopOnHit then
-				stopped = true
-				break
+	if attack.Kind ~= "Evade" and not attack.NoHit then
+		local reach = attack.Width * attackScale(mob) * 0.5
+		for _, target in victims(mob, function(position, hitbox)
+			return distanceToSegment(position, before, after) <= reach + hitbox * 0.5
+		end) do
+			local hitSet = action.HitSet :: { [Model]: boolean }
+			if not hitSet[target] then
+				hitSet[target] = true
+				strike(mob, target, damageOf(mob, attack), attack, action.Key, CombatTypes.Delivery.Melee, action.Direction)
+				if attack.StopOnHit then
+					stopped = true
+					break
+				end
 			end
 		end
 	end
 	-- a wall (or the region's edge) cut it short, it hit someone, or it ran its length
 	if stopped or step <= 0 or moved < step * 0.3 or (action.Travelled or 0) >= length - 0.05 then
-		recover(mob, action, now)
+		chainOrRecover(mob, action, now)
 	end
 end
 
@@ -870,10 +1018,12 @@ local function stepSequence(mob: Mob, action: Action, now: number)
 end
 
 -- Starts attack `key` on `target`: the telegraph goes out now and the hit lands after the wind-up.
-local function startAttack(mob: Mob, key: string, target: Model, targetPosition: Vector3, now: number)
+-- opts.ChainLeft: a chained dash's follow-up (shorter ChainWindup, the cooldown already running).
+startAttack = function(mob: Mob, key: string, target: Model, targetPosition: Vector3, now: number, opts: any?)
 	local attack = mob.Def.Attacks[key]
 	local scale = attackScale(mob)
-	local windup = attack.Windup * windupMult(mob)
+	local chained = opts ~= nil and opts.ChainLeft ~= nil
+	local windup = (if chained and attack.ChainWindup then attack.ChainWindup else attack.Windup) * windupMult(mob)
 	local origin = floorPoint(mob, mob.Position)
 	local direction = unit(targetPosition - mob.Position, mob.Facing)
 	local action: Action = {
@@ -886,10 +1036,43 @@ local function startAttack(mob: Mob, key: string, target: Model, targetPosition:
 		EndsAt = now + windup,
 		Telegraphs = {},
 		Target = target,
+		ChainLeft = if chained then opts.ChainLeft else attack.Chain,
 	}
 	local kind = attack.Kind
 	local runId = mob.RunId
-	if kind == "Melee" then
+	if kind == "Mend" then
+		-- no floor telegraph (it hurts nobody): a channel beam to the ally it heals is the tell
+		local ally = mob.MendPick
+		mob.MendPick = nil
+		action.Target = ally
+		action.Taken = 0
+		local record = ally and CombatService.Get(ally)
+		if record then
+			direction = unit(record.Root.Position - mob.Position, mob.Facing)
+			action.Direction = direction
+		end
+		mobFx(mob, "Role", { Role = "Mend", Target = ally, Duration = windup })
+	elseif kind == "Rally" then
+		mobFx(mob, "Role", { Role = "RallyCall", Radius = (attack.Radius or Roles.Leader.Radius) * scale, Duration = windup })
+	elseif kind == "Evade" then
+		-- a hop away from the one crowding it: straight back, else the most open of a few angles
+		local away = -direction
+		local best, bestLength = away, -1
+		for _, turn in { 0, 35, -35, 70, -70 } do
+			local d = rotateY(away, turn * mob.FlankSign)
+			local length = chargeEnd(mob, origin, d, attack.Distance or 10)
+			if mob.SafeZones and inSafeZone(mob, origin + d * length, mob.Radius) then
+				length = 0
+			end
+			if length > bestLength + 1 then
+				best, bestLength = d, length
+			end
+		end
+		action.Direction = best
+		action.DashLength = math.max(bestLength, 0)
+		action.Face = direction
+		mobFx(mob, "Role", { Role = "Evade", Direction = best, Duration = windup })
+	elseif kind == "Melee" then
 		table.insert(action.Telegraphs, telegraph(mob, runId, {
 			Shape = "Cone",
 			Position = origin,
@@ -1079,8 +1262,33 @@ local function attackReady(mob: Mob, key: string, distance: number, targetPositi
 	if key ~= "Basic" and CharacterStateService.Has(model, Status.Silenced) then
 		return false
 	end
-	if attack.Kind == "Dash" and CharacterStateService.Has(model, Status.Rooted) then
+	if (attack.Kind == "Dash" or attack.Kind == "Evade") and CharacterStateService.Has(model, Status.Rooted) then
 		return false
+	end
+	if mob.Anchored and (attack.Kind == "Dash" or attack.Kind == "Evade" or attack.Kind == "Leap") then
+		return false -- a ward never leaves its spot
+	end
+	if attack.Kind == "Mend" then
+		-- the most hurt ally in reach (bosses and wards excluded) below Threshold health
+		local best, bestFraction = nil, attack.Threshold or 0.8
+		eachAlly(mob, attack.Range or 30, function(other)
+			local m = other.Model
+			local fraction = (m:GetAttribute("Health") or 0) / math.max(m:GetAttribute("MaxHealth") or 1, 1)
+			if fraction < bestFraction and lineOfSight(mob, other.Position) then
+				best, bestFraction = m, fraction
+			end
+		end)
+		mob.MendPick = best
+		return best ~= nil
+	elseif attack.Kind == "Rally" then
+		if not mob.LeaderActive then
+			return false
+		end
+		local count = 0
+		eachAlly(mob, attack.Radius or Roles.Leader.Radius, function()
+			count += 1
+		end)
+		return count >= Roles.Leader.MinAllies
 	end
 	local scale = attackScale(mob)
 	if attack.MaxRange and distance > attack.MaxRange * scale + mob.Radius * 0.5 then
@@ -1097,6 +1305,11 @@ local function attackReady(mob: Mob, key: string, distance: number, targetPositi
 			end
 		end
 		if alive + attack.Count > attack.MaxAlive then
+			return false
+		end
+		-- a world camp's pack cap (WorldService opts.Pack): camp mobs + living adds within PackMax
+		local pack = mob.Opts and mob.Opts.Pack
+		if type(pack) == "table" and type(pack.CanAdd) == "function" and not pack.CanAdd(attack.Count) then
 			return false
 		end
 	end
@@ -1194,6 +1407,26 @@ local function steer(mob: Mob, targetPosition: Vector3, distance: number): (Vect
 	end
 	local basic = def.Attacks.Basic
 	local stop = (if basic and basic.MaxRange then basic.MaxRange * mob.Scale else 5) * 0.85 + mob.Radius * 0.3
+	if mob.Role == "Bulwark" and mob.Guarding and distance > stop then
+		-- a bulwark steps between its prey and its pack (the centre of its allies within GuardRange), shield toward the
+		-- prey: you have to go round it to reach the casters behind
+		local bulwark = Roles.Bulwark
+		local sum, count = Vector3.zero, 0
+		eachAlly(mob, bulwark.GuardRange, function(other)
+			if other.Role ~= "Bulwark" then
+				sum += other.Position
+				count += 1
+			end
+		end)
+		if count > 0 then
+			local centroid = sum / count
+			local toPrey = flat(targetPosition - centroid)
+			local guardPoint = centroid + unit(toPrey, toTarget) * math.min(9, toPrey.Magnitude * 0.5)
+			local offset = flat(guardPoint - me)
+			local direction = if offset.Magnitude > 2.5 then offset.Unit else Vector3.zero
+			return direction + crowd(mob, nil, 0), toTarget
+		end
+	end
 	local surround = if archetype == "Pack" then 1.2 else 0.6
 	local direction = Vector3.zero
 	if distance > stop then
@@ -1205,6 +1438,562 @@ local function steer(mob: Mob, targetPosition: Vector3, distance: number): (Vect
 	direction += crowd(mob, targetPosition, surround)
 	local facing = if distance < stop * 2 or direction.Magnitude < 0.05 then toTarget else unit(direction, toTarget)
 	return direction, facing
+end
+
+-- ------------------------------------------------------------------ pack roles (ONLINE.md "Deeper combat")
+
+local function basicDamageOf(mob: Mob): number
+	local basic = mob.Def.Attacks and mob.Def.Attacks.Basic
+	return if basic and type(basic.Damage) == "number" then basic.Damage else 20
+end
+
+local function setGuard(mob: Mob, on: boolean)
+	if (mob.Guarding == true) == on then
+		return
+	end
+	mob.Guarding = on
+	guards[mob] = if on then true else nil
+	if mob.Model.Parent then
+		mob.Model:SetAttribute("Guarding", if on then true else nil)
+	end
+end
+
+local function blockFx(guard: Mob, from: Vector3)
+	local now = os.clock()
+	if now < (guard.BlockFxAt or 0) then
+		return
+	end
+	guard.BlockFxAt = now + 0.3
+	mobFx(guard, "Role", { Role = "Block", Position = floorPoint(guard, from) })
+end
+
+-- Per think: the leader's election and aura, the bulwark's guard, the "Rallied" mark.
+local function roleThink(mob: Mob, now: number)
+	local buffed = (mob.BuffUntil or 0) > now
+	if buffed ~= (mob.RalliedShown == true) then
+		mob.RalliedShown = buffed
+		mob.Model:SetAttribute("Rallied", if buffed then true else nil)
+	end
+	local role = mob.Role
+	if role == "Bulwark" then
+		setGuard(mob, mob.Aggro and not mob.Returning and not disabled(mob.Model))
+	elseif role == "Leader" then
+		local leader = Roles.Leader
+		if not mob.LeaderActive and now >= (mob.LeaderReadyAt or 0) then
+			-- the eldest leader in reach leads; the others wait their turn
+			local taken = false
+			eachAlly(mob, leader.Radius * 1.25, function(other)
+				if other.LeaderActive then
+					taken = true
+				end
+			end)
+			if not taken then
+				leaderSerial += 1
+				mob.LeaderActive = true
+				mob.LeaderSince = leaderSerial
+				mob.Model:SetAttribute("PackLeader", true)
+			end
+		elseif mob.LeaderActive then
+			-- two packs' leaders met (each was elected out of the other's reach): the later one steps down
+			local outranked = false
+			eachAlly(mob, leader.Radius * 1.25, function(other)
+				if other.LeaderActive and (other.LeaderSince or 0) < (mob.LeaderSince or 0) then
+					outranked = true
+				end
+			end)
+			if outranked then
+				mob.LeaderActive = false
+				mob.Model:SetAttribute("PackLeader", nil)
+			end
+		end
+		if mob.LeaderActive and mob.Aggro and not mob.Returning and not disabled(mob.Model) then
+			local untilAt = now + THINK * 4
+			eachAlly(mob, leader.Radius, function(other)
+				other.BuffUntil = math.max(other.BuffUntil or 0, untilAt)
+				other.BuffMult = math.max(other.BuffMult or 0, leader.DamageBuff)
+			end)
+		end
+	end
+end
+
+-- The leader fell: its pack loses the buff and falters; another leader may step up after Succession seconds.
+local function leaderFell(mob: Mob)
+	local leader = Roles.Leader
+	local now = os.clock()
+	eachAlly(mob, leader.Radius * 1.25, function(other)
+		other.BuffUntil = 0
+		if other.Role == "Leader" then
+			other.LeaderReadyAt = now + leader.Succession
+		end
+		CharacterStateService.Apply(other.Model, Status.Slowed, leader.FalterTime)
+	end)
+	mobFx(mob, "Role", { Role = "LeaderFell", Radius = leader.Radius })
+end
+
+-- DamageFilter (CombatService.DamageFilters, registered in Start): a bulwark's guard (its own front, and the allies in
+-- its shadow) and a warded boss's stone shell.
+local function roleDamageFilter(target: Model, amount: number, source: Model?, _abilityId: string?): number
+	local mob = mobs[target]
+	if not mob or mob.Dead or amount <= 0 then
+		return amount
+	end
+	local wardEffect = mob.WardEffect
+	if mob.Wards and #mob.Wards > 0 and wardEffect and wardEffect.Effect == "Reduce" then
+		amount *= 1 - (wardEffect.Reduce or 0.5)
+	end
+	if not source or source == target or source:GetAttribute("IsMob") then
+		return amount
+	end
+	local record = CombatService.Get(source)
+	if not record then
+		return amount
+	end
+	local bulwark = Roles.Bulwark
+	local from = flat(record.Root.Position)
+	local me = flat(mob.Position)
+	if mob.Guarding then
+		local toSource = from - me
+		if toSource.Magnitude < 0.5 or toSource.Unit:Dot(mob.Facing) >= math.cos(math.rad(bulwark.FrontAngle / 2)) then
+			blockFx(mob, record.Root.Position)
+			return amount * (1 - bulwark.SelfReduce)
+		end
+		return amount
+	end
+	if next(guards) == nil then
+		return amount
+	end
+	local line = me - from
+	local length = line.Magnitude
+	if length < 1 then
+		return amount
+	end
+	local direction = line / length
+	for guard in guards do
+		if guard ~= mob and not guard.Dead and guard.Guarding and guard.RunId == mob.RunId and mobs[guard.Model] == guard then
+			local at = flat(guard.Position)
+			local along = (at - from):Dot(direction)
+			if along > 0 and along < length and length - along <= bulwark.CoverRange
+				and distanceToSegment(at, from, me) <= bulwark.CoverWidth + guard.Radius
+				and guard.Facing:Dot(-direction) > 0.3
+			then
+				blockFx(guard, record.Root.Position)
+				return amount * (1 - bulwark.CoverReduce)
+			end
+		end
+	end
+	return amount
+end
+
+-- ------------------------------------------------------------------ boss phase mechanics (Phases[i].Mechanics)
+
+-- `count` floor points round the mob at about `distance`, evenly spread, inside its region and leash, out of safe zones.
+local function mechanicSpots(mob: Mob, count: number, distance: number): { Vector3 }
+	local list = {}
+	local start = rng:NextNumber(0, 360)
+	local leash = mob.Leash
+	for i = 1, count do
+		local point: Vector3? = nil
+		for attempt = 0, 4 do
+			local d = distance * (1 - attempt * 0.18)
+			local p = mob.Position + rotateY(Vector3.new(0, 0, -1), start + (i - 1) * 360 / count + attempt * 23) * d
+			if insideRegion(p, mob.Region, 3) and not (mob.SafeZones and inSafeZone(mob, p, 4))
+				and (not leash or flat(p - leash.Center).Magnitude <= leash.Radius)
+				and lineOfSight(mob, p)
+			then
+				point = p
+				break
+			end
+		end
+		table.insert(list, floorPoint(mob, point or mob.Position))
+	end
+	return list
+end
+
+-- The boss stands and channels for `duration` (uninterruptible: a Transition-like action; Unstoppable).
+local function channel(mob: Mob, key: string, duration: number, now: number): Action
+	local action: Action = {
+		Key = key,
+		Attack = { Recover = 0 },
+		Phase = "Recover",
+		Origin = floorPoint(mob, mob.Position),
+		Direction = mob.Facing,
+		HitAt = now + duration,
+		EndsAt = now + duration,
+		Telegraphs = {},
+		Transition = true,
+	}
+	mob.Action = action
+	mob.Wanted = Vector3.zero
+	CharacterStateService.Apply(mob.Model, Status.Unstoppable, duration)
+	setState(mob, "Special", key)
+	return action
+end
+
+local function spawnLinked(mob: Mob, mobId: string, point: Vector3, extra: { [string]: any }): (Model?, Mob?)
+	local opts = {
+		Region = mob.Region,
+		RunId = mob.RunId,
+		HealthMult = mob.Opts.HealthMult,
+		DamageMult = mob.Opts.DamageMult,
+		Level = mob.Opts.Level,
+		World = mob.Opts.World,
+		Leash = mob.Opts.Leash,
+		SafeZones = mob.Opts.SafeZones,
+		OnlineRun = mob.Opts.OnlineRun,
+	}
+	for key, value in extra do
+		opts[key] = value
+	end
+	local ok, model = pcall(MobService.Spawn, mobId, point, opts)
+	if not ok or not model then
+		warn("[MobService] mechanic spawn failed:", model)
+		return nil, nil
+	end
+	model:SetAttribute("MobSummoned", true)
+	table.insert(mob.Summons, model)
+	local child = mobs[model]
+	if child then
+		child.Summoner = mob
+		child.Aggro = true
+	end
+	return model, child
+end
+
+local function tether(model: Model, to: Model, kind: string)
+	local value = Instance.new("ObjectValue")
+	value.Name = "MobTether"
+	value.Value = to
+	value:SetAttribute("Kind", kind)
+	value.Parent = model
+end
+
+local MECHANICS: { [string]: (Mob, any, number) -> () } = {}
+
+MECHANICS.Wards = function(mob, mech, now)
+	local points = mechanicSpots(mob, mech.Count or 2, mech.Distance or 16)
+	for _, p in points do
+		telegraph(mob, mob.RunId, { Shape = "Circle", Position = p, Direction = mob.Facing, Radius = 3.5, Duration = 1.2 })
+	end
+	mobFx(mob, "Mechanic", { Mechanic = "Wards", Name = mech.Name, Duration = 1.2 })
+	task.delay(1.2, function()
+		if mob.Dead or not CombatService.IsAlive(mob.Model) or mobs[mob.Model] ~= mob then
+			return
+		end
+		mob.Wards = mob.Wards or {}
+		mob.WardEffect = mech
+		mob.MendClock = os.clock()
+		for _, p in points do
+			local ward = spawnLinked(mob, mech.MobId, p, {
+				Scale = mech.Scale,
+				HealthMult = (mob.Opts.HealthMult or 1) * (mech.HealthMult or 1),
+				Anchored = true,
+				Passive = mech.Passive == true,
+			})
+			if ward then
+				ward:SetAttribute("Ward", true)
+				tether(ward, mob.Model, if mech.Effect == "Mend" then "Mend" else "Ward")
+				table.insert(mob.Wards :: { Model }, ward)
+			end
+		end
+		mob.Model:SetAttribute("Warded", #(mob.Wards :: { Model }))
+	end)
+end
+
+MECHANICS.Sweep = function(mob, mech, now)
+	local count = mech.Count or 1
+	local warn = mech.Warn or 1.2
+	local duration = mech.Duration or 4
+	local toward = mob.Facing
+	local target = mob.Target
+	local record = target and CombatService.Get(target)
+	if record then
+		toward = unit(record.Root.Position - mob.Position, mob.Facing)
+	end
+	local center = floorPoint(mob, mob.Position)
+	local base = math.atan2(toward.Z, toward.X)
+	local angles = {}
+	local length = (mech.Length or 30) * attackScale(mob)
+	local width = mech.Width or 4
+	for i = 1, count do
+		local angle = base + (i - 1) * math.pi * 2 / count
+		table.insert(angles, angle)
+		telegraph(mob, mob.RunId, {
+			Shape = "Line", Position = center, Direction = Vector3.new(math.cos(angle), 0, math.sin(angle)),
+			Length = length, Width = width, Duration = warn,
+		})
+	end
+	local speed = math.rad(mech.Turn or 120) / duration * (if rng:NextNumber() < 0.5 then -1 else 1)
+	table.insert(sweeps, {
+		Mob = mob, Center = center, Angles = angles, Speed = speed, StartAt = now + warn, EndsAt = now + warn + duration,
+		Length = length, Width = width, Damage = basicDamageOf(mob) * (mech.DamageScale or 0.5) * mob.DamageMult,
+		LastHit = {}, Mech = mech,
+	})
+	mobFx(mob, "Mechanic", {
+		Mechanic = "Sweep", Name = mech.Name, Center = center, Angles = angles, Speed = speed, Length = length,
+		Width = width, At = serverNow() + warn, Duration = duration,
+	})
+	channel(mob, "Sweep", warn + duration, now)
+end
+
+MECHANICS.Pulses = function(mob, mech, _now)
+	local count = mech.Count or 3
+	local interval = mech.Interval or 1
+	local warn = mech.Warn or 1
+	mobFx(mob, "Mechanic", { Mechanic = "Pulses", Name = mech.Name, Duration = (count - 1) * interval + warn })
+	for k = 1, count do
+		task.delay((k - 1) * interval, function()
+			if mob.Dead or mobs[mob.Model] ~= mob or not CombatService.IsAlive(mob.Model) then
+				return
+			end
+			local center = floorPoint(mob, mob.Position)
+			local radius = (mech.Radius or 10) * attackScale(mob)
+			telegraph(mob, mob.RunId, { Shape = "Circle", Position = center, Direction = mob.Facing, Radius = radius, Duration = warn })
+			table.insert(strikes, {
+				At = os.clock() + warn, Mob = mob, Position = center, Radius = radius,
+				Damage = basicDamageOf(mob) * (mech.DamageScale or 0.8) * mob.DamageMult, Attack = mech, Key = "Pulse",
+			})
+		end)
+	end
+end
+
+MECHANICS.Cataclysm = function(mob, mech, now)
+	local channelTime = mech.Channel or 4
+	local safeRadius = mech.SafeRadius or 6
+	local safe = mechanicSpots(mob, mech.SafeCount or 2, mech.SafeDistance or 18)
+	local center = floorPoint(mob, mob.Position)
+	local radius = (mech.SafeDistance or 18) + safeRadius + 18
+	telegraph(mob, mob.RunId, { Shape = "Circle", Position = center, Direction = mob.Facing, Radius = radius, Duration = channelTime })
+	for _, p in safe do
+		telegraph(mob, mob.RunId, { Shape = "Circle", Position = p, Direction = mob.Facing, Radius = safeRadius, Duration = channelTime }, "Safe")
+	end
+	local action = channel(mob, "Cataclysm", channelTime + 0.6, now)
+	action.HitAt = now + channelTime
+	action.Mech = mech
+	action.Safe = safe
+	action.Origin = center
+	mobFx(mob, "Mechanic", {
+		Mechanic = "Cataclysm", Name = mech.Name, Duration = channelTime, Safe = safe, SafeRadius = safeRadius, Radius = radius,
+	})
+end
+
+local function resolveCataclysm(mob: Mob, action: Action)
+	local mech = action.Mech
+	action.Mech = nil -- once
+	local safeRadius = mech.SafeRadius or 6
+	local radius = (mech.SafeDistance or 18) + safeRadius + 18
+	local center = action.Origin
+	for _, target in victims(mob, function(position, hitbox)
+		if flat(position - center).Magnitude > radius + hitbox * 0.5 then
+			return false
+		end
+		for _, spot in action.Safe or {} do
+			if flat(position - spot).Magnitude <= safeRadius + hitbox * 0.5 then
+				return false
+			end
+		end
+		return true
+	end) do
+		local maxHealth = target:GetAttribute("MaxHealth") or 100
+		CombatService.ApplyDamage({
+			Target = target,
+			Amount = maxHealth * (mech.DamagePct or 0.4),
+			Source = if CombatService.IsAlive(mob.Model) then mob.Model else nil,
+			AbilityId = "MobCataclysm",
+			DamageType = CombatTypes.DamageType.Magic,
+		})
+		if mech.Freeze and CombatService.IsAlive(target) then
+			CombatService.ApplyStatus(mob.Model, target, Status.Frozen, mech.Freeze)
+		end
+	end
+	mobFx(mob, "Mechanic", { Mechanic = "CataclysmHit", Name = mech.Name, Position = center, Radius = radius })
+end
+
+MECHANICS.Feeders = function(mob, mech, _now)
+	local points = mechanicSpots(mob, mech.Count or 3, mech.Distance or 26)
+	for _, p in points do
+		telegraph(mob, mob.RunId, { Shape = "Circle", Position = p, Direction = mob.Facing, Radius = 3, Duration = 1 })
+	end
+	mobFx(mob, "Mechanic", { Mechanic = "Feeders", Name = mech.Name, Duration = 1 })
+	task.delay(1, function()
+		if mob.Dead or not CombatService.IsAlive(mob.Model) or mobs[mob.Model] ~= mob then
+			return
+		end
+		for _, p in points do
+			local model, child = spawnLinked(mob, mech.MobId, p, { Feeder = mob, FeedMech = mech })
+			if model and child then
+				tether(model, mob.Model, "Feed")
+			end
+		end
+	end)
+end
+
+-- Arms the current phase's mechanics: repeating ones after their Delay, one-shots right away (after `lead`).
+local function armMechanics(mob: Mob, now: number, lead: number)
+	local phase = phaseOf(mob)
+	local list = phase and phase.Mechanics
+	if not list then
+		mob.MechNext = nil
+		return
+	end
+	local nextAt = {}
+	for i, mech in list do
+		nextAt[i] = now + lead + (if mech.Every then (mech.Delay or 3) else 0.2)
+	end
+	mob.MechNext = nextAt
+end
+
+local function runMechanics(mob: Mob, now: number, hasTarget: boolean)
+	local phase = phaseOf(mob)
+	local list = phase and phase.Mechanics
+	local nextAt = mob.MechNext
+	if not list or not nextAt or not hasTarget then
+		return
+	end
+	for i, mech in list do
+		local at = nextAt[i]
+		if at and now >= at then
+			local channels = mech.Kind == "Sweep" or mech.Kind == "Cataclysm"
+			if channels and (mob.Action or disabled(mob.Model)) then
+				continue -- after the current attack
+			end
+			local run = MECHANICS[mech.Kind]
+			if run then
+				local ok, err = pcall(run, mob, mech, now)
+				if not ok then
+					warn(`[MobService] {mob.Id} mechanic {mech.Kind}: {err}`)
+				end
+			end
+			nextAt[i] = if mech.Every then now + mech.Every * cooldownMult(mob) else nil
+			if channels then
+				return -- one channel at a time
+			end
+		end
+	end
+end
+
+-- A boss's wards: prune the broken ones (and say so), mend it while "Mend" wards stand.
+local function wardThink(mob: Mob, now: number)
+	local wards = mob.Wards
+	if not wards then
+		return
+	end
+	for i = #wards, 1, -1 do
+		local ward = wards[i]
+		if not ward.Parent or not CombatService.IsAlive(ward) then
+			table.remove(wards, i)
+			local root = ward.PrimaryPart
+			mobFx(mob, "Role", { Role = "WardBroken", Position = if root then floorPoint(mob, root.Position) else nil })
+		end
+	end
+	local effect = mob.WardEffect
+	if #wards == 0 then
+		mob.Wards = nil
+		mob.WardEffect = nil
+		mob.Model:SetAttribute("Warded", nil)
+		return
+	end
+	mob.Model:SetAttribute("Warded", #wards)
+	if effect and effect.Effect == "Mend" then
+		local last = mob.MendClock or now
+		mob.MendClock = now
+		local model = mob.Model
+		local maxHealth = model:GetAttribute("MaxHealth") or 0
+		if (model:GetAttribute("Health") or 0) < maxHealth then
+			CombatService.Heal(model, model, maxHealth * (effect.MendPct or 0.01) * math.clamp(now - last, 0, 1))
+		end
+	end
+end
+
+-- A boss's offering walks to it, ignoring everyone; next to it, it kneels (a telegraphed burst) and is consumed.
+local function feederThink(mob: Mob, now: number): boolean
+	local boss = mob.Feeder
+	if not boss then
+		return false
+	end
+	if boss.Dead or not CombatService.IsAlive(boss.Model) then
+		mob.Feeder = nil -- its god is dead: an ordinary imp now
+		return false
+	end
+	local mech = mob.Opts.FeedMech or {}
+	if mob.FeedAt then
+		mob.Wanted = Vector3.zero
+		if now >= mob.FeedAt then
+			local center = floorPoint(boss, boss.Position)
+			local radius = mech.Radius or 8
+			for _, target in victims(boss, function(position, hitbox)
+				return flat(position - center).Magnitude <= radius + hitbox * 0.5
+			end) do
+				strike(boss, target, basicDamageOf(boss) * (mech.DamageScale or 1) * boss.DamageMult, mech, "Offering", nil, nil)
+			end
+			local model = boss.Model
+			CombatService.Heal(model, model, (model:GetAttribute("MaxHealth") or 0) * (mech.HealPct or 0.05))
+			mobFx(boss, "Mechanic", { Mechanic = "Offering", Position = center, Radius = radius })
+			MobService.Despawn(mob.Model)
+		end
+		return true
+	end
+	local offset = flat(boss.Position - mob.Position)
+	if offset.Magnitude <= boss.Radius + mob.Radius + 4 then
+		mob.FeedAt = now + 0.9
+		mob.Wanted = Vector3.zero
+		setState(mob, "Special", "Basic")
+		telegraph(boss, boss.RunId, {
+			Shape = "Circle", Position = floorPoint(boss, boss.Position), Direction = boss.Facing,
+			Radius = mech.Radius or 8, Duration = 0.9,
+		})
+		return true
+	end
+	mob.Wanted = avoid(mob, offset.Unit)
+	mob.WantedSpeed = 1
+	mob.WantFacing = mob.Wanted
+	return true
+end
+
+local function tickStrikes(now: number)
+	for i = #strikes, 1, -1 do
+		local item = strikes[i]
+		if now >= item.At then
+			table.remove(strikes, i)
+			local mob = item.Mob
+			if mobs[mob.Model] == mob and not mob.Dead then
+				local center, radius = item.Position, item.Radius
+				for _, target in victims(mob, function(position, hitbox)
+					return flat(position - center).Magnitude <= radius + hitbox * 0.5
+				end) do
+					strike(mob, target, item.Damage, item.Attack, item.Key, nil, nil)
+				end
+				mobFx(mob, "Mechanic", { Mechanic = "PulseHit", Name = item.Attack and item.Attack.Name, Position = center, Radius = radius })
+			end
+		end
+	end
+end
+
+local function tickSweeps(now: number)
+	for i = #sweeps, 1, -1 do
+		local sweep = sweeps[i]
+		local mob = sweep.Mob
+		if now >= sweep.EndsAt or mob.Dead or mobs[mob.Model] ~= mob then
+			table.remove(sweeps, i)
+			if now < sweep.EndsAt then
+				mobFx(mob, "Mechanic", { Mechanic = "SweepEnd" })
+			end
+		elseif now >= sweep.StartAt then
+			local turned = sweep.Speed * (now - sweep.StartAt)
+			local half = sweep.Width * 0.5
+			for _, angle in sweep.Angles do
+				local a = angle + turned
+				local tip = sweep.Center + Vector3.new(math.cos(a), 0, math.sin(a)) * sweep.Length
+				for _, target in victims(mob, function(position, hitbox)
+					return distanceToSegment(position, sweep.Center, tip) <= half + hitbox * 0.5
+				end) do
+					if now >= (sweep.LastHit[target] or 0) + 0.5 then
+						sweep.LastHit[target] = now
+						strike(mob, target, sweep.Damage, sweep.Mech, "Sweep", nil, nil)
+					end
+				end
+			end
+		end
+	end
 end
 
 -- ------------------------------------------------------------------ affixes, phases
@@ -1347,6 +2136,7 @@ local function checkPhase(mob: Mob, now: number)
 	for _, key in phase.Attacks or {} do
 		mob.Cooldowns[key] = math.min(mob.Cooldowns[key] or 0, now + duration + 0.4)
 	end
+	armMechanics(mob, now, duration)
 	mobFx(mob, "Special", { Attack = if transition then transition.Attack else "Phase", Phase = mob.PhaseIndex })
 end
 
@@ -1383,6 +2173,23 @@ local function endReturn(mob: Mob)
 	mob.Wanted = Vector3.zero
 	CharacterStateService.Remove(mob.Model, Status.Invulnerable)
 	healFraction(mob, 1)
+	if mob.Boss and mob.PhaseIndex > 1 then
+		-- a reset boss starts over: phase 1, its wards and summons gone, its mechanics re-armed
+		local model = mob.Model
+		mob.PhaseIndex = 1
+		model:SetAttribute("BossPhase", 1)
+		CharacterStateService.SetBaseMoveSpeed(model, mob.Def.Speed / Config.Movement.SpeedScale)
+		for _, summoned in mob.Summons do
+			if summoned.Parent then
+				MobService.Despawn(summoned)
+			end
+		end
+		table.clear(mob.Summons)
+		mob.Wards = nil
+		mob.WardEffect = nil
+		model:SetAttribute("Warded", nil)
+		armMechanics(mob, os.clock(), 0)
+	end
 end
 
 -- The leash part of a world mob's think: true when it took the think over (walking home, or starting to).
@@ -1406,7 +2213,8 @@ local function leashThink(mob: Mob, now: number): boolean
 		return true
 	end
 	local transition = mob.Action and mob.Action.Transition
-	if not transition and flat(mob.Position - leash.Center).Magnitude > leash.Radius + LEASH_SLACK then
+	local slack = LEASH_SLACK + (if now - mob.HurtAt < LEASH_HURT_GRACE then LEASH_HURT_EXTRA else 0)
+	if not transition and flat(mob.Position - leash.Center).Magnitude > leash.Radius + slack then
 		beginReturn(mob, now)
 		return true
 	end
@@ -1429,12 +2237,22 @@ local function think(mob: Mob, now: number)
 		checkPhase(mob, now)
 	end
 	tickAffix(mob, now)
+	roleThink(mob, now)
+	if mob.Wards then
+		wardThink(mob, now)
+	end
+	if mob.Feeder and not mob.Action and feederThink(mob, now) then
+		return -- a boss's offering walking to it (ignores everyone)
+	end
 	if mob.Leash and leashThink(mob, now) then
 		return
 	end
 	local previous = mob.Target
 	local target, targetPosition, distance = chooseTarget(mob)
 	mob.Target = target
+	if mob.Boss and not mob.Returning then
+		runMechanics(mob, now, target ~= nil)
+	end
 	if not target and previous and previous ~= target and hasAny(previous, UNSEEN) and CombatService.IsAlive(previous) then
 		-- its target vanished (Phase Shift, invisibility, burrowing): it doesn't give up, it hunts around the spot
 		-- where they disappeared until they show themselves again (or SEARCH_TIME runs out)
@@ -1484,6 +2302,10 @@ local function think(mob: Mob, now: number)
 			mob.WantedSpeed = MARCH_SPEED
 			return
 		end
+		if mob.Anchored then
+			mob.Wanted = Vector3.zero
+			return
+		end
 		-- nothing to fight: wander a little round home
 		if now >= mob.RoamUntil then
 			mob.RoamUntil = now + rng:NextNumber(1.5, 3.5)
@@ -1500,9 +2322,15 @@ local function think(mob: Mob, now: number)
 		return
 	end
 	mob.Aggro = true
-	local key = pickAttack(mob, distance, targetPosition, now)
+	local key = if mob.Passive then nil else pickAttack(mob, distance, targetPosition, now)
 	if key then
 		startAttack(mob, key, target, targetPosition, now)
+		return
+	end
+	if mob.Anchored then
+		-- a ward holds its spot, turning to face its prey
+		mob.Wanted = Vector3.zero
+		mob.WantFacing = unit(targetPosition - mob.Position, mob.Facing)
 		return
 	end
 	local direction, facing = steer(mob, targetPosition, distance)
@@ -1530,7 +2358,7 @@ local function stepMob(mob: Mob, dt: number, now: number)
 	-- forced movement: ForcedMovementService's mover can't move an anchored root, so follow it here
 	local mover = root:FindFirstChild("KnockbackVelocity")
 	local pushed = false
-	if mover and mover:IsA("LinearVelocity") then
+	if mover and mover:IsA("LinearVelocity") and not mob.Anchored then
 		local velocity = mover.PlaneVelocity
 		mob.Position = slide(mob, mob.Position, Vector3.new(velocity.X, 0, velocity.Y) * dt)
 		pushed = true
@@ -1539,6 +2367,9 @@ local function stepMob(mob: Mob, dt: number, now: number)
 	local action = mob.Action
 	if action then
 		if action.Transition then
+			if action.Mech and now >= action.HitAt then
+				resolveCataclysm(mob, action)
+			end
 			if now >= action.EndsAt then
 				endAction(mob)
 			end
@@ -1583,7 +2414,7 @@ local function stepMob(mob: Mob, dt: number, now: number)
 	if not isDisabled then
 		local want = mob.WantFacing
 		if mob.Action and mob.Action.Phase ~= "Recover" then
-			want = mob.Action.Direction
+			want = mob.Action.Face or mob.Action.Direction
 		end
 		local turned = mob.Facing:Lerp(want, math.min(1, dt * TURN_RATE))
 		mob.Facing = unit(turned, mob.Facing)
@@ -1622,6 +2453,12 @@ local function step(dt: number)
 	end
 	if #pools > 0 then
 		tickPools(now)
+	end
+	if #strikes > 0 then
+		tickStrikes(now)
+	end
+	if #sweeps > 0 then
+		tickSweeps(now)
 	end
 end
 
@@ -1695,6 +2532,11 @@ local function onDied(victim: Model, killer: Model?)
 		end
 		setState(mob, "Death")
 		mobFx(mob, "Death", { Target = killer })
+		setGuard(mob, false)
+		if mob.LeaderActive then
+			mob.LeaderActive = false
+			leaderFell(mob)
+		end
 		victim:SetAttribute("Obols", rollObols(mob))
 		if mob.Elite == "Molten" then
 			moltenEruption(mob)
@@ -1746,6 +2588,14 @@ local function onDamaged(target: Model, amount: number, source: Model?)
 	end
 	mob.Threat[source] = (mob.Threat[source] or 0) + amount
 	mob.HurtAt = os.clock()
+	local action = mob.Action
+	if action and action.Phase == "Windup" and action.Attack.Kind == "Mend" then
+		-- a mender's channel breaks under enough punishment (InterruptPct of its health)
+		action.Taken = (action.Taken or 0) + amount
+		if action.Taken >= (action.Attack.InterruptPct or 0.12) * (target:GetAttribute("MaxHealth") or 1) then
+			interrupt(mob)
+		end
+	end
 	if not mob.Aggro then
 		mob.Aggro = true
 		-- one hit wakes the room: the mobs of this run near it join in
@@ -1840,6 +2690,14 @@ function MobService.Spawn(mobId: string, position: Vector3, opts: { [string]: an
 	if def.Phases then
 		model:SetAttribute("BossPhase", 1)
 	end
+	-- (bot pass 2026-12-19) an anchored ward takes no pack role: the Sunken Warden's golem wardstones were Bulwarks,
+	-- guarding themselves (-60%) and covering the boss (-45%, on top of its own -60% shell), so it could not be killed
+	if type(def.PackRole) == "string" and not options.Anchored then
+		model:SetAttribute("PackRole", def.PackRole) -- MobPlates / MobRoleFx: the role glyph
+	end
+	if options.Anchored then
+		model:SetAttribute("Anchored", true)
+	end
 	model.Parent = getFolder()
 
 	CombatService.Register(model, {
@@ -1901,6 +2759,10 @@ function MobService.Spawn(mobId: string, position: Vector3, opts: { [string]: an
 		Returning = false,
 		ReturnUntil = 0,
 		HurtAt = 0,
+		Role = if type(def.PackRole) == "string" and not options.Anchored then def.PackRole else nil,
+		Anchored = options.Anchored == true,
+		Passive = options.Passive == true,
+		Feeder = if type(options.Feeder) == "table" then options.Feeder else nil,
 	}
 	-- specials start partly on cooldown so a fresh wave does not open with every special at once
 	for key, attack in def.Attacks do
@@ -1909,11 +2771,15 @@ function MobService.Spawn(mobId: string, position: Vector3, opts: { [string]: an
 		end
 	end
 	mobs[model] = mob
+	if mob.Boss then
+		armMechanics(mob, now, Mobs.SpawnTime) -- phase 1's own mechanics, if it has any
+	end
 	if options.RunId then
 		runs[options.RunId] = runs[options.RunId] or {}
 		runs[options.RunId][model] = true
 	end
 	model.Destroying:Connect(function()
+		guards[mob] = nil
 		if mobs[model] == mob then
 			mobs[model] = nil
 		end
@@ -2137,6 +3003,56 @@ local function registerDebugCommands()
 	TrainingService.RegisterDebugCommand("MobState", function(runId: string?)
 		return MobService.Describe(runId)
 	end)
+	-- The boss nearest the player (within 500 studs), for the two commands below.
+	local function nearestBoss(playerName: string?): Mob?
+		local Players = game:GetService("Players")
+		local player = (playerName and Players:FindFirstChild(playerName)) or Players:GetPlayers()[1]
+		local character = player and (player :: Player).Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then
+			return nil
+		end
+		local best, bestDistance = nil, 500
+		for _, mob in mobs do
+			if mob.Boss and not mob.Dead then
+				local d = flat(mob.Position - root.Position).Magnitude
+				if d < bestDistance then
+					best, bestDistance = mob, d
+				end
+			end
+		end
+		return best
+	end
+	-- DebugCommand:Invoke("BossPhase", phase, playerName?) drops the nearest boss's health just under the line where
+	-- `phase` starts (its transition and mechanics follow on its next thinks).
+	TrainingService.RegisterDebugCommand("BossPhase", function(phase: number?, playerName: string?)
+		local mob = nearestBoss(playerName)
+		local phases = mob and mob.Def.Phases
+		if not mob or not phases then
+			return "no boss with phases near you"
+		end
+		local index = math.clamp(math.floor(tonumber(phase) or 2), 2, #phases)
+		local model = mob.Model
+		local maxHealth = model:GetAttribute("MaxHealth") or 1
+		model:SetAttribute("Health", math.max(maxHealth * phases[index - 1].Until - 1, 1))
+		return `{mob.Def.Name}: health to {math.floor(phases[index - 1].Until * 100)}% (phase {index})`
+	end)
+	-- DebugCommand:Invoke("BossMechanic", index?, playerName?) fires the nearest boss's current-phase mechanic now.
+	TrainingService.RegisterDebugCommand("BossMechanic", function(index: number?, playerName: string?)
+		local mob = nearestBoss(playerName)
+		if not mob then
+			return "no boss near you"
+		end
+		local phase = phaseOf(mob)
+		local list = phase and phase.Mechanics
+		if not list then
+			return `{mob.Def.Name} phase {mob.PhaseIndex} has no mechanics`
+		end
+		local i = math.clamp(math.floor(tonumber(index) or 1), 1, #list)
+		mob.MechNext = mob.MechNext or {}
+		;(mob.MechNext :: { [number]: number })[i] = 0
+		return `{mob.Def.Name}: {list[i].Kind} ({list[i].Name or ""}) armed`
+	end)
 end
 
 function MobService.Start()
@@ -2148,6 +3064,7 @@ function MobService.Start()
 	trialEvent()
 	table.insert(CombatService.DiedListeners, onDied)
 	table.insert(CombatService.DamagedListeners, onDamaged)
+	table.insert(CombatService.DamageFilters, roleDamageFilter) -- bulwark guards, warded bosses (Deeper combat)
 	RunService.Heartbeat:Connect(step)
 	registerDebugCommands()
 end

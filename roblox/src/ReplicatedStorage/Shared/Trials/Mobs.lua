@@ -31,7 +31,17 @@
 --     Knockback = { Distance, Duration }, Status = { Name, Duration } applied to whoever it hits
 --     StopOnHit (Dash): ends at the first body it hits
 --   Phases (bosses): { { Until = health fraction this phase lasts down to, Attacks = { keys }, CooldownMult?,
---     WindupMult?, SpeedMult?, Transition = { Duration, Attack } (invulnerable roar as the phase starts) } }
+--     WindupMult?, SpeedMult?, Transition = { Duration, Attack } (invulnerable roar as the phase starts),
+--     Mechanics = { { Kind, Every?, ... } } (phase mechanics, see Mobs.Mechanics below) } }
+--   PackRole (2026-12-18, ONLINE.md "Deeper combat"): the mob's job in its pack, on top of its Archetype. One of
+--     "Mender" | "Bulwark" | "Leader" | "Charger" | "Summoner" | "Archer". Mobs.Roles holds every number; ApplyRoles
+--     (below, after variants resolve) adds the role's own attack to the def (Mend, Rally, Rush, Summon, Evade).
+--     A variant inherits its base's role; PackRole = false clears it.
+--   SummonId: the mob a Summoner calls (required for that role).
+--   Attack kinds added for the roles: "Mend" (a channelled heal + shield on the most hurt ally: a green beam, broken by
+--     crowd control or InterruptPct of its health in damage), "Rally" (a war cry: allies within Radius get haste, a
+--     shield and the leader's damage buff), "Evade" (a hop away from whoever is too close: no damage).
+--   Dash fields: Chain = n (after the dash it winds up another at its target, n more times; ChainWindup), NoHit.
 
 local Mobs = {}
 
@@ -103,6 +113,68 @@ Mobs.Affixes = table.freeze({
 	}),
 })
 
+-- Pack roles (ONLINE.md "Deeper combat"). Everything a role does has a tell: a channel beam (Mender), a shield arc and
+-- "blocked" sparks (Bulwark), a banner glow on the leader and a gold mark on the allies it drives (Leader), a telegraphed
+-- lane (Charger), circles where the summons rise (Summoner), a crouch before the hop (Archer). MobService runs them;
+-- Controllers/Trials/MobRoleFx draws them. Damage numbers are fractions of the mob's own Basic attack.
+Mobs.Roles = table.freeze({
+	-- Channels a heal on the most hurt ally in Range (below Threshold health): HealPct of ITS max health plus a shield of
+	-- ShieldPct for ShieldTime. Interrupted by any crowd control, a push, or InterruptPct of the mender's max health in
+	-- damage during the channel. Kill or stun it first.
+	Mender = table.freeze({
+		Glyph = "✚", Color = Color3.fromRGB(120, 235, 160),
+		Range = 32, Threshold = 0.8, Channel = 1.6, Cooldown = 7, HealPct = 0.2, ShieldPct = 0.1, ShieldTime = 5,
+		InterruptPct = 0.12,
+	}),
+	-- Takes SelfReduce less damage from anything in its front FrontAngle; allies in its shadow (the hit's line passes
+	-- within CoverWidth of it, the ally within CoverRange behind) take CoverReduce less. It steps between its prey and its
+	-- pack. Flank it, or crowd-control it: a disabled bulwark drops its guard.
+	Bulwark = table.freeze({
+		Glyph = "⛊", Color = Color3.fromRGB(150, 200, 255),
+		FrontAngle = 120, SelfReduce = 0.6, CoverReduce = 0.45, CoverWidth = 3.5, CoverRange = 16, GuardRange = 28,
+	}),
+	-- The eldest leader in Radius leads (attribute PackLeader): allies near it deal DamageBuff more. Every RallyCooldown a
+	-- war cry gives them haste and a shield. Kill it and the pack falters (Slowed FalterTime); another leader takes over
+	-- after Succession seconds. Needs MinAllies allies to bother.
+	Leader = table.freeze({
+		Glyph = "♛", Color = Color3.fromRGB(255, 205, 90),
+		Radius = 24, DamageBuff = 0.2, MinAllies = 2, Succession = 8, FalterTime = 2,
+		RallyCooldown = 14, RallyWindup = 1.0, RallyHaste = 1.25, RallyTime = 4, RallyShield = 0.08,
+	}),
+	-- A telegraphed rush (a Dash lane): RushMult x its Basic damage, stops on the first body and knocks it back; winded
+	-- (Recover) after, the window to punish it. Chargers that already have a Dash keep theirs (its wind-up raised to
+	-- MinWindup so it reads).
+	Charger = table.freeze({
+		Glyph = "➤", Color = Color3.fromRGB(255, 130, 90),
+		RushMult = 1.5, Windup = 1.0, MinWindup = 0.75, Length = 28, Width = 4.5, Speed = 40, Cooldown = 7, Recover = 0.8,
+	}),
+	-- Calls Count of its SummonId (no more than MaxAlive at once) after a wind-up with circles where they will rise.
+	Summoner = table.freeze({
+		Glyph = "✦", Color = Color3.fromRGB(190, 140, 255),
+		Count = 2, MaxAlive = 3, Spread = 10, Windup = 1.4, Cooldown = 15,
+	}),
+	-- Keeps its range; anyone closer than EvadeRange makes it crouch and hop Distance studs away (no damage).
+	Archer = table.freeze({
+		Glyph = "➹", Color = Color3.fromRGB(240, 220, 140),
+		EvadeRange = 8, Distance = 11, Windup = 0.35, Cooldown = 7, Speed = 34,
+	}),
+})
+
+-- Boss phase mechanics (Phases[i].Mechanics; ONLINE.md "Deeper combat"), run by MobService. Every one has a tell:
+--   Wards     { Count, MobId, Scale?, HealthMult?, Distance, Effect = "Reduce" | "Mend", Reduce?, MendPct? }: on phase entry
+--             it raises Count rooted wards tethered to it (a beam); while any stands it takes Reduce less damage
+--             ("Reduce") or mends MendPct of its health a second ("Mend"). Attribute Warded on the boss.
+--   Sweep     { Every, Count, Length, Width, Turn (degrees), Duration, Warn, DamageScale }: Count beams from its body
+--             (equal angles) that turn Turn degrees over Duration after a Warn-second telegraph (lines).
+--   Pulses    { Every, Count, Radius, Interval, Warn, DamageScale, Status? }: Count circles round itself, one every
+--             Interval, each telegraphed Warn seconds ahead (it keeps walking: get away from it).
+--   Cataclysm { Every, Channel, SafeCount, SafeRadius, SafeDistance, DamagePct, Name }: it roots itself and channels;
+--             gold "Safe" circles appear round it; at the end everyone outside one takes DamagePct of their max health.
+--   Feeders   { Every, Count, MobId, Distance, HealPct, Radius, DamageScale }: Count cultists rise at Distance and walk to
+--             it, untargeting; each that reaches it heals it HealPct and bursts (Radius). Kill them on the way.
+-- Every / Delay are seconds; Delay (first use after the phase starts, default 3). A mechanic without Every runs once,
+-- on phase entry.
+
 Mobs.Defs = {
 	-- Melee fodder: walks up and swings its packed-sand blade.
 	sand_wraith = {
@@ -137,6 +209,7 @@ Mobs.Defs = {
 		Name = "Anubite",
 		Role = "Melee",
 		Archetype = "Pack",
+		PackRole = "Leader", -- the jackal-headed captains drive the pack (Mobs.Roles.Leader)
 		Health = 50, -- Myth 140
 		Speed = 9.6, -- Myth 3.2 m/s
 		Radius = 1.5,
@@ -166,6 +239,7 @@ Mobs.Defs = {
 		Name = "Mummified Priest",
 		Role = "Ranged",
 		Archetype = "Kite",
+		PackRole = "Mender", -- the priests knit their dead back together (Mobs.Roles.Mender)
 		Health = 26, -- Myth 70
 		Speed = 7.2, -- Myth 2.4 m/s
 		Radius = 1.4,
@@ -211,6 +285,7 @@ Mobs.Defs = {
 		Name = "Ammit",
 		Role = "Fast",
 		Archetype = "Charge",
+		PackRole = "Charger",
 		Health = 40, -- Myth 110
 		Speed = 12.6, -- Myth 4.2 m/s
 		Radius = 1.7,
@@ -256,6 +331,7 @@ Mobs.Defs = {
 		Name = "Serpopard",
 		Role = "Fast",
 		Archetype = "Chase",
+		PackRole = "Charger",
 		Health = 46, -- Myth 130
 		Speed = 11.4, -- Myth 3.8 m/s
 		Radius = 1.7,
@@ -298,6 +374,7 @@ Mobs.Defs = {
 		Name = "Golem",
 		Role = "Bruiser",
 		Archetype = "Bruiser",
+		PackRole = "Bulwark", -- a wall of clay between you and the priests (Mobs.Roles.Bulwark)
 		Health = 140, -- Myth 380
 		Speed = 5.4, -- Myth 1.8 m/s
 		Radius = 2.4,
@@ -409,6 +486,13 @@ Mobs.Defs = {
 				WindupMult = 0.85,
 				SpeedMult = 1.2,
 				Transition = { Duration = 1.8, Attack = "Roar" },
+				-- 2026-12-18: it raises two sand wardstones as phase 2 opens; while one stands it shrugs off 60% of
+				-- every hit (a stone shell and a sand tether to each). Break the stones, then the warden.
+				Mechanics = {
+					-- Passive (bot pass 2026-12-19): the stones stand and take hits; they no longer slam the hero
+					{ Kind = "Wards", Count = 2, MobId = "golem", Scale = 0.75, HealthMult = 0.45, Distance = 16,
+						Effect = "Reduce", Reduce = 0.6, Name = "Wardstones", Passive = true },
+				},
 			},
 		},
 	},
@@ -488,6 +572,100 @@ do
 		if type(def) == "table" and def.VariantOf ~= nil then
 			resolve(id, def, 0)
 		end
+	end
+end
+
+-- Pack roles (Mobs.Roles): each role's own attack goes into its def, built from the def's Basic damage. A def whose
+-- Attacks / AttackOrder tables are shared with its variant base is copied first, so the base keeps its own.
+do
+	local function basicDamage(def: any): number
+		local basic = def.Attacks and def.Attacks.Basic
+		return if basic and type(basic.Damage) == "number" then basic.Damage else 12
+	end
+	local function own(def: any)
+		if not def.OwnAttacks then
+			def.Attacks = table.clone(def.Attacks or {})
+			def.AttackOrder = table.clone(def.AttackOrder or { "Basic" })
+			def.OwnAttacks = true
+		end
+	end
+	local function add(def: any, key: string, attack: any)
+		own(def)
+		def.Attacks[key] = attack
+		table.insert(def.AttackOrder, 1, key)
+	end
+	local function hasKind(def: any, kind: string): string?
+		for key, attack in def.Attacks or {} do
+			if type(attack) == "table" and attack.Kind == kind then
+				return key
+			end
+		end
+		return nil
+	end
+	local Roles = Mobs.Roles
+	for id, def in Mobs.Defs do
+		local role = if type(def) == "table" then def.PackRole else nil
+		if role == false or role == nil then
+			continue
+		end
+		local r = Roles[role]
+		if not r then
+			warn(`[Mobs] {id}: unknown PackRole {role}`)
+			def.PackRole = nil
+			continue
+		end
+		local damage = basicDamage(def)
+		if role == "Mender" then
+			add(def, "Mend", {
+				Kind = "Mend", Name = "Mend", Windup = r.Channel, Impact = r.Channel, Cooldown = r.Cooldown, Recover = 0.4,
+				Range = r.Range, HealPct = r.HealPct, ShieldPct = r.ShieldPct, ShieldTime = r.ShieldTime,
+				Threshold = r.Threshold, InterruptPct = r.InterruptPct, MaxRange = 400,
+			})
+		elseif role == "Leader" then
+			add(def, "Rally", {
+				Kind = "Rally", Name = "Rally", Windup = r.RallyWindup, Impact = r.RallyWindup, Cooldown = r.RallyCooldown,
+				Recover = 0.4, Radius = r.Radius, Haste = r.RallyHaste, Duration = r.RallyTime, ShieldPct = r.RallyShield,
+				MaxRange = 400,
+			})
+		elseif role == "Charger" then
+			local dash = hasKind(def, "Dash")
+			if dash then
+				local attack = def.Attacks[dash]
+				if (attack.Windup or 0) < r.MinWindup then
+					own(def)
+					local copy = table.clone(attack)
+					copy.Windup = r.MinWindup
+					def.Attacks[dash] = copy
+				end
+			else
+				add(def, "Rush", {
+					Kind = "Dash", Name = "Rush", MinRange = 10, MaxRange = r.Length, NeedsSight = true, Speed = r.Speed,
+					Length = r.Length, Width = r.Width, Windup = r.Windup, Damage = math.round(damage * r.RushMult),
+					Cooldown = r.Cooldown, Recover = r.Recover, StopOnHit = true, Knockback = { Distance = 7, Duration = 0.25 },
+				})
+			end
+		elseif role == "Summoner" then
+			local summonId = def.SummonId
+			if type(summonId) ~= "string" or Mobs.Defs[summonId] == nil then
+				warn(`[Mobs] {id}: Summoner without a known SummonId ({summonId})`)
+			elseif not hasKind(def, "Summon") then
+				add(def, "Summon", {
+					Kind = "Summon", Name = "Summon", MobId = summonId, Count = r.Count, MaxAlive = r.MaxAlive, Spread = r.Spread,
+					Windup = r.Windup, Cooldown = r.Cooldown, Recover = 0.5, MaxRange = 60,
+				})
+			end
+		elseif role == "Archer" then
+			local keep = def.KeepRange
+			add(def, "Evade", {
+				Kind = "Evade", Name = "Evade", MaxRange = r.EvadeRange, Windup = r.Windup, Impact = r.Windup,
+				Cooldown = r.Cooldown, Recover = 0.25, Distance = r.Distance, Speed = r.Speed,
+			})
+			if not keep then
+				def.KeepRange = { Min = 14, Max = 30 }
+				def.Archetype = "Kite"
+			end
+		end
+		-- Bulwark: passive only (MobService's damage filter and guard steering)
 	end
 end
 

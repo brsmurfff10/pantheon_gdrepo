@@ -73,6 +73,7 @@ local cam = { Focus = Vector3.zero, Yaw = 0, Pitch = 30, Dist = 40, From = nil :
 
 -- hidden GUI bookkeeping
 local hiddenGuis: { [LayerCollector]: boolean } = {}
+local hiddenWatch: { [LayerCollector]: RBXScriptConnection } = {}
 local coreStates: { [Enum.CoreGuiType]: boolean } = {}
 local renderConn: RBXScriptConnection? = nil
 
@@ -129,7 +130,7 @@ local function build()
 	})
 	skipButton = UiKit.Create("TextButton", {
 		Name = "Skip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -24), Size = UDim2.fromOffset(120, 34),
-		BackgroundColor3 = Color3.fromRGB(24, 20, 34), BackgroundTransparency = 0.2, AutoButtonColor = true,
+		BackgroundColor3 = OnlineUi.CellOff, BackgroundTransparency = 0.2, AutoButtonColor = true,
 		Font = Enum.Font.GothamBlack, TextSize = 14, TextColor3 = GOLD, Text = "SKIP", ZIndex = 30, Parent = gui,
 	}, { UiKit.Corner(6), UiKit.Stroke(OnlineUi.GoldDeep, 1) })
 	skipButton.Activated:Connect(function()
@@ -153,7 +154,7 @@ local function build()
 	end)
 	local portraitBox = UiKit.Create("Frame", {
 		Name = "PortraitBox", Position = UDim2.fromOffset(14, 14), Size = UDim2.fromOffset(84, 84),
-		BackgroundColor3 = Color3.fromRGB(28, 24, 40), ZIndex = 11, Parent = lineFrame,
+		BackgroundColor3 = OnlineUi.CellOff, ZIndex = 11, Parent = lineFrame,
 	}, { UiKit.Corner(8), UiKit.Stroke(GOLD, 1.2) })
 	linePortrait = UiKit.Create("ImageLabel", {
 		Name = "Portrait", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 12, Parent = portraitBox,
@@ -210,18 +211,18 @@ local function build()
 	-- the boss name card (its own ScreenGui: it also shows over the HUD, outside scenes)
 	local cardGui = OnlineUi.Gui("OnlineBossCard", 46)
 	nameCard = UiKit.Create("Frame", {
-		Name = "BossCard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(760, 140),
+		Name = "BossCard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.16), Size = UDim2.fromOffset(760, 120),
 		BackgroundTransparency = 1, Visible = false, Parent = cardGui,
 	})
 	UiKit.AutoScale(nameCard, 820)
 	OnlineUi.PassThrough(cardGui)
 	nameCardName = UiKit.Label({
-		Size = UDim2.new(1, 0, 0, 76), Text = "", Font = Enum.Font.GothamBlack, TextSize = 64, TextColor3 = Color3.fromRGB(255, 236, 200),
+		Size = UDim2.new(1, 0, 0, 64), Text = "", Font = Enum.Font.GothamBlack, TextSize = 52, TextColor3 = Color3.fromRGB(255, 236, 200),
 		Parent = nameCard,
 	})
 	UiKit.Create("UIStroke", { Color = Color3.fromRGB(40, 0, 0), Thickness = 2.5, Parent = nameCardName })
 	nameCardEpithet = UiKit.Label({
-		Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 30), Text = "", Font = Enum.Font.GothamBold, TextSize = 24,
+		Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 28), Text = "", Font = Enum.Font.GothamBold, TextSize = 21,
 		TextColor3 = GOLD, Parent = nameCard,
 	})
 	UiKit.Create("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.2, Parent = nameCardEpithet })
@@ -242,6 +243,14 @@ local function hideAll()
 		if g ~= gui and g:IsA("LayerCollector") and g.Name ~= "OnlineBossCard" then
 			if hiddenGuis[g] == nil then
 				hiddenGuis[g] = g.Enabled
+				-- its owner turning it on during the scene (a mob plate fading in, a popup) is kept for the restore:
+				-- restoring the stale value left plates that faded in mid-scene disabled for good after the scene
+				hiddenWatch[g] = g:GetPropertyChangedSignal("Enabled"):Connect(function()
+					if g.Enabled and hiddenGuis[g] ~= nil then
+						hiddenGuis[g] = true
+						g.Enabled = false
+					end
+				end)
 			end
 			g.Enabled = false
 		end
@@ -249,6 +258,10 @@ local function hideAll()
 end
 
 local function restoreAll()
+	for _, connection in hiddenWatch do
+		connection:Disconnect()
+	end
+	table.clear(hiddenWatch)
 	for g, was in hiddenGuis do
 		if g.Parent then
 			g.Enabled = was
@@ -409,6 +422,18 @@ local function camBeat(beat: any, data: any)
 	local to = {
 		Yaw = tonumber(beat.Yaw2) or from.Yaw, Pitch = tonumber(beat.Pitch2) or from.Pitch, Dist = tonumber(beat.Dist2) or from.Dist,
 	}
+	-- AwayFrom = "Boss": turn the whole move so the camera sits on the far side of the focus from the scene's boss
+	-- (data.Away, e.g. "ember_answers": a close shot of the hero is otherwise often inside the colossus beside them)
+	local away = data and data.Away
+	if beat.AwayFrom == "Boss" and typeof(away) == "Instance" and away:IsA("Model") and away.Parent then
+		local d = focus - away:GetPivot().Position
+		if Vector3.new(d.X, 0, d.Z).Magnitude > 0.5 then
+			local awayYaw = math.deg(math.atan2(d.X, d.Z))
+			local delta = awayYaw - (from.Yaw + to.Yaw) / 2
+			from.Yaw += delta
+			to.Yaw += delta
+		end
+	end
 	cam.Yaw, cam.Pitch, cam.Dist = from.Yaw, from.Pitch, from.Dist
 	cam.From, cam.To = from, to
 	cam.T0 = os.clock()
@@ -442,6 +467,11 @@ local function tween(object: Instance, seconds: number, props: { [string]: any }
 end
 
 local function speakerOf(who: any): (string, any)
+	-- "God:<championId>": a god of the Pantheon speaking (the first hour's Ember scene), its champion portrait
+	if type(who) == "string" and string.sub(who, 1, 4) == "God:" then
+		local champion = string.sub(who, 5)
+		return champion, { Kind = "Champion", Id = champion, Glyph = string.sub(champion, 1, 1), Color = GOLD }
+	end
 	if Story and type(who) == "string" then
 		local speaker = Story.Speaker(who)
 		if speaker then
@@ -574,6 +604,16 @@ local function runBeat(beat: any, data: any, my: number): boolean
 		camBeat(beat, data)
 		return true
 	elseif t == "Line" then
+		if beat.Who == "@God" then
+			-- the scene's god (sent with it, e.g. the class's god in "ember_answers"): its own line if it has one
+			local god = data and type(data.God) == "string" and data.God or nil
+			local line = table.clone(beat)
+			line.Who = if god then "God:" .. god else "Narrator"
+			if god and type(beat.Texts) == "table" and type(beat.Texts[god]) == "string" then
+				line.Text = beat.Texts[god]
+			end
+			return lineBeat(line, my)
+		end
 		return lineBeat(beat, my)
 	elseif t == "Title" then
 		return titleBeat(beat, my)
@@ -679,10 +719,12 @@ local function showNameCard(data: any, seconds: number)
 		nameCardEpithet.TextColor3 = GOLD
 	end
 	nameCard.Visible = true
-	nameCard.Position = UDim2.fromScale(0.5, 0.33)
+	-- the top band: never over the fight; below the letterbox when it lands inside a scene (a held boss's rise)
+	local y = if playing then BAR + 0.1 else 0.16
+	nameCard.Position = UDim2.fromScale(0.5, y + 0.03)
 	nameCardName.TextTransparency = 1
 	nameCardEpithet.TextTransparency = 1
-	tween(nameCard, 0.5, { Position = UDim2.fromScale(0.5, 0.3) })
+	tween(nameCard, 0.5, { Position = UDim2.fromScale(0.5, y) })
 	tween(nameCardName, 0.4, { TextTransparency = 0 })
 	tween(nameCardEpithet, 0.8, { TextTransparency = 0 })
 	local my = os.clock()

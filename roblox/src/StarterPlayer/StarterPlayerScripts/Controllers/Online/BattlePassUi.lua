@@ -39,9 +39,9 @@ local BattlePassUi = {}
 local player = Players.LocalPlayer
 local Theme = UiKit.Theme
 local GOLD = OnlineUi.Gold
-local AMBROSIA = Color3.fromRGB(236, 150, 255)
-local ESSENCE = Color3.fromRGB(150, 200, 255)
-local RUNE = Color3.fromRGB(190, 130, 255)
+local AMBROSIA = OnlineUi.Ambrosia
+local ESSENCE = OnlineUi.Essence
+local RUNE = OnlineUi.Rune
 local GREEN = Color3.fromRGB(110, 230, 140)
 local WIDTH, HEIGHT = 900, 560
 local COLUMN_W, CELL_H = 112, 120
@@ -332,7 +332,7 @@ local function buildHud()
 	local stroke = UiKit.Stroke(GOLD, 1)
 	stroke.Transparency = 0.5
 	stroke.Parent = hudButton
-	OnlineUi.Plate(hudButton, GOLD) -- an engraved chip (bevel, rim, top light)
+	OnlineUi.Chip(hudButton)
 	hudDot = UiKit.Create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(1, 0, 0, 0),
@@ -390,7 +390,7 @@ local function refreshHud()
 		return
 	end
 	local tier = tierNow()
-	hudButton.Text = string.format('★ PASS <font color="#ffffff">T%d</font>  <font color="#9a96b0">(%s)</font>', tier, keyName())
+	hudButton.Text = string.format('★ PASS <font color="#ffffff">T%d</font>  <font color="#A89C88">(%s)</font>', tier, keyName())
 	hudDot.Visible = anyClaimable()
 	placeHud()
 end

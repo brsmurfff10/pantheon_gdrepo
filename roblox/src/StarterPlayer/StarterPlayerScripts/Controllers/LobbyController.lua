@@ -291,9 +291,9 @@ local function refresh(state)
 		end
 		local champion = ChampionDefinitions[entry.ChampionId]
 		local mark = if entry.InMatch
-			then '<font color="#AAA5C8">in match</font>'
+			then '<font color="#BAAE98">in match</font>'
 			elseif entry.Ready then '<font color="#6EE678">READY</font>'
-			else '<font color="#AAA5C8">choosing</font>'
+			else '<font color="#BAAE98">choosing</font>'
 		table.insert(lines, string.format("%s  ·  %s  ·  %s", entry.Name, if champion then champion.DisplayName else "?", mark))
 	end
 	rosterLabel.Text = table.concat(lines, "\n")

@@ -15,6 +15,13 @@
 --    spot; it is stunned through its intro (OnlineEvent "StoryBossIntro" { Key, Name, Epithet, Model, Full }: the full
 --    camera intro the first time, a name card after). Its death credits every hero near it on that objective. It
 --    leaves when its hero has been away (or done) for BOSS_IDLE seconds.
+--  * First hour (ONLINE.md "First 15 minutes"): a quest with Since = questId is skipped by a hero who already has that
+--    quest (old saves); a step's SceneDelay holds its Scene back; a StoryBoss objective's RaiseAfter holds the boss back
+--    (s after the step began). A boss with Hold rises held (Stunned, its Adds too, the hero Invulnerable) while that
+--    scene plays, released on StorySceneDone. A boss with Ember: when its health, the hero's or the fight's length
+--    crosses the line, the boss is held, the hero healed, the Ember scene plays with the class's god (Story.EmberGods,
+--    or the pledged patron), then PatronService.Borrow gives the hero that god's Champion Form and a burst hits every
+--    enemy near. Telemetry onboarding steps: ColossusRises, ChampionForm (ColossusDefeated / FirstRide elsewhere).
 --  * Flags: a quest's SetFlag on completion, a step's SetFlag when that step is done (NpcService.SetFlag: freed gods
 --    appear). Codex pages: Rewards.Lore -> Hero.Story.Codex. Chapters: the act's last quest -> Hero.Story.Acts and
 --    OnlineEvent "StoryChapter" { Act, Numeral, Title, Codex = { Id, Title }?, Next = { Numeral, Title }? }.
@@ -62,6 +69,14 @@ local getProgressionService = OnlineNet.Lazy("Online/ProgressionService")
 local getMobService = OnlineNet.Lazy("Trials/MobService")
 local getCombatService = OnlineNet.Lazy("CombatService")
 local getInteractables = OnlineNet.Lazy("Online/InteractablesService")
+local getPatronService = OnlineNet.Lazy("Online/PatronService")
+local getTelemetry = OnlineNet.Lazy("Online/Telemetry")
+local getCharacterState = OnlineNet.Lazy("CharacterStateService")
+local Classes: any = nil
+do
+	local ok, result = pcall(require, ReplicatedStorage.Shared.Online.Classes)
+	Classes = if ok then result else nil
+end
 
 local StoryService = {}
 
@@ -72,6 +87,8 @@ local ESCORT_NEAR = 26 -- the escort walks while its hero is this close
 local BOSS_RANGE = 85
 local BOSS_IDLE = 60
 local BOSS_INTRO_STUN = 3.6
+local HOLD_MAX = 16 -- s: a held boss is released at the latest after this (a scene never acknowledged)
+local EMBER_BURST_RADIUS = 26
 local NPC_TAG = "OnlineNpc"
 
 local started = false
@@ -80,11 +97,16 @@ local rng = Random.new()
 
 type Escort = { Key: string, QuestId: string, Index: number, Step: number, ZoneId: string, Anchor: BasePart, Pos: Vector3, Ambushed: { [number]: boolean }, Mobs: { Model }, WaitToast: number, Said: { [number]: boolean } }
 type Defend = { Key: string, QuestId: string, Index: number, Step: number, ZoneId: string, Center: Vector3, Mobs: { Model }, NextWave: number, Accum: number, Inside: boolean, Started: boolean }
-type Boss = { Key: string, Model: Model, ZoneId: string, Owner: Player, IdleSince: number? }
+type Boss = { Key: string, Model: Model, ZoneId: string, Owner: Player, IdleSince: number?, Adds: { Model }, Since: number, Ember: string? }
 
 local escorts: { [Player]: Escort } = {}
 local defends: { [Player]: Defend } = {}
 local bosses: { [Player]: Boss } = {}
+local stepAt: { [Player]: { Key: string, At: number } } = {} -- when the current main quest step began
+local playing: { [Player]: string } = {} -- the scene sent last and not acknowledged yet
+type Hold = { Scene: string, Models: { Model }, Hero: Model?, OnDone: (() -> ())?, Token: number }
+local holds: { [Player]: Hold } = {}
+local holdToken = 0
 
 local function warnOnce(key: string, message: string)
 	if not warned[key] then
@@ -225,7 +247,9 @@ local function currentMain(hero: any): (any, boolean)
 		if active[def.Id] then
 			return def, true
 		end
-		if done[def.Id] ~= true then
+		local since = def.Since
+		local skipped = type(since) == "string" and (done[since] == true or active[since] ~= nil)
+		if done[def.Id] ~= true and not skipped then
 			return def, false
 		end
 	end
@@ -292,7 +316,12 @@ local function playScene(player: Player, sceneId: string, force: boolean?, extra
 	for k, v in extra or {} do
 		data[k] = v
 	end
+	playing[player] = sceneId
 	OnlineNet.Fire(player, "StoryScene", data)
+end
+
+local function onboarding(player: Player, step: string)
+	call(getTelemetry(), "Onboarding", player, step)
 end
 
 local function setFlag(player: Player, flag: any)
@@ -627,6 +656,12 @@ local function defendTick(player: Player, o: any, dt: number)
 		return
 	end
 	local radius = tonumber(objective.Radius) or 18
+	-- a hero who died or walked off (respawned in town) drops the hold: the waves would otherwise pile up to the cap
+	-- at the ring while they're away, and a new hero walks back into 10 mobs (progress so far is kept)
+	if d.Started and flat(root.Position - center).Magnitude > radius + 100 then
+		endDefend(player)
+		return
+	end
 	local inside = flat(root.Position - center).Magnitude <= radius
 	if inside ~= d.Inside then
 		d.Inside = inside
@@ -668,13 +703,160 @@ end
 -- Story bosses
 ----------------------------------------------------------------------------------------------------
 
+-- Holds (first hour): models stunned and the hero untouchable while a scene plays; released when the client says the
+-- scene is done (StorySceneDone), or after HOLD_MAX.
+local function releaseHold(player: Player, skipDone: boolean?)
+	local h = holds[player]
+	if not h then
+		return
+	end
+	holds[player] = nil
+	local states = getCharacterState()
+	for _, model in h.Models do
+		if model.Parent then
+			call(states, "Remove", model, "Stunned")
+		end
+	end
+	if h.Hero and h.Hero.Parent then
+		call(states, "Remove", h.Hero, "Invulnerable")
+	end
+	if h.OnDone and not skipDone then
+		task.spawn(h.OnDone)
+	end
+end
+
+local function hold(player: Player, sceneId: string, models: { Model }, onDone: (() -> ())?)
+	releaseHold(player, true)
+	holdToken += 1
+	local token = holdToken
+	local combat = getCombatService()
+	for _, model in models do
+		call(combat, "ApplyStatus", nil, model, "Stunned", HOLD_MAX)
+	end
+	local hero = player.Character
+	if hero then
+		call(combat, "ApplyStatus", nil, hero, "Invulnerable", HOLD_MAX)
+	end
+	holds[player] = { Scene = sceneId, Models = models, Hero = hero, OnDone = onDone, Token = token }
+	task.delay(HOLD_MAX - 0.5, function()
+		local h = holds[player]
+		if h and h.Token == token then
+			releaseHold(player)
+		end
+	end)
+end
+
 local function endBoss(player: Player)
 	local b = bosses[player]
 	if not b then
 		return
 	end
 	bosses[player] = nil
+	local h = holds[player]
+	if h and table.find(h.Models, b.Model) then
+		releaseHold(player, true)
+	end
 	despawn(b.Model)
+	for _, add in b.Adds do
+		despawn(add)
+	end
+end
+
+-- The god who answers in an Ember scene: the pledged patron, else the class's own (Story.EmberGods).
+local function emberGod(player: Player, hero: any): string
+	local character = player.Character
+	local patron = character and character:GetAttribute("Patron")
+	if typeof(patron) == "string" and patron ~= "" then
+		return patron
+	end
+	local class = Classes and hero and Classes.Of(hero)
+	return (class and Story.EmberGods and Story.EmberGods[class])
+		or (class and Classes and Classes.DefaultBody(class))
+		or "Khepri"
+end
+
+local function healthOf(model: Model?): (number, number)
+	-- CombatService keeps the real numbers in the Health / MaxHealth attributes (a hero's Humanoid stays at 100/100,
+	-- so reading it never saw the hero drop and the Ember only fired once the hero had died)
+	local attrHealth = model and tonumber(model:GetAttribute("Health"))
+	local attrMax = model and tonumber(model:GetAttribute("MaxHealth"))
+	if attrHealth and attrMax and attrMax > 0 then
+		return attrHealth, attrMax
+	end
+	local combat = getCombatService()
+	local c = model and combat and type(combat.Get) == "function" and combat.Get(model)
+	local humanoid = (c and c.Humanoid) or (model and model:FindFirstChildOfClass("Humanoid"))
+	if humanoid and humanoid.MaxHealth > 0 then
+		return humanoid.Health, humanoid.MaxHealth
+	end
+	return 1, 1
+end
+
+-- The god's form begins: PatronService.Borrow, and a burst through every enemy near the hero.
+local function startEmber(player: Player, b: Boss, ember: any, god: string)
+	if b.Ember == "Done" then
+		return
+	end
+	b.Ember = "Done"
+	local character = player.Character
+	if not character or not inWorld(player) then
+		return
+	end
+	call(getPatronService(), "Borrow", player, god, {
+		Duration = ember.Duration, Damage = ember.Damage, MoveSpeed = ember.MoveSpeed, Cooldown = ember.Cooldown,
+		Guard = ember.Guard,
+	})
+	onboarding(player, "ChampionForm")
+	local combat = getCombatService()
+	local root = rootOf(player)
+	if combat and root and type(combat.GetCombatants) == "function" then
+		local ok, list = pcall(combat.GetCombatants)
+		for model, c in (if ok and type(list) == "table" then list else {}) do
+			if model == character or not c.Alive or not c.Root then
+				continue
+			end
+			if flat(c.Root.Position - root.Position).Magnitude > EMBER_BURST_RADIUS then
+				continue
+			end
+			local _, canHit = call(combat, "CanAffect", character, model, "Enemies")
+			if not canHit then
+				continue
+			end
+			local _, max = healthOf(model)
+			local share = if model == b.Model then (tonumber(ember.Burst) or 0.15) else 0.8
+			-- unsourced: the hero's damage filters (the borrowed form's +200%, gear) would turn 15% into ~60%
+			call(combat, "ApplyDamage", { Target = model, Amount = max * share, AbilityId = "Patron_EmberBurst" })
+		end
+	end
+	OnlineNet.Fire(player, "StoryBark", { Name = god, Text = "Strike while I am with you, ember!" })
+end
+
+local function triggerEmber(player: Player, b: Boss, ember: any)
+	b.Ember = "Scene"
+	local hero = heroOf(player)
+	local god = emberGod(player, hero)
+	local character = player.Character
+	local combat = getCombatService()
+	if character then
+		local _, max = healthOf(character)
+		call(combat, "Heal", nil, character, max, "Patron")
+	end
+	local sceneId = ember.Scene
+	local seen = hero and storyOf(hero).Seen[sceneId] == true
+	if type(sceneId) ~= "string" or not Story.Scenes[sceneId] or seen then
+		startEmber(player, b, ember, god)
+		return
+	end
+	local models = { b.Model }
+	for _, add in b.Adds do
+		if alive(add) then
+			table.insert(models, add)
+		end
+	end
+	hold(player, sceneId, models, function()
+		startEmber(player, b, ember, god)
+	end)
+	playScene(player, sceneId, false, { God = god, Away = b.Model }) -- (Away: the scene's camera keeps clear of it)
 end
 
 local function raiseBoss(player: Player, key: string, zone: any, at: Vector3?): Model?
@@ -696,12 +878,28 @@ local function raiseBoss(player: Player, key: string, zone: any, at: Vector3?): 
 	model:SetAttribute("EventTitle", boss.Epithet)
 	model:SetAttribute("StoryBoss", key)
 	model:SetAttribute("StoryOwner", player.UserId)
-	bosses[player] = { Key = key, Model = model, ZoneId = zone.Id, Owner = player }
-	-- held through its intro
-	local combat = getCombatService()
-	if combat and type(combat.ApplyStatus) == "function" then
-		pcall(combat.ApplyStatus, nil, model, "Stunned", BOSS_INTRO_STUN)
+	-- its retinue
+	local adds: { Model } = {}
+	local spec = boss.Adds
+	if type(spec) == "table" and type(spec.Mob) == "string" then
+		local count = math.max(math.floor(tonumber(spec.Count) or 0), 0)
+		for i = 1, count do
+			local angle = (i / math.max(count, 1)) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+			local p = freeSpot(zone, spot + Vector3.new(math.cos(angle) * 11, 0, math.sin(angle) * 11), 3)
+			local add = spawnMob(zone, spec.Mob, p, boss.Level, {
+				Leash = { Center = spot, Radius = 60 },
+				HealthMult = spec.HealthMult or 0.5,
+				DamageMult = spec.DamageMult or 0.5,
+			})
+			if add then
+				add:SetAttribute("StoryMob", true)
+				add:SetAttribute("StoryOwner", player.UserId)
+				table.insert(adds, add)
+			end
+		end
 	end
+	local b: Boss = { Key = key, Model = model, ZoneId = zone.Id, Owner = player, Adds = adds, Since = os.clock() }
+	bosses[player] = b
 	local hero = heroOf(player)
 	local full = true
 	if hero then
@@ -710,7 +908,27 @@ local function raiseBoss(player: Player, key: string, zone: any, at: Vector3?): 
 		s.Seen["boss_" .. key] = true
 		markDirty(player)
 	end
-	OnlineNet.Fire(player, "StoryBossIntro", { Key = key, Name = boss.Name, Epithet = boss.Epithet, Model = model, Full = full, Color = boss.Color })
+	-- held through its rise scene (Hold), else through its intro
+	local holding = type(boss.Hold) == "string" and playing[player] == boss.Hold
+	if holding then
+		local models = { model }
+		for _, add in adds do
+			table.insert(models, add)
+		end
+		hold(player, boss.Hold, models, function()
+			b.Since = os.clock()
+		end)
+	else
+		local combat = getCombatService()
+		call(combat, "ApplyStatus", nil, model, "Stunned", BOSS_INTRO_STUN)
+		for _, add in adds do
+			call(combat, "ApplyStatus", nil, add, "Stunned", BOSS_INTRO_STUN)
+		end
+	end
+	if boss.Ember then
+		onboarding(player, "SetPiece")
+	end
+	OnlineNet.Fire(player, "StoryBossIntro", { Key = key, Name = boss.Name, Epithet = boss.Epithet, Model = model, Full = full and not holding, Color = boss.Color })
 	return model
 end
 
@@ -726,13 +944,44 @@ local function bossTick(player: Player, o: any)
 		if b.Key ~= key then
 			despawn(b.Model)
 		end
+		for _, add in b.Adds do
+			task.delay(2, despawn, add)
+		end
 		b = nil
 	end
 	if b then
 		b.IdleSince = nil
+		-- the Ember (first hour): the god answers when the boss, the hero or the clock crosses the line
+		local ember = boss.Ember
+		-- a retry (the hero fell, the boss reset to full): the god answers again (its scene is seen: no second scene)
+		if type(ember) == "table" and b.Ember == "Done" and not holds[player] and player.Character
+			and player.Character:GetAttribute("FormBody") == nil
+		then
+			local health, max = healthOf(b.Model)
+			if health >= max then
+				b.Ember = nil
+				b.Since = os.clock()
+			end
+		end
+		if type(ember) == "table" and b.Ember == nil and not holds[player] then
+			local health, max = healthOf(b.Model)
+			local heroHealth, heroMax = healthOf(player.Character)
+			if health / max <= (tonumber(ember.At) or 0.5)
+				or heroHealth / heroMax <= (tonumber(ember.HeroAt) or 0)
+				or os.clock() - b.Since >= (tonumber(ember.After) or math.huge)
+			then
+				triggerEmber(player, b, ember)
+			end
+		end
 		return
 	end
 	if player:GetAttribute("OnlineZone") ~= boss.Zone then
+		return
+	end
+	-- held back a moment after its step began (the rise lands inside the step's scene)
+	local raiseAfter = tonumber(o.Objective.RaiseAfter)
+	local s = stepAt[player]
+	if raiseAfter and s and s.Key == `{o.QuestId}:{o.Step}` and os.clock() - s.At < raiseAfter then
 		return
 	end
 	local zone = getZone(boss.Zone)
@@ -760,6 +1009,9 @@ local function onMobDied(model: Model, _killer: Model?, _mobId: any, runId: any)
 		local b = bosses[player]
 		if b and b.Model == model then
 			bosses[player] = nil
+			for _, add in b.Adds do
+				task.delay(1.5 + rng:NextNumber(0, 1), despawn, add)
+			end
 		end
 		local root = rootOf(player)
 		if not root or flat(root.Position - at).Magnitude > 160 or not inWorld(player) then
@@ -833,6 +1085,9 @@ local function clearPlayer(player: Player)
 	endEscort(player)
 	endDefend(player)
 	endBoss(player)
+	releaseHold(player, true)
+	playing[player] = nil
+	stepAt[player] = nil
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -861,9 +1116,19 @@ local function onStepChanged(player: Player, questId: string, step: number)
 			setFlag(player, before.SetFlag)
 		end
 	end
+	stepAt[player] = { Key = `{questId}:{step}`, At = os.clock() }
 	local now = def.Steps[step]
 	if now and type(now.Scene) == "string" then
-		playScene(player, now.Scene)
+		local delay = tonumber(now.SceneDelay) or 0
+		if delay > 0 then
+			task.delay(delay, function()
+				if player.Parent == Players and inWorld(player) then
+					playScene(player, now.Scene)
+				end
+			end)
+		else
+			playScene(player, now.Scene)
+		end
 	end
 end
 
@@ -1177,8 +1442,18 @@ function StoryService.Start()
 		task.delay(0.5, StoryService.Publish, player)
 	end)
 	OnlineNet.On("StoryGet", StoryService.Publish)
-	OnlineNet.On("StorySceneDone", function(_player, _id)
-		-- scenes are marked seen when they're sent; nothing to do (kept so the client can ack)
+	OnlineNet.On("StorySceneDone", function(player, id)
+		-- scenes are marked seen when they're sent; the ack ends a hold on that scene (first hour)
+		if typeof(id) ~= "string" then
+			return
+		end
+		if playing[player] == id then
+			playing[player] = nil
+		end
+		local h = holds[player]
+		if h and h.Scene == id then
+			releaseHold(player)
+		end
 	end)
 
 	local quests = getQuestService()
@@ -1234,6 +1509,7 @@ function StoryService.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		clearPlayer(player)
 		syncing[player] = nil
+		holds[player] = nil
 	end)
 
 	registerDebug()

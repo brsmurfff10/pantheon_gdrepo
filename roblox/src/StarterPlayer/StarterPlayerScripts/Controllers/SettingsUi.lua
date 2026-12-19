@@ -3,7 +3,7 @@
 --             key, press the new one (Esc cancels); a key already in use offers to swap the two.
 --   Audio     master / music / ambience / effects / interface volume, mute in background, combat music.
 --   Graphics  the quality preset and its options, nameplates, damage numbers, screen shake, interface scale.
---   Gameplay  quest guide trail, tutorial tips, auto-loot gold, chat bubbles.
+--   Gameplay  quest guide trail, tutorial tips, ability range preview, auto-loot gold, chat bubbles.
 -- Every change applies at once (a live preview) through Controllers/GraphicsSettings, which saves it through
 -- SettingsService; keybinds and the control scheme go to SettingsService directly (Remotes.SettingsAction).
 -- Each tab has its own Reset (click twice). Hovering (or tapping) a row shows its description in the footer.
@@ -47,7 +47,7 @@ local TAB_INFO = {
 	Controls = "Keys, control scheme and camera",
 	Audio = "Volume and music",
 	Graphics = "Quality, effects and interface",
-	Gameplay = "Guidance, loot and chat",
+	Gameplay = "Guidance, combat, loot and chat",
 }
 
 local started = false
@@ -660,7 +660,7 @@ local function buildControls()
 			end
 		end
 	end
-	noteRow(page, "Chat (/), the Roblox menu (Esc), the leaderboard (Tab) and WASD are fixed. Two actions can't share a key, except Cancel Cast and Character Sheet.", nextOrder())
+	noteRow(page, "Chat (/), the Roblox menu (Esc), the leaderboard (Tab) and WASD are fixed. Two actions can't share a key.", nextOrder())
 end
 
 local LAYOUTS: { [string]: { { Title: string, Keys: { string } } } } = {
@@ -675,6 +675,7 @@ local LAYOUTS: { [string]: { { Title: string, Keys: { string } } } } = {
 	},
 	Gameplay = {
 		{ Title = "Guidance", Keys = { "QuestTrail", "TutorialTips" } },
+		{ Title = "Combat", Keys = { "AbilityPreview" } },
 		{ Title = "Loot", Keys = { "AutoLootGold" } },
 		{ Title = "Mounts and Companions", Keys = { "CompanionLoot", "OtherCompanions", "CompanionNames" } },
 		{ Title = "Social", Keys = { "ChatBubbles" } },
@@ -848,9 +849,15 @@ local function build()
 		Position = UDim2.new(0, 16, 1, -FOOTER),
 		Size = UDim2.new(1, -32, 0, FOOTER - 14),
 		BackgroundColor3 = OnlineUi.Panel,
-		BackgroundTransparency = 0.25,
+		BackgroundTransparency = 0.05,
 		Parent = window,
 	}, { UiKit.Corner(10) })
+	-- a gilded rule along the footer's top edge, so the list visibly ends above it (rows used to look cut by it)
+	OnlineUi.Ornament.Line(footer, {
+		Name = "TopRule",
+		Position = UDim2.fromOffset(0, -5),
+		Size = UDim2.new(1, 0, 0, 1),
+	})
 	resetButton = OnlineUi.Button({
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 0),

@@ -20,8 +20,9 @@
 --               0.25 s sweep), death (CombatService.DiedListeners), Detach (leaving the world / a run), a new body
 --               (respawn, zone change), a class or patron change (Attach). Another Ultimate while in form extends it.
 --               CombatEvent "PatronForm" { Caster, Champion, Phase = "Begin" | "End" | "Pledge", Duration?, Quiet? }.
--- Look (hero.Look = { Palette, Glow }): Attach sets the body's LookPalette / LookGlow attributes (every client tints
--- the body and draws the glow: ToonBody, PatronFx).
+-- Look (hero.Look, Shared/Online/HeroLook: Palette, Glow, Frame, Hair, Skin, HairColor, Primary, Secondary): Attach sets
+-- the body's Look* attributes (HeroLook.Apply: LookBody = the class base body, its colours and head style, the tint
+-- and the glow; every client draws them: ToonBody, BaseBodyLook, PatronFx). The patron form keeps the champion body.
 --
 -- Where: the first pledge of a class is free and anywhere (not mid-match / mid-run); changing a patron costs
 -- Patrons.ChangeCost(level) gold, in a safe zone (Helios' Rest's shrine and Ithra are in town). Studio: free, anywhere.
@@ -29,7 +30,7 @@
 -- OnlineAction handled:
 --   ("PatronGet") / ("GetState")   re-sends "Patron"
 --   ("PatronPledge", championId)   pledge / change the current class's patron
---   ("SetLook", look)              { Palette, Glow } (HeroLook ids), anywhere (cosmetic)
+--   ("SetLook", look)              a HeroLook look (ids; checked against the hero's class), anywhere (cosmetic)
 -- OnlineEvent fired: "Patron" { Class, Level, PledgeLevel, Patron = championId | false, Patrons = { [classId] =
 --   championId }, ChangeCost, Free }, "PatronPledged" { Champion, Class, First }, "PatronReady" { Class } (the level-25
 --   prompt), "Toast". Player attribute OnlinePatron. NPC flag Patrons.Flag while the current class has a patron
@@ -41,7 +42,8 @@
 --
 -- API: PatronService.Attach(player, character) / Detach(character) (LoadoutService.Apply / Clear),
 --      PatronService.Pledge(player, championId) -> (ok, reason?), PatronService.SetLook(player, look) -> (ok, reason?),
---      PatronService.Publish(player), PatronService.InForm(player) -> boolean, PatronService.Start()
+--      PatronService.Publish(player), PatronService.InForm(player) -> boolean, PatronService.Start(),
+--      PatronService.Borrow(player, championId, { Duration, Damage, MoveSpeed, Cooldown }?) -> boolean (a story form)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -77,7 +79,9 @@ local getTeams = OnlineNet.Lazy("TeamService")
 local getProgression = OnlineNet.Lazy("Online/ProgressionService")
 local getAbilities = OnlineNet.Lazy("AbilityService")
 
-type Form = { Model: Model, Champion: string, Until: number }
+-- Borrowed: a story form (PatronService.Borrow, the first hour's "The Ember Answers"): no patron needed, its own
+-- bonuses, never ended by the patron check.
+type Form = { Model: Model, Champion: string, Until: number, Borrowed: boolean?, Damage: number?, MoveSpeed: number?, Cooldown: number? }
 
 local attached: { [Model]: Player } = setmetatable({}, { __mode = "k" }) :: any
 local healShare: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
@@ -229,7 +233,7 @@ local function startForm(player: Player, model: Model, champion: string)
 	local now = workspace:GetServerTimeNow()
 	local duration = Patrons.Form.Duration
 	local form = forms[player]
-	if form and form.Model == model and form.Champion == champion then
+	if form and form.Model == model and form.Champion == champion and not form.Borrowed then
 		form.Until = now + duration -- another Ultimate in form: the form lasts longer
 		model:SetAttribute("FormEnds", form.Until)
 		fireCombat("PatronForm", { Caster = model, Champion = champion, Phase = "Extend", Duration = duration })
@@ -249,12 +253,39 @@ function PatronService.InForm(player: Player): boolean
 	return forms[player] ~= nil
 end
 
+-- A borrowed Champion Form (the main story's "The Ember Answers", ONLINE.md "First 15 minutes"): any attached hero
+-- body, no patron or level needed, for opts.Duration s with its own bonuses (opts.Damage / MoveSpeed: stat-sheet
+-- fractions; opts.Cooldown: x every ability cooldown while it lasts). Ends like any form (expiry, death, Detach, a new
+-- body); an Ultimate cast while pledged replaces it with the real one. Returns whether it began.
+function PatronService.Borrow(player: Player, champion: string, opts: any?): boolean
+	local model = player.Character
+	if not model or not attached[model] or not CombatService.IsAlive(model) or type(champion) ~= "string" then
+		return false
+	end
+	opts = if type(opts) == "table" then opts else {}
+	if forms[player] then
+		endForm(player, "Replaced")
+	end
+	local duration = math.clamp(tonumber(opts.Duration) or Patrons.Form.Duration, 1, 60)
+	local now = workspace:GetServerTimeNow()
+	forms[player] = {
+		Model = model, Champion = champion, Until = now + duration, Borrowed = true,
+		Damage = tonumber(opts.Damage), MoveSpeed = tonumber(opts.MoveSpeed), Cooldown = tonumber(opts.Cooldown),
+		Guard = tonumber(opts.Guard),
+	}
+	model:SetAttribute("FormBody", champion)
+	model:SetAttribute("FormEnds", now + duration)
+	fireCombat("PatronForm", { Caster = model, Champion = champion, Phase = "Begin", Duration = duration, Borrowed = true })
+	refreshGear(player)
+	return true
+end
+
 local function sweep()
 	local now = workspace:GetServerTimeNow()
 	for player, form in forms do
 		local model = form.Model
 		if player.Parent ~= Players or not model.Parent or not attached[model] or not CombatService.IsAlive(model)
-			or now >= form.Until or model:GetAttribute("Patron") ~= form.Champion
+			or now >= form.Until or (not form.Borrowed and model:GetAttribute("Patron") ~= form.Champion)
 		then
 			endForm(player, if not model.Parent then "Gone" elseif not CombatService.IsAlive(model) then "Died" else "Expired")
 		end
@@ -347,14 +378,12 @@ function PatronService.Attach(player: Player, character: Model)
 	end
 	healShare[character] = computeHealShare(character, patron)
 	PatronPassives.Attach(player, character, patron) -- the 12 patron passives (none for a champion Passive / no patron)
-	-- the look
-	local look = HeroLook.Sanitize(hero.Look)
-	character:SetAttribute("LookPalette", look.Palette)
-	character:SetAttribute("LookGlow", look.Glow)
+	-- the look (the class base body, its colours and head style; HeroLook.Apply)
+	HeroLook.Apply(character, hero.Look, Classes.Of(hero))
 	player:SetAttribute("OnlinePatron", patron)
-	-- a form on another body, or of another patron, ends
+	-- a form on another body, or of another patron, ends (a borrowed form only with its body)
 	local form = forms[player]
-	if form and (form.Model ~= character or form.Champion ~= patron) then
+	if form and (form.Model ~= character or (not form.Borrowed and form.Champion ~= patron)) then
 		endForm(player, "Changed")
 	end
 	call(getNpcs(), "SetFlag", player, Patrons.Flag, patron ~= nil)
@@ -375,9 +404,10 @@ function PatronService.Detach(character: Model)
 		end
 	end
 	if character.Parent then
-		for _, key in { "PatronGate", "Patron", "FormBody", "FormEnds", "LookPalette", "LookGlow" } do
+		for _, key in { "PatronGate", "Patron", "FormBody", "FormEnds" } do
 			character:SetAttribute(key, nil)
 		end
+		HeroLook.Apply(character, nil)
 	end
 end
 
@@ -397,6 +427,12 @@ end
 -- Combat hooks ------------------------------------------------------------------------------------------------------
 
 local function filterDamage(target: Model, amount: number, source: Model?, abilityId: string?): number
+	-- a borrowed form (the first hour's Ember) may guard its wearer: opts.Guard = share of incoming damage removed
+	local wearer = attached[target]
+	local worn = wearer and forms[wearer]
+	if amount > 0 and worn and worn.Borrowed and worn.Model == target and worn.Guard and source ~= target then
+		amount *= 1 - math.clamp(worn.Guard, 0, 0.9)
+	end
 	if amount <= 0 or source == nil or source == target or abilityId == nil or isProc(abilityId) then
 		return amount
 	end
@@ -412,6 +448,11 @@ local function filterDamage(target: Model, amount: number, source: Model?, abili
 end
 
 local function filterCooldown(model: Model, slot: string, duration: number): number
+	local owner = attached[model]
+	local borrowed = owner and forms[owner]
+	if borrowed and borrowed.Borrowed and borrowed.Model == model and borrowed.Cooldown then
+		duration *= math.clamp(borrowed.Cooldown, 0.1, 1)
+	end
 	local patron = patronOfModel(model)
 	if not patron then
 		return duration
@@ -466,9 +507,10 @@ end
 local function extraSheet(player: Player, _hero: any): { [string]: number }?
 	local out: { [string]: number } = {}
 	local any = false
-	if forms[player] then
-		out.Damage = (out.Damage or 0) + Patrons.Form.Damage
-		out.MoveSpeed = (out.MoveSpeed or 0) + Patrons.Form.MoveSpeed
+	local form = forms[player]
+	if form then
+		out.Damage = (out.Damage or 0) + (form.Damage or Patrons.Form.Damage)
+		out.MoveSpeed = (out.MoveSpeed or 0) + (form.MoveSpeed or Patrons.Form.MoveSpeed)
 		any = true
 	end
 	return if any then out else nil
@@ -557,7 +599,8 @@ function PatronService.SetLook(player: Player, raw: any): (boolean, string?)
 	if type(raw) ~= "table" then
 		return false, "Malformed"
 	end
-	local look = HeroLook.Sanitize(raw)
+	local classId = Classes.Of(hero)
+	local look = HeroLook.Sanitize(raw, classId, hero.ChampionId)
 	if HeroLook.Same(look, hero.Look) then
 		return true, nil
 	end
@@ -565,8 +608,7 @@ function PatronService.SetLook(player: Player, raw: any): (boolean, string?)
 	call(getProfile(), "SaveSoon", player)
 	local character = player.Character
 	if character and attached[character] then
-		character:SetAttribute("LookPalette", look.Palette)
-		character:SetAttribute("LookGlow", look.Glow)
+		HeroLook.Apply(character, look, classId)
 	end
 	call(getLoadout(), "Publish", player)
 	return true, nil

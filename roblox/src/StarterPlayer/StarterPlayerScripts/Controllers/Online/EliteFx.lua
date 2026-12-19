@@ -7,6 +7,9 @@
 --    formula as the server: Angle0 + Speed x (t - At)), dust where Waller walls rise, blink flashes and detonation
 --    bursts. The floor fill itself is TelegraphController's ("Telegraph" TrialEvent, Danger "Elite"); these are the
 --    affix's own markers on top, so a hazard reads even without it.
+-- 2026-12-18 (ONLINE.md "Deeper combat"): Orbiter orbs wheeling round their elite ("Orbit"), the Reflecting mirror
+-- shell (EliteReflectAt / EliteReflectUntil: a faint shimmer while it rises, a glassy shell while it reflects, a spark
+-- toward each attacker on "Reflect"), Frostnova's frost bursts. The Linked chain is MobRoleFx's (MobTether).
 -- Pooled: aura holders, rings, bubbles and every hazard part come from per-kind pools and go back on release; one
 -- Heartbeat pass moves them (no allocation per frame beyond CFrames). Bursts use GlowFx.Impact (EffectsController
 -- initialises it).
@@ -32,6 +35,7 @@ type Aura = {
 	Emitter: ParticleEmitter,
 	Rings: { BasePart },
 	Bubble: BasePart?,
+	Mirror: BasePart?,
 	Radius: number,
 	HalfHeight: number,
 	Phase: number,
@@ -106,6 +110,13 @@ local makers: { [string]: () -> Instance } = {
 		part.Color = Defs.Shielding.Color
 		return part
 	end,
+	Mirror = function()
+		local part = newPart(Enum.PartType.Ball, Enum.Material.Glass)
+		part.Name = "EliteMirror"
+		part.Color = Defs.Reflecting.Color
+		part.Reflectance = 0.6
+		return part
+	end,
 	Ball = function()
 		local part = newPart(Enum.PartType.Ball, Enum.Material.Neon)
 		part.Name = "EliteOrb"
@@ -178,6 +189,7 @@ local function releaseAura(model: Model)
 		give("Ring", ring)
 	end
 	give("Bubble", aura.Bubble)
+	give("Mirror", aura.Mirror)
 end
 
 local function colorSequence(list: { string }): ColorSequence
@@ -208,6 +220,7 @@ local function buildAura(model: Model)
 			Emitter = holder:FindFirstChild("Sparks") :: ParticleEmitter,
 			Rings = {},
 			Bubble = nil,
+			Mirror = nil,
 			Radius = 0,
 			HalfHeight = 0,
 			Phase = math.random() * math.pi * 2,
@@ -285,6 +298,14 @@ local function release(effect: Effect)
 			emitter.Rate = 0
 		end
 		give("Disc", effect.Part)
+	elseif kind == "Orbit" then
+		give("Ball", effect.Part)
+		for _, orb in effect.Data.Orbs or {} do
+			give("Ball", orb)
+		end
+		if beams[effect.Data.Id] == effect then
+			beams[effect.Data.Id] = nil
+		end
 	elseif kind == "Beam" then
 		give("Beam", effect.Part)
 		give("Ball", effect.Extra)
@@ -362,8 +383,60 @@ handlers.Blink = function(data)
 end
 
 handlers.Burst = function(data)
+	if data.Kind == "Frostnova" then
+		-- a ring of frost bursts round the wave's band
+		local color = Defs.Frostnova.Color
+		local radius = data.Radius or 7
+		local inner = data.Inner or 0
+		local points = if inner > 0 then 8 else 4
+		local r = if inner > 0 then (radius + inner) / 2 else radius * 0.5
+		for k = 1, points do
+			local a = k / points * math.pi * 2
+			burst(data.Position + Vector3.new(math.cos(a) * r, 1, math.sin(a) * r), color, 1.1)
+		end
+		return
+	end
 	local color = if data.Kind == "Frozen" then Defs.Frozen.Color else Defs.Mortar.Color
 	burst(data.Position + Vector3.new(0, 1, 0), color, math.clamp((data.Radius or 4) / 3, 1, 2.5))
+end
+
+-- Orbiter: Count arcane orbs (glassy, not neon-bright) round the elite, same angle formula as the server.
+handlers.Orbit = function(data)
+	if typeof(data.Model) ~= "Instance" then
+		return
+	end
+	local hub = take("Ball") :: BasePart
+	hub.Transparency = 1
+	hub.Size = Vector3.one * 0.2
+	local orbs = {}
+	for _ = 1, math.clamp(tonumber(data.Count) or 3, 1, 8) do
+		local orb = take("Ball") :: BasePart
+		orb.Color = Defs.Orbiter.Color
+		orb.Material = Enum.Material.Glass
+		orb.Transparency = 0.9
+		orb.Size = Vector3.one * 2.6
+		orb.Parent = folder
+		table.insert(orbs, orb)
+	end
+	data.Orbs = orbs
+	beams[data.Id] = add("Orbit", hub, data.At, data.At + data.Duration, data)
+end
+
+handlers.OrbitEnd = function(data)
+	local effect = beams[data.Id]
+	if effect then
+		effect.EndAt = 0
+	end
+end
+
+handlers.Reflect = function(data)
+	local model, target = data.Model, data.Target
+	if typeof(model) ~= "Instance" or typeof(target) ~= "Instance" or not model.Parent or not target.Parent then
+		return
+	end
+	local from = model:GetPivot().Position
+	local to = target:GetPivot().Position
+	burst(from:Lerp(to, 0.35), Defs.Reflecting.Color, 0.9)
 end
 
 local function onEvent(kind: any, data: any)
@@ -413,6 +486,26 @@ local function stepEffect(effect: Effect, now: number, clock: number): boolean
 			if emitter then
 				emitter.Rate = 14 * fade
 			end
+		end
+	elseif kind == "Orbit" then
+		if now >= effect.EndAt then
+			return false
+		end
+		local model = data.Model :: Model
+		local root = model and model.Parent and (model.PrimaryPart or model:FindFirstChild("HumanoidRootPart"))
+		if not root or not root:IsA("BasePart") then
+			return false
+		end
+		local orbs = data.Orbs :: { BasePart }
+		local warming = now < effect.StartAt
+		local base = data.Angle0 + data.Speed * math.max(now - effect.StartAt, 0)
+		local height = 1.6 + math.sin(clock * 4) * 0.2
+		local floorY = root.Position.Y - root.Size.Y / 2
+		for k, orb in orbs do
+			local a = base + (k - 1) * math.pi * 2 / #orbs
+			orb.CFrame = CFrame.new(root.Position.X + math.cos(a) * data.Radius, floorY + height, root.Position.Z + math.sin(a) * data.Radius)
+			-- they fade in over the warning ring, then hold
+			orb.Transparency = if warming then 0.2 + 0.7 * math.clamp(effect.StartAt - now, 0, 1) else 0.2
 		end
 	elseif kind == "Beam" then
 		if now >= effect.EndAt then
@@ -466,6 +559,24 @@ local function step()
 			elseif aura.Bubble then
 				give("Bubble", aura.Bubble)
 				aura.Bubble = nil
+			end
+			-- Reflecting: a faint shimmer while the mirror rises, a glassy shell while it reflects
+			local reflectAt = model:GetAttribute("EliteReflectAt")
+			local reflectUntil = model:GetAttribute("EliteReflectUntil")
+			if type(reflectAt) == "number" and type(reflectUntil) == "number" and now < reflectUntil and now > reflectAt - 1.2 then
+				local mirror = aura.Mirror
+				if not mirror then
+					mirror = take("Mirror") :: BasePart
+					aura.Mirror = mirror
+				end
+				local m = mirror :: BasePart
+				m.Parent = folder
+				m.Size = Vector3.one * math.max(root.Size.X, root.Size.Y, root.Size.Z) * 1.45
+				m.CFrame = root.CFrame * CFrame.Angles(0, clock * 1.5, 0)
+				m.Transparency = if now < reflectAt then 0.85 + math.sin(clock * 14) * 0.08 else 0.45 + math.sin(clock * 6) * 0.05
+			elseif aura.Mirror then
+				give("Mirror", aura.Mirror)
+				aura.Mirror = nil
 			end
 		end
 	end

@@ -690,7 +690,7 @@ local function buildMenu()
 	-- Dark wash behind the column so the text holds over the moving arena.
 	UiKit.Create("Frame", {
 		Size = UDim2.fromScale(0.62, 1),
-		BackgroundColor3 = Color3.fromRGB(8, 7, 14),
+		BackgroundColor3 = Color3.fromRGB(10, 8, 6),
 		BorderSizePixel = 0,
 		Parent = menuRoot,
 	}, {

@@ -187,11 +187,30 @@ do
 end
 
 -- the crossings: the Riven Altar's island (marble and black stone), the Titan's Grave, the Ferryman's Bridge
-patch("Marble", 0, 0, 58)
-patch("Basalt", 0, 0, 46)
-patch("Marble", 0, 0, 30)
-patch("Pavement", TITAN.X, TITAN.Z, 62)
-patch("Basalt", TITAN.X, TITAN.Z, 48)
+-- (visual polish step 3: an irregular court of marble over broken black stone, not concentric rings; the
+-- shapes draw from their own seed so the rest of the zone is unchanged)
+do
+	local shards = Random.new(5150)
+	patch("Basalt", 0, 0, 50)
+	for i = 1, 9 do
+		local a = i / 9 * math.pi * 2 + shards:NextNumber(-0.25, 0.25)
+		local d = shards:NextNumber(36, 54)
+		patch("Basalt", math.cos(a) * d, math.sin(a) * d, shards:NextNumber(9, 16))
+	end
+	patch("Marble", 0, 0, 34)
+	for i = 1, 7 do
+		local a = i / 7 * math.pi * 2 + shards:NextNumber(-0.3, 0.3)
+		local d = shards:NextNumber(26, 36)
+		patch("Marble", math.cos(a) * d, math.sin(a) * d, shards:NextNumber(7, 12))
+	end
+	patch("Basalt", TITAN.X, TITAN.Z, 56)
+	patch("Pavement", TITAN.X, TITAN.Z, 44)
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2 + shards:NextNumber(-0.3, 0.3)
+		local d = shards:NextNumber(40, 50)
+		patch(if i % 2 == 0 then "Pavement" else "Slate", TITAN.X + math.cos(a) * d, TITAN.Z + math.sin(a) * d, shards:NextNumber(6, 11))
+	end
+end
 block("Pavement", 0, FLOOR - 2, 231, RIFT_WIDTH + 30, 4, 42, 0, false)
 
 -- the roads (each camp to its near shrines, the near shrines to the Altar, and the north and south crossings)
@@ -293,9 +312,13 @@ end
 -- the Gilded Bastion: a ring of marble columns, the graveyard stone, a Waygate home, fires and tents
 prop("Waypoint", CONCORD_WP.X, CONCORD_WP.Z, 0, 1, 0, { Id = "Sundered_Concord" })
 prop("Waygate", CONCORD_GATE.X, CONCORD_GATE.Z, 90, 1, 0, { Id = "Sundered_ConcordGate", Color = Color3.fromRGB(255, 206, 96) })
+-- (polish step 4: the rings are jittered from their own Random, so the zone's rng sequence is unchanged and the
+-- columns no longer stand like a perfect fence)
+local ringJitter = Random.new(5213)
 for i = 0, 13 do
-	local a = math.rad(i * (360 / 14) + 10)
-	local x, z = CONCORD.X + math.cos(a) * (CAMP_RADIUS - 4), CONCORD.Z + math.sin(a) * (CAMP_RADIUS - 4)
+	local a = math.rad(i * (360 / 14) + 10 + ringJitter:NextNumber(-6, 6))
+	local d = CAMP_RADIUS - 4 + ringJitter:NextNumber(-4, 3)
+	local x, z = CONCORD.X + math.cos(a) * d, CONCORD.Z + math.sin(a) * d
 	if math.abs(math.sin(a)) > 0.32 or math.cos(a) < 0 then -- the east side stays open to the field
 		prop("Column", x, z, 0, 0.9, 0, { Broken = i % 4 == 1, Height = 13 })
 	end
@@ -313,8 +336,9 @@ prop("OliveTree", -380, 56, 40, 1)
 prop("Waypoint", PACT_WP.X, PACT_WP.Z, 0, 1, 0, { Id = "Sundered_Pact" })
 prop("Waygate", PACT_GATE.X, PACT_GATE.Z, -90, 1, 0, { Id = "Sundered_PactGate", Color = Color3.fromRGB(184, 120, 255) })
 for i = 0, 11 do
-	local a = math.rad(i * 30 + 15)
-	local x, z = PACT.X + math.cos(a) * (CAMP_RADIUS - 2), PACT.Z + math.sin(a) * (CAMP_RADIUS - 2)
+	local a = math.rad(i * 30 + 15 + ringJitter:NextNumber(-6, 6))
+	local d = CAMP_RADIUS - 2 + ringJitter:NextNumber(-4, 3)
+	local x, z = PACT.X + math.cos(a) * d, PACT.Z + math.sin(a) * d
 	if math.abs(math.sin(a)) > 0.32 or math.cos(a) > 0 then -- the west side stays open to the field
 		prop("BlackSpire", x, z, rng:NextNumber(0, 360), 0.32, 0, { Height = 26 })
 	end
@@ -338,8 +362,9 @@ prop("FireBowl", SHRINES.Dawn.X + 34, SHRINES.Dawn.Z + 26, 0, 1)
 prop("GodStatue", SHRINES.Dawn.X + 52, SHRINES.Dawn.Z - 30, -60, 1.3, 0, { God = "Zeus", Broken = true })
 -- Hearth: an olive grove and a ring of columns round the old hearth
 for i = 0, 5 do
-	local a = math.rad(i * 60 + 30)
-	prop("Column", SHRINES.Hearth.X + math.cos(a) * 34, SHRINES.Hearth.Z + math.sin(a) * 34, 0, 0.85, 0, { Broken = i % 2 == 0, Height = 12 })
+	local a = math.rad(i * 60 + 30 + ringJitter:NextNumber(-10, 10))
+	local d = 34 + ringJitter:NextNumber(-3, 4)
+	prop("Column", SHRINES.Hearth.X + math.cos(a) * d, SHRINES.Hearth.Z + math.sin(a) * d, 0, 0.85, 0, { Broken = i % 2 == 0, Height = 12 + ringJitter:NextNumber(-2, 3) })
 end
 for _, o in { { -262, 210 }, { -150, 214 }, { -270, 128 }, { -236, 236 } } do
 	prop("OliveTree", o[1], o[2], rng:NextNumber(0, 360), 1)
@@ -351,8 +376,9 @@ prop("BlackSpire", 40, -26, 20, 0.4, 0, { Height = 30 })
 prop("BlackSpire", 42, 24, 70, 0.34, 0, { Height = 30 })
 -- Asphodel: dark cypresses round a soul-fire, the old temple of the pale queen
 for i = 0, 5 do
-	local a = math.rad(i * 60)
-	prop("Cypress", SHRINES.Asphodel.X + math.cos(a) * 38, SHRINES.Asphodel.Z + math.sin(a) * 38, 0, 1)
+	local a = math.rad(i * 60 + ringJitter:NextNumber(-12, 12))
+	local d = 38 + ringJitter:NextNumber(-4, 5)
+	prop("Cypress", SHRINES.Asphodel.X + math.cos(a) * d, SHRINES.Asphodel.Z + math.sin(a) * d, 0, ringJitter:NextNumber(0.85, 1.15))
 end
 prop("Temple", SHRINES.Asphodel.X + 6, SHRINES.Asphodel.Z - 64, 0, 1, 0, { Width = 34, Depth = 20 })
 -- Night: a sealed sigil under it, lanterns of soul-fire
@@ -532,17 +558,17 @@ return table.freeze({
 	MaxLights = 64,
 	-- gold-veined marble and pale meadow west; ash, slate and violet-cracked stone east
 	MaterialColors = table.freeze({
-		LeafyGrass = Color3.fromRGB(150, 160, 104),
+		LeafyGrass = Color3.fromRGB(156, 150, 86), -- the Concord side: gold-green meadow
 		Grass = Color3.fromRGB(168, 172, 110),
 		Marble = Color3.fromRGB(230, 218, 196),
 		Limestone = Color3.fromRGB(206, 190, 160),
 		Pavement = Color3.fromRGB(196, 182, 156),
 		Cobblestone = Color3.fromRGB(150, 136, 130),
-		Ground = Color3.fromRGB(104, 92, 96),
+		Ground = Color3.fromRGB(96, 82, 98), -- the Pact side: violet blight
 		Mud = Color3.fromRGB(70, 58, 70),
 		Slate = Color3.fromRGB(86, 76, 96),
 		Basalt = Color3.fromRGB(52, 44, 60),
-		CrackedLava = Color3.fromRGB(170, 100, 255),
+		CrackedLava = Color3.fromRGB(122, 84, 176), -- blight veins and rift-glow cracks (was a neon lilac)
 		Rock = Color3.fromRGB(150, 136, 120),
 		Sand = Color3.fromRGB(196, 178, 140),
 		WoodPlanks = Color3.fromRGB(110, 84, 60),

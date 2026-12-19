@@ -127,7 +127,7 @@ local function buildBar()
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -4),
 		Size = UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT),
-		BackgroundColor3 = Color3.fromRGB(8, 7, 14),
+		BackgroundColor3 = Color3.fromRGB(10, 8, 6),
 		BackgroundTransparency = 0.15,
 		Visible = false,
 		Active = true,
@@ -231,9 +231,26 @@ end
 -- Floaters, banners, toasts
 ----------------------------------------------------------------------------------------------------
 
+-- (polish step 8) kill XP: one floater per burst of kills. Kills within XP_MERGE seconds and XP_MERGE_RANGE studs add
+-- into the floater already rising (it re-pops), so an AoE wipe shows "+240 XP" once instead of a stack over the hero.
+-- It floats a little higher than the damage numbers, in the Xp token colour, and is small.
+local XP_MERGE = 0.7
+local XP_MERGE_RANGE = 30
+local lastXp: { Amount: number, At: number, Position: Vector3, Label: TextLabel, Scale: UIScale, Anchor: BasePart, Token: number }? = nil
+
 local function xpFloater(amount: number, position: Vector3?)
 	local text = string.format("+%s XP", OnlineUi.Commas(amount))
 	if position then
+		local now = os.clock()
+		local last = lastXp
+		if last and last.Anchor.Parent and now - last.At < XP_MERGE and (last.Position - position).Magnitude < XP_MERGE_RANGE then
+			last.Amount += amount
+			last.At = now
+			last.Label.Text = string.format("+%s XP", OnlineUi.Commas(last.Amount))
+			last.Scale.Scale = 1.25
+			TweenService:Create(last.Scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			return
+		end
 		local anchor = Instance.new("Part")
 		anchor.Anchored = true
 		anchor.CanCollide = false
@@ -241,11 +258,11 @@ local function xpFloater(amount: number, position: Vector3?)
 		anchor.CanTouch = false
 		anchor.Transparency = 1
 		anchor.Size = Vector3.new(0.2, 0.2, 0.2)
-		anchor.CFrame = CFrame.new(position + Vector3.new(0, 3, 0))
+		anchor.CFrame = CFrame.new(position + Vector3.new(0, 5, 0))
 		anchor.Parent = workspace
 		local billboard = UiKit.Create("BillboardGui", {
 			Adornee = anchor,
-			Size = UDim2.fromOffset(140, 30),
+			Size = UDim2.fromOffset(140, 26),
 			AlwaysOnTop = true,
 			LightInfluence = 0,
 			Parent = anchor,
@@ -254,15 +271,26 @@ local function xpFloater(amount: number, position: Vector3?)
 			Size = UDim2.fromScale(1, 1),
 			Text = text,
 			Font = Enum.Font.GothamBlack,
-			TextSize = 18,
-			TextColor3 = Color3.fromRGB(190, 140, 255),
+			TextSize = OnlineUi.TextSize.Label,
+			TextColor3 = OnlineUi.Xp,
 			TextStrokeColor3 = OnlineUi.Ink,
 			TextStrokeTransparency = 0.2,
 			Parent = billboard,
 		})
-		TweenService:Create(billboard, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = Vector3.new(0, 3.5, 0) }):Play()
-		TweenService:Create(label, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.7), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-		task.delay(1.3, function()
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0.6
+		scale.Parent = label
+		TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		local token = (if last then last.Token else 0) + 1
+		lastXp = { Amount = amount, At = now, Position = position, Label = label, Scale = scale, Anchor = anchor, Token = token }
+		TweenService:Create(billboard, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = Vector3.new(0, 3, 0) }):Play()
+		task.spawn(function()
+			-- fade once no kill has added in for a moment
+			while lastXp and lastXp.Token == token and os.clock() - lastXp.At < XP_MERGE do
+				task.wait(0.1)
+			end
+			TweenService:Create(label, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			task.wait(0.95)
 			anchor:Destroy()
 		end)
 		return
@@ -370,7 +398,7 @@ local function buildBanners()
 	levelRoot = UiKit.Create("Frame", {
 		Name = "LevelUp",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.32),
+		Position = UDim2.fromScale(0.5, 0.24), -- the upper band, clear of the hero at the centre
 		Size = UDim2.fromOffset(520, 130),
 		BackgroundTransparency = 1,
 		Visible = false,

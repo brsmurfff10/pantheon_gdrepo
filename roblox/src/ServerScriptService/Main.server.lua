@@ -64,6 +64,7 @@ local START_ORDER = {
 	"Online/TalentService", -- talent trees + specializations (ONLINE.md "Talents and specializations"); after ClassService
 	"Online/ClassAbilities", -- class-only abilities (Taunt, Execute, Backstab, Vent, Resurrect)
 	"Online/PatronService", -- patron gods at level 25 + the hero's look (ONLINE.md "Patrons" / "Look")
+	"Online/LegendaryPowers", -- class-power legendaries and set bonuses (ONLINE.md "Build-defining items"); after ClassService
 	"Online/DiscoveryService",
 	"Online/NpcService",
 	"Online/QuestService",
@@ -130,6 +131,7 @@ local OPTIONAL: { [string]: boolean } = {
 	["Online/TalentService"] = true,
 	["Online/ClassAbilities"] = true,
 	["Online/PatronService"] = true,
+	["Online/LegendaryPowers"] = true,
 	["Online/DiscoveryService"] = true,
 	["Online/NpcService"] = true,
 	["Online/QuestService"] = true,

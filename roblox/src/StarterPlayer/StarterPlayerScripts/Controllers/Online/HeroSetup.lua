@@ -9,9 +9,11 @@
 --    and, once the Profile names the hero, EnterWorld(). The body is cosmetic ("Appearance", changed later in the
 --    Abilities window, K); no champion is chosen here, so per-class bodies can replace DefaultBody later.
 --  * Creation is CLASS -> LOOK -> name -> AWAKEN (ONLINE.md "Look"): the class step's button continues to the LOOK
---    step (a LookPicker over the window: any of the 16 champion bodies, default the class's DefaultBody, with a live
+--    step (a LookPicker over the window: the class's base body (Shared/Online/BaseBodies) with its frame, head style,
+--    skin / hair / outfit colours, or, while the base meshes aren't imported, the class's own champion bodies; a live
 --    3D preview, a palette tint and a glow colour), which takes the name and AWAKENs:
---    CreateHero(body, name?, classId, look). The first loadout is always the CLASS's starter kit, whatever the body.
+--    CreateHero(body, name?, classId, look) (body: the class's DefaultBody unless the champion grid chose another).
+--    The first loadout is always the CLASS's starter kit, whatever the body.
 -- Protocol (builder A1): "Profile" = { Hero = {Name, ChampionId, Level} | nil, Gold, Essence }. Wave-1 profiles
 -- ({ Characters = {...} } with no Hero) are tolerated: Characters[1] is the hero and EnterWorld gets its Slot. A "Warn" toast while waiting ends the wait and is shown here.
 -- MainMenuController hides its column while IsOpen() (VisibilityChanged); the screen closes itself once the server
@@ -375,7 +377,7 @@ refresh = function()
 		local on = id == pickedClass
 		entry.Stroke.Color = if on then def.Color else Theme.PanelStroke
 		entry.Stroke.Thickness = if on then 3 else 1.5
-		entry.Button.BackgroundColor3 = if on then Color3.fromRGB(48, 40, 66) else Color3.fromRGB(24, 22, 36)
+		entry.Button.BackgroundColor3 = if on then OnlineUi.CellOn else OnlineUi.CellOff
 	end
 	local class = Classes.Get(pickedClass)
 	local champion = picked and ChampionDefinitions[picked]
@@ -464,7 +466,7 @@ local function buildDetail()
 		Name = "ClassDetail",
 		Position = UDim2.fromOffset(24 + GRID_WIDTH + 28, 112),
 		Size = UDim2.fromOffset(WINDOW.X - (24 + GRID_WIDTH + 28) - 24, WINDOW.Y - 112 - 24),
-		BackgroundColor3 = Color3.fromRGB(14, 12, 22),
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 		BackgroundTransparency = 0.1,
 		Parent = window,
 	}, { UiKit.Corner(12) })
@@ -558,7 +560,7 @@ local function buildDetail()
 			Text = "",
 			Font = Enum.Font.GothamBlack,
 			TextScaled = true,
-			TextColor3 = Color3.fromRGB(20, 16, 34),
+			TextColor3 = OnlineUi.Ink,
 			Parent = tile,
 		}, nil)
 		UiKit.Create("UIPadding", {
@@ -667,7 +669,7 @@ local function buildDetail()
 	nameBox = UiKit.Create("TextBox", {
 		Position = UDim2.fromOffset(20, 412),
 		Size = UDim2.new(1, -40, 0, 42),
-		BackgroundColor3 = Color3.fromRGB(8, 7, 14),
+		BackgroundColor3 = Color3.fromRGB(10, 8, 6),
 		Text = "",
 		PlaceholderText = player.DisplayName,
 		PlaceholderColor3 = Color3.fromRGB(110, 106, 136),
@@ -761,6 +763,7 @@ setStep = function(value: "Class" | "Look")
 		panel.Visible = true
 		if lookPicker and lookClass ~= pickedClass then
 			lookClass = pickedClass
+			lookPicker.SetClass(pickedClass)
 			lookPicker.Set(Classes.DefaultBody(pickedClass), nil)
 		end
 		local footerY = WINDOW.Y - 104
@@ -769,7 +772,7 @@ setStep = function(value: "Class" | "Look")
 		place(statusLabel, panel, UDim2.fromOffset(24, footerY + 70), UDim2.fromOffset(520, 16))
 		place(awakenButton, panel, UDim2.new(1, -24, 0, footerY + 6), UDim2.fromOffset(420, 56), Vector2.new(1, 0))
 		statusLabel.TextXAlignment = Enum.TextXAlignment.Left
-		setStatus("Any body, any colours: your class decides how you fight. Name your hero and awaken.")
+		setStatus("Any of your class's bodies, any colours. Name your hero and awaken.")
 	else
 		panel.Visible = false
 		for _, child in lookHidden do
@@ -832,7 +835,7 @@ buildLookStep = function()
 	UiKit.Label({
 		Position = UDim2.fromOffset(24, 78),
 		Size = UDim2.new(1, -48, 0, 18),
-		Text = "Wear any champion's body, tinted your way. It is only a look: change it later under Appearance (K).",
+		Text = "Wear one of your class's champion bodies, tinted your way. It is only a look: change it later under Appearance (K).",
 		Font = Enum.Font.GothamMedium,
 		TextSize = 15,
 		TextColor3 = Theme.Subtext,
@@ -856,6 +859,7 @@ buildLookStep = function()
 		Position = UDim2.fromOffset(24, 112),
 		Size = Vector2.new(WINDOW.X - 48, WINDOW.Y - 112 - 122),
 		Body = picked,
+		Class = pickedClass,
 		Note = "Cosmetic: your class, abilities and (from level 25) your patron god decide how you fight. Other players see your look.",
 	})
 	-- the class step asks no name: it is asked here
@@ -932,7 +936,7 @@ local function build()
 			Name = def.Id,
 			Position = UDim2.fromOffset(24, 112 + (index - 1) * (CLASS_CARD_H + CLASS_CARD_GAP)),
 			Size = UDim2.fromOffset(GRID_WIDTH, CLASS_CARD_H),
-			BackgroundColor3 = Color3.fromRGB(24, 22, 36),
+			BackgroundColor3 = OnlineUi.CellOff,
 			AutoButtonColor = false,
 			Text = "",
 			Parent = window,

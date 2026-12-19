@@ -47,6 +47,7 @@ end
 local leaveHandler: (() -> ())? = nil -- MainMenuController's leave (LeaveWorld): the MENU panel's "Leave World"
 local leaveButton: TextButton? = nil
 local keysLabel: TextLabel? = nil
+local closeButton: TextButton? = nil
 
 local function inWorld(): boolean
 	return player:GetAttribute("InWorld") == true
@@ -60,7 +61,10 @@ local function showMenu(visible: boolean)
 	if keysLabel then
 		keysLabel.Visible = world
 	end
-	menuPanel.Size = UDim2.fromOffset(280, if world then 310 else 190)
+	if closeButton then
+		closeButton.Position = UDim2.fromOffset(30, if world then 154 else 108)
+	end
+	menuPanel.Size = UDim2.fromOffset(280, if world then 290 else 166)
 	menuPanel.Visible = visible
 end
 
@@ -94,8 +98,8 @@ local function buildMenu(gui: ScreenGui)
 		TextSize = 16,
 		BackgroundColor3 = Ornament.Palette.Crimson,
 		TextColor3 = Theme.Text,
-		Position = UDim2.new(0, 30, 1, -100),
-		Size = UDim2.new(1, -60, 0, 36),
+		Position = UDim2.fromOffset(30, 108),
+		Size = UDim2.new(1, -60, 0, 40),
 		Visible = false,
 		Parent = menuPanel,
 	}, function()
@@ -105,16 +109,19 @@ local function buildMenu(gui: ScreenGui)
 		end
 	end)
 	keysLabel = UiKit.Label({
-		Text = "I bag  ·  C hero  ·  K abilities  ·  L quests\nM map  ·  H bosses  ·  N shop  ·  F talk  ·  Z pick up",
+		-- the key reminders, three even lines under a rule (they used to be crammed into a wrapped paragraph)
+		Text = "I bag   ·   C hero   ·   K abilities\nL quests   ·   M map   ·   H bosses\nN shop   ·   F talk   ·   Z pick up",
 		TextSize = 12,
-		TextColor3 = Theme.TextDim or Theme.Text,
-		Position = UDim2.fromOffset(16, 160),
-		Size = UDim2.new(1, -32, 0, 40),
+		LineHeight = 1.25,
+		TextColor3 = Theme.Subtext,
+		Position = UDim2.fromOffset(16, 214),
+		Size = UDim2.new(1, -32, 0, 56),
 		TextWrapped = true,
 		Visible = false,
 		Parent = menuPanel,
 	})
-	UiKit.Button({
+	Ornament.Rule(keysLabel :: TextLabel, 180, UDim2.new(0.5, 0, 0, -8))
+	closeButton = UiKit.Button({
 		Text = "Close",
 		TextSize = 16,
 		BackgroundColor3 = Theme.PanelLight,
@@ -129,6 +136,18 @@ end
 
 function MenuController.SetLeaveHandler(handler: () -> ())
 	leaveHandler = handler
+end
+
+-- Touch play (Online/InputMode, read lazily: the Online controllers load after this one).
+local function touchInput(): boolean
+	local module = script.Parent:FindFirstChild("Online") and script.Parent.Online:FindFirstChild("InputMode")
+	if not module then
+		return false
+	end
+	local ok, mode = pcall(function()
+		return (require(module) :: any).Get()
+	end)
+	return ok and mode == "Touch"
 end
 
 -- In the world the MENU button sits just left of the minimap (top right) instead of over it.
@@ -151,7 +170,7 @@ local function placeButton()
 		for _, layerGui in gui:GetChildren() do
 			if layerGui ~= ownLayer and layerGui:IsA("ScreenGui") and layerGui.Enabled then
 				for _, window in layerGui:GetChildren() do
-					if window:IsA("GuiObject") and window.Visible and window.AbsoluteSize.X > 320 and window.AbsoluteSize.Y > 240 and window.BackgroundTransparency < 0.9 then
+					if window:IsA("GuiObject") and window.Visible and window.AbsoluteSize.X > 240 and window.AbsoluteSize.Y > 200 and window.BackgroundTransparency < 0.9 then
 						local at, size = window.AbsolutePosition, window.AbsoluteSize
 						if center.X >= at.X and center.X <= at.X + size.X and center.Y >= at.Y and center.Y <= at.Y + size.Y then
 							covered = true
@@ -165,7 +184,17 @@ local function placeButton()
 			end
 		end
 	end
-	menuButton.Visible = buttonWanted and not covered
+	-- on a phone the touch HUD's MENU (WindowMenu, which has SYSTEM for this panel) is the one menu button; the touch HUD
+	-- hides while a window is open, so touch input (not the HUD's Enabled) keeps this one away then too (it drew over
+	-- the phone-sized bag)
+	local touchHud = gui and gui:FindFirstChild("OnlineTouchHud")
+	local touchShown = touchHud ~= nil and touchHud:IsA("ScreenGui") and (touchHud.Enabled or (inWorld() and touchInput()))
+	menuButton.Visible = buttonWanted and not covered and not touchShown
+end
+
+-- Shows or hides the small MENU panel (Settings, Leave World); WindowMenu's SYSTEM entry opens it.
+function MenuController.ShowMenu(visible: boolean?)
+	showMenu(if visible == nil then not menuPanel.Visible else visible)
 end
 
 -- Opens the settings window (from the main menu's SETTINGS card or the MENU panel); tab = "Controls" | "Audio" |
@@ -218,7 +247,7 @@ function MenuController.Start()
 		Name = "MenuButton",
 		Text = "≡  MENU",
 		TextSize = 14,
-		BackgroundColor3 = Theme.Panel,
+		BackgroundColor3 = Theme.PanelLight, -- the secondary plate every window uses (was a flat near-black box)
 		TextColor3 = Theme.Text,
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -16, 0, 16),

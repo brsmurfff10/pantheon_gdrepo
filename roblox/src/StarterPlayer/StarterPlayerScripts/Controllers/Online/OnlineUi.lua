@@ -33,6 +33,27 @@ OnlineUi.Ink = Color3.fromRGB(24, 15, 8)
 OnlineUi.Panel = Color3.fromRGB(16, 13, 15)
 OnlineUi.Cell = Color3.fromRGB(28, 23, 24)
 OnlineUi.Display = Ornament.Display
+-- Design tokens (step 7 of the polish pass): every Online screen picks its cell, selection, currency and type values
+-- from here instead of its own literals, so the windows read as one UI. Selection is warm (gold edge on a lifted
+-- bronze cell), never indigo or blue; magenta belongs to Ambrosia alone.
+OnlineUi.CellOff = Color3.fromRGB(30, 24, 21) -- a list row / tab / card at rest
+OnlineUi.CellHover = Color3.fromRGB(46, 36, 28) -- under the pointer or gamepad focus
+OnlineUi.CellOn = Color3.fromRGB(70, 52, 26) -- selected (with a gold edge: OnlineUi.Select)
+OnlineUi.Muted = Color3.fromRGB(122, 110, 96) -- locked, offline, disabled text
+OnlineUi.Text = Theme.Text
+OnlineUi.Subtext = Theme.Subtext
+OnlineUi.Good = Color3.fromRGB(110, 230, 120)
+OnlineUi.Bad = Color3.fromRGB(255, 104, 84)
+-- what a currency or reward is drawn in, everywhere (tooltips, rewards, shops, toasts)
+OnlineUi.Ambrosia = Color3.fromRGB(236, 150, 255) -- premium currency: the only magenta in the UI
+OnlineUi.Essence = Color3.fromRGB(150, 200, 255)
+OnlineUi.Xp = Color3.fromRGB(196, 170, 255)
+OnlineUi.Rune = Color3.fromRGB(214, 176, 255)
+OnlineUi.Raid = Color3.fromRGB(236, 120, 92) -- raids (Finder, RaidUi): ember, the danger accent
+-- type scale (px before UiKit.AutoScale) and faces: titles are the display serif (OnlineUi.Title), the rest Gotham
+OnlineUi.TextSize = table.freeze({ Caption = 12, Small = 13, Body = 14, Label = 15, Heading = 18, Title = 22 })
+OnlineUi.Radius = 3 -- panels, cells, buttons and chips; round things use UDim.new(1, 0)
+OnlineUi.TapMin = 44 -- smallest touch target (px, after scaling)
 OnlineUi.FAST = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 OnlineUi.FADE = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 OnlineUi.POP = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -120,7 +141,7 @@ end
 function OnlineUi.Window(props: { [string]: any }): Frame
 	-- a lifted top fading to near-black (the gradient multiplies the base colour)
 	props.BackgroundColor3 = props.BackgroundColor3 or Color3.fromRGB(52, 42, 36)
-	props.BackgroundTransparency = props.BackgroundTransparency or 0.05
+	props.BackgroundTransparency = props.BackgroundTransparency or 0 -- opaque: the world never shows through text
 	props.Active = true
 	local frame = UiKit.Create("Frame", props)
 	local size = frame.Size
@@ -208,6 +229,18 @@ function OnlineUi.Plate(frame: GuiObject, edge: Color3?)
 	Ornament.Plate(frame, edge)
 end
 
+-- A HUD chip (the top-left row: boss line, Agora, Pass, season, finder, patron): one height, one plate, one text
+-- size, a gold-deep rim unless `edge` says otherwise.
+function OnlineUi.Chip(frame: GuiObject, edge: Color3?)
+	frame.Size = UDim2.new(frame.Size.X.Scale, frame.Size.X.Offset, 0, 26)
+	frame.BackgroundColor3 = OnlineUi.Panel
+	frame.BackgroundTransparency = 0.15
+	if frame:IsA("TextButton") or frame:IsA("TextLabel") then
+		frame.TextSize = OnlineUi.TextSize.Small
+	end
+	Ornament.Plate(frame, edge or OnlineUi.GoldDeep)
+end
+
 -- An inset well for slots and item cells (Ornament.Well).
 function OnlineUi.Well(frame: GuiObject)
 	Ornament.Well(frame)
@@ -224,6 +257,136 @@ function OnlineUi.SetEnabled(button: TextButton, enabled: boolean, color: Color3
 	button.AutoButtonColor = false
 	button:SetAttribute("Enabled", enabled)
 end
+
+-- The one selection look for tabs, list rows and pickable cards: a lifted bronze cell with a gold edge and pale-gold
+-- text when on; a dark cell, a faint bronze edge and plain text when off. Works on any GuiObject (an edge is added if
+-- it has none). Text colour is only touched on text buttons / labels that carry text.
+function OnlineUi.Select(object: GuiObject, on: boolean)
+	object.BackgroundColor3 = if on then OnlineUi.CellOn else OnlineUi.CellOff
+	local stroke = object:FindFirstChildOfClass("UIStroke")
+	if not stroke then
+		stroke = UiKit.Stroke(Ornament.Palette.Bronze, 1)
+		stroke.Parent = object
+	end
+	stroke.Color = if on then OnlineUi.Gold else Ornament.Palette.Bronze
+	stroke.Transparency = if on then 0 else 0.35
+	if (object:IsA("TextButton") or object:IsA("TextLabel")) and object.Text ~= "" then
+		object.TextColor3 = if on then OnlineUi.GoldPale else Theme.Text
+	end
+end
+
+-- Is a window (an Active, visible frame bigger than a card) open on any Online / menu layer? Notices hold back while
+-- one is, so they never cover a window's title.
+local NOTICE_LAYERS = {
+	OnlineNotices = true, OnlineHud = true, OnlineMinimap = true, OnlineQuestTips = true, OnlineTouchHud = true,
+	OnlineBossCard = true, OnlineEventBanner = true, OnlineRegionBanner = true, CombatHUD = true, OnlineAbilities = false,
+}
+function OnlineUi.WindowOpen(): boolean
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return false
+	end
+	for _, layer in playerGui:GetChildren() do
+		if layer:IsA("ScreenGui") and layer.Enabled and not NOTICE_LAYERS[layer.Name] then
+			for _, child in layer:GetChildren() do
+				if child:IsA("GuiObject") and child.Visible and child.Active and child.AbsoluteSize.X > 320 and child.AbsoluteSize.Y > 240 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- Hides the HUD layers (chips, minimap, trackers, hotbar, notices, touch buttons) while a full-screen moment such
+-- as the NPC dialog's letterbox owns the screen, and restores each to what it was. Keyed, so two owners can overlap.
+local HUD_LAYERS = {
+	"OnlineHud", "OnlineMinimap", "CombatHUD", "OnlineBossLine", "OnlineShopButton", "OnlinePassButton",
+	"OnlinePatronChip", "OnlineFinderChip", "OnlineExchangeMail", "OnlineEvents", "OnlineRiftHud",
+	"OnlineProfessionsHud", "OnlineNotices", "OnlineQuests", "OnlineWarHud", "OnlineRaidHud", "GameMenu",
+	"MobileControls", "OnlineTouchHud",
+}
+local hudHiders: { [string]: boolean } = {}
+local hudSaved: { [ScreenGui]: boolean } = {}
+function OnlineUi.HudHidden(): boolean
+	return next(hudHiders) ~= nil
+end
+function OnlineUi.HideHud(key: string, hidden: boolean)
+	local was = OnlineUi.HudHidden()
+	hudHiders[key] = if hidden then true else nil
+	local now = OnlineUi.HudHidden()
+	if was == now then
+		return
+	end
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return
+	end
+	if now then
+		for _, name in HUD_LAYERS do
+			local layer = playerGui:FindFirstChild(name)
+			if layer and layer:IsA("ScreenGui") then
+				hudSaved[layer] = layer.Enabled
+				layer.Enabled = false
+			end
+		end
+	else
+		for layer, enabled in hudSaved do
+			if layer.Parent then
+				layer.Enabled = enabled
+			end
+		end
+		table.clear(hudSaved)
+	end
+end
+
+-- The notice rail: one pass-through column on the left edge, below the top-left chips and clear of the screen centre,
+-- where the new-player tips and the unlock toasts stack (UIListLayout, top down). Cards parented here should not
+-- AutoScale themselves: the rail scales as a whole.
+local rail: Frame? = nil
+function OnlineUi.Rail(): Frame
+	if rail and rail.Parent then
+		return rail
+	end
+	local gui = OnlineUi.Gui("OnlineNotices", 44)
+	local holder = UiKit.Create("Frame", {
+		Name = "Rail",
+		Position = UDim2.new(0, 16, 0.3, 0),
+		Size = UDim2.fromOffset(392, 420),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	}, {
+		UiKit.Create("UIListLayout", {
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 10),
+		}),
+	})
+	UiKit.AutoScale(holder, 820)
+	OnlineUi.PassThrough(gui)
+	rail = holder
+	return holder
+end
+
+-- Gamepad focus: one gilded frame around whatever GuiService.SelectedObject is, on every screen (instead of Roblox's
+-- default grey-blue selection box).
+task.defer(function()
+	local playerGui = player:WaitForChild("PlayerGui", 30)
+	if not playerGui or playerGui:FindFirstChild("PantheonFocus") then
+		return
+	end
+	local focus = UiKit.Create("Frame", {
+		Name = "PantheonFocus",
+		Position = UDim2.fromOffset(-4, -4),
+		Size = UDim2.new(1, 8, 1, 8),
+		BackgroundTransparency = 1,
+	}, {
+		UiKit.Create("UICorner", { CornerRadius = UDim.new(0, 5) }),
+		UiKit.Create("UIStroke", { Color = OnlineUi.GoldPale, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+	})
+	pcall(function()
+		(playerGui :: any).SelectionImageObject = focus
+	end)
+end)
 
 function OnlineUi.Champion(id: any): any
 	return if typeof(id) == "string" then ChampionDefinitions[id] else nil

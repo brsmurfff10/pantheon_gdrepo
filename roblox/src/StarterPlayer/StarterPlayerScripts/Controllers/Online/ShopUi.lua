@@ -28,7 +28,7 @@ local ShopUi = {}
 local player = Players.LocalPlayer
 local Theme = UiKit.Theme
 local GOLD = OnlineUi.Gold
-local AMBROSIA = Color3.fromRGB(236, 150, 255)
+local AMBROSIA = OnlineUi.Ambrosia
 local GREEN = Color3.fromRGB(110, 230, 140)
 local WIDTH, HEIGHT = 900, 600
 local CARD_W, CARD_H = 196, 320
@@ -295,9 +295,9 @@ local function actionText(def: any): (string, boolean, Color3?)
 		return "CONFIRM?", true, Color3.fromRGB(255, 150, 90)
 	end
 	if currency == "Ambrosia" and not canAfford(def) then
-		return "GET AMBROSIA", true, AMBROSIA
+		return "GET AMBROSIA", true, GOLD -- calls to action are gold; magenta stays on the currency itself
 	end
-	return "BUY", canAfford(def), if currency == "Ambrosia" then AMBROSIA else GOLD
+	return "BUY", canAfford(def), GOLD
 end
 
 local startPreview: (def: any) -> ()
@@ -317,7 +317,7 @@ local function card(def: any, order: number, featured: boolean)
 	local art = UiKit.Create("Frame", {
 		Position = UDim2.fromOffset(10, 10),
 		Size = UDim2.new(1, -20, 0, 150),
-		BackgroundColor3 = Color3.fromRGB(14, 12, 24),
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 		ClipsDescendants = true,
 		Parent = frame,
 	}, {
@@ -436,7 +436,7 @@ local function bundleCard(bundle: any, order: number, best: boolean)
 	local art = UiKit.Create("Frame", {
 		Position = UDim2.fromOffset(10, 10),
 		Size = UDim2.new(1, -20, 0, 110),
-		BackgroundColor3 = Color3.fromRGB(14, 12, 24),
+		BackgroundColor3 = Color3.fromRGB(20, 16, 13),
 		Parent = frame,
 	}, {
 		UiKit.Corner(8),
@@ -504,7 +504,7 @@ local function bundleCard(bundle: any, order: number, best: boolean)
 			OnlineClient.Send("BuyBundle", bundle.Id)
 		end
 	end)
-	OnlineUi.SetEnabled(button, live or studio, AMBROSIA)
+	OnlineUi.SetEnabled(button, live or studio, GOLD)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -528,7 +528,7 @@ refresh = function()
 	balanceLabel.Text = OnlineUi.Commas(state.Ambrosia)
 	for tab, button in tabButtons do
 		local on = tab == currentTab
-		button.BackgroundColor3 = if on then (if tab == "Ambrosia" then AMBROSIA else GOLD) else Theme.PanelLight
+		button.BackgroundColor3 = if on then GOLD else Theme.PanelLight
 		button.TextColor3 = if on then OnlineUi.Ink else (if tab == "Ambrosia" then AMBROSIA else Theme.Text)
 	end
 	if not gui.Enabled then
@@ -611,10 +611,10 @@ local function build()
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -54, 0, 14),
 		Size = UDim2.fromOffset(290, 32),
-		BackgroundColor3 = Color3.fromRGB(10, 8, 18),
-		BackgroundTransparency = 0.2,
+		BackgroundColor3 = OnlineUi.Panel,
+		BackgroundTransparency = 0.1,
 		Parent = window,
-	}, { UiKit.Corner(16), UiKit.Stroke(AMBROSIA, 1) })
+	}, { UiKit.Corner(16), UiKit.Stroke(OnlineUi.GoldDeep, 1) })
 	diamond(balance, 22, AMBROSIA).Position = UDim2.fromOffset(8, 5)
 	balanceLabel = UiKit.Label({
 		Position = UDim2.fromOffset(34, 0),
@@ -631,7 +631,6 @@ local function build()
 		Size = UDim2.fromOffset(116, 26),
 		Text = "GET MORE",
 		TextSize = 12,
-		BackgroundColor3 = AMBROSIA,
 		Parent = balance,
 	}, true, function()
 		setTab("Ambrosia")
@@ -749,7 +748,7 @@ startPreview = function(def: any)
 		elseif currency == "Ambrosia" then `{OnlineUi.Commas(amount)} Ambrosia`
 		elseif currency == "Gold" then `{OnlineUi.Commas(amount)} gold`
 		else "Earned in the world"
-	previewLabel.Text = `Trying on <font color="{OnlineUi.Hex(OnlineUi.RarityColor(def.Rarity))}"><b>{OnlineUi.EscapeRich(def.Name)}</b></font>\n<font color="#9a96b0" size="12">{price}. Move around to see it in action{if def.Slot == "Trail" then "; attack to see the trail" else ""}.</font>`
+	previewLabel.Text = `Trying on <font color="{OnlineUi.Hex(OnlineUi.RarityColor(def.Rarity))}"><b>{OnlineUi.EscapeRich(def.Name)}</b></font>\n<font color="#A89C88" size="12">{price}. Move around to see it in action{if def.Slot == "Trail" then "; attack to see the trail" else ""}.</font>`
 	local text, enabled, color = actionText(def)
 	previewBuy.Text = if text == "CONFIRM?" then "BUY" else text
 	OnlineUi.SetEnabled(previewBuy, enabled, color)
@@ -832,7 +831,7 @@ local function buildHud()
 		Font = Enum.Font.GothamBold,
 		Text = "",
 		TextSize = 13,
-		TextColor3 = AMBROSIA,
+		TextColor3 = OnlineUi.GoldPale,
 		Visible = false,
 		Parent = hud,
 	}, {
@@ -842,7 +841,7 @@ local function buildHud()
 	local stroke = UiKit.Stroke(AMBROSIA, 1)
 	stroke.Transparency = 0.5
 	stroke.Parent = hudButton
-	OnlineUi.Plate(hudButton, AMBROSIA) -- an engraved chip (bevel, rim, top light)
+	OnlineUi.Chip(hudButton) -- the shared HUD chip (gold rim; magenta stays on the diamond)
 	local icon = diamond(hudButton, 18, AMBROSIA)
 	icon.Position = UDim2.new(0, -22, 0.5, -9)
 	hudButton.Activated:Connect(function()

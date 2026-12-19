@@ -283,7 +283,7 @@ local function drawCreate()
 		UiKit.Label({
 			Position = UDim2.fromOffset(12, 0),
 			Size = UDim2.new(1, -230, 1, 0),
-			Text = `<b>{OnlineUi.EscapeRich(tostring(inv.Name))}</b> {Guilds.TagText(inv.Tag)}  <font color="#aaa5c8">from {OnlineUi.EscapeRich(tostring(inv.FromName))}</font>`,
+			Text = `<b>{OnlineUi.EscapeRich(tostring(inv.Name))}</b> {Guilds.TagText(inv.Tag)}  <font color="#BAAE98">from {OnlineUi.EscapeRich(tostring(inv.FromName))}</font>`,
 			RichText = true,
 			TextSize = 14,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -371,7 +371,7 @@ local function drawRoster()
 			Size = UDim2.fromOffset(14, 32),
 			Text = "●",
 			TextSize = 12,
-			TextColor3 = if m.Online then GREEN else Color3.fromRGB(90, 86, 110),
+			TextColor3 = if m.Online then GREEN else OnlineUi.Muted,
 			Parent = row,
 		})
 		UiKit.Label({
@@ -827,7 +827,7 @@ local function drawLog()
 		UiKit.Label({
 			Position = UDim2.fromOffset(0, (index - 1) * 24),
 			Size = UDim2.new(1, -8, 0, 22),
-			Text = `<font color="#aaa5c8">{when}</font>   {OnlineUi.EscapeRich(tostring(entry.Text))}`,
+			Text = `<font color="#BAAE98">{when}</font>   {OnlineUi.EscapeRich(tostring(entry.Text))}`,
 			RichText = true,
 			Font = Enum.Font.GothamMedium,
 			TextSize = 13,

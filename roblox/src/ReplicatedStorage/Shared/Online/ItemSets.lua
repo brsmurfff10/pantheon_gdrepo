@@ -55,8 +55,8 @@ local list = {
 		},
 		Bonuses = {
 			bonus(2, { Armor = 10, MaxHealthPct = 0.08 }),
-			bonus(4, { DamageVsElites = 0.1 }, { KhepriSandburst = "Epic", WinterGlacialArmor = "Epic" },
-				"Your walls burst when they fall; every kill raises an ice shield."),
+			bonus(4, { DamageVsElites = 0.1 }, { GuardianSunwall = "Epic" },
+				"Your Resolve becomes a weapon: every spend erupts and pulls the crowd onto you."),
 		},
 	},
 	{
@@ -73,8 +73,8 @@ local list = {
 		},
 		Bonuses = {
 			bonus(2, { Damage = 0.08, CritChance = 0.03 }),
-			bonus(4, nil, { KorrinFlameWave = "Epic", AresDoomStrike = "Epic" },
-				"Uppercuts hurl fire; every 6th hit lands a doom strike."),
+			bonus(4, { Damage = 0.05 }, { SlayerUnending = "Epic" },
+				"The fire never goes out: Fury stays with you between fights and skills don't burn all of it."),
 		},
 	},
 	{
@@ -91,8 +91,8 @@ local list = {
 		},
 		Bonuses = {
 			bonus(2, { CritDamage = 0.2, MoveSpeed = 0.04 }),
-			bonus(4, nil, { NyxFanOfKnives = "Epic", AresExecution = "Epic" },
-				"Daggers fly three at a time; wounded prey dies faster."),
+			bonus(4, { CritChance = 0.03 }, { ShadowEcho = "Epic" },
+				"A full combo strikes twice: your finisher's shadow follows it in."),
 		},
 	},
 	{
@@ -109,8 +109,8 @@ local list = {
 		},
 		Bonuses = {
 			bonus(2, { CooldownReduction = 0.06, Damage = 0.05 }),
-			bonus(4, nil, { VexSplitShard = "Epic", ZeusChainLightning = "Epic" },
-				"Starshards burst into three; every 5th hit arcs lightning."),
+			bonus(4, { Damage = 0.05 }, { ArcanistControlled = "Epic" },
+				"Ride the edge: build to 100 Overload on purpose; the vent is now your biggest spell."),
 		},
 	},
 	{
@@ -127,8 +127,8 @@ local list = {
 		},
 		Bonuses = {
 			bonus(2, { Healing = 0.12, MaxHealthPct = 0.05 }),
-			bonus(4, nil, { OstraSplitBeam = "Epic", DemeterAbundance = "Epic" },
-				"Ray of Dawn splits to a second foe; all healing runs stronger."),
+			bonus(4, { Healing = 0.05 }, { OracleCommunion = "Epic" },
+				"Every Grace spend becomes a sunburst that heals the whole group and burns the enemies in it."),
 		},
 	},
 	{
@@ -301,6 +301,7 @@ for _, set in list do
 			assert(boon, `item set {set.Id}: unknown boon {boonId}`)
 			assert(Boons.IsRarity(rarity), `item set {set.Id}: bad rarity {rarity}`)
 			assert(boon.Champion == nil or Classes.HasChampion(set.Class, boon.Champion), `item set {set.Id}: {boonId} is not a {tostring(set.Class)} boon`)
+			assert(boon.Class == nil or boon.Class == set.Class, `item set {set.Id}: {boonId} is a {tostring(boon.Class)} power`)
 		end
 	end
 	table.freeze(set.Pieces)
@@ -393,6 +394,21 @@ function ItemSets.BonusSheet(equipment: any, classId: string?): { [string]: numb
 	return sheet
 end
 
+-- Legendaries.Requirement (what a granted boon needs), loaded lazily: Legendaries never requires this module, but keep
+-- the two independent at load.
+local legendariesModule: any = nil
+local function requirement(boonId: string, classId: string?): string?
+	if legendariesModule == nil then
+		local ok, module = pcall(require, script.Parent:WaitForChild("Legendaries"))
+		legendariesModule = if ok and type(module) == "table" then module else false
+	end
+	if legendariesModule and type(legendariesModule.Requirement) == "function" then
+		local ok, note = pcall(legendariesModule.Requirement, boonId, classId)
+		return if ok and type(note) == "string" then note else nil
+	end
+	return nil
+end
+
 function ItemSets.Describe(setId: any, count: number?): { { Pieces: number, Active: boolean, Lines: { string } } }
 	local set = ItemSets.Get(setId)
 	local out = {}
@@ -418,6 +434,10 @@ function ItemSets.Describe(setId: any, count: number?): { { Pieces: number, Acti
 		for _, boonId in ids do
 			local boon = Boons.Get(boonId)
 			table.insert(lines, `{boon.Name}: {Boons.Describe(boonId, b.Boons[boonId])}`)
+			local note = requirement(boonId, set.Class)
+			if note then
+				table.insert(lines, note)
+			end
 		end
 		table.insert(out, { Pieces = b.Pieces, Active = (count or 0) >= b.Pieces, Lines = lines })
 	end

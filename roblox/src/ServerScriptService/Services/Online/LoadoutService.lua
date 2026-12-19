@@ -30,13 +30,13 @@
 --   ("SetLoadout", slot, abilityId)   Codex.CanEquip; out of the world, or in a safe zone. The ability moves out of
 --                                     any other slot it was in (the two swap when they fit).
 --   ("ClearSlot", slot)               same places
---   ("ChangeVessel", championId)      the Appearance (player-facing name; the body is cosmetic, any champion for any
---                                     class): near the shrine of Helios' Rest or in a safe zone, the hero's ChampionId,
+--   ("ChangeVessel", championId)      the Appearance (player-facing name; the body is cosmetic, one of the class's own
+--                                     champions only, Classes.BodyAllowed): near the shrine of Helios' Rest or in a safe zone, the hero's ChampionId,
 --                                     the body respawns in place. Signatures follow the PATRON (Shared/Online/Patrons),
 --                                     not the body: a pledged patron's signatures are unlocked, others unequipped.
 --   ("ChangeClass", classId)          same places, free: parks the loadout under the old class (hero.ClassLoadouts),
 --                                     restores the new class's (first time: its DefaultBody's kit, unlocked at rank 1
---                                     and equipped). The appearance is kept.
+--                                     and equipped). The body becomes the new class's DefaultBody unless it is already one of its own.
 --   ("RankUp", abilityId)             gold + Essence (Codex.RankCost), in a safe zone
 --   ("Socket", abilityId, socketIndex, runeId?)   puts a rune from the stack in (nil: takes it out), in a safe zone
 --   ("BuyAbility", abilityId)         the Oracle: Codex OracleCost (gold + Essence), in a safe zone
@@ -46,7 +46,7 @@
 --   body has now), Unlocked = { [abilityId] = { Rank } }, Runes = { [runeId] = count }, Sockets = { [abilityId] =
 --   { runeId | false, runeId | false } }, Essence, Gold, Level, SlotLevels = { [slot] = level }, Vessel = championId }
 --   on load, on hero creation, on GetState and after every change, plus Class = classId and FlexSlot = "E", Patron =
---   championId | nil (Patrons.Of), PatronLevel, Look = { Palette, Glow } (HeroLook); "Toast".
+--   championId | nil (Patrons.Of), PatronLevel, Look (HeroLook, sanitized for the class); "Toast".
 -- Patrons (ONLINE.md "Patrons"): Apply / Clear also attach / detach Online/PatronService (passive gate, Favoured
 -- bonuses, Champion Form, the look attributes).
 --
@@ -484,7 +484,7 @@ function LoadoutService.Publish(player: Player)
 		FlexSlot = Classes.FlexSlot,
 		Patron = Patrons.Of(hero),
 		PatronLevel = Patrons.Level,
-		Look = HeroLook.Sanitize(hero.Look),
+		Look = HeroLook.Sanitize(hero.Look, Classes.Of(hero), hero.ChampionId),
 	})
 end
 
@@ -729,6 +729,10 @@ function LoadoutService.ChangeVessel(player: Player, championId: any): (boolean,
 		return true, nil
 	end
 	ensureHero(hero) -- fixes the class before the body changes (an old hero's class comes from its old body)
+	if not Classes.BodyAllowed(hero.Class, championId) then
+		toast(player, "That body belongs to another class.", "Warn")
+		return false, "Class"
+	end
 	local where, why = canChangeVessel(player)
 	if not where then
 		toast(player, why or "Not here.", "Warn")
@@ -769,7 +773,7 @@ function LoadoutService.ChangeClass(player: Player, classId: any): (boolean, str
 		end
 		hero.ClassLoadouts[current] = parked
 	end
-	-- the new class's loadout (first time: its starter kit, learned at rank 1 and equipped); the appearance is kept
+	-- the new class's loadout (first time: its starter kit, learned at rank 1 and equipped); the body follows the class
 	local saved = hero.ClassLoadouts[classId]
 	local loadout = {}
 	if type(saved) == "table" then
@@ -789,7 +793,15 @@ function LoadoutService.ChangeClass(player: Player, classId: any): (boolean, str
 	end
 	hero.Class = classId
 	hero.Loadout = loadout
+	-- the look moves to the new class's base body: same frame and colours, its head style if the class has it
+	hero.Look = HeroLook.Sanitize(hero.Look, classId, hero.ChampionId)
 	ensureHero(hero) -- drops anything that no longer fits (kit fallback)
+	if not Classes.BodyAllowed(classId, hero.ChampionId) then
+		local body = Classes.DefaultBody(classId) -- a class wears only its own champions' bodies
+		if body then
+			wearVessel(player, hero, body)
+		end
+	end
 	local ps = getProfile()
 	call(ps, "PublishProfile", player)
 	call(ps, "PublishCharacter", player)
@@ -1492,6 +1504,54 @@ function LoadoutService.Start()
 			local ok, reason = LoadoutService.ChangeClass(player, classId)
 			local hero = heroOf(player)
 			return `{ok} {reason or ""} -> {hero and hero.Class or "?"} / {hero and hero.ChampionId or "?"}`
+		end)
+		-- GearUp(playerName?, rarity?, rank?): balance probe kit (ONLINE.md "Deeper combat", balance pass). Equips a
+		-- fresh item of `rarity` (default Rare) at the hero's level in every slot (replacing what is worn; nothing goes
+		-- to the bag) and sets every learned ability to `rank` (default: 1 + level / 7, capped by the level's rank
+		-- unlock), the gear and ranks a player of that level typically has.
+		training.RegisterDebugCommand("GearUp", function(name: any, rarity: any, rankArg: any)
+			local player = target(name)
+			local hero = player and heroOf(player)
+			local ps = getProfile()
+			local character = ps and player and ps.Active(player)
+			if not player or not hero or not character then
+				return "no hero"
+			end
+			ensureHero(hero)
+			local level = hero.Level or 1
+			local rank = math.clamp(math.floor(tonumber(rankArg) or (1 + level / 7)), 1, Codex.MaxRank)
+			while rank > 1 and Codex.RankUnlockLevel(rank) > level do
+				rank -= 1
+			end
+			for id in hero.Abilities do
+				hero.Abilities[id] = { Rank = rank }
+			end
+			local ItemGen = require(ReplicatedStorage.Shared.Online.ItemGen)
+			local ItemBases = require(ReplicatedStorage.Shared.Online.ItemBases)
+			local HttpService = game:GetService("HttpService")
+			local rng = Random.new()
+			local tier = if type(rarity) == "string" then rarity else "Rare"
+			local worn = {}
+			for _, slot in ItemBases.EquipSlots do
+				local baseSlot = if slot == "Ring1" or slot == "Ring2" then "Ring" else slot
+				local base = ItemGen.PickBase(baseSlot, level, rng)
+				local item = base and ItemGen.Generate(base, tier, level, rng:NextInteger(1, 2 ^ 30))
+				if item then
+					item.Guid = HttpService:GenerateGUID(false)
+					local clean = ps.SanitizeItem(item)
+					if clean then
+						character.Equipment[slot] = clean
+						table.insert(worn, slot)
+					end
+				end
+			end
+			local inventory = getInventory()
+			if inventory then
+				inventory.Publish(player)
+				inventory.EquipmentChanged:Fire(player)
+			end
+			changed(player, hero, true)
+			return `Lv {level}: {tier} gear in {#worn} slots, abilities rank {rank}`
 		end)
 		training.RegisterDebugCommand("ClassResource", function(name: any, value: any)
 			local player = target(name)

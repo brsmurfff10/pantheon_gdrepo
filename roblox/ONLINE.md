@@ -370,9 +370,12 @@ time, build the entire game. This section supersedes "Owner decisions: Champion 
 ## Classes (2026-12-16; supersedes the open loadout above and the "Vessel" of "The hero")
 **The class is the character** (`Hero.Class`, `Shared/Online/Classes.lua`): it decides which abilities the hero can
 equip and its **class resource**. The body the hero wears is **cosmetic**, shown to players as the **Appearance**:
-any of the playable champion bodies for any class, free, wherever the Vessel could be changed. It is still stored as
-`Hero.ChampionId` (the engine, look and nameplates read it) and the code still calls it the vessel internally
-(`ChangeVessel`). Level, gear, learned abilities, ranks, runes, gold and Essence are shared by every class.
+its **class's base body** (2026-12-18, see "Look": `Base_<Class>_<M|F>`, frame / head style / colours chosen at
+creation), so an assassin never wears a brute's body. The 16 champion bodies are the **patron / Ultimate form** only.
+`Hero.ChampionId` stays the engine / kit id (CombatService, champion Fx, medallions and nameplates read it) and is
+the drawn body only while the base meshes aren't imported; it is kept to **its own class's** champions
+(`Classes.BodyAllowed`: creation, `ChangeVessel`, `ChangeClass` and profile load enforce it). The code still calls it
+the vessel internally (`ChangeVessel`). Level, gear, learned abilities, ranks, runes, gold and Essence are shared by every class.
 Each class has `Champions` (the champions whose kits make up its ability pool; they're ability **origins** only) and
 `DefaultBody` (its starter kit, and the look a new hero of that class starts in): Guardian→Khepri, Slayer→Korrin,
 Shadow→Nyx, Arcanist→Vex, Oracle→Ostra.
@@ -502,17 +505,44 @@ bubble, splash, sunburst ring).
   clears), `("PatronForm", name?)` (starts the form without an Ultimate), `("PatronPassive", name?)` (the body's
   passive state: stacks, counters, timers).
 
-### Look (2026-12-17)
-The body stays a champion body (any of the 16, `Hero.ChampionId`), plus `Hero.Look = { Palette, Glow }`
-(`Shared/Online/HeroLook.lua`; defaults Natural / None, filled in on load). What the skinned bodies support: each is
-vertex-coloured MeshParts whose `Color` multiplies the baked toon colours (ToonBody already tints them for stone /
-gilded), so a look is a **whole-body palette tint** (8 light presets; no per-region tint: cloth and skin share the mesh)
-and a **glow** colour (a soft PointLight and faint motes on the root, PatronFx; 6 colours + None). Body scale isn't
-supported (HeroBody ignores pose scale). PatronService.Attach sets the character attributes `LookPalette` /
-`LookGlow` on every world / Online-run body so every client draws it (ToonBody tints, except in Champion Form).
+### Look (2026-12-17; class base bodies 2026-12-18)
+A hero wears its **class's base body**, one per class and frame (`Shared/Online/BaseBodies.lua`; `Base_<Class>_M`
+"Broad" / `Base_<Class>_F` "Slender"), customized at creation:
+
+| Class | Reads as (game camera) | Weapons (kit `Weapons`) | Head styles M / F |
+|---|---|---|---|
+| Guardian | bronze muscle cuirass, pauldron lames, pteruges, cloak, hoplite shield | xiphos (right), shield (left forearm) | Helm, Crop, Swept, Shaved / Helm, Braid, Ponytail, Crop |
+| Slayer | sleeveless jerkin, harness, fur collar, iron pauldron, wraps | greatsword | Undercut, Topknot, Shaggy, Warband / Ponytail, Undercut, Braids, Warband |
+| Shadow | long tunic, coat tails, scarf, vambraces, shin wraps | twin daggers | Hood, Mask, Swept, Topknot / Hood, Mask, Braid, Crop |
+| Arcanist | robe with hem, mantle, stole, tome at the hip | gnarled crystal staff | Hood, Long, Circlet, Topknot / Hood, Long, Bun, Braids |
+| Oracle | long chiton, himation, gold collar and pendant | censer | Veil, Laurel, Long, Shaved / Veil, Laurel, Bun, Braids |
+
+- **Art**: `vfx/heroes/scripts/hero_bases.py` (headless Blender, on `toon_humanoid_base.blend`'s HeroRig: same rig,
+  rest pose and HeroClips as the champions, so every hero clip, idle stance, emote and the Ride pose plays unchanged)
+  -> `roblox/tools/base_to_roblox.py` (decimate + ink hull like hero_to_roblox, ~7000 triangles core + <= 1000 per
+  head style, toon colour bake) -> pack `vfx/Roblox/BaseBodies<N>.glb` + `HeroKits/Base_<Class>_<F|M>.lua` (champion
+  kit format plus `Class`, `Frame`, `Styles`, `Parts`, `Weapons`; no `Primary`: a base body attacks like the champion
+  kit it fights as, `BaseBodyLook.Primary`). Review sheets: `roblox/screenshots/basebodies/`.
+- **Regions**: each body is several MeshParts on one skeleton: `<Id>` (fixed colours + ink), `<Id>.Skin`,
+  `.Primary`, `.Secondary`, `.Hair` (baked light grey; `MeshPart.Color` multiplies the toon colours) and the head
+  styles `<Id>.<Region|Fixed>.<Style>` (one shown). `Controllers/BaseBodyLook.lua` sets them per body (HeroBody
+  `setLook` multiplies the region colour by the status / palette tint).
+- **Data**: `Hero.Look = { Palette, Glow, Frame, Hair, Skin, HairColor, Primary, Secondary }` (`Shared/Online/HeroLook.lua`:
+  8 palettes, 7 glows, 12 skins, 12 hair colours, 17 cloths; `Sanitize(raw, classId, championId)` checks the head style
+  against the class and frame; per-class defaults). A class change keeps the frame and colours (and the style if the
+  new class has it). **Migration**: a hero saved before this starts in its class's base body, in the frame of the
+  champion body it wore (`BaseBodies.FrameOfChampion`) and its class's default colours; `Hero.ChampionId` is kept.
+- **Replication**: PatronService.Attach / SetLook call `HeroLook.Apply`: character attributes `LookPalette`,
+  `LookGlow`, `LookBody` (base body id), `LookHair`, `LookSkin`, `LookHairColor`, `LookPrimary`, `LookSecondary`
+  (Color3). ToonBody draws `FormBody` (Champion Form) first, else `LookBody` when `HeroBody.Available`, else
+  `ChampionId` (the fallback until the pack is imported).
 - **Set**: on creation (`CreateHero(body, name?, classId, look)`) and later in the APPEARANCE window (AbilitiesUi ->
-  `Controllers/Online/LookPicker.lua`: body grid, palette and glow swatches, a live preview), which sends
-  `SetLook(look)` (anywhere: cosmetic) and / or `ChangeVessel(body)` (the shrine / a town, as before).
+  `Controllers/Online/LookPicker.lua`: FRAME / STYLE buttons and SKIN / HAIR / PRIMARY / SECONDARY / PALETTE / GLOW
+  swatches with a live preview; the champion grid while the base meshes aren't imported), which sends `SetLook(look)`
+  (anywhere: cosmetic) and, in the fallback grid only, `ChangeVessel(body)` (the shrine / a town).
+- **Import**: Import 3D each `vfx/Roblox/BaseBodies<N>.glb`, then run `roblox/tools/basebody_import.lua` in the command
+  bar: one Model per body in `ReplicatedStorage.VfxMeshes.Heroes` (its MeshParts + a RootPart keeping only its `<Id>_`
+  bones, PrimaryPart = RootPart, skins bound).
 - **Preview**: LookPicker drives `HeroBody.Draw` on a stand-in Model in a ViewportFrame's WorldModel with
   `state.Preview = true` (always posed, placed directly instead of the workspace BulkMoveTo), framed from its bounding
   box; drag to turn. The glow shows as a halo (ViewportFrames don't render lights).
@@ -1029,6 +1059,156 @@ client `Controllers/Online/TalentsUi.lua`). Numbers are first-pass; balance late
   `Invoke("GiveMaterials", playerName?, n?)` (n of each shard + 100n gold), `Invoke("GiveLegendary", playerName?, id)`
   (an unknown id lists them).
 
+## Build-defining items (2026-12-18)
+
+Every class now has 4+ items that change how it plays (Diablo-style), not only numbers. New **class powers** are
+`Shared/Trials/Boons` entries of Kind `"Legendary"` (`Class` = class id; never offered in Trials, never runes, not in
+`Boons.Generic`), granted by class legendaries (`Legendaries` entries whose owner is a class id: they work with any kit)
+and by the class sets' reworked 4-piece bonuses. Server: `Services/Online/LegendaryPowers` (started after PatronService)
+on generic hooks: CombatService DamageFilters / DamagedListeners / DiedListeners / HealListeners, AbilityService
+CastListeners and two new ClassService hooks: `ClassService.SpendListeners` (model, class, spent, slot, abilityId?;
+deferred after a spend, slot "Vent" for the overflow vent), `ClassService.Add(model, amount)`, and a `"Silence"`
+ModProviders key (x the vent's self-silence). Proc damage is `Boon_<id>` (no crits, nothing re-procs; damage derived
+from a hit is divided by the level power first). FX: BoonFx kinds (Explode, ChainLightning, Strike, HealSelf, Shield).
+Tooltips: `Legendaries.Describe` / `ItemSets.Describe` add a "needs X equipped" / "<Class> power" line under each power.
+
+| Class | Build-defining items (★ new / reworked 2026-12-18) |
+|---|---|
+| Guardian | ★ Dunewarden (4): **Sunwall Retort**, a Resolve spend erupts (60% of the Resolve spent within 9 studs) and taunts them 2 s · ★ Aegis of the Unbroken (Offhand): **Unbroken Rally**, Taunt drags enemies 6 studs in, +8 Resolve each · ★ Thornplate of the Scarp (Chest): **Thornplate**, 50% of hits from enemies within 10 studs reflected, x2 while shielded · Scarab of the Noon Wall (Sandburst) · Rending Greataxe / Hurler's Grips / Quakestriders (Bront kit) |
+| Slayer | ★ Emberfist (4): **Unending Fury**, no Fury decay, Skills keep 45% of the Fury spent · ★ Furnace-Heart Cuirass (Chest): **Furnace Heart**, at 80+ Fury every ability hit splashes 55% within 6 studs · ★ The Headsman's Hood (Helm): **Headsman's Verdict**, Execute kills splash 100% of the blow within 8 studs, +30 Fury · Cinderheart Knuckles (Rising Flame) · Inkwell of the Last Word (Ink Crescent) |
+| Shadow | ★ Nightveil (4): **Shadow Echo**, a 5-Combo spend strikes again 0.4 s later for 50% on everything it hit · ★ Mask of the Hunted (Helm): **Mark of the Hunted**, Backstab marks 5 s, +30% damage to it, its death resets Backstab · ★ Death Lotus Pendant (Amulet): **Death Lotus**, kills leap a blade (80% of the blow) to the next enemy within 12, +1 Combo · Spindle of the Fates · Night's Open Hand |
+| Arcanist | ★ Starwoven (4): **Controlled Overload**, the 100-Overload vent no longer silences, hits 3x, takes 2 s off every cooldown · ★ Lattice of Thessa (Ring): **Lightning Lattice**, at 50+ Overload hits arc to 2 enemies for 45% · Starfall Repeater / Bracers of the Returning Star / Binding Constellation (Vex) · Javelin of the Shatterpoint / Heart of the Glacier / Crown of the Long Winter (Skadi) |
+| Oracle | ★ Dawnmantle (4): **Sunlit Communion**, a Grace spend heals allies within 14 studs 12% max health and burns enemies there (30 x level power) · ★ Censer of Mercy (Amulet): **Censer of Mercy**, overheal strikes the nearest enemy for 100% of it · ★ Lantern of the Last Rite (Relic): **The Last Rite**, ability hits build Grace (1 per 4 damage, max 5 a hit), +25% damage while Grace is full · Dawnsplitter Prism / Garland of the First Bloom / Sandals of the Rising Sun (Ostra) |
+
+Audit notes: the 16 generic legendaries are proc / stat sticks (one generic boon + a stat); runes are per-ability
+modifiers (signature runes are the champion ability boons). Talents already grant every Vex / Skadi / Ostra / Bront
+ability boon, so those legendaries overlap their talent nodes; Slayer and Shadow talents grant none. The old set
+4-pieces only repeated legendary boons; they now carry the class powers above. Raid (Unlit) and Faction sets unchanged.
+Studio: `DebugCommand:Invoke("GiveLegendary", name?, id)`, `("GiveSetItem", name?, setId, slot)`, `("ClassPowers", name?)`
+(the class powers the body holds and its resource).
+
+## Deeper combat: pack roles, elite mechanics, boss phases, balance (2026-12-18)
+
+Data `Shared/Trials/Mobs` (`Mobs.Roles`, `PackRole`, `SummonId`, boss `Phases[i].Mechanics`) and
+`Shared/Online/EliteAffixes`; server `Services/Trials/MobService` (roles, mechanics) and `Services/Online/EliteService`
+(new affixes); client `Controllers/Trials/MobRoleFx` (role and mechanic tells) and `Controllers/Online/EliteFx`. Every
+enemy action keeps a TelegraphController tell (enemy red / rose, elite, boss hot rose; gold "Safe" circles).
+
+- **Pack roles** (`PackRole` on a def; `Mobs.Roles` holds the numbers; the role's attack is injected at load):
+  - **Mender** (✚): channels 1.6 s (green beam to the patient) on the most hurt ally under 80% within 32 studs:
+    heal 20% + a 10% shield for 5 s. Interrupted by crowd control, a push or 12% of its health in damage during the
+    channel; an interrupted mend goes on its full 7 s cooldown.
+  - **Bulwark** (⛊): a pale-blue shield arc. Takes 60% less from its front 120°; allies in its shadow (16 studs
+    behind) take 45% less. Steps between you and its pack. Flank it, or disable it to drop the guard.
+  - **Leader** (♛ crown): pack-mates within 24 studs deal +20% (gold ring under them). A war cry every 14 s
+    (1 s wind-up, gold ring) hastes and shields them. Kill it and the pack falters (Slowed 2 s); the next leader
+    takes over after 8 s.
+  - **Charger**: a 1 s telegraphed lane, a rush for 1.5x Basic that stops on the first body and knocks back, then
+    winded for 0.8 s. Chargers that already had a Dash keep theirs, with its wind-up raised to at least 0.75 s.
+  - **Summoner**: raises 2 of its `SummonId` (max 3 alive) after a 1.4 s wind-up (circles where they rise). Summons
+    give reduced loot and no XP.
+  - **Archer**: kites (14-30 studs); when you close within 8 studs it crouches (0.35 s) and hops 11 studs away.
+- **Zone casts** (lore-matched): Outskirts jackal Leader, priest Mender, hounds / serpopards Chargers, golem
+  Bulwark. Yomi tengu Leader, kappa elder Mender, oni Bulwark, jorogumo Archer, kamaitachi / jiangshi / nian
+  Chargers, gashadokuro Summoner (jiangshi). Asphodel spartoi Leader, chthonic spirit Mender, hoplite Bulwark,
+  erinyes Archer, keres / whelps Chargers, lemure Summoner (shades). Olympus marble sentinel Leader, harpy Summoner
+  (stymphalian birds), talos fragment Bulwark. Frostveil draugr Leader, valkyrie Mender. Labyrinth siren Leader,
+  lamia Mender, naga Bulwark, gorgon Archer, minotaur calf / empusa Chargers, hydra spawn Summoner (leeches).
+  Gehenna gallu Leader, white abishai Mender, black abishai Bulwark, ifrit / locust Archers, cacodemon Summoner
+  (imps). Pandemonium rakshasa Leader, banshee Mender, nuckelavee Bulwark, manticore Archer, tzitzimitl Summoner
+  (mara). Totals: Charger 20, Bulwark 10, Leader 8, Mender 7, Summoner 7, Archer 7.
+- **New elite affixes** (EliteService, appended to `EliteAffixes.Order`):
+  - **Frostnova**: an inner circle, then a ring 0.75 s later. Step out, or step back in after the first. Slows.
+  - **Linked**: chained to the nearest camp-mate (pink tether). Damage to either is split 50/50 (kill them
+    together), and the chain burns whoever stands across it.
+  - **Reflecting**: 1 s of shimmer, then a 2.5 s mirror shell. 35% of each hit comes back, capped at 6% of the
+    attacker's max health.
+  - **Orbiter**: 3-4 glass orbs circle it for 7 s; touching one hurts.
+- **Boss phase mechanics** (`Phases[i].Mechanics`, run by `MobService`; a named callout ("THE LONG WINTER: Stand in
+  the light") for anyone within 160 studs):
+  - Sunken Warden (golem_warden), phase 2: **Wardstones**. 2 anchored wards; the boss takes 60% less while any
+    stands (sand shell).
+  - Shuten-doji, phase 2: **Sake Jars**. 2 jars that heal him 1.5%/s until broken.
+  - Cerberus, phase 3: **Hellfire of the Three Heads**. 3 fire beams turn 140° over 5 s; move with them.
+  - Talos, phase 2: **Red-Hot**. 4 burning pulses chase his target.
+  - Hrimthurs, phases 2-3: **The Long Winter**. A cataclysm that hits 45% of max health and freezes anyone outside
+    the gold safe circles.
+  - Zodd: a new **Frenzy**, a chained double rush (1 s, then 0.75 s wind-ups).
+  - Moloch, phase 2: **Offerings**. 3 imps walk to him; each that arrives heals him 6% and bursts. Kill them on
+    the way.
+  - Lucifer, phase 3: **Fall of the Morning Star**. A 60% cataclysm with 2 safe circles.
+
+  A boss that leashes home returns to phase 1 and clears its wards and adds.
+- **Studio debug** (`ServerStorage.DebugCommand:Invoke`):
+  - `SpawnPack(name?, "golem,mummified_priest,anubite_jackal", level?, eliteAffixes?)`
+  - `SpawnElite(name?, "Frostnova,Linked")`
+  - `BossPhase(phase, name?)` and `BossMechanic(index?, name?)` for the nearest boss.
+  - `Goto(name?, x, z)` (world studs).
+  - `GearUp(name?, rarity?, rank?)` (fresh gear of the hero's level in every slot, plus ability ranks).
+  - `SimFight(name?, mobId, level?, kind?, seconds?, affixes?)` (kind "mob" | "elite" | "boss" | "dummy" |
+    "tank"; drives the hero's own kit like a bot and returns time to kill, damage taken and saves).
+
+### Balance pass (measured 2026-12-18)
+
+Method: Studio play, hero at each level with `GearUp Rare` (Magic at L1; ranks 1 + level/7), talents unspent. `SimFight`
+drives the kit through the bot path (R, E, Q, Secondary, Primary) while a client follow loop walks and faces the target.
+The bot never dodges or spreads, so damage taken is an upper bound. Single runs vary about ±15%.
+
+**Solo clear speed**: normal mobs' worth of damage per minute against a sand_wraith dummy (40x health)
+
+| Class | L1 | L15 | L30 | L45 | L60 | L75 | Avg (before) |
+|---|---|---|---|---|---|---|---|
+| Guardian (solo x1.3) | 36.9 | 39.2 | 42.3 | 28.4 | 25.7 | 25.1 | 32.9 (20.3) |
+| Slayer (x1.12) | 30.9 | 40.8 | 37.6 | 33.1 | 31.4 | 31.0 | 34.1 (24.1) |
+| Shadow (x0.93) | 31.8 | 40.7 | 34.5 | 34.9 | 25.6 | 31.3 | 33.1 (31.7) |
+| Arcanist | 43.2 | 33.3 | 38.3 | 24.0 | 26.2 | 26.1 | 31.9 (31.7) |
+| Oracle (solo x1.9) | 25.1 | 36.6 | 25.8 | 48.4 | 28.5 | 29.7 | 32.4 (9.7) |
+
+Spread is now 1.07 (it was 3.3, because the Oracle was crippled solo).
+
+**Survival** against a Frostnova elite at full damage (40x health): net loss in % of max health per second
+
+| Class | L1 | L15 | L30 | L45 | L60 | L75 |
+|---|---|---|---|---|---|---|
+| Guardian | 3.1 | 2.0 | 3.0 | 2.6 | 4.1 | 3.2 |
+| Slayer | 3.7 | 1.4 | 2.1 | 1.7 | 3.9 | 2.2 |
+| Shadow | 3.6 | 2.8 | 2.7 | 2.7 | 5.9 | 3.0 |
+| Arcanist | 4.2 | 2.1 | 2.2 | 3.7 | 4.4 | 1.4 |
+| Oracle | 1.7 | 2.2 | 4.1 | 3.8 | 7.0 | 6.2 |
+
+A stationary hero lasts 15–60 s against an elite it kills in about 10 s, so elites are threatening but fair. A basic mob
+hit is 6.5% of hero health at L1 and 10% at L75.
+
+**Solo world bosses** (75 s cap; "saves" = top-ups below 30%; taken = % of max health)
+
+| Boss | Guardian | Slayer | Shadow | Arcanist | Oracle |
+|---|---|---|---|---|---|
+| Sunken Warden L10 | 68 s, 209% | 68 s, 295% | 51 s, 312% | 97% dealt, 351% | 48 s, 396% |
+| Cerberus L35 | 48 s, 163% | 46 s, 194% | 42 s, 178% | 36 s, 196% | 33 s, 317% |
+| Moloch L75 (before) | 50 s, 420% | 80% dealt, 880% | 95% dealt, 1096% | died at 37 s | 64 s |
+| Moloch L75 (after) | – | 67 s, 402% | – | 46% dealt, died at 38 s | – |
+
+World bosses are meant for a crowd. Before the fix, late boss basics hit 27–34% of a hero's base health
+(Warden 13%, Cerberus 18%).
+
+**Halls of Erebus**, one Slayer L60 + 6 companions (a full human group can't be botted):
+- Before: the trash took about 230 s with 6 hero deaths, and the group wiped on wave 3. Achlys went 99% → 50%, then the
+  group wiped at the Wail.
+- After: the trash cleared in 241 s with 1 hero death and no wipe. Achlys went 100% → 60% in 34 s, then the group wiped
+  at the Wail at 64 s. The companion-filled Wail is still the wall; the mourners need focusing, which the bot doesn't do.
+
+**Changes**
+- `Classes.lua` has two multipliers on ability damage to mobs (ClassService `classMult`; procs and PvP excluded):
+  - `DamageMult`: Slayer 1.12, Shadow 0.93.
+  - `SoloDamageMult`: Guardian 1.3, Oracle 1.9. It applies only when alone in the open world: no party, not in a raid
+    or dungeon run.
+- `Leveling.lua DEF_DAMAGE_NORMALIZE` caps late boss damage: Zodd x0.75, Moloch x0.6, Lucifer x0.6.
+- `Raids.lua Tuning` changes:
+  - `CompanionWeight` 0.6 → 0.45.
+  - New `CompanionDamage = 0.7`: enemy damage eases toward it by the companions' share of the group (1 + 6 → x0.74).
+    All-human groups are unchanged.
+- MobService: two pack Leaders whose packs meet now keep only the earlier one (`LeaderSince`).
+
 ## Duels, Coliseum, photo mode and the Season Pass (2026-12-17, section 6b)
 
 - **Duels.** `Shared/Online/Duels` (numbers), `Services/Online/DuelService`, `Controllers/Online/DuelUi`. Challenge from
@@ -1274,13 +1454,13 @@ Five professions on the one hero: **Herbalism** ●, **Mining** ◆, **Fishing**
 **Hero fields** (ProfileService defaults + load fill): `Materials = { [materialId] = count }` (herb_*, ore_*, gem_*, seed_*, fish_<speciesId>) and `Professions = { Skills = { [skill] = totalXp }, Journal = { [fishId] = { N, Best } }, Bag = { [consumableId] = n }, Buffs = { Elixir?, Meal? = { Id, Until } }, Daily = { Day, Fish, Need, Done } }` (validated once per session by ProfessionService).
 
 **Server.**
-- `Services/Online/ProfessionService` - owns the fields. API: `Level(player, skill)`, `AddXp`, `Count`, `GetMaterials`, `Give(player, id, n)`, `Take(player, { [id] = n })` (atomic), `GiveConsumable`, `SpendConsumable`, `BuffValue(player, stat)`, `RecordFish`, `RegisterStation`/`NearStation`. Actions: `ProfGetState`, `ProfCraft(recipeId, times)` (at an Alchemy Table / Cooking Fire), `ProfUse(id)`, `ProfQuickPotion`, `FishSell(fishId | "all", count)`, `FishDaily`, `FishBuyLure(count)` (the last three near the Fishmonger). Potions heal (30 s shared cooldown); elixirs + meals are timed buffs (one of each): Damage / Guard via a CombatService DamageFilter, Regen on a 2 s tick, ProfXp, FishLuck, GatherSpeed. Events: `Professions`, `ProfLevel`, `ProfCrafted`, `ProfUsed`.
+- `Services/Online/ProfessionService` - owns the fields. API: `Level(player, skill)`, `AddXp`, `Count`, `GetMaterials`, `Give(player, id, n)`, `Take(player, { [id] = n })` (atomic), `GiveConsumable`, `SpendConsumable`, `BuffValue(player, stat)`, `RecordFish`, `RegisterStation`/`NearStation`. Actions: `ProfGetState`, `ProfCraft(recipeId, times)` (at an Alchemy Table / Cooking Fire), `ProfUse(id)`, `ProfQuickPotion`, `ProfBeltSet(slot 2-4, id?)`, `ProfBeltUse(slot 2-4)`, `FishSell(fishId | "all", count)`, `FishDaily`, `FishBuyLure(count)` (the last three near the Fishmonger). Potions heal (30 s shared cooldown); elixirs + meals are timed buffs (one of each): Damage / Guard via a CombatService DamageFilter, Regen on a 2 s tick, ProfXp, FishLuck, GatherSpeed. Events: `Professions`, `ProfLevel`, `ProfCrafted`, `ProfUsed`.
 - `Services/Online/GatheringService` - per built zone, procedural herb / ore nodes per region (seeded by zone id, cap 70/zone; placement in `ProfessionPlacement` avoids props, waypoints, exits, gate, boss, safe zones, NPCs, camps and anything tagged with Secret/Hidden/Rare/Shrine/Chest/Interact/WorldEventObject/Treasure/Cache), plus an Alchemy Table and a Cooking Fire by each town waypoint. Tags: `GatherNode` (attrs NodeId, NodeKind, Skill, Req, Verb, NodeName, ZoneId, Tier), `ProfessionStation` (Station, StationName, ZoneId). Nodes deplete **per player** (respawn 75 s herbs / 110 s ore). `GatherStart(nodeId)` channels 2-2.8 s (cancelled by moving > 2.5 studs or taking damage, refused 3 s after a hit); yields 1-3 + skill bonus, rare finds (gems / seeds), XP. Events `GatherNodes`, `GatherChannel`, `GatherCancel`, `GatherDone`.
 - `Services/Online/FishingService` - spots at dock ends (`DockDeck` decor), terrain water banks (zone Terrain Water entries, raycast-checked) and, if a zone has fewer than two, a small built spring pool by the start waypoint; tag `FishingSpot` (SpotId, ZoneId, Water). Flow: `FishCast(spotId)` -> bite after 4-11 s (faster with level, x0.6 with a Glimmer Lure) -> `FishBite` window 1.25 s -> `FishHook` (early = spook, pushes the bite back) -> species rolled server-side (zone, skill, luck, lure, `WorldClockService.Phase` + `Weather`) -> `FishFight { Rarity, Difficulty, Known, Name? }` -> client tension minigame -> `FishLand(success, reason)`; the server rejects a landing faster than `Fish.MinFight(difficulty)`. Moving > 3 studs, damage, zone change or `FishStop` end it (`FishEnd { Reason }`). Player attributes `Fishing`, `FishingWater`, `FishingState` (Wait / Bite / Fight) drive everyone's rod visuals.
 
 **NPC.** `Fishmonger` (Old Hapu, by the oasis pool in Helios' Rest) - dialog `OpenScreen "Fishmonger"`: sell fish, buy lures, the daily catch (deliver N of a named fish for gold, XP and lures).
 
-**Client.** `Controllers/Online/GatheringUi` (one F prompt for nodes / stations / spots, yielding to NPCs, dialogs and event prompts; channel bar, per-player node hiding, sparkles), `FishingUi` (rod, line Beam, bobber, splashes, spot ripples + jumping fish, hook button, tension minigame: hold F / REEL, catch card, trophy burst), `ProfessionsUi` (window on **V**: Skills / Materials / Bag / Journal / Alchemy / Cooking; the Fishmonger window; HUD potion chip on **1** = keybind `QuickPotion`, buff chips).
+**Client.** `Controllers/Online/GatheringUi` (one F prompt for nodes / stations / spots, yielding to NPCs, dialogs and event prompts; channel bar, per-player node hiding, sparkles), `FishingUi` (rod, line Beam, bobber, splashes, spot ripples + jumping fish, hook button, tension minigame: hold F / REEL, catch card, trophy burst), `ProfessionsUi` (window on **V**: Skills / Materials / Bag / Journal / Alchemy / Cooking; the Fishmonger window; the item hotbar docked right of the ability bar: slot **1** = keybind `QuickPotion` (strongest healing potion), slots **2-4** = `BeltSlot2-4` (any potion / elixir / meal, set from the Bag tab; a new elixir or meal fills an empty slot itself; right-click clears; saved as `Professions.Belt`), buff chips above it). Cancel Cast moved to **5**. Healing potions also drop from world mobs (`Professions.PotionDrop`: 4% a kill, 35% elites, 2 from bosses, tier by mob level; LootService ground kind `Potion`, picked up by walking over it), and merchants sell the Greater Healing Draught from level 35. Out of combat (no damage dealt or taken for `Config.Online.RestDelay` 5 s) an open-world hero regenerates `RestRegen` 4% of max health a second (WorldService `restTick`; not in raids, dungeon runs or Trials; written to Health directly, so no heal numbers and no heal procs).
 
 **Achievements.** Stats tallied: `Gathered`, `Gathered:Herb|Ore`, `FishCaught`, `Fish:<rarity>`, `TrophyFish`, `FishSpecies` (max), `Crafted`, `DailyCatches`, `Prof:<skill>` (max level). Achievements gather_50, gather_500, fish_1, fish_100, fish_species_20, trophy_fish, crafted_25.
 
@@ -1498,7 +1678,9 @@ Melinoë opens the way into the Halls of Erebus (the raid).
 
 **Quests** (* = Choice, E = escort, D = defend, B = story boss, P = patron pledge):
 
-- I: Born of Embers* (opening scene; Ithra) · The Sun Will Not Rise (relight 3 sun-braziers in town, 5 sand wraiths) ·
+- I: Born of Embers* (opening scene; Ithra) · The Sun Will Not Rise (relight 3 sun-braziers on the road to the east
+  gate, 5 sand wraiths; no turn-in) · The Dark Beneath the Sand (B the Unlit Colossus at the Dune Fringe; the class god
+  answers: a borrowed Champion Form; Rare weapon + Sand-Skiff) · The God in the Ember (Ithra explains the patrons) ·
   Shadows at the Crossing (reach Sphinx Crossing; D 40 s) · The Pilgrim's Road (E Amunet across the Hound Flats, two
   ambushes) · Echo of the Scarab (6 golems, wake the sun-altar, talk to Khepri) · Gold Gone Dark (mimic pithoi, unlit
   coins, 3 urns in the Gilded Vaults) · The Hollow Hoard (B Plutus at the Gilded Hollow). Codex: The Ember-Born, The
@@ -1567,7 +1749,7 @@ means the raid's AI fillers). No Robux: the two Agora mounts and the gryphon chi
 
 | Id | Name | How to get |
 |---|---|---|
-| sand_skiff | Sand-Skiff (hovers) | Story Act I: Shadows at the Crossing (starter) |
+| sand_skiff | Sand-Skiff (hovers) | Story Act I: The Dark Beneath the Sand (starter; was Shadows at the Crossing) |
 | sand_strider | Desert Camel | Merit's stall in Helios' Rest, 2,500 gold, level 4 |
 | scarab_strider | Scarab Strider | Pledge to Khepri |
 | lantern_fox | Kitsune Spirit Fox | Achievement: every Yomi achievement (family_yomi) |
@@ -1594,6 +1776,51 @@ attribute both MovementController and MovementValidation read; no rejects in tes
 three tails, Elk ice antlers, Bull furnace, two-headed Hound, Pegasus and Phoenix wings, Chariot, Barque), gallop /
 idle procedural animation, a trail per mount (Dust, Snow, Mist, Embers, Sparks, Sparkle, Flame) and footfall puffs.
 HeroAnimator plays the Ride pose from `Mounted` + `MountSeatHeight`.
+
+**Sculpted mount bodies (2026-12-18).** The procedural part-built mounts are replaced by skinned toon meshes made in
+headless Blender: `roblox/tools/mount_bodies_blender.py` (metaball-sculpted bodies, tube / slab / wrap tack, manes,
+tails, layered feather wings, per-recipe Idle + Run clips), `mount_to_roblox.py` (build, decimate with an ink hull,
+a view-independent toon bake, kits, pack, review sheets) and `mount_review_blender.py` (game-camera and close contact
+sheets in `roblox/screenshots/mounts/`). Pack `vfx/Roblox/MountBodies.glb` (14 meshes, 3.7 MB) → import into
+`ReplicatedStorage.VfxMeshes.Mounts` (skinned-pack recipe: one Model per mesh named after it). Kits:
+`StarterPlayerScripts/MountKits/<Mesh>.lua`. Runtime: `Controllers/Online/MountBody` (NpcBody's bone math; Idle ↔ Run
+blended by speed, Run's rate = speed / RunSpeed, footfall count for the dust puffs, socket attachments for VFX).
+MountController draws the mesh when `MountBody.Has(id)` and falls back to the procedural BUILDERS otherwise; Preview
+uses it too. `Mounts.Mesh(id)` names each mount's body (concord_griffin → Pegasus, pact_nightmare → NightmareSteed);
+once imported, `Mounts.SeatHeight` = the body's SeatY − `Mounts.RiderDrop` (1.45, to be tuned in play).
+Bodies: SandSkiff, DesertCamel, ScarabStrider, KitsuneFox, FrostElk, AsphodelNightmare, Pegasus, BronzeBull,
+Hellhound, NightmareSteed, SunChariot, SolarBarque, SleipnirFoal, AshenPhoenix (4.5k-6.2k triangles with the outline).
+
+**Sculpted companions and critters (2026-12-18).** The part-built companions and the blocky ambient critters get the
+mount treatment. `roblox/tools/creature_bodies_blender.py` imports `mount_bodies_blender.py` as a library (the same
+metaball flesh, field skin weights, tubes, wraps, feather slabs and clip keying) and adds the small-creature helpers
+(limbs, toon eyes with pupils and highlights, ears, fur tufts, wing rigs) and the recipes; each is modelled in design
+units and fitted to its real size (`Pets.Size`). `creature_to_roblox.py` reuses the mount converter (decimate + ink
+hull, the view-independent toon bake, kit writer, glb pack, bone check), first holding the palette to ModelStyle's
+limits (value ≤ 0.82, saturation ≤ 0.85; glow, face and tint swatches exempt). `creature_review_blender.py` renders
+the sheets in `roblox/screenshots/pets/`: per creature `<id>.png` (game camera zoomed and at true scale beside a
+5-stud hero, close 3/4, moving, Act, front), plus `lineup.png` and `lineup_critters.png`. `creature_import.lua` is
+the post-import command-bar step.
+- Packs: `vfx/Roblox/PetBodies.glb` → `ReplicatedStorage.VfxMeshes.Pets`, and `vfx/Roblox/CritterBodies.glb` →
+  `ReplicatedStorage.VfxMeshes.Critters` (one Model per mesh). Kits: `StarterPlayerScripts/CreatureKits/<Mesh>.lua`.
+- Companions (2.0k-3.0k triangles with the outline): DawnScarab, KitsuneKit, AthenaOwl, FrostSprite, EmberWisp,
+  ShadowCat, MiniGolem, GryphonChick. Clips: Idle (an 8 s loop with look-arounds, ear flicks, grooming, sniffing),
+  Run or Fly, and Act, a one-shot gesture: pounce, rear with the sun-disc, head-swivel and wing flare, mend, spit,
+  stretch, ground-slam dig, talon grab.
+- Critters (420-1,200 triangles): Goat, SnowHare, Scarab, Monarch, Swallowtail, Morpho, Moth. Clips: Idle / Run /
+  Flee; fliers have Idle (glide) / Fly. Goat coats, hare fur and moth colours are baked white and tinted through
+  `MeshPart.Color` (`ModelStyle.Tone`).
+- Runtime: `Controllers/Online/CreatureBody` is MountBody generalised. It adds scale (`Model:ScaleTo`, with the key
+  translations scaled too), a tint, a chosen move clip (Run / Flee / Fly; rate = speed / `kit.Speeds`), a one-shot
+  overlay (`Play`) and socket attachments.
+- PetController draws the body when `CreatureBody.Has(MESH[petId])`, else falls back to BUILDERS.
+  - Tiers scale it by `Pets.TierScale`. Grown brightens the socket VFX (foxfire, sun-disc, flame, frost core,
+    crystals, bell). Exalted adds the sparkle aura and a light.
+  - Act plays on PetAct (Fetch, Sense, Gold, Mend, and Ping / Forage through the lunge) and as an idle fidget every
+    12-22 s once settled.
+  - Preview (the Stable) uses the body too.
+- AmbientLife swaps scarabs, butterflies (a random species), moths, hares and goats onto their bodies when imported.
+  Birds, fireflies and wisps stay part-built.
 
 **Companions** (Shared/Online/Pets.lua, Services/Online/PetService.lua, Controllers/Online/PetController.lua). One at
 your side; it levels with kills you are credited for (normal 1, elite 3, boss 10 XP; `XpToNext(l) = 10 + 4l`, cap 30)
@@ -1898,6 +2125,28 @@ Left alone (smooth animation needed, already culled): NpcView, Trials/MobBody, M
 
 ### First 15 minutes
 
+**First-hour overhaul (2026-12-18).** Target beats: first talk < 1 min, first kill ~2 min, Q at level 2 ~3 min, the
+set piece ~4-6 min, first mount ~6 min, level 3-4 and the Crossing by ~12 min, level 5 ~20 min, level 10 (Necropolis)
+~55-60 min.
+- **The set piece** (Story `m1_unlit`, between The Sun Will Not Rise and Shadows at the Crossing): the last wraith of
+  the Dune Fringe completes the quest on the spot; a few steps east the dunes tremble, scene `unlit_rise` (Erebus speaks,
+  the camera on the dunes) and the **Unlit Colossus** (`story_unlit_colossus`, Shared/Trials/MobDefs/Story.lua: the
+  Golem Warden inked violet, no summons / wardstones) rises with 3 Umbral Shades, held (stunned, hero invulnerable)
+  until the scene ends. At 55% boss health, 40% hero health or 40 s, scene `ember_answers`: Erebus tells the hero to
+  kneel, the class's god answers (Story.EmberGods: Guardian Khepri, Slayer Korrin, Shadow Nyx, Arcanist Vex, Oracle
+  Ostra; the pledged patron if any) with its own line, title card "THE EMBER ANSWERS", then
+  **PatronService.Borrow**: that god's Champion Form for 22 s (+200% damage, +30% speed, cooldowns x0.35) and a burst
+  (15% of the boss's health, 80% of the adds'). Reward: Rare weapon, Codex "The Echo in the Ember", the Sand-Skiff.
+  `m1_echo` then sends the hero back to Ithra, who names it: at 25 the hero swears to a patron and the shape is theirs.
+  Old heroes skip both (`Since = "m1_crossing"`). Hooks (StoryService): Steps[i].SceneDelay, StoryBoss RaiseAfter,
+  Bosses Hold / Adds / Ember; Cutscene lines `Who = "@God"` with per-god `Texts`.
+- **Coach, not slideshow** (QuestGuide): one tip at a time on the rail, each at its moment and gone when done: MOVE (16
+  studs walked), TALK (while Ithra waits), FIGHT (at the wraiths, 2 kills), NEW ABILITY (level 2: "Press Q to use
+  <name>", done on a Q/E/R cast), RIDE (mount owned, done when mounted). New hero = level <= 3 and m1_unlit not done.
+- **Phone** (UiKit.IsPhone, short side < 520 px): `UiKit.AutoScale(root, ref, reserve, phoneFloor)`; windows opt in
+  with `UiKit.PhoneFloor` (0.85: quest log, journal, inventory / sheet / stash, dialog, map, daily reward) so text is
+  ~11 px instead of ~8. The Abilities window has its own phone layout (760 x 400, LOADOUT | CODEX | DETAILS tabs; see
+  AbilitiesUi's header).
 - Popups never stack: the daily reward waits for the opening cutscene, dialogs and the tips, and for a new hero until
   the first quest is done (or level 3).
 - The tracker names one objective ("Speak with Ithra at the shrine"); the tips (MOVE, FIGHT, ABILITIES, TALK, FIND
@@ -1906,8 +2155,10 @@ Left alone (smooth animation needed, already culled): NpcView, Trials/MobBody, M
 
 ### Analytics (`Online/Telemetry`)
 
-Onboarding funnel (`LogOnboardingFunnelStepEvent`, once per player per session): 1 Menu, 2 Class Picked, 3 Look
-Chosen, 4 Awakened, 5 First Kill, 6 First Quest Done, 7 Level 5, 8 First Dungeon, 9 Patron Pledged.
+Onboarding funnel (`LogOnboardingFunnelStepEvent`, once per player per session; renumbered 2026-12-18): 1 Menu,
+2 Class Picked, 3 Look Chosen, 4 Awakened, 5 First Quest Done, 6 First Kill, 7 Level 2, 8 First Ability Used (Q/E/R),
+9 Colossus Rises, 10 Champion Form, 11 Colossus Defeated, 12 First Ride, 13 Level 5, 14 First Dungeon, 15 Level 10,
+16 Patron Pledged.
 
 Economy (`LogEconomyEvent`, currency Gold): sources from `InventoryService.AddGold` with the calling service as the
 SKU (QuestService, LootService, AchievementService ...), batched per player and type every 60 s and on leave; sinks

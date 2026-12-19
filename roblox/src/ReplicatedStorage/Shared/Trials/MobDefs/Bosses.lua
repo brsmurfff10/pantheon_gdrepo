@@ -829,7 +829,7 @@ return {
 		Aggro = 90,
 		Obols = { 40, 60 },
 		Color = Color3.fromRGB(110, 70, 60),
-		AttackOrder = { "Combo", "Pierce", "Slash", "Taunt", "Basic" },
+		AttackOrder = { "Frenzy", "Combo", "Pierce", "Slash", "Taunt", "Basic" },
 		Attacks = {
 			Basic = {
 				Kind = "Melee",
@@ -874,6 +874,27 @@ return {
 				StopOnHit = true,
 				Knockback = { Distance = 8, Duration = 0.3 },
 			},
+			-- 2026-12-18: phase 2's Frenzy: three Pierce charges back to back, each lane telegraphed as the last ends.
+			Frenzy = {
+				Name = "Frenzy",
+				Kind = "Dash",
+				Clip = "Pierce",
+				MinRange = 8,
+				MaxRange = 40,
+				NeedsSight = true,
+				Speed = 70,
+				Length = 36,
+				Width = 5.5,
+				Windup = 1.0,
+				Impact = 0.96,
+				Damage = 30,
+				Cooldown = 16,
+				Recover = 0.9,
+				StopOnHit = true,
+				Chain = 2,
+				ChainWindup = 0.75,
+				Knockback = { Distance = 6, Duration = 0.25 },
+			},
 			Slash = {
 				Name = "Slash",
 				Kind = "Projectile",
@@ -917,7 +938,7 @@ return {
 			},
 			{
 				Until = 0,
-				Attacks = { "Combo", "Pierce", "Slash", "Taunt", "Basic" },
+				Attacks = { "Frenzy", "Combo", "Pierce", "Slash", "Taunt", "Basic" },
 				CooldownMult = 0.85,
 				WindupMult = 0.94,
 				SpeedMult = 1.1,
@@ -1257,6 +1278,12 @@ return {
 				WindupMult = 0.94,
 				SpeedMult = 1.1,
 				Transition = { Duration = 3, Attack = "Transition" },
+				-- 2026-12-18: Offerings. Three imps rise at the edge of the fight and walk into his furnace; each one that
+				-- reaches him heals him 6% and bursts. Cut them down on the way.
+				Mechanics = {
+					{ Kind = "Feeders", Every = 22, Delay = 5, Count = 3, MobId = "imp", Distance = 26, HealPct = 0.06,
+						Radius = 8, DamageScale = 1.2, Name = "Offerings" },
+				},
 			},
 		},
 	},
@@ -2481,6 +2508,12 @@ return {
 				WindupMult = 0.884,
 				SpeedMult = 1.2,
 				Transition = { Duration = 1.8, Attack = "TransitionRise" },
+				-- 2026-12-18: Fall of the Morning Star. He rises and channels; two gold circles of grace open round him and
+				-- everything outside them burns for 60% of its health.
+				Mechanics = {
+					{ Kind = "Cataclysm", Every = 30, Delay = 5, Channel = 4.5, SafeCount = 2, SafeRadius = 6.5,
+						SafeDistance = 20, DamagePct = 0.6, Name = "Fall of the Morning Star" },
+				},
 			},
 		},
 	},

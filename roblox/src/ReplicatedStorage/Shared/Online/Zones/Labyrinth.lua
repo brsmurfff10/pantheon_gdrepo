@@ -733,11 +733,11 @@ return table.freeze({
 	-- sun-dried earth and limestone, olive-green grass, warm stone, sea-dark mud (nothing near pure white)
 	MaterialColors = table.freeze({
 		Ground = Color3.fromRGB(158, 130, 94),
-		Grass = Color3.fromRGB(122, 138, 74),
+		Grass = Color3.fromRGB(136, 134, 84), -- dry Mediterranean scrub
 		LeafyGrass = Color3.fromRGB(102, 126, 66),
-		Limestone = Color3.fromRGB(206, 192, 162),
+		Limestone = Color3.fromRGB(194, 180, 150),
 		Sand = Color3.fromRGB(210, 190, 146),
-		Pavement = Color3.fromRGB(192, 176, 150),
+		Pavement = Color3.fromRGB(182, 168, 142),
 		Cobblestone = Color3.fromRGB(164, 142, 114),
 		Rock = Color3.fromRGB(142, 124, 104),
 		Slate = Color3.fromRGB(112, 104, 96),

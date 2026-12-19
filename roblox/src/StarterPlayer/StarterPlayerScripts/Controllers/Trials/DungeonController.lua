@@ -774,12 +774,16 @@ local function updateLights(dt: number)
 	table.sort(list, function(a, b)
 		return a.Distance < b.Distance
 	end)
+	-- phones (GraphicsSettings Quality, mirrored as Gfx_Quality): fewer lights on, and few or no shadow-casting ones
+	local quality = Players.LocalPlayer:GetAttribute("Gfx_Quality")
+	local lightCount = if quality == "Low" then 12 elseif quality == "Medium" then 18 else LIGHT_COUNT
+	local shadowCount = if quality == "Low" then 0 elseif quality == "Medium" then 2 else SHADOW_COUNT
 	for i, entry in list do
-		local on = i <= LIGHT_COUNT and entry.Distance <= LIGHT_RANGE
+		local on = i <= lightCount and entry.Distance <= LIGHT_RANGE
 		if entry.Light.Enabled ~= on then
 			entry.Light.Enabled = on
 		end
-		local shadows = on and i <= SHADOW_COUNT
+		local shadows = on and i <= shadowCount
 		if entry.Light.Shadows ~= shadows then
 			entry.Light.Shadows = shadows
 		end
