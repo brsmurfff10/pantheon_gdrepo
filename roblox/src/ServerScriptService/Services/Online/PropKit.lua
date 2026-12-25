@@ -1728,4 +1728,14 @@ end
 
 PropKit.DetailTag = DETAIL_TAG
 
+-- The dress checks, for FloraScatter (which places thousands of entries with its own spatial hash and frame budget
+-- instead of going through Dress's list-against-list loop).
+PropKit.Checks = table.freeze({
+	Blockers = blockersOf, -- (zone, deferred) -> { { Position, Radius } }
+	InExit = inExit, -- (zone, at, margin) -> boolean
+	OnRoad = onRoad, -- (zone, at, margin) -> boolean
+	FloorOk = floorOk, -- (zone, at, radius) -> boolean
+	CollisionFree = collisionFree, -- (zone, at, radius) -> boolean
+})
+
 return PropKit

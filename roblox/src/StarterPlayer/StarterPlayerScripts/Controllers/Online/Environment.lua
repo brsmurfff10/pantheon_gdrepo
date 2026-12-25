@@ -410,8 +410,8 @@ local function slotOf(zone: string, material: string): string?
 end
 
 local CELL = 14 -- studs per scatter cell
-local SCATTER_RADIUS = 84 -- cells whose centre is this close to the focus are dressed
-local SCATTER_KEEP = 104 -- and torn down past this
+local SCATTER_RADIUS = 112 -- cells whose centre is this close to the focus are dressed (the iso camera sees ~110 studs either side)
+local SCATTER_KEEP = 132 -- and torn down past this
 local SAMPLES_PER_CELL = 5 -- at Foliage 1
 local CELLS_PER_STEP = 3 -- built per frame
 
@@ -1105,6 +1105,85 @@ local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.IgnoreWater = false
 
+-- Environment overhaul (2026-12-25): ground-cover patches from Shared/Online/FloraBiomes (Cover lists by ground
+-- group): the Flora pack's grass / flower / fern / pebble meshes (ReplicatedStorage.VfxMeshes.Flora.<Id>, one
+-- MeshPart each, a 6-9 stud patch) or, before the pack is imported, a small cluster of the stand-in kinds above. Patchy
+-- on purpose: a low-frequency noise makes meadows and bare stretches instead of an even carpet.
+local COVER_SCALE = 1.6 -- FloraBiomes' Cover densities are per 10,000 square studs at Foliage 1
+local floraBiomes: any = nil
+local function biomes(): any
+	if floraBiomes == nil then
+		floraBiomes = false
+		local shared = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
+		local m = shared and shared:FindFirstChild("Online") and shared.Online:FindFirstChild("FloraBiomes")
+		if m and m:IsA("ModuleScript") then
+			local ok, data = pcall(require, m)
+			if ok and type(data) == "table" then
+				floraBiomes = data
+			end
+		end
+	end
+	return floraBiomes or nil
+end
+
+local function coverTemplate(id: string): BasePart?
+	local vfx = game:GetService("ReplicatedStorage"):FindFirstChild("VfxMeshes")
+	local folder = vfx and vfx:FindFirstChild("Flora")
+	local t = folder and folder:FindFirstChild(id)
+	return if t and t:IsA("BasePart") then t else nil
+end
+
+local function buildCover(model: Model, zone: string, cx: number, cz: number, ground: number, density: number)
+	local fb = biomes()
+	local spec = fb and fb.Zones[zone]
+	if not spec then
+		return
+	end
+	local r = Random.new(hashCell(zone, cx, cz) + 7919)
+	-- at most this many patches per cell (enough for the lushest group); each draws the same numbers whatever the
+	-- density or ground, so a cell rebuilds identically
+	for _ = 1, 4 do
+		local x = (cx + r:NextNumber()) * CELL
+		local z = (cz + r:NextNumber()) * CELL
+		local roll, pick, scaleRoll, yaw = r:NextNumber(), r:NextNumber(), r:NextNumber(), r:NextNumber() * math.pi * 2
+		local patchy = math.clamp((math.noise(x / 70, z / 70, 3.7) + 0.2) * 2.2, 0, 2.2)
+		if patchy > 0 then
+			local hit = workspace:Raycast(Vector3.new(x, ground + 30, z), Vector3.new(0, -60, 0), rayParams)
+			if hit and hit.Instance:IsA("Terrain") and hit.Material ~= Enum.Material.Water and hit.Normal.Y > 0.8 and math.abs(hit.Position.Y - ground) < 6 then
+				local groupName = spec.Ground[hit.Material.Name]
+				local group = groupName and spec.Groups[groupName]
+				local cover = group and group.Cover
+				local d = group and group.Density.Cover or 0
+				if cover and roll < d * (CELL * CELL / 10000) * COVER_SCALE * patchy * density / 4 then
+					local id = fb.Pick(cover, pick)
+					local template = id and coverTemplate(id)
+					if template then
+						local s = 0.75 + scaleRoll * 0.55
+						local clone = template:Clone()
+						clone.Size = template.Size * s
+						clone.CFrame = CFrame.new(hit.Position) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, template.Size.Y * s / 2 - 0.1, 0)
+						clone.Anchored = true
+						clone.CanCollide = false
+						clone.CanQuery = false
+						clone.CanTouch = false
+						clone.CastShadow = false
+						clone.Color = fb.TintFor(zone, id)
+						clone.Parent = model
+					elseif id then
+						-- stand-in: a cluster of the old detail kinds, spread like a patch
+						local kind = fb.Fallback[id] or "Tuft"
+						local pr = Random.new(math.floor(x * 7 + z * 13))
+						for _ = 1, pr:NextInteger(3, 5) do
+							local o = Vector3.new(pr:NextNumber(-3, 3), 0, pr:NextNumber(-3, 3))
+							spawnItem(model, kind, hit.Position + o, hit.Normal, hit.Material, Random.new(pr:NextInteger(1, 2 ^ 30)), state.Profile or DEFAULT_PROFILE)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 local function buildCell(zone: string, cx: number, cz: number, ground: number, profile: any, density: number): Model?
 	local rules = SCATTER_RULES[profile.Scatter or "Meadow"] or SCATTER_RULES.Meadow
 	local r = Random.new(hashCell(zone, cx, cz))
@@ -1152,6 +1231,7 @@ local function buildCell(zone: string, cx: number, cz: number, ground: number, p
 			end
 		end
 	end
+	buildCover(model, zone, cx, cz, ground, density)
 	if #model:GetChildren() == 0 then
 		model:Destroy()
 		return nil

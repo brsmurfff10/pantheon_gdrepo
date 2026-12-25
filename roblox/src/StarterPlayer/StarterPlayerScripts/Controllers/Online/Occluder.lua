@@ -7,6 +7,7 @@
 -- Model under workspace.World, so a whole awning or house fades together, not one plank), excluding parts below waist
 -- height (floors, rugs, steps). Faded parts tween their LocalTransparencyModifier to FADED and back when clear.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -58,6 +59,35 @@ local function groupParts(group: Instance): { BasePart }
 	end
 	groupCache[group] = { At = now, Parts = list }
 	return list
+end
+
+local FADE_TAG = "FadeOccluder"
+local TAG_RANGE = 70 -- studs (flat) from the hero: tagged occluders farther than this can't hide it from the camera
+local boxCache: { [Instance]: any } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Does the segment a -> b pass through the box (cf, half-extents)? Slab test in the box's own space.
+local function segmentHitsBox(a: Vector3, b: Vector3, cf: CFrame, half: Vector3): boolean
+	local p = cf:PointToObjectSpace(a)
+	local d = cf:PointToObjectSpace(b) - p
+	local t0, t1 = 0, 1
+	for _, axis in { "X", "Y", "Z" } do
+		local pa, da, h = (p :: any)[axis], (d :: any)[axis], (half :: any)[axis]
+		if math.abs(da) < 1e-6 then
+			if pa < -h or pa > h then
+				return false
+			end
+		else
+			local u, v = (-h - pa) / da, (h - pa) / da
+			if u > v then
+				u, v = v, u
+			end
+			t0, t1 = math.max(t0, u), math.min(t1, v)
+			if t0 > t1 then
+				return false
+			end
+		end
+	end
+	return true
 end
 
 local function scan(world: Instance, root: BasePart): { [BasePart]: boolean }
@@ -116,6 +146,44 @@ local function scan(world: Instance, root: BasePart): { [BasePart]: boolean }
 				table.insert(skip, trials)
 			end
 			params.FilterDescendantsInstances = skip
+		end
+	end
+	-- Tagged occluders (FloraScatter's trees): not queryable (clicks and abilities pass through canopies to the ground),
+	-- so no ray finds them; instead each one near the hero is tested against the camera-to-hero segment directly.
+	local here = root.Position
+	for _, item in CollectionService:GetTagged(FADE_TAG) do
+		local cf: CFrame, size: Vector3, partsOf: { BasePart }
+		if item:IsA("BasePart") then
+			cf, size, partsOf = item.CFrame, item.Size, { item }
+		elseif item:IsA("Model") and item:IsDescendantOf(world) then
+			local cached = boxCache[item]
+			if not cached or os.clock() - cached.At > GROUP_CACHE_TIME then
+				local okBox, boxCf, boxSize = pcall(item.GetBoundingBox, item)
+				local list = {}
+				for _, d in item:GetDescendants() do
+					if d:IsA("BasePart") then
+						table.insert(list, d)
+					end
+				end
+				cached = { At = os.clock(), Cf = if okBox then boxCf else CFrame.identity, Size = if okBox then boxSize else Vector3.zero, Parts = list }
+				boxCache[item] = cached
+			end
+			cf, size, partsOf = cached.Cf, cached.Size, cached.Parts
+		else
+			continue
+		end
+		local dx, dz = cf.Position.X - here.X, cf.Position.Z - here.Z
+		if dx * dx + dz * dz < TAG_RANGE * TAG_RANGE and cf.Position.Y + size.Y * 0.5 > waist then
+			for _, offset in { Vector3.new(0, 2.5, 0), Vector3.new(0, -1, 0) } do
+				if segmentHitsBox(origin, here + offset, cf, size * 0.42) then
+					for _, p in partsOf do
+						if p.Parent then
+							found[p] = true
+						end
+					end
+					break
+				end
+			end
 		end
 	end
 	return found

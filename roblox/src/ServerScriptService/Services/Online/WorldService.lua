@@ -270,6 +270,9 @@ end)
 local zoneDress = lazy("ZoneDress", function()
 	return child(script.Parent, "ZoneDress")
 end)
+local floraScatter = lazy("FloraScatter", function()
+	return child(script.Parent, "FloraScatter")
+end)
 local mobsData = lazy("Shared/Trials/Mobs", function()
 	return child(ReplicatedStorage, "Shared", "Trials", "Mobs")
 end)
@@ -3948,6 +3951,15 @@ local function buildZone(zone: any)
 			AddLocalBox = addLocalBox,
 			Marker = marker,
 		})
+		-- environment overhaul: the legacy Rock / Shrub / Tuft / tree builders draw the Flora pack's meshes once it is
+		-- imported (FloraScatter.Install wraps them; the originals still run without the pack)
+		local flora = floraScatter()
+		if flora and type(flora.Install) == "function" then
+			local okFlora, errFlora = pcall(flora.Install, Procedural)
+			if not okFlora then
+				warn(`[WorldService] Flora swap failed: {errFlora}`)
+			end
+		end
 	end
 	if not ctx.Kit then
 		local kitName = if type(data.Kit) == "string" then data.Kit else "Necropolis"
@@ -4478,16 +4490,29 @@ function WorldService.EnsureZone(zoneId: string?): any?
 	-- so every entry can step round them (cosmetic, hidden on low graphics by the client's DecorDetail)
 	task.delay(setting("DressDelay", 8), function()
 		local kit = propKit()
-		local dress = zoneDress()
-		local list = dress and dress[id]
-		if not kit or type(list) ~= "table" or type(list.Town) ~= "table" or zones[id] ~= zone or not zone.Folder or not zone.Folder.Parent then
+		if not kit or zones[id] ~= zone or not zone.Folder or not zone.Folder.Parent then
 			return
 		end
-		local ok2, placed, skipped, parts = pcall(kit.Dress, zone.BuildCtx, list.Town, true, placeProp)
-		if ok2 then
-			print(`[WorldService] dressed {id}: {placed} placed, {skipped} skipped, {parts} parts`)
-		else
-			warn(`[WorldService] dressing {id} failed: {placed}`)
+		local dress = zoneDress()
+		local list = dress and dress[id]
+		if type(list) == "table" and type(list.Town) == "table" then
+			local ok2, placed, skipped, parts = pcall(kit.Dress, zone.BuildCtx, list.Town, true, placeProp)
+			if ok2 then
+				print(`[WorldService] dressed {id}: {placed} placed, {skipped} skipped, {parts} parts`)
+			else
+				warn(`[WorldService] dressing {id} failed: {placed}`)
+			end
+		end
+		-- environment overhaul: trees, bushes and rocks over the whole zone (FloraScatter, Shared/Online/FloraBiomes),
+		-- after the town dressing so its props count as taken ground
+		local flora = floraScatter()
+		if flora and type(kit.Checks) == "table" and setting("FloraEnabled", true) and zones[id] == zone and zone.Folder and zone.Folder.Parent then
+			local ok3, placed, parts, seconds = pcall(flora.Plant, zone.BuildCtx, placeProp, kit.Checks)
+			if ok3 then
+				print(`[WorldService] flora in {id}: {placed} planted, {parts} parts, {math.floor((seconds :: number) * 10 + 0.5) / 10} s`)
+			else
+				warn(`[WorldService] flora in {id} failed: {placed}`)
+			end
 		end
 	end)
 	return zone

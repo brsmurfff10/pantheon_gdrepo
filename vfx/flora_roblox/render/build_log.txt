@@ -1,0 +1,122 @@
+C:\Users\lucas\OneDrive\Documents\pantheon_gdrepo\vfx\flora_roblox\scripts\build.py:913: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+C:\Users\lucas\OneDrive\Documents\pantheon_gdrepo\vfx\flora_roblox\scripts\build.py:929: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+ASSET TreeOak            Tree    tris  2460 /  2500 OK  h  7.32 m  w  6.87 x  7.35 m  leaves 496
+ASSET TreeBeech          Tree    tris  2460 /  2500 OK  h  8.21 m  w  4.64 x  4.68 m  leaves 490
+ASSET TreeSpread         Tree    tris  2460 /  2500 OK  h  6.21 m  w  7.40 x  7.39 m  leaves 486
+ASSET TreeYoung          Tree    tris  2461 /  2500 OK  h  4.88 m  w  3.67 x  4.14 m  leaves 567
+ASSET TreeBirch          Tree    tris  2460 /  2500 OK  h  7.79 m  w  4.58 x  5.49 m  leaves 399
+ASSET TreeBlossom        Tree    tris  2462 /  2500 OK  h  5.76 m  w  6.92 x  8.41 m  leaves 368
+ASSET TreeRedMaple       Tree    tris  2460 /  2500 OK  h  7.18 m  w  5.92 x  5.83 m  leaves 354
+ASSET TreeGoldenAsh      Tree    tris  2460 /  2500 OK  h  8.30 m  w  7.32 x  7.49 m  leaves 478
+ASSET TreeGreatOak       Tree    tris  3445 /  3500 OK  h 12.25 m  w 13.61 x 13.92 m  leaves 717
+ASSET TreeWeeping        Tree    tris  2832 /  3500 OK  h 10.70 m  w 14.29 x 10.48 m  leaves 872
+ASSET TreeOlive          Tree    tris  2462 /  2500 OK  h  5.46 m  w  9.19 x  9.87 m  leaves 711
+ASSET TreeCypress        Tree    tris  2460 /  2500 OK  h  9.68 m  w  2.86 x  2.79 m  leaves 656
+ASSET PalmDate           Tree    tris  1506 /  2500 OK  h  9.38 m  w  8.98 x  8.87 m  leaves 0
+ASSET PalmSmall          Tree    tris   584 /  2500 OK  h  3.40 m  w  3.13 x  3.09 m  leaves 0
+ASSET TreeAcacia         Tree    tris  2461 /  2500 OK  h  6.80 m  w  9.91 x  9.94 m  leaves 642
+ASSET TreePine           Tree    tris  1102 /  2500 OK  h  8.49 m  w  6.13 x  6.15 m  leaves 0
+ASSET TreePineSnow       Tree    tris  1220 /  2500 OK  h  8.60 m  w  6.49 x  6.46 m  leaves 0
+ASSET TreePineTall       Tree    tris  1554 /  3500 OK  h 13.49 m  w  7.52 x  8.08 m  leaves 0
+ASSET TreeDead           Tree    tris  1642 /  2500 OK  h  7.00 m  w  4.91 x  4.13 m  leaves 0
+ASSET TreeCharred        Tree    tris   808 /  2500 OK  h  5.50 m  w  4.12 x  3.60 m  leaves 0
+ASSET TreeGhost          Tree    tris  2462 /  2500 OK  h  7.32 m  w  8.56 x  7.97 m  leaves 754
+ASSET BushBoxwood        Bush    tris  1180 /  1200 OK  h  1.00 m  w  1.71 x  1.68 m  leaves 238
+ASSET BushBerry          Bush    tris  1181 /  1200 OK  h  1.23 m  w  1.74 x  1.83 m  leaves 247
+ASSET BushHazel          Bush    tris  1180 /  1200 OK  h  2.08 m  w  2.98 x  2.15 m  leaves 250
+ASSET BushLilac          Bush    tris  1180 /  1200 OK  h  2.13 m  w  1.97 x  1.61 m  leaves 228
+ASSET BushBurning        Bush    tris  1182 /  1200 OK  h  1.39 m  w  1.91 x  1.84 m  leaves 320
+ASSET BushTamarisk       Bush    tris  1182 /  1200 OK  h  1.87 m  w  2.73 x  2.40 m  leaves 444
+ASSET BushJuniper        Bush    tris   672 /  1200 OK  h  0.85 m  w  4.72 x  4.21 m  leaves 0
+ASSET GrassMeadow        Grass   tris   480 /   500 OK  h  0.42 m  w  2.32 x  2.21 m  leaves -
+ASSET GrassTall          Grass   tris   390 /   500 OK  h  1.02 m  w  3.09 x  2.50 m  leaves -
+ASSET GrassWildflowers   Grass   tris   420 /   500 OK  h  0.57 m  w  2.00 x  2.22 m  leaves -
+ASSET GrassFerns         Grass   tris   420 /   500 OK  h  0.31 m  w  2.57 x  2.87 m  leaves -
+ASSET GrassClover        Grass   tris   370 /   500 OK  h  0.26 m  w  1.93 x  2.18 m  leaves -
+ASSET GrassLavender      Grass   tris   384 /   500 OK  h  0.77 m  w  1.17 x  1.56 m  leaves -
+ASSET GrassMoss          Grass   tris   256 /   500 OK  h  0.13 m  w  2.32 x  2.36 m  leaves -
+ASSET GrassSavanna       Grass   tris   405 /   500 OK  h  0.89 m  w  3.17 x  2.87 m  leaves -
+ASSET GrassPapyrus       Grass   tris   450 /   500 OK  h  2.42 m  w  2.13 x  2.48 m  leaves -
+ASSET GrassFrost         Grass   tris   432 /   500 OK  h  0.46 m  w  2.10 x  2.57 m  leaves -
+ASSET GrassAsphodel      Grass   tris   498 /   500 OK  h  1.01 m  w  1.82 x  2.10 m  leaves -
+ASSET GrassEmber         Grass   tris   378 /   500 OK  h  0.73 m  w  2.37 x  2.23 m  leaves -
+ASSET RockBoulder        Rock    tris   132 /   300 OK  h  1.51 m  w  2.55 x  2.30 m  leaves -
+ASSET RockPile           Rock    tris   216 /   300 OK  h  1.70 m  w  3.20 x  2.42 m  leaves -
+ASSET RockMossy          Rock    tris   140 /   300 OK  h  1.60 m  w  3.46 x  2.65 m  leaves -
+ASSET RockSplit          Rock    tris   212 /   300 OK  h  1.75 m  w  2.74 x  2.22 m  leaves -
+ASSET RockMenhir         Rock    tris   160 /   300 OK  h  3.28 m  w  2.38 x  2.04 m  leaves -
+ASSET RockFlat           Rock    tris   136 /   300 OK  h  0.75 m  w  3.29 x  3.07 m  leaves -
+ASSET RockRubble         Rock    tris   300 /   300 OK  h  0.61 m  w  2.89 x  3.35 m  leaves -
+ASSET RockBoulderSand    Rock    tris   124 /   300 OK  h  1.22 m  w  3.08 x  2.26 m  leaves -
+ASSET RockPileSand       Rock    tris   216 /   300 OK  h  1.71 m  w  3.24 x  2.21 m  leaves -
+ASSET RockFlatSand       Rock    tris   132 /   300 OK  h  0.75 m  w  3.28 x  2.90 m  leaves -
+ASSET RockBoulderSnow    Rock    tris   128 /   300 OK  h  1.60 m  w  2.87 x  2.24 m  leaves -
+ASSET RockBoulderDark    Rock    tris    92 /   300 OK  h  1.36 m  w  2.58 x  1.87 m  leaves -
+ASSET PebblesGrey        Pebbles tris   144 /   150 OK  h  0.20 m  w  1.23 x  1.09 m  leaves -
+ASSET PebblesSand        Pebbles tris   144 /   150 OK  h  0.21 m  w  1.19 x  1.03 m  leaves -
+C:\Users\lucas\OneDrive\Documents\pantheon_gdrepo\vfx\flora_roblox\scripts\build.py:1066: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  world.use_nodes = True
+Info: Saved as "flora_roblox.blend"
+
+TRI TABLE
+id                 kind     tris budget  height   footprint
+TreeOak            Tree     2460   2500   7.32 m   6.87 x  7.35 m 
+TreeBeech          Tree     2460   2500   8.21 m   4.64 x  4.68 m 
+TreeSpread         Tree     2460   2500   6.21 m   7.40 x  7.39 m 
+TreeYoung          Tree     2461   2500   4.88 m   3.67 x  4.14 m 
+TreeBirch          Tree     2460   2500   7.79 m   4.58 x  5.49 m 
+TreeBlossom        Tree     2462   2500   5.76 m   6.92 x  8.41 m 
+TreeRedMaple       Tree     2460   2500   7.18 m   5.92 x  5.83 m 
+TreeGoldenAsh      Tree     2460   2500   8.30 m   7.32 x  7.49 m 
+TreeGreatOak       Tree     3445   3500  12.25 m  13.61 x 13.92 m 
+TreeWeeping        Tree     2832   3500  10.70 m  14.29 x 10.48 m 
+TreeOlive          Tree     2462   2500   5.46 m   9.19 x  9.87 m 
+TreeCypress        Tree     2460   2500   9.68 m   2.86 x  2.79 m 
+PalmDate           Tree     1506   2500   9.38 m   8.98 x  8.87 m 
+PalmSmall          Tree      584   2500   3.40 m   3.13 x  3.09 m 
+TreeAcacia         Tree     2461   2500   6.80 m   9.91 x  9.94 m 
+TreePine           Tree     1102   2500   8.49 m   6.13 x  6.15 m 
+TreePineSnow       Tree     1220   2500   8.60 m   6.49 x  6.46 m 
+TreePineTall       Tree     1554   3500  13.49 m   7.52 x  8.08 m 
+TreeDead           Tree     1642   2500   7.00 m   4.91 x  4.13 m 
+TreeCharred        Tree      808   2500   5.50 m   4.12 x  3.60 m 
+TreeGhost          Tree     2462   2500   7.32 m   8.56 x  7.97 m 
+BushBoxwood        Bush     1180   1200   1.00 m   1.71 x  1.68 m 
+BushBerry          Bush     1181   1200   1.23 m   1.74 x  1.83 m 
+BushHazel          Bush     1180   1200   2.08 m   2.98 x  2.15 m 
+BushLilac          Bush     1180   1200   2.13 m   1.97 x  1.61 m 
+BushBurning        Bush     1182   1200   1.39 m   1.91 x  1.84 m 
+BushTamarisk       Bush     1182   1200   1.87 m   2.73 x  2.40 m 
+BushJuniper        Bush      672   1200   0.85 m   4.72 x  4.21 m 
+GrassMeadow        Grass     480    500   0.42 m   2.32 x  2.21 m 
+GrassTall          Grass     390    500   1.02 m   3.09 x  2.50 m 
+GrassWildflowers   Grass     420    500   0.57 m   2.00 x  2.22 m 
+GrassFerns         Grass     420    500   0.31 m   2.57 x  2.87 m 
+GrassClover        Grass     370    500   0.26 m   1.93 x  2.18 m 
+GrassLavender      Grass     384    500   0.77 m   1.17 x  1.56 m 
+GrassMoss          Grass     256    500   0.13 m   2.32 x  2.36 m 
+GrassSavanna       Grass     405    500   0.89 m   3.17 x  2.87 m 
+GrassPapyrus       Grass     450    500   2.42 m   2.13 x  2.48 m 
+GrassFrost         Grass     432    500   0.46 m   2.10 x  2.57 m 
+GrassAsphodel      Grass     498    500   1.01 m   1.82 x  2.10 m 
+GrassEmber         Grass     378    500   0.73 m   2.37 x  2.23 m 
+RockBoulder        Rock      132    300   1.51 m   2.55 x  2.30 m 
+RockPile           Rock      216    300   1.70 m   3.20 x  2.42 m 
+RockMossy          Rock      140    300   1.60 m   3.46 x  2.65 m 
+RockSplit          Rock      212    300   1.75 m   2.74 x  2.22 m 
+RockMenhir         Rock      160    300   3.28 m   2.38 x  2.04 m 
+RockFlat           Rock      136    300   0.75 m   3.29 x  3.07 m 
+RockRubble         Rock      300    300   0.61 m   2.89 x  3.35 m 
+RockBoulderSand    Rock      124    300   1.22 m   3.08 x  2.26 m 
+RockPileSand       Rock      216    300   1.71 m   3.24 x  2.21 m 
+RockFlatSand       Rock      132    300   0.75 m   3.28 x  2.90 m 
+RockBoulderSnow    Rock      128    300   1.60 m   2.87 x  2.24 m 
+RockBoulderDark    Rock       92    300   1.36 m   2.58 x  1.87 m 
+PebblesGrey        Pebbles   144    150   0.20 m   1.23 x  1.09 m 
+PebblesSand        Pebbles   144    150   0.21 m   1.19 x  1.03 m 
+RESULT flora: 54 assets, total tris 59137
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 02:50:58)
+
+Blender quit
