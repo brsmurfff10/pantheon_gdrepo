@@ -40,6 +40,10 @@
 --   ("PatronForm", playerName?) (starts Champion Form as if an Ultimate was cast) and ("PatronPassive", playerName?) (the
 --   body's patron passive state: stacks, counters).
 --
+-- Patron sets (ONLINE.md "Wave 9" Stream B; Shared/Online/ItemSets Patron sets): while pledged to its god, the worn
+-- pieces of that god's set add (ItemSets.PatronBonus) to the Favoured damage / healing / cooldown, Champion Form's
+-- duration and damage, the god's passive proc damage ("Patron_*"), and at 4 pieces pass Patrons.EmpoweredTuning to
+-- PatronPassives.Attach. Recomputed on Attach and InventoryService.EquipmentChanged.
 -- API: PatronService.Attach(player, character) / Detach(character) (LoadoutService.Apply / Clear),
 --      PatronService.Pledge(player, championId) -> (ok, reason?), PatronService.SetLook(player, look) -> (ok, reason?),
 --      PatronService.Publish(player), PatronService.InForm(player) -> boolean, PatronService.Start(),
@@ -53,6 +57,7 @@ local Patrons = require(ReplicatedStorage.Shared.Online.Patrons)
 local HeroLook = require(ReplicatedStorage.Shared.Online.HeroLook)
 local Classes = require(ReplicatedStorage.Shared.Online.Classes)
 local Codex = require(ReplicatedStorage.Shared.Online.Codex)
+local ItemSets = require(ReplicatedStorage.Shared.Online.ItemSets)
 local Loadout = require(ReplicatedStorage.Shared.Loadout)
 local ChampionDefinitions = require(ReplicatedStorage.Shared.ChampionDefinitions)
 
@@ -78,6 +83,7 @@ local getNpcs = OnlineNet.Lazy("Online/NpcService")
 local getTeams = OnlineNet.Lazy("TeamService")
 local getProgression = OnlineNet.Lazy("Online/ProgressionService")
 local getAbilities = OnlineNet.Lazy("AbilityService")
+local getInventory = OnlineNet.Lazy("Online/InventoryService")
 
 -- Borrowed: a story form (PatronService.Borrow, the first hour's "The Ember Answers"): no patron needed, its own
 -- bonuses, never ended by the patron check.
@@ -85,6 +91,10 @@ type Form = { Model: Model, Champion: string, Until: number, Borrowed: boolean?,
 
 local attached: { [Model]: Player } = setmetatable({}, { __mode = "k" }) :: any
 local healShare: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- the patron set's effects for the pledged god (ItemSets.PatronBonus), per player; refreshed on Attach and on every
+-- equipment change (ONLINE.md "Wave 9" Stream B)
+local devotion: { [Player]: { [string]: any } } = {}
+local NO_DEVOTION = table.freeze({ Count = 0, Favoured = 0, FavouredCooldown = 0, FormDuration = 0, FormDamage = 0, ProcDamage = 0, Empower = false })
 local forms: { [Player]: Form } = {}
 local lastLevel: { [Player]: number } = {}
 local healGuard = false
@@ -178,6 +188,27 @@ local function patronOfModel(model: Model?): string?
 	return if typeof(patron) == "string" and patron ~= "" then patron else nil
 end
 
+-- The patron set's effects for this player (NO_DEVOTION without pieces / patron).
+local function devotionOf(player: Player?): { [string]: any }
+	return (player and devotion[player]) or NO_DEVOTION
+end
+
+-- Recomputes the worn patron set's effects for the hero's patron. Returns whether the empowered gift flipped.
+local function computeDevotion(player: Player, patron: string?): boolean
+	local before = devotionOf(player).Empower == true
+	local equipment = nil
+	local ok, eq = call(getInventory(), "GetEquipment", player)
+	if ok and type(eq) == "table" then
+		equipment = eq
+	else
+		local hero = heroOf(player)
+		equipment = hero and hero.Equipment
+	end
+	local bonus = if patron then ItemSets.PatronBonus(equipment, patron) else nil
+	devotion[player] = if bonus and bonus.Count > 0 then bonus else nil
+	return before ~= (devotionOf(player).Empower == true)
+end
+
 -- Publish -------------------------------------------------------------------------------------------------------
 
 function PatronService.Publish(player: Player)
@@ -231,7 +262,7 @@ end
 
 local function startForm(player: Player, model: Model, champion: string)
 	local now = workspace:GetServerTimeNow()
-	local duration = Patrons.Form.Duration
+	local duration = Patrons.Form.Duration + (tonumber(devotionOf(player).FormDuration) or 0)
 	local form = forms[player]
 	if form and form.Model == model and form.Champion == champion and not form.Borrowed then
 		form.Until = now + duration -- another Ultimate in form: the form lasts longer
@@ -377,7 +408,11 @@ function PatronService.Attach(player: Player, character: Model)
 		pcall(CharacterStateService.SetGroundMultiplier, character, 1) -- her ice speed leaves with her
 	end
 	healShare[character] = computeHealShare(character, patron)
-	PatronPassives.Attach(player, character, patron) -- the 12 patron passives (none for a champion Passive / no patron)
+	computeDevotion(player, patron)
+	-- the 12 patron passives (none for a champion Passive / no patron); a 4-piece patron set passes the empowered
+	-- numbers as a 4th argument (PatronPassives uses it once it accepts a tuning override; ignored before that)
+	local empowered = if patron and devotionOf(player).Empower then Patrons.EmpoweredTuning(patron) else nil
+	PatronPassives.Attach(player, character, patron, empowered)
 	-- the look (the class base body, its colours and head style; HeroLook.Apply)
 	HeroLook.Apply(character, hero.Look, Classes.Of(hero))
 	player:SetAttribute("OnlinePatron", patron)
@@ -433,7 +468,17 @@ local function filterDamage(target: Model, amount: number, source: Model?, abili
 	if amount > 0 and worn and worn.Borrowed and worn.Model == target and worn.Guard and source ~= target then
 		amount *= 1 - math.clamp(worn.Guard, 0, 0.9)
 	end
-	if amount <= 0 or source == nil or source == target or abilityId == nil or isProc(abilityId) then
+	if amount <= 0 or source == nil or source == target or abilityId == nil then
+		return amount
+	end
+	if isProc(abilityId) then
+		-- a 4-piece patron set: the god's passive procs hit harder
+		if string.sub(abilityId, 1, 7) == "Patron_" and patronOfModel(source) then
+			local extra = tonumber(devotionOf(attached[source :: Model]).ProcDamage) or 0
+			if extra > 0 then
+				return amount * (1 + extra)
+			end
+		end
 		return amount
 	end
 	local patron = patronOfModel(source)
@@ -442,7 +487,7 @@ local function filterDamage(target: Model, amount: number, source: Model?, abili
 	end
 	local entry = Codex.Get(abilityId)
 	if entry and entry.Champion == patron then
-		return amount * (1 + Patrons.FavouredDamage)
+		return amount * (1 + Patrons.FavouredDamage + (tonumber(devotionOf(attached[source :: Model]).Favoured) or 0))
 	end
 	return amount
 end
@@ -460,7 +505,8 @@ local function filterCooldown(model: Model, slot: string, duration: number): num
 	local id = Loadout.AbilityId(model, slot)
 	local entry = type(id) == "string" and id ~= "" and Codex.Get(id)
 	if entry and entry.Champion == patron then
-		return duration * (1 - Patrons.FavouredCooldown)
+		local extra = tonumber(devotionOf(attached[model]).FavouredCooldown) or 0
+		return duration * math.max(1 - Patrons.FavouredCooldown - extra, 0.5)
 	end
 	return duration
 end
@@ -474,7 +520,8 @@ local function onStat(source: Model, statName: string, amount: number, target: M
 		return
 	end
 	healGuard = true
-	pcall(CombatService.Heal, source, target, amount * Patrons.FavouredDamage * share)
+	local extra = tonumber(devotionOf(attached[source]).Favoured) or 0
+	pcall(CombatService.Heal, source, target, amount * (Patrons.FavouredDamage + extra) * share)
 	healGuard = false
 end
 
@@ -509,7 +556,8 @@ local function extraSheet(player: Player, _hero: any): { [string]: number }?
 	local any = false
 	local form = forms[player]
 	if form then
-		out.Damage = (out.Damage or 0) + (form.Damage or Patrons.Form.Damage)
+		local extra = if form.Borrowed then 0 else (tonumber(devotionOf(player).FormDamage) or 0)
+		out.Damage = (out.Damage or 0) + (form.Damage or Patrons.Form.Damage) + extra
 		out.MoveSpeed = (out.MoveSpeed or 0) + (form.MoveSpeed or Patrons.Form.MoveSpeed)
 		any = true
 	end
@@ -811,9 +859,26 @@ function PatronService.Start()
 		end)
 	end
 
+	-- patron sets: re-check the worn pieces on every equipment change; the empowered gift re-attaches the passive
+	connect(getInventory(), "EquipmentChanged", function(player: Player)
+		task.defer(function()
+			local character = player.Character
+			if player.Parent ~= Players or not character or not attached[character] then
+				return
+			end
+			local patron = patronOfModel(character)
+			if computeDevotion(player, patron) and patron then
+				local empowered = if devotionOf(player).Empower then Patrons.EmpoweredTuning(patron) else nil
+				PatronPassives.Detach(character) -- Attach keeps a same-god state; drop it so the new numbers apply
+				PatronPassives.Attach(player, character, patron, empowered)
+			end
+		end)
+	end)
+
 	Players.PlayerRemoving:Connect(function(player)
 		forms[player] = nil
 		lastLevel[player] = nil
+		devotion[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do
 		deferPublish(player)

@@ -9,8 +9,8 @@
 --    until the duel ends or they press it again.
 --  * "DuelWarn" { Seconds }: RETURN TO THE RING in red.
 --  * The Coliseum: OnlineEvent "OpenScreen" { Screen = "Coliseum" } (the Lanista's dialog) opens a small panel to
---    queue for ranked (ColiseumJoin). While queued (attribute ColiseumQueued) a bar at the top shows the wait with
---    LEAVE QUEUE (ColiseumLeave).
+--    queue for ranked (ColiseumJoin("2v2" | "3v3"); HALL OF CHAMPIONS opens LeaderboardUi's ARENA boards). While
+--    queued (attribute ColiseumQueued) a bar at the top shows the wait with LEAVE QUEUE (ColiseumLeave).
 -- Everything here is pass-through for clicks except its buttons (OnlineUi.PassThrough): aiming up the screen works.
 -- API: DuelUi.Start(), DuelUi.Challenge(userId), DuelUi.IsWatching() -> boolean
 
@@ -511,15 +511,33 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = coliseumWindow,
 	})
+	-- wave 9: a queue per mode (separate ratings), plus the arena boards
+	for i, mode in { "2v2", "3v3" } do
+		OnlineUi.Button({
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 20 + (i - 1) * 112, 1, -18),
+			Size = UDim2.fromOffset(102, 40),
+			Text = mode,
+			Parent = coliseumWindow,
+		}, true, function()
+			coliseumWindow.Visible = false
+			OnlineClient.Send("ColiseumJoin", mode)
+		end)
+	end
 	OnlineUi.Button({
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -18),
-		Size = UDim2.fromOffset(240, 40),
-		Text = "ENTER THE COLISEUM",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -20, 1, -18),
+		Size = UDim2.fromOffset(190, 40),
+		Text = "HALL OF CHAMPIONS",
+		TextSize = 14,
 		Parent = coliseumWindow,
-	}, true, function()
-		coliseumWindow.Visible = false
-		OnlineClient.Send("ColiseumJoin")
+	}, false, function()
+		local module = script.Parent:FindFirstChild("LeaderboardUi")
+		local ok, board = pcall(require, module :: ModuleScript)
+		if ok and type(board) == "table" and type(board.Toggle) == "function" then
+			coliseumWindow.Visible = false
+			pcall(board.Toggle, true, "Arena")
+		end
 	end)
 end
 

@@ -83,8 +83,9 @@ return {
 		Color = rgb(200, 210, 230),
 		BodyTint = rgb(170, 180, 200),
 		BodyTintAmount = 0.7,
-		HealthMult = 2,
-		DamageMult = 1.2,
+		-- 2026-12-24: ~30% softer (was HealthMult 2, DamageMult 1.2): the Wail wiped companion groups every time
+		HealthMult = 1.4,
+		DamageMult = 0.85,
 		Obols = { 2, 3 },
 	},
 

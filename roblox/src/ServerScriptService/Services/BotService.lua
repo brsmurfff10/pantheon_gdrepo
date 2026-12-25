@@ -2485,8 +2485,9 @@ local function chooseTarget(bot, enemies, orb, ctx)
 			score -= 3
 		end
 		-- a mechanic add the fight says to kill first (attribute BotFocus: Achlys' mourners, Erebus' heralds)
+		-- (2026-12-24: -25 lost to distance: mourners rise at the arena edge, 40+ studs off, and lived all fight)
 		if enemy.Model:GetAttribute("BotFocus") == true then
-			score -= 25
+			score -= 70
 		end
 		for _, status in DISABLED do
 			if has(enemy.Model, status) then

@@ -239,6 +239,13 @@ end
 -- Shop
 ----------------------------------------------------------------------------------------------------
 
+-- Telemetry's Shop funnel (Open 1, Preview 2 from the client; Purchase attempt 3, Purchased 4 here)
+local function shopFunnel(player: Player, step: number)
+	pcall(function()
+		require(script.Parent.Telemetry).Funnel(player, "Shop", step)
+	end)
+end
+
 local function buyCosmetic(player: Player, id: any)
 	if throttled(player) then
 		return
@@ -248,6 +255,7 @@ local function buyCosmetic(player: Player, id: any)
 	if not def or not c then
 		return
 	end
+	shopFunnel(player, 3)
 	if c.Owned[def.Id] then
 		OnlineNet.Toast(player, `You already own {def.Name}.`, "Warn")
 		return
@@ -276,7 +284,9 @@ local function buyCosmetic(player: Player, id: any)
 			return
 		end
 	end
-	CosmeticService.Grant(player, def.Id, "Shop")
+	if CosmeticService.Grant(player, def.Id, "Shop") then
+		shopFunnel(player, 4)
+	end
 	OnlineNet.Toast(player, `{def.Name} is yours!`, "Success")
 end
 
@@ -387,6 +397,7 @@ local function buyBundle(player: Player, bundleId: any)
 	if not bundle then
 		return
 	end
+	shopFunnel(player, 3)
 	if type(bundle.ProductId) == "number" and bundle.ProductId > 0 then
 		local ok, err = pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, player, bundle.ProductId)
 		if not ok then
@@ -514,6 +525,11 @@ function CosmeticService.Start()
 	OnlineNet.On("BuyCosmetic", buyCosmetic)
 	OnlineNet.On("EquipCosmetic", equipCosmetic)
 	OnlineNet.On("BuyBundle", buyBundle)
+	OnlineNet.On("ShopFunnel", function(player, step)
+		if step == 1 or step == 2 then
+			shopFunnel(player, step)
+		end
+	end)
 	OnlineNet.On("DebugGrantAmbrosia", function(player, n)
 		if OnlineNet.IsStudio then
 			debugAmbrosia(player, n)

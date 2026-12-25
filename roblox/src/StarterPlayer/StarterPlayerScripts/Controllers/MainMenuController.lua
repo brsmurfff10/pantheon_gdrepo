@@ -734,7 +734,7 @@ local function buildMenu()
 	local arena = UiKit.Label({
 		Position = UDim2.fromOffset(-2, 60),
 		Size = UDim2.new(1, 0, 0, 100),
-		Text = "PANTHEON",
+		Text = "MYTH MMO",
 		TextScaled = true,
 		Font = Enum.Font.GothamBlack,
 		TextSize = 72,

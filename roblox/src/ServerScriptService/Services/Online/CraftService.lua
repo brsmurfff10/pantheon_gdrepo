@@ -22,7 +22,8 @@
 --   GetForge()                                  re-sends "Forge"
 --   ForgeReroll(where, ref, affixIndex, guid)   where = "Bag" (ref = bag index) | "Equip" (ref = equip slot)
 --   ForgeUpgrade(where, ref, guid)
---   ForgeCraft(recipeId, baseSlot)              Crafting.Recipes: "Rare" | "Legendary" | "Set"
+--   ForgeCraft(recipeId, baseSlot)              Crafting.Recipes: "Rare" | "Legendary" | "Set" | "Patron" (a piece of
+--                                               the pledged god's patron set; refused without a patron)
 --   Transmog(equipSlot, baseId | false)         false / nil clears the slot's look
 --   GetState()                                  (shared action) also re-sends "Forge"
 --   Studio only: DebugGiveSetItem(setId?, baseSlot?), DebugGiveMaterials(n?), DebugGiveLegendary(legendaryId)
@@ -51,6 +52,7 @@ local ItemGen = require(Online.ItemGen)
 local ItemNames = require(Online.ItemNames)
 local Legendaries = require(Online.Legendaries)
 local Classes = require(Online.Classes)
+local Patrons = require(Online.Patrons)
 local Npcs = require(Online.Npcs)
 local OnlineNet = require(script.Parent.OnlineNet)
 
@@ -236,6 +238,11 @@ local function classOf(player: Player): string?
 	return if hero then Classes.Of(hero) else nil
 end
 
+local function patronOf(player: Player): string?
+	local _, hero = heroOf(player)
+	return if hero then Patrons.Of(hero) else nil
+end
+
 function CraftService.RollSetDrop(player: Player, level: number, opts: { [string]: any }?): any?
 	local options = opts or {}
 	local chance = if type(options.Chance) == "number" then options.Chance
@@ -246,7 +253,7 @@ function CraftService.RollSetDrop(player: Player, level: number, opts: { [string
 	if rng:NextNumber() >= chance then
 		return nil
 	end
-	local setId, slot = ItemSets.Roll(rng, classOf(player))
+	local setId, slot = ItemSets.Roll(rng, classOf(player), patronOf(player))
 	local bonus = if options.Boss then 2 elseif options.Elite then 1 else 0
 	return CraftService.CreateSetItem(setId, slot, (tonumber(level) or 1) + bonus)
 end
@@ -415,10 +422,38 @@ local function onCraft(player: Player, recipeId: any, baseSlot: any)
 	end
 	local classId = Classes.Of(hero)
 	local item
-	if recipe.Rarity == "Set" then
+	if recipe.NeedsPatron then
+		-- a piece of the pledged god's patron set (ONLINE.md "Wave 9" Stream B)
+		local patron = Patrons.Of(hero)
+		local set = patron and ItemSets.PatronSet(patron)
+		if not patron or not set then
+			toast(player, `Pledge to a patron god first (level {Patrons.Level}).`, "Warn")
+			return
+		end
+		if not set.Pieces[baseSlot] then
+			local slots = {}
+			for _, s in (recipe.Slots or {}) do
+				if set.Pieces[s] then
+					table.insert(slots, s)
+				end
+			end
+			toast(player, `{set.Name} has no piece for that slot ({table.concat(slots, ", ")}).`, "Warn")
+			return
+		end
+		local cost = Crafting.RecipeCost(recipeId, hero.Level)
+		if not cost or not pay(player, profile, hero, cost) then
+			return
+		end
+		item = CraftService.CreateSetItem(set.Id, baseSlot, hero.Level)
+		local okT, T = pcall(require, script.Parent:FindFirstChild("Telemetry") :: any)
+		if okT and type(T) == "table" and type(T.Progression) == "function" then
+			pcall(T.Progression, player, "PatronSet", set.Id, { Slot = baseSlot })
+		end
+	elseif recipe.Rarity == "Set" then
 		local candidates = {}
 		for _, set in ItemSets.List do
-			if set.Pieces[baseSlot] and not set.RaidOnly then -- Raiment of the Unlit comes only from the raid
+			-- Raiment of the Unlit comes only from the raid; patron sets have their own recipe
+			if set.Pieces[baseSlot] and not set.RaidOnly and set.Patron == nil then
 				local weight = if set.Class == classId or set.Class == nil then 3 else 1
 				for _ = 1, weight do
 					table.insert(candidates, set.Id)
@@ -608,7 +643,11 @@ function CraftService.Start()
 			if not ok or type(equipment) ~= "table" then
 				return nil
 			end
-			return ItemSets.BonusSheet(equipment, if type(hero) == "table" then Classes.Of(hero) else nil)
+			if type(hero) ~= "table" then
+				return ItemSets.BonusSheet(equipment, nil, nil)
+			end
+			-- class sets for the class; patron sets only while pledged to their god
+			return ItemSets.BonusSheet(equipment, Classes.Of(hero), Patrons.Of(hero))
 		end)
 	else
 		warn("[CraftService] GearStatService.ExtraSources missing: set bonuses are off this session.")

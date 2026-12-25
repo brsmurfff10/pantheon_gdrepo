@@ -45,6 +45,15 @@
 --   Quests.BoardVersion                   bumps when boards change (QuestService re-rolls today's board once)
 --   Quests.Day(unixTime?) -> number       the UTC day number
 --   Quests.OfferedBounties(day, userId, level) -> { id }   today's boards for that hero (deterministic)
+--   Wave 9 (stream A):
+--     Tally       Stat (an AchievementService tally key, Hero.Tally), Count; counts from when the objective began
+--                 (QuestService keeps entry.Base), or the whole tally with Ever = true. Credits anything the game
+--                 already counts: DungeonsCleared, RiftClears, BossKills, RaidClears, Gathered, DuelsWon, WarCaptures...
+--     def.Faction = "Concord" | "Pact" | "Any"   only heroes sworn to that banner (Hero.War.Faction) see it
+--     def.Weekly = true (Kind "Bounty")          a weekly contract: Quests.Weeklies, WeekliesPerWeek per hero per UTC week
+--                                                (Hero.Quests.Weekly = { Week, Offered, Taken }), never on the daily boards
+--     Rewards.GoldPerLevel (gold x hero level, before GoldScale), Rewards.Shards = { [shardId] = n } (Forge shards)
+--   Quests.Week(unixTime?) / Quests.WeekResetIn(unixTime?) / Quests.OfferedWeeklies(week, userId, level) -> { id }
 --   Quests.Need(objective) -> number
 --   Quests.ObjectiveText(objective) -> string
 --   Quests.ObjectiveZone(def, objective) -> zoneId
@@ -53,6 +62,7 @@
 local Quests = {}
 
 Quests.BountiesPerDay = 3
+Quests.WeekliesPerWeek = 3
 Quests.MaxActive = 20
 Quests.MaxTracked = 5
 
@@ -2873,6 +2883,633 @@ defs.fv_hrimthurs = {
 }
 
 ----------------------------------------------------------------------------------------------------
+-- Olympus side questlines (wave 9, stream A): Atalanta's lions, Thalia's stolen verses, Kedalion's forge-work
+----------------------------------------------------------------------------------------------------
+
+-- "Atalanta's Last Hunt": the huntress of Arcadia came up the mountain after the Nemean pride, and means to finish it
+defs.ol_side_hunt_1 = {
+	Kind = "Side", Line = "Atalanta's Last Hunt", Zone = "Olympus", Order = 1, Level = 36, MinLevel = 35,
+	Name = "The Pride Returns",
+	Giver = "Atalanta", TurnIn = "Atalanta",
+	Summary = "The Nemean pride has come back to the Lion Terrace. Atalanta wants it thinned, and its den found.",
+	Offer = {
+		"Heracles killed one Nemean lion and wore it for the rest of his life. He never mentioned it had cubs. Men never mention the cubs.",
+		"They've taken the Lion Terrace below the Temple of the Twelve. Thin them, and find where they sleep. Under the broken Poseidon, I'd wager.",
+	},
+	Ask = {
+		{ Text = "Aren't you the one who wouldn't marry?", Lines = { "I said I'd marry the man who could outrun me. I'm still waiting. Run with me sometime; you'll see why." } },
+	},
+	Progress = { "The Lion Terrace. Their hides turn bronze; your blade won't. Aim for the mouth." },
+	Complete = {
+		"A den under the sea-god's broken knee. Bones, bronze shavings, and a bed of laurel. They've been living like kings.",
+		"Good work. You hunt quiet for someone who glows.",
+	},
+	Steps = {
+		{
+			Text = "Thin the pride on the Lion Terrace.",
+			Objectives = {
+				{ Type = "Kill", Mob = "nemean_cub", Camp = "LionTerrace", Count = 8, Text = "Slay Nemean lions on the Lion Terrace" },
+				{ Type = "Explore", Position = v(62, 8), Radius = 16, Text = "Find the lions' den under Poseidon's broken statue" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.24, Gold = 300, GoldScale = true, Essence = 55 },
+}
+
+defs.ol_side_hunt_2 = {
+	Kind = "Side", Line = "Atalanta's Last Hunt", Zone = "Olympus", Order = 2, Level = 39, MinLevel = 38, Requires = { "ol_side_hunt_1" },
+	Name = "Golden Manes",
+	Giver = "Atalanta", TurnIn = "Atalanta",
+	Summary = "The pride's elders graze on the golden apples of the Hesperides, and their manes have turned to gold. Atalanta wants proof of which ones.",
+	Offer = {
+		"The old ones have gone to the Garden of the Hesperides. They eat the golden apples now. Their manes come in gold.",
+		"Bring me a few of those manes. I want to know how many of them have tasted the garden, before one of them tastes me.",
+	},
+	Progress = { "The Garden of the Hesperides, east across the bridge of light. Gold manes." },
+	Complete = {
+		"Five. Five lions fat on immortal fruit. Hera will be furious. Good; I'd like to see her be anything again.",
+		"One of them is bigger than the rest. Much bigger. I saw its tracks at the garden's heart.",
+	},
+	Steps = {
+		{
+			Text = "Take golden manes in the Garden of the Hesperides.",
+			Objectives = {
+				{ Type = "Collect", Item = "Golden Lion-Mane", Mob = "nemean_cub", Camp = "Hesperides", Chance = 0.45, Count = 5, Text = "Take golden manes from the lions in the Garden of the Hesperides" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.27, Gold = 340, GoldScale = true, Essence = 60, Runes = { { Id = "Swiftness", Count = 1 } } },
+}
+
+defs.ol_side_hunt_3 = {
+	Kind = "Side", Line = "Atalanta's Last Hunt", Zone = "Olympus", Order = 3, Level = 41, MinLevel = 40, Requires = { "ol_side_hunt_2" },
+	Name = "The Lion That Would Not Die",
+	Giver = "Atalanta", TurnIn = "Atalanta",
+	Summary = "The garden's greatest lion has eaten enough golden apples to think itself immortal. Prove it wrong.",
+	Offer = {
+		"The big one. It's eaten so many apples it shines. It thinks it can't die. Lions are like heroes that way.",
+		"Find it in the garden and put it down. I'll take the hide. You take the glory. Fair split.",
+	},
+	Ask = {
+		{ Text = "Why not hunt it yourself?", Lines = { "I did. Yesterday. My arrows bounced off. Today I brought you, and you're better than arrows." } },
+	},
+	Progress = { "The garden's champion. Big, gold, smug. You can't miss it." },
+	Complete = {
+		"Not immortal after all. Just well fed. The garden's quiet; even the apples look relieved.",
+		"Here: Arcadian hunting gloves. My mother made them, back when gods still came to our weddings.",
+	},
+	Steps = {
+		{
+			Text = "Bring down the garden's champion.",
+			Objectives = {
+				{ Type = "KillElite", Camp = "Hesperides", Count = 1, Text = "Slay the pride's champion (an elite) in the Garden of the Hesperides" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.32, Gold = 400, GoldScale = true, Essence = 70, Item = { Rarity = "Rare", Slot = "Gloves" } },
+}
+
+-- "The Muses' Missing Verses": Thalia, the Muse of comedy, has lost the Pantheon's songs to the harpies
+defs.ol_side_muse_1 = {
+	Kind = "Side", Line = "The Muses' Missing Verses", Zone = "Olympus", Order = 1, Level = 38, MinLevel = 37,
+	Name = "Stolen Verses",
+	Giver = "Thalia", TurnIn = "Thalia",
+	Summary = "The harpies tore up the Muses' songbook and carried the pages to their eyrie. Thalia wants every scrap back.",
+	Offer = {
+		"Nine Muses, one songbook, and a flock of harpies who think paper is a type of food. Guess how that went.",
+		"They tore it to scraps and flew it to the Eyrie. Get the scraps back. Most of them are mine; I wrote the funny ones.",
+	},
+	Progress = { "The Harpy Eyrie. Shiny things, shrieking, and my best jokes in their nests." },
+	Complete = {
+		"Six scraps. Half an ode, a limerick about Ares, and a recipe. Who put a recipe in the songbook? ...Melpomene. Of course.",
+	},
+	Steps = {
+		{
+			Text = "Take the songbook's scraps from the harpies.",
+			Objectives = {
+				{ Type = "Collect", Item = "Scrap of Song", Mob = "harpy", Camp = "HarpyEyrie", Chance = 0.5, Count = 6, Text = "Take scraps of song from the harpies at the Harpy Eyrie" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.25, Gold = 320, GoldScale = true, Essence = 55 },
+}
+
+defs.ol_side_muse_2 = {
+	Kind = "Side", Line = "The Muses' Missing Verses", Zone = "Olympus", Order = 2, Level = 39, MinLevel = 38, Requires = { "ol_side_muse_1" },
+	Name = "A Nest of Rhymes",
+	Giver = "Thalia", TurnIn = "Thalia",
+	Summary = "The songbook's cover and its best pages are woven into the harpies' nests. Search them while the harpies are busy.",
+	Offer = {
+		"The scraps are only half of it. The cover, gold leaf and all, is in a nest. Several nests. Harpies decorate.",
+		"Search the nests at the Eyrie. Keep the harpies busy while you do; they're very protective of their interior design.",
+	},
+	Progress = { "The nests at the Eyrie. Gold leaf. Mind the beaks." },
+	Complete = {
+		"The cover! And the closing verse of the Hymn to Hestia, which nobody has sung in a century. I almost remember the tune.",
+		"Almost. Comedy is timing, champion, and so is a hymn. Give me a moment.",
+	},
+	Steps = {
+		{
+			Text = "Search the harpies' nests.",
+			Objectives = {
+				{
+					Type = "Interact", Object = "Item", Prompt = "Search", Name = "Harpy Nest",
+					Positions = { v(-118, -268), v(-88, -236), v(-146, -230) },
+					Text = "Search the harpies' nests for the songbook",
+				},
+				{ Type = "Kill", Mob = "harpy", Camp = "HarpyEyrie", Count = 6, Text = "Keep the harpies of the Eyrie busy" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.27, Gold = 340, GoldScale = true, Essence = 60 },
+}
+
+defs.ol_side_muse_3 = {
+	Kind = "Side", Line = "The Muses' Missing Verses", Zone = "Olympus", Order = 3, Level = 40, MinLevel = 39, Requires = { "ol_side_muse_2" },
+	Name = "An Encore at the Temple",
+	Giver = "Thalia", TurnIn = "Thalia",
+	Summary = "A hymn must be sung where the gods can hear it. Sing the recovered verses on the steps of the Temple of the Twelve, then tell Aglaia the hearth has its song again.",
+	Offer = {
+		"A hymn is a letter to a god. You don't post it from a stall; you deliver it. The Temple of the Twelve, on the Terrace of Iris.",
+		"Stand on the steps and sing. Badly is fine. The gods were never as picky as the critics. Then go and tell Aglaia.",
+	},
+	Progress = { "The Temple of the Twelve, then Aglaia at the hearth. Projection, champion. From the belly." },
+	Complete = {
+		"Aglaia says the flame leaned toward the terrace while you sang. Leaned! Fire doesn't lean for anybody.",
+		"Take this. Muses don't get paid, but we do get given things, and somebody gave me far too many rings.",
+	},
+	Steps = {
+		{
+			Text = "Sing at the Temple of the Twelve.",
+			Objectives = {
+				{ Type = "Explore", Position = v(-78, 72), Radius = 14, Text = "Sing the Hymn to Hestia on the steps of the Temple of the Twelve" },
+			},
+		},
+		{
+			Text = "Tell Aglaia.",
+			Objectives = {
+				{
+					Type = "Talk", Npc = "Aglaia", Text = "Tell Aglaia the hymn has been sung",
+					Choice = "The Muses' Hymn to Hestia has been sung again.",
+					Lines = {
+						"I know. I heard it. The whole hearth heard it; the flame stood up like a dog at a familiar step.",
+						"Nobody has sung to Hestia in a hundred years. We forgot that fires like to be thanked. Thank Thalia for me.",
+					},
+					Replies = {
+						{ Text = "Was it any good?", Lines = { "It was off-key, too slow, and you forgot the second verse. It was the best thing I have heard in a century." } },
+					},
+				},
+			},
+		},
+	},
+	Rewards = { XpPct = 0.3, Gold = 380, GoldScale = true, Essence = 65, Item = { MinRarity = "Rare", Slot = "Ring" } },
+}
+
+-- "Kedalion's Forge-Work": Hephaestus's old apprentice keeps the forge island, and wants to finish his master's last commission
+defs.ol_side_kedalion_1 = {
+	Kind = "Side", Line = "Kedalion's Forge-Work", Zone = "Olympus", Order = 1, Level = 42, MinLevel = 41,
+	Name = "Hearts of Marble",
+	Giver = "Kedalion", TurnIn = "Kedalion",
+	Summary = "The marble sentinels at the Forge of Hephaestus were built around heart-stones that still hold the god's heat. Kedalion needs four.",
+	Offer = {
+		"Hephaestus left one commission unfinished when the Pantheon broke: a lens to let a blind man see the stars. I carried that man once, on my shoulders. Orion.",
+		"The lens needs heat that never cools. The forge's marble sentinels have it, in their heart-stones. Break them; bring me four.",
+	},
+	Ask = {
+		{ Text = "You carried Orion?", Lines = { "Across the whole sea, toward the sunrise, so it could heal his eyes. He was heavy. He also wouldn't stop talking about hunting." } },
+	},
+	Progress = { "The sentinels at the forge, across the bridge. Heart-stones are behind the chest plate." },
+	Complete = {
+		"Still warm. Still his. My master's hands made these; I can feel the thumbprints.",
+	},
+	Steps = {
+		{
+			Text = "Break the forge's sentinels.",
+			Objectives = {
+				{ Type = "Collect", Item = "Sentinel Heart-Stone", Mob = "marble_sentinel", Camp = "HephaestusForge", Chance = 0.45, Count = 4, Text = "Take heart-stones from the marble sentinels at the Forge of Hephaestus" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.26, Gold = 380, GoldScale = true, Essence = 65 },
+}
+
+defs.ol_side_kedalion_2 = {
+	Kind = "Side", Line = "Kedalion's Forge-Work", Zone = "Olympus", Order = 2, Level = 44, MinLevel = 43, Requires = { "ol_side_kedalion_1" },
+	Name = "Thunder-Iron",
+	Giver = "Kedalion", TurnIn = "Kedalion",
+	Summary = "The lens's frame must be forged from thunder-iron: the metal left where Zeus's bolts strike. The storm keres of the Stormwall hoard it.",
+	Offer = {
+		"Heat, done. Now a frame. Thunder-iron: where Zeus's bolts hit the Stormwall, the rock turns to a black metal that rings like a bell.",
+		"The storm keres collect it. Don't ask me why; they're keres, they collect everything that hurts. Take it off them.",
+	},
+	Progress = { "The Stormwall, north of the forge. Don't stand under the pylons." },
+	Complete = {
+		"Listen. Tap it. Hear that? It still remembers the lightning. This will hold a star.",
+	},
+	Steps = {
+		{
+			Text = "Take thunder-iron at the Stormwall.",
+			Objectives = {
+				{ Type = "Kill", Mob = "storm_ker", Camp = "Stormwall", Count = 6, Text = "Slay storm keres at the Stormwall" },
+				{ Type = "Collect", Item = "Thunder-Iron", Mob = "storm_ker", Camp = "Stormwall", Chance = 0.4, Count = 4, Text = "Take thunder-iron from the storm keres" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.3, Gold = 420, GoldScale = true, Essence = 70, Runes = { { Id = "Fury", Count = 1 } } },
+}
+
+defs.ol_side_kedalion_3 = {
+	Kind = "Side", Line = "Kedalion's Forge-Work", Zone = "Olympus", Order = 3, Level = 45, MinLevel = 44, Requires = { "ol_side_kedalion_2" },
+	Name = "A Lens for Orion",
+	Giver = "Kedalion", TurnIn = "Kedalion",
+	Summary = "The lens is finished. Kedalion won't believe it's right until the only other craftsman on the mountain looks through it: take it to Daedalus at the hearth.",
+	Offer = {
+		"It's done. I think it's done. Hephaestus would have known. I only ever held the tongs.",
+		"Take it to Daedalus at the hearth. He'll find a flaw. He always finds a flaw. If he finds only one, it's perfect.",
+	},
+	Progress = { "Daedalus, at Hestia's Hearth. Don't let him keep it." },
+	Complete = {
+		"One flaw? ONE? Ha! That's as good as my master ever did.",
+		"Orion is a constellation now; he doesn't need it. But somebody will. Take this blade, forged on the same anvil. It's only fair.",
+	},
+	Steps = {
+		{
+			Text = "Show the lens to Daedalus.",
+			Objectives = {
+				{
+					Type = "Deliver", Npc = "Daedalus", Item = "Kedalion's Star-Lens", Text = "Take Kedalion's star-lens to Daedalus at the hearth",
+					Lines = {
+						"What's this? A lens? Thunder-iron frame, marble-heart glass... Kedalion made this? Kedalion, who used to drop the tongs?",
+						"Hm. Hmmm. The focus is a hair long. One flaw. One. Tell him I said it's very nearly as good as mine. He'll know what that means.",
+					},
+					Replies = {
+						{ Text = "Is it as good as yours?", Lines = { "...Don't tell him. It's better." } },
+					},
+				},
+			},
+		},
+	},
+	Rewards = { XpPct = 0.34, Gold = 460, GoldScale = true, Essence = 80, Item = { MinRarity = "Rare", Slot = "Weapon" } },
+}
+
+-- Bounties: the herm of Hestia's Hearth (wave 9, stream A)
+local OLYMPUS_PAID = { "Bounty paid. The hearth burns a little higher for it. -- Aglaia, Keeper of Hestia's Flame" }
+
+bounty("b_ol_automatons", {
+	Board = "OlympusBoard", Zone = "Olympus", Name = "Bounty: Scrap Bronze", Level = 35, MinLevel = 35, MaxLevel = 55,
+	Summary = "The Colonnade's automatons still march on the hearth in ranks. Break the ranks.",
+	Complete = OLYMPUS_PAID,
+	Steps = { { Text = "Break the automatons.", Objectives = { { Type = "Kill", Mob = "bronze_hoplite", Camp = "BrokenColonnade", Count = 12, Text = "Destroy bronze automatons at the Broken Colonnade" } } } },
+	Rewards = { XpPct = 0.22, Gold = 260, GoldScale = true, Essence = 50 },
+})
+bounty("b_ol_claws", {
+	Board = "OlympusBoard", Zone = "Olympus", Name = "Bounty: Claws That Cut Bronze", Level = 36, MinLevel = 36, MaxLevel = 55,
+	Summary = "Daedalus pays for Nemean claws: nothing else on the mountain cuts his bronze clean. Bring him some.",
+	Complete = OLYMPUS_PAID,
+	Steps = { { Text = "Take the claws.", Objectives = { { Type = "Collect", Item = "Nemean Claw", Mob = "nemean_cub", Camp = "LionTerrace", Chance = 0.5, Count = 6, Text = "Take Nemean claws on the Lion Terrace" } } } },
+	Rewards = { XpPct = 0.24, Gold = 270, GoldScale = true, Essence = 52 },
+})
+bounty("b_ol_harpies", {
+	Board = "OlympusBoard", Zone = "Olympus", Name = "Bounty: Feather Duster", Level = 38, MinLevel = 38, MaxLevel = 57,
+	Summary = "WANTED: fewer harpies. They stole the bounty notice. Then the nail. Then the board.",
+	Complete = OLYMPUS_PAID,
+	Steps = { { Text = "Ground the harpies.", Objectives = { { Type = "Kill", Mob = "harpy", Camp = "HarpyEyrie", Count = 12, Text = "Slay harpies at the Harpy Eyrie" } } } },
+	Rewards = { XpPct = 0.25, Gold = 290, GoldScale = true, Essence = 55 },
+})
+bounty("b_ol_sentinels", {
+	Board = "OlympusBoard", Zone = "Olympus", Name = "Bounty: Cold Marble", Level = 41, MinLevel = 41, MaxLevel = 58,
+	Summary = "The forge's marble sentinels have started walking the bridges at night. Send them back to being statues.",
+	Complete = OLYMPUS_PAID,
+	Steps = { { Text = "Shatter the sentinels.", Objectives = { { Type = "Kill", Mob = "marble_sentinel", Camp = "HephaestusForge", Count = 8, Text = "Shatter marble sentinels at the Forge of Hephaestus" } } } },
+	Rewards = { XpPct = 0.26, Gold = 320, GoldScale = true, Essence = 60 },
+})
+bounty("b_ol_sparks", {
+	Board = "OlympusBoard", Zone = "Olympus", Name = "Bounty: Bottled Lightning", Level = 43, MinLevel = 43, MaxLevel = 60,
+	Summary = "Kedalion wants storm-sparks for the forge. The storm keres keep them in their teeth. Mind your fingers.",
+	Complete = OLYMPUS_PAID,
+	Steps = { { Text = "Take the sparks.", Objectives = { { Type = "Collect", Item = "Storm-Spark", Mob = "storm_ker", Camp = "Stormwall", Chance = 0.5, Count = 6, Text = "Take storm-sparks from the keres at the Stormwall" } } } },
+	Rewards = { XpPct = 0.27, Gold = 340, GoldScale = true, Essence = 64 },
+})
+bounty("b_ol_survey", {
+	Board = "OlympusBoard", Zone = "Olympus", Name = "Bounty: Walk the Bridges", Level = 35, MinLevel = 35, MaxLevel = 55,
+	Summary = "The bridges of light flicker. Walk them and report: the Terrace of Iris, Apollo's garden and the forge.",
+	Complete = OLYMPUS_PAID,
+	Steps = {
+		{
+			Text = "Walk the bridges.",
+			Objectives = {
+				{ Type = "Explore", Position = v(0, 110), Radius = 22, Text = "Check the Terrace of Iris" },
+				{ Type = "Explore", Position = v(250, 190), Radius = 22, Text = "Check Apollo's statue in the Garden of the Hesperides" },
+				{ Type = "Explore", Position = v(300, -10), Radius = 22, Text = "Check the Forge of Hephaestus" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.22, Gold = 260, GoldScale = true, Essence = 50 },
+})
+bounty("b_ol_elite", {
+	Board = "OlympusBoard", Zone = "Olympus", Name = "Bounty: Unworthy of Olympus", Level = 40, MinLevel = 40, MaxLevel = 60,
+	Summary = "Aglaia has written the names of the Heights' worst monsters in ash on the herm. Wipe three away.",
+	Complete = OLYMPUS_PAID,
+	Steps = { { Text = "Hunt elites.", Objectives = { { Type = "KillElite", Count = 3, Text = "Slay elite monsters on the Shattered Heights" } } } },
+	Rewards = { XpPct = 0.3, Gold = 380, GoldScale = true, Essence = 75, Item = { MinRarity = "Magic" } },
+})
+bounty("b_ol_talos", {
+	Board = "OlympusBoard", Zone = "Olympus", Name = "Bounty: Pull the Nail", Level = 45, MinLevel = 44, MaxLevel = 62,
+	Summary = "Talos has stood up on the Bronze Throne again. Daedalus says he's sorry. Pull the nail anyway.",
+	Complete = OLYMPUS_PAID,
+	Steps = { { Text = "Bring down Talos.", Objectives = { { Type = "KillBoss", Boss = "Talos", Text = "Bring down Talos on the Bronze Throne" } } } },
+	Rewards = { XpPct = 0.35, Gold = 440, GoldScale = true, Essence = 90, Item = { MinRarity = "Rare" } },
+})
+
+----------------------------------------------------------------------------------------------------
+-- Frostveil side questlines (wave 9, stream A): Hrafn's midwinter mead, Ásta's drowned crew, Eitri's cold forge
+----------------------------------------------------------------------------------------------------
+
+-- "Midwinter Mead": Ravenhold's brewer means to brew a mead strong enough to make a year of night bearable
+defs.fv_side_mead_1 = {
+	Kind = "Side", Line = "Midwinter Mead", Zone = "Frostveil", Order = 1, Level = 46, MinLevel = 45,
+	Name = "Honey Gone Hard",
+	Giver = "Hrafn", TurnIn = "Hrafn",
+	Summary = "The frost wraiths roost in the Rimewood's old hives and have frozen the honeycomb solid. Hrafn wants it back, frozen or not.",
+	Offer = {
+		"A year without sun and the mead has run out. Do you know what a Norse town is without mead? A very cold, very honest town. Horrible.",
+		"The wild hives in the Rimewood are still full. The frost wraiths sit in them. The comb's frozen to stone, but stone can be thawed. Bring me some.",
+	},
+	Progress = { "The Rimewood, east along the road. Wraiths in the hives. Comb in the wraiths, somehow." },
+	Complete = {
+		"Honeycomb! Hard as an axe-head, and it smells like summer when you breathe on it. Ha! Smell that!",
+	},
+	Steps = {
+		{
+			Text = "Take frozen honeycomb from the Rimewood.",
+			Objectives = {
+				{ Type = "Kill", Mob = "frost_wraith", Camp = "Rimewood", Count = 6, Text = "Banish frost wraiths in the Rimewood" },
+				{ Type = "Collect", Item = "Frozen Honeycomb", Mob = "frost_wraith", Camp = "Rimewood", Chance = 0.5, Count = 5, Text = "Take frozen honeycomb from the wraiths" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.24, Gold = 440, GoldScale = true, Essence = 70 },
+}
+
+defs.fv_side_mead_2 = {
+	Kind = "Side", Line = "Midwinter Mead", Zone = "Frostveil", Order = 2, Level = 48, MinLevel = 47, Requires = { "fv_side_mead_1" },
+	Name = "A Vat Worth Drinking From",
+	Giver = "Hrafn", TurnIn = "Hrafn",
+	Summary = "Mead won't work in a cold vat. Hrafn needs thick rimewolf pelts from the Wolfden to wrap it while it brews.",
+	Offer = {
+		"Honey's thawing. Problem: the vat freezes every night, and frozen mead is just a sad sweet rock.",
+		"Thick pelts from the Wolfden, the big grey ones. Wrap the vat, keep it warm. The wolves won't mind. Well. They'll mind.",
+	},
+	Progress = { "The Wolfden, past the Rimewood. The thick pelts, from the big ones." },
+	Complete = {
+		"Wrapped and warm. Listen: it's bubbling. That's the sound of morale, champion.",
+	},
+	Steps = {
+		{
+			Text = "Take pelts at the Wolfden.",
+			Objectives = {
+				{ Type = "Kill", Mob = "rimewolf", Camp = "Wolfden", Count = 8, Text = "Hunt rimewolves at the Wolfden" },
+				{ Type = "Collect", Item = "Thick Rimewolf Pelt", Mob = "rimewolf", Camp = "Wolfden", Chance = 0.45, Count = 4, Text = "Take thick rimewolf pelts" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.27, Gold = 480, GoldScale = true, Essence = 75 },
+}
+
+defs.fv_side_mead_3 = {
+	Kind = "Side", Line = "Midwinter Mead", Zone = "Frostveil", Order = 3, Level = 49, MinLevel = 48, Requires = { "fv_side_mead_2" },
+	Name = "The First Horn",
+	Giver = "Hrafn", TurnIn = "Hrafn",
+	Summary = "The midwinter mead is ready. By custom the first horn goes to the jarl and the second to the skald. Carry them.",
+	Offer = {
+		"It's ready. Gold as a sunrise, which is more than the sky's managed this year.",
+		"The first horn goes to the jarl. The second to the skald, so he'll sing about it. Carry both, and don't sip. I'll know. I always know.",
+	},
+	Ask = {
+		{ Text = "Is this the mead of poetry?", Lines = { "Kvasir's mead? Made from a god's blood? No. Mine's made from honey and stubbornness. Bragi won't know the difference by the third horn." } },
+	},
+	Progress = { "Ulfhild in her hall, Bragi by the fire. Jarl first. Custom." },
+	Complete = {
+		"The jarl laughed? Ulfhild LAUGHED? I haven't heard that in a year. And Bragi's already making a song. Three verses about bees.",
+		"Here. My father's belt. He brewed for three jarls in it. It's lucky. It smells of honey. Mostly lucky.",
+	},
+	Steps = {
+		{
+			Text = "Carry the first horns.",
+			Objectives = {
+				{
+					Type = "Deliver", Npc = "Ulfhild", Item = "Horn of Midwinter Mead", Text = "Bring the first horn of mead to Ulfhild",
+					Lines = {
+						"Mead? Real mead? In the long night? Hrafn, you old miracle.",
+						"...Gods. It tastes like the first warm day of spring. I'd forgotten that taste. I'd forgotten I'd forgotten it.",
+					},
+				},
+				{
+					Type = "Deliver", Npc = "Bragi", Item = "Second Horn of Mead", Text = "Bring the second horn to Bragi",
+					Lines = {
+						"For me? The skald's horn? Hrafn remembered the custom. Of course he did, he's been waiting a year to use it.",
+						"Ahh. There it is. A song in a cup. Give me a moment; I feel a verse coming on. Possibly about bees.",
+					},
+				},
+			},
+		},
+	},
+	Rewards = { XpPct = 0.3, Gold = 520, GoldScale = true, Essence = 80, Item = { Rarity = "Rare", Slot = "Belt" } },
+}
+
+-- "The Sea-Raven's Crew": a fisher-wife wants her drowned husband's crew remembered properly
+defs.fv_side_crew_1 = {
+	Kind = "Side", Line = "The Sea-Raven's Crew", Zone = "Frostveil", Order = 1, Level = 51, MinLevel = 50,
+	Name = "Arm-Rings of the Drowned",
+	Giver = "Asta", TurnIn = "Asta",
+	Summary = "The crew of Thorgest's boat, the Sea-Raven, walk with the drowned at the Hulk. They still wear their silver arm-rings. Ásta wants them back.",
+	Offer = {
+		"My husband Thorgest took the Sea-Raven out the week the sun went. Six men. None came back. Not as men.",
+		"They walk with the drowned at the Hulk now. They wear the arm-rings I gave them, every one, with their names in the silver. Bring them home. Please.",
+	},
+	Progress = { "The Drowned Hulk, the north shore. Silver rings with names." },
+	Complete = {
+		"Ketil. Orm. Svein. Thorgest... His. That's his. I scratched the T crooked; he never let me fix it.",
+		"Thank you. They're resting now, aren't they? Tell me they're resting.",
+	},
+	Steps = {
+		{
+			Text = "Free the Sea-Raven's crew.",
+			Objectives = {
+				{ Type = "Kill", Mob = "draugr", Camp = "DrownedHulk", Count = 6, Text = "Lay the drowned to rest at the Drowned Hulk" },
+				{ Type = "Collect", Item = "Silver Arm-Ring", Mob = "draugr", Camp = "DrownedHulk", Chance = 0.45, Count = 4, Text = "Recover the crew's silver arm-rings" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.26, Gold = 540, GoldScale = true, Essence = 85 },
+}
+
+defs.fv_side_crew_2 = {
+	Kind = "Side", Line = "The Sea-Raven's Crew", Zone = "Frostveil", Order = 2, Level = 52, MinLevel = 51, Requires = { "fv_side_crew_1" },
+	Name = "Stones for Those at Sea",
+	Giver = "Asta", TurnIn = "Asta",
+	Summary = "The drowned have no barrow. Cut their names on memorial stones by the Hulk, then ask Bragi for a death-song so the names are carried.",
+	Offer = {
+		"Men lost at sea get no barrow. Only a stone on the shore, with their names, facing the water so they can find their way back.",
+		"Cut the stones by the Hulk; I've drawn the runes for you. Then ask Bragi for their song. A name nobody sings is only scratches.",
+	},
+	Progress = { "The stones by the Hulk, then Bragi. Six names. Don't spell Orm with two Rs; he hated that." },
+	Complete = {
+		"Bragi sang it in the hall tonight. Everyone stood. Even the children, who never knew them.",
+		"Take Thorgest's ring. I have him in the song now. The silver should go on doing something brave.",
+	},
+	Steps = {
+		{
+			Text = "Cut the memorial stones.",
+			Objectives = {
+				{
+					Type = "Interact", Object = "Altar", Prompt = "Carve the names", Name = "Memorial Stone",
+					Positions = { v(150, -118), v(196, -126) },
+					Text = "Cut the crew's names on the memorial stones by the Drowned Hulk",
+				},
+			},
+		},
+		{
+			Text = "Ask Bragi for a death-song.",
+			Objectives = {
+				{
+					Type = "Talk", Npc = "Bragi", Text = "Ask Bragi for the Sea-Raven's death-song",
+					Choice = "Ásta asks a song for the crew of the Sea-Raven.",
+					Lines = {
+						"The Sea-Raven. Thorgest, Ketil, Orm, Svein, the two Hallr brothers. Of course I'll sing them.",
+						"A death-song is a rope, champion. One end on the shore, one in the water. As long as someone holds their end, the dead don't drift.",
+					},
+					Replies = {
+						{ Text = "Do the dead hear it?", Lines = { "The living do. That's who it's for, mostly. The dead are just glad of the company." } },
+					},
+				},
+			},
+		},
+	},
+	Rewards = { XpPct = 0.3, Gold = 580, GoldScale = true, Essence = 90, Item = { MinRarity = "Rare", Slot = "Ring" } },
+}
+
+-- "Eitri's Cold Forge": a dwarf-smith came down from the mountain when his forge froze, and wants it back
+defs.fv_side_eitri_1 = {
+	Kind = "Side", Line = "Eitri's Cold Forge", Zone = "Frostveil", Order = 1, Level = 53, MinLevel = 52,
+	Name = "Rime-Hearts",
+	Giver = "Eitri", TurnIn = "Eitri",
+	Summary = "The rime golems of the Glacier's Maw are built round hearts of never-melting ice. Eitri wants four to cool his quenching trough.",
+	Offer = {
+		"Don't look at the beard. Everyone looks at the beard. Eitri, son of Ívaldi, smith. My brother and I made Thor's hammer. Yes, that one.",
+		"My forge is in the Glacier's Maw, and the golems have it. Their hearts are ice that never melts: the best quenching ice in nine worlds. Bring me four.",
+	},
+	Progress = { "The Glacier's Maw, east of the Frozen Falls. The golems' hearts glow blue." },
+	Complete = {
+		"Ha! Feel that cold. It bites back. A blade quenched in this will never lose its edge.",
+	},
+	Steps = {
+		{
+			Text = "Take rime-hearts in the Glacier's Maw.",
+			Objectives = {
+				{ Type = "Collect", Item = "Rime-Heart", Mob = "rime_golem", Camp = "GlacierMaw", Chance = 0.45, Count = 4, Text = "Take rime-hearts from the golems in the Glacier's Maw" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.28, Gold = 600, GoldScale = true, Essence = 95 },
+}
+
+defs.fv_side_eitri_2 = {
+	Kind = "Side", Line = "Eitri's Cold Forge", Zone = "Frostveil", Order = 2, Level = 54, MinLevel = 53, Requires = { "fv_side_eitri_1" },
+	Name = "The Tool-Chest",
+	Giver = "Eitri", TurnIn = "Eitri",
+	Summary = "Eitri left his tool-chest at his forge when the trolls came. Clear the trolls from the Maw and bring it back.",
+	Offer = {
+		"Hearts, good. Now my tools. I left the chest at the forge when the frost trolls came. A dwarf does not run. A dwarf makes a strategic downhill decision.",
+		"Clear the trolls and fetch the chest. Don't open it. Not because it's secret; because the tongs are sharp and I packed in a hurry.",
+	},
+	Progress = { "The Glacier's Maw. Trolls first, then the chest by the ice spires." },
+	Complete = {
+		"My tongs! My good hammer! My other good hammer! And my worst hammer, which I'm keeping for sentimental reasons.",
+		"Here: a shield-boss I made while waiting. Forged with a rime-heart quench. Hit something with it; it'll still be sharp next winter.",
+	},
+	Steps = {
+		{
+			Text = "Clear the Maw and recover the chest.",
+			Objectives = {
+				{ Type = "Kill", Mob = "frost_troll", Camp = "GlacierMaw", Count = 5, Text = "Slay frost trolls in the Glacier's Maw" },
+				{ Type = "Interact", Object = "Chest", Prompt = "Recover", Name = "Eitri's Tool-Chest", Position = v(398, -266), Text = "Recover Eitri's tool-chest from his frozen forge" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.32, Gold = 660, GoldScale = true, Essence = 110, Item = { MinRarity = "Rare", Slot = "Offhand" } },
+}
+
+-- Bounties: the notice-pole of Ravenhold (wave 9, stream A)
+local FROSTVEIL_PAID = { "Bounty paid. Ravenhold pays in silver, and in songs. -- Ulfhild, Jarl of Ravenhold" }
+
+bounty("b_fv_wraiths", {
+	Board = "FrostveilBoard", Zone = "Frostveil", Name = "Bounty: Breath on the Glass", Level = 45, MinLevel = 45, MaxLevel = 62,
+	Summary = "Frost wraiths have been breathing on the longhouse windows at night. Make them stop breathing.",
+	Complete = FROSTVEIL_PAID,
+	Steps = { { Text = "Banish the wraiths.", Objectives = { { Type = "Kill", Mob = "frost_wraith", Camp = "Rimewood", Count = 12, Text = "Banish frost wraiths in the Rimewood" } } } },
+	Rewards = { XpPct = 0.22, Gold = 340, GoldScale = true, Essence = 70 },
+})
+bounty("b_fv_pelts", {
+	Board = "FrostveilBoard", Zone = "Frostveil", Name = "Bounty: Winter Furs", Level = 46, MinLevel = 46, MaxLevel = 62,
+	Summary = "Sigrun's out of furs and the children are wearing three cloaks each. Bring pelts from the Wolfden.",
+	Complete = FROSTVEIL_PAID,
+	Steps = { { Text = "Take pelts.", Objectives = { { Type = "Collect", Item = "Rimewolf Pelt", Mob = "rimewolf", Camp = "Wolfden", Chance = 0.55, Count = 6, Text = "Take rimewolf pelts at the Wolfden" } } } },
+	Rewards = { XpPct = 0.24, Gold = 360, GoldScale = true, Essence = 72 },
+})
+bounty("b_fv_draugr", {
+	Board = "FrostveilBoard", Zone = "Frostveil", Name = "Bounty: Back to Bed", Level = 48, MinLevel = 48, MaxLevel = 64,
+	Summary = "The draugr have climbed out of the barrows again. Put them back. Firmly.",
+	Complete = FROSTVEIL_PAID,
+	Steps = { { Text = "Lay the draugr to rest.", Objectives = { { Type = "Kill", Mob = "draugr", Camp = "DraugrBarrows", Count = 12, Text = "Lay draugr to rest at the Draugr Barrows" } } } },
+	Rewards = { XpPct = 0.25, Gold = 390, GoldScale = true, Essence = 76 },
+})
+bounty("b_fv_valkyries", {
+	Board = "FrostveilBoard", Zone = "Frostveil", Name = "Bounty: Fallen Feathers", Level = 50, MinLevel = 50, MaxLevel = 66,
+	Summary = "Gróa reads the future in valkyrie feathers. The fallen ones still have plenty. Fetch some.",
+	Complete = FROSTVEIL_PAID,
+	Steps = { { Text = "Take valkyrie feathers.", Objectives = { { Type = "Collect", Item = "Valkyrie Feather", Mob = "valkyrie", Chance = 0.5, Count = 5, Text = "Take feathers from fallen valkyries" } } } },
+	Rewards = { XpPct = 0.26, Gold = 420, GoldScale = true, Essence = 80 },
+})
+bounty("b_fv_trolls", {
+	Board = "FrostveilBoard", Zone = "Frostveil", Name = "Bounty: Troll Toll", Level = 52, MinLevel = 52, MaxLevel = 68,
+	Summary = "Frost trolls have been charging a toll on the north road. The toll is people. Close the road to trolls.",
+	Complete = FROSTVEIL_PAID,
+	Steps = { { Text = "Slay frost trolls.", Objectives = { { Type = "Kill", Mob = "frost_troll", Count = 6, Text = "Slay frost trolls" } } } },
+	Rewards = { XpPct = 0.27, Gold = 450, GoldScale = true, Essence = 85 },
+})
+bounty("b_fv_survey", {
+	Board = "FrostveilBoard", Zone = "Frostveil", Name = "Bounty: The Long Patrol", Level = 45, MinLevel = 45, MaxLevel = 62,
+	Summary = "Walk the jarl's patrol: the Rimewood's cold hearth, Skald's Crossing and the Frozen Falls. Count the tracks.",
+	Complete = FROSTVEIL_PAID,
+	Steps = {
+		{
+			Text = "Walk the patrol.",
+			Objectives = {
+				{ Type = "Explore", Position = v(-40, 238), Radius = 20, Text = "Check the cold hearth in the Rimewood" },
+				{ Type = "Explore", Position = v(50, -75), Radius = 22, Text = "Check Skald's Crossing" },
+				{ Type = "Explore", Position = v(268, -300), Radius = 22, Text = "Check the Frozen Falls" },
+			},
+		},
+	},
+	Rewards = { XpPct = 0.22, Gold = 340, GoldScale = true, Essence = 70 },
+})
+bounty("b_fv_elite", {
+	Board = "FrostveilBoard", Zone = "Frostveil", Name = "Bounty: Names in the Snow", Level = 50, MinLevel = 50, MaxLevel = 68,
+	Summary = "The jarl has cut the names of the north's worst beasts into the pole. Cut three more out of the world.",
+	Complete = FROSTVEIL_PAID,
+	Steps = { { Text = "Hunt elites.", Objectives = { { Type = "KillElite", Count = 3, Text = "Slay elite monsters in Frostveil" } } } },
+	Rewards = { XpPct = 0.3, Gold = 500, GoldScale = true, Essence = 95, Item = { MinRarity = "Magic" } },
+})
+bounty("b_fv_hrimthurs", {
+	Board = "FrostveilBoard", Zone = "Frostveil", Name = "Bounty: Open the Fist", Level = 55, MinLevel = 54, MaxLevel = 70,
+	Summary = "Hrimthurs has climbed back onto his throne and closed his fist on the morning. Open it again.",
+	Complete = FROSTVEIL_PAID,
+	Steps = { { Text = "Break Hrimthurs.", Objectives = { { Type = "KillBoss", Boss = "Hrimthurs", Text = "Break Hrimthurs on the Jotun's Throne" } } } },
+	Rewards = { XpPct = 0.35, Gold = 580, GoldScale = true, Essence = 110, Item = { MinRarity = "Rare" } },
+})
+
+----------------------------------------------------------------------------------------------------
 -- The Waygate worlds (wave 5, zones builder): Chapter VI, the Sunken Labyrinth (55-65). The rekindled sunstone of
 -- Frostveil points south over the sea to drowned Crete: She Who Rises carried the stolen dawns down through the
 -- Labyrinth of Knossos, whose heart is a door into Hell, and set Zodd the Immortal to guard it behind her.
@@ -4254,10 +4891,193 @@ bounty("b_pd_lucifer", {
 })
 
 ----------------------------------------------------------------------------------------------------
+-- Daily bounties: the Sundered Fields (wave 9, stream A). One notice-board in each banner's camp (a camp is a
+-- sanctuary only for its own banner), each with the same contracts in its banner's words: def.Faction keeps a
+-- contract to heroes sworn to that banner. War deeds count through AchievementService's tally (objective Tally).
+----------------------------------------------------------------------------------------------------
+
+local SUNDERED_BOARDS = {
+	Concord = { Board = "ConcordBoard", Paid = { "Contract paid. Another ember gathered home to Olympus. -- Aristaios, for the Concord" }, Side = "west",
+		Shrines = { { v(-205, -165), "the Shrine of Dawn" }, { v(-205, 168), "the Shrine of the Hearth" } } },
+	Pact = { Board = "PactBoard", Paid = { "Contract paid. What falls is ours. -- Stygia, for the Pact" }, Side = "east",
+		Shrines = { { v(205, -165), "the Shrine of Asphodel" }, { v(205, 168), "the Shrine of Night" } } },
+}
+
+-- one contract per banner: b_sf_<name>_concord / b_sf_<name>_pact
+local function warBounty(name: string, make: (banner: string, info: any) -> any)
+	for _, banner in { "Concord", "Pact" } do
+		local info = SUNDERED_BOARDS[banner]
+		local t = make(banner, info)
+		t.Board = info.Board
+		t.Zone = "Sundered"
+		t.Faction = banner
+		t.Complete = t.Complete or info.Paid
+		bounty(`b_sf_{name}_{string.lower(banner)}`, t)
+	end
+end
+
+warBounty("soldiers", function(banner: string): any
+	local foe = if banner == "Concord" then "Pact revenants" else "Concord hoplites"
+	return {
+		Name = "Contract: Thin Their Ranks", Level = 20, MinLevel = 20,
+		Summary = `The other banner's soldiers march on our shrines without end. Cut down {foe} in the Sundered Fields.`,
+		Steps = { { Text = "Break the enemy's soldiers.", Objectives = { { Type = "Tally", Stat = "WarBotKills", Count = 8, Text = `Cut down {foe} in the Sundered Fields` } } } },
+		Rewards = { XpPct = 0.24, Gold = 160, GoldScale = true, Essence = 35 },
+	}
+end)
+warBounty("shrines", function(): any
+	return {
+		Name = "Contract: Raise the Banner", Level = 20, MinLevel = 20,
+		Summary = "A shrine held is a blessing for every hero of the banner. Take two.",
+		Steps = { { Text = "Capture shrines.", Objectives = { { Type = "Tally", Stat = "WarCaptures", Count = 2, Text = "Capture shrines in the Sundered Fields" } } } },
+		Rewards = { XpPct = 0.26, Gold = 180, GoldScale = true, Essence = 40 },
+	}
+end)
+warBounty("patrol", function(_banner: string, info: any): any
+	return {
+		Name = "Contract: Walk the Line", Level = 20, MinLevel = 20,
+		Summary = `Walk our {info.Side} bank and the Riven Altar. Count the enemy's banners. Come back alive; that's the hard part.`,
+		Steps = {
+			{
+				Text = "Walk the line.",
+				Objectives = {
+					{ Type = "Explore", Position = info.Shrines[1][1], Radius = 22, Text = `Check {info.Shrines[1][2]}` },
+					{ Type = "Explore", Position = info.Shrines[2][1], Radius = 22, Text = `Check {info.Shrines[2][2]}` },
+					{ Type = "Explore", Position = v(0, 0), Radius = 22, Text = "Check the Riven Altar" },
+				},
+			},
+		},
+		Rewards = { XpPct = 0.22, Gold = 150, GoldScale = true, Essence = 32 },
+	}
+end)
+warBounty("heroes", function(): any
+	return {
+		Name = "Contract: Champions of the Other Side", Level = 20, MinLevel = 20,
+		Summary = "Heroes of the other banner walk our fields as if they own them. Correct the misunderstanding: defeat three.",
+		Steps = { { Text = "Defeat enemy heroes.", Objectives = { { Type = "Tally", Stat = "WarKills", Count = 3, Text = "Defeat heroes of the other banner in the Sundered Fields" } } } },
+		Rewards = { XpPct = 0.3, Gold = 220, GoldScale = true, Essence = 50, Item = { MinRarity = "Magic" } },
+	}
+end)
+warBounty("titan", function(): any
+	return {
+		Name = "Contract: The Titan's Fall", Level = 20, MinLevel = 20,
+		Summary = "Talos Unchained wakes at the Titan's Grave. Make sure it falls to our banner, not theirs.",
+		Steps = { { Text = "Win the Titan.", Objectives = { { Type = "Tally", Stat = "WarTitans", Count = 1, Text = "Win the Titan for your banner (deal it the most damage)" } } } },
+		Rewards = { XpPct = 0.32, Gold = 240, GoldScale = true, Essence = 55, Item = { MinRarity = "Rare" } },
+	}
+end)
+
+----------------------------------------------------------------------------------------------------
+-- Weekly bounties (wave 9, stream A): the Helios' Rest board offers each hero 3 bigger contracts per UTC week
+-- (Monday 00:00, as BattlePass.Week). Objective Type "Tally" counts an AchievementService stat from the moment the
+-- objective begins, so they credit anything the game already counts (dungeons, rifts, world bosses, gathering,
+-- duels...). Gold scales with the hero's level (GoldPerLevel) as well as its power; Shards pay Forge shards.
+----------------------------------------------------------------------------------------------------
+
+local WEEKLY_PAID = { "Weekly contract paid in full. The whole Watch drinks to you tonight. -- Capt. Nebet" }
+local WEEKLY_SHARDS = { Dust = 30, Shard = 12, Ember = 3 }
+
+local function weekly(id: string, t: any)
+	t.Weekly = true
+	t.Board = "BountyBoard"
+	t.Zone = "Outskirts"
+	t.Complete = t.Complete or WEEKLY_PAID
+	t.Rewards = t.Rewards or {}
+	t.Rewards.XpPct = t.Rewards.XpPct or 0.8
+	t.Rewards.GoldPerLevel = t.Rewards.GoldPerLevel or 30
+	t.Rewards.GoldScale = true
+	t.Rewards.Shards = t.Rewards.Shards or WEEKLY_SHARDS
+	bounty(id, t)
+end
+
+local function tallyStep(text: string, stat: string, count: number, objectiveText: string): any
+	return { { Text = text, Objectives = { { Type = "Tally", Stat = stat, Count = count, Text = objectiveText } } } }
+end
+
+weekly("w_slayer", {
+	Name = "Weekly: The Long Hunt", Level = 1, MinLevel = 1,
+	Summary = "The Watch wants the whole world a little emptier of monsters by next week. Slay 400 of them, anywhere.",
+	Steps = tallyStep("Hunt across the world.", "Kills", 400, "Slay monsters anywhere in the world"),
+	Rewards = { Essence = 90, Item = { MinRarity = "Rare" } },
+})
+weekly("w_elites", {
+	Name = "Weekly: Marked Champions", Level = 5, MinLevel = 5,
+	Summary = "Every zone has its champions: the big ones, the named ones, the glowing ones. Bring down 25 this week.",
+	Steps = tallyStep("Hunt elites.", "EliteKills", 25, "Slay elite monsters anywhere"),
+	Rewards = { Essence = 110, Item = { MinRarity = "Rare" } },
+})
+weekly("w_bosses", {
+	Name = "Weekly: Giant-Killer", Level = 9, MinLevel = 9,
+	Summary = "The world's great bosses rise again and again. Put three of them down before the week turns.",
+	Steps = tallyStep("Defeat world bosses.", "BossKills", 3, "Defeat zone bosses (any zone)"),
+	Rewards = { Essence = 130, Item = { MinRarity = "Rare" } },
+})
+weekly("w_dungeons", {
+	Name = "Weekly: Into the Deep", Level = 8, MinLevel = 8,
+	Summary = "The dungeons under every zone are filling up again. Clear four of them, alone or with the Finder.",
+	Steps = tallyStep("Clear dungeons.", "DungeonsCleared", 4, "Clear dungeons (any)"),
+	Rewards = { Essence = 130, Item = { MinRarity = "Rare" } },
+})
+weekly("w_rifts", {
+	Name = "Weekly: Riftwalker", Level = 50, MinLevel = 50,
+	Summary = "The Rift Warden counts the tears in the world. Close three of them this week.",
+	Steps = tallyStep("Clear rifts.", "RiftClears", 3, "Clear rifts (any tier)"),
+	Rewards = { Essence = 160, Item = { MinRarity = "Legendary" } },
+})
+weekly("w_raid", {
+	Name = "Weekly: The Unlit Halls", Level = 80, MinLevel = 75,
+	Summary = "Erebus reforms in his Halls every week. Gather a raid and break him again.",
+	Steps = tallyStep("Clear the Halls of Erebus.", "RaidClears", 1, "Clear the Halls of Erebus with a raid group"),
+	Rewards = { Essence = 220, Item = { MinRarity = "Legendary" }, Shards = { Dust = 60, Shard = 24, Ember = 8 } },
+})
+weekly("w_gather", {
+	Name = "Weekly: Fruits of the Earth", Level = 1, MinLevel = 1,
+	Summary = "Helios' Rest needs herbs, ore and timber for the winter stores. Gather 50 of anything the world will give you.",
+	Steps = tallyStep("Gather.", "Gathered", 50, "Gather from herb, ore and timber nodes"),
+	Rewards = { Essence = 80, Shards = { Dust = 40, Shard = 16, Ember = 4 } },
+})
+weekly("w_fish", {
+	Name = "Weekly: A Patient Line", Level = 1, MinLevel = 1,
+	Summary = "The fishmonger swears the fish are biting again. Prove it: 20 fish, any water.",
+	Steps = tallyStep("Go fishing.", "FishCaught", 20, "Catch fish (any water)"),
+	Rewards = { Essence = 80, Item = { MinRarity = "Magic" } },
+})
+weekly("w_duels", {
+	Name = "Weekly: Honour in the Ring", Level = 10, MinLevel = 10,
+	Summary = "A champion who has never been tested by another champion is only half a champion. Win three duels.",
+	Steps = tallyStep("Win duels.", "DuelsWon", 3, "Win duels against other heroes"),
+	Rewards = { Essence = 110, Item = { MinRarity = "Rare" } },
+})
+weekly("w_events", {
+	Name = "Weekly: Call to Arms", Level = 10, MinLevel = 10,
+	Summary = "When the horns sound in a zone, the Watch wants you there. Win three world events.",
+	Steps = tallyStep("Win world events.", "WorldEventWins", 3, "Win world events (any zone)"),
+	Rewards = { Essence = 120, Item = { MinRarity = "Rare" } },
+})
+weekly("w_rares", {
+	Name = "Weekly: Rare Game", Level = 10, MinLevel = 10,
+	Summary = "Hunters' tales speak of beasts that walk alone and glow strange. Track down three rare monsters.",
+	Steps = tallyStep("Hunt rare monsters.", "RareKills", 3, "Slay rare monsters"),
+	Rewards = { Essence = 120, Item = { MinRarity = "Rare" } },
+})
+weekly("w_bounties", {
+	Name = "Weekly: The Board Never Sleeps", Level = 1, MinLevel = 1,
+	Summary = "The daily boards are full and the Watch is short-handed. Finish nine daily bounties this week, from any board.",
+	Steps = tallyStep("Finish daily bounties.", "BountiesCompleted", 9, "Finish bounties from any board"),
+	Rewards = { Essence = 100, Item = { MinRarity = "Rare" } },
+})
+weekly("w_war", {
+	Name = "Weekly: Blood on the Fields", Level = 20, MinLevel = 20,
+	Summary = "Swear to a banner if you have not, then capture three shrines for it in the Sundered Fields this week.",
+	Steps = tallyStep("Capture shrines.", "WarCaptures", 3, "Capture shrines in the Sundered Fields"),
+	Rewards = { Essence = 130, Item = { MinRarity = "Rare" } },
+})
+
+----------------------------------------------------------------------------------------------------
 -- Finishing
 ----------------------------------------------------------------------------------------------------
 
-Quests.BoardVersion = 3 -- wave 5: the level ladder re-banded every board
+Quests.BoardVersion = 4 -- wave 9: the Olympus, Frostveil and Sundered Fields boards
 
 -- story chapter titles by zone (a story def's own Chapter wins)
 local CHAPTERS = {
@@ -4291,6 +5111,7 @@ do
 end
 
 local bountyIds = {}
+local weeklyIds = {}
 local mainList: { any } = {}
 local storyByZone: { [string]: { any } } = {}
 local sideByZone: { [string]: { any } } = {}
@@ -4314,6 +5135,8 @@ for id, def in defs do
 	end
 	if def.Kind == "Main" then
 		table.insert(mainList, def)
+	elseif def.Kind == "Bounty" and def.Weekly then
+		table.insert(weeklyIds, id)
 	elseif def.Kind == "Bounty" then
 		table.insert(bountyIds, id)
 	elseif def.Kind == "Side" then
@@ -4325,6 +5148,7 @@ for id, def in defs do
 	end
 end
 table.sort(bountyIds)
+table.sort(weeklyIds)
 for _, list in storyByZone do
 	table.sort(list, function(a, b)
 		return (a.Order or 0) < (b.Order or 0)
@@ -4360,6 +5184,7 @@ end
 
 Quests.Defs = deepFreeze(defs)
 Quests.Bounties = table.freeze(bountyIds)
+Quests.Weeklies = table.freeze(weeklyIds)
 
 function Quests.Get(id: any): any
 	return if type(id) == "string" then Quests.Defs[id] else nil
@@ -4425,6 +5250,38 @@ function Quests.OfferedBounties(day: number, userId: number, level: number): { s
 		for i = 1, math.min(Quests.BountiesPerDay, #pool) do
 			table.insert(out, pool[i])
 		end
+	end
+	return out
+end
+
+-- The UTC week number (weeks start Monday 00:00 UTC, as BattlePass.Week; unix day 0 was a Thursday).
+function Quests.Week(unixTime: number?): number
+	return math.floor((Quests.Day(unixTime) + 3) / 7)
+end
+
+-- Seconds until the next weekly reset.
+function Quests.WeekResetIn(unixTime: number?): number
+	local t = unixTime or os.time()
+	return math.max((Quests.Week(t) + 1) * 7 * 86400 - 3 * 86400 - t, 0)
+end
+
+-- This week's weekly contracts for one hero: WeekliesPerWeek of those at or under their level, shuffled by
+-- (week, userId) so the offer is stable all week.
+function Quests.OfferedWeeklies(week: number, userId: number, level: number): { string }
+	local pool = {}
+	for _, id in Quests.Weeklies do
+		if (Quests.Defs[id].MinLevel or 1) <= level then
+			table.insert(pool, id)
+		end
+	end
+	local rng = Random.new((week * 6007 + (userId % 1000003) * 92821) % 2147483646 + 1)
+	for i = #pool, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		pool[i], pool[j] = pool[j], pool[i]
+	end
+	local out = {}
+	for i = 1, math.min(Quests.WeekliesPerWeek, #pool) do
+		table.insert(out, pool[i])
 	end
 	return out
 end

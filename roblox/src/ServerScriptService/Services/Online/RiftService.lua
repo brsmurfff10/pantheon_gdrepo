@@ -26,6 +26,15 @@
 --              unlocked (Rifts.Unlocks), best clear, leaderboards, season milestones. Then TrialService.EndOnlineRun
 --              shows the results screen.
 -- Hero data: Hero.Endgame.Rift / .Seasons (Services/Online/EndgameData).
+-- Weekly affixes (Wave 9, Stream C; data in Shared/Online/Rifts.Affixes): a rift opened at tier >= 10 carries the
+--   week's first 2 affixes (3 from tier 40), fixed for that run. Run server-side here: Tyrannical / Fortified / Raging
+--   / Bolstering through a CombatService.DamageFilter (mob damage out, mob toughness in), Necrotic through the filter
+--   (stacks on hits) and a HealFilter, Bolstering / Sanguine on MobService.Died, Volcanic / Storming / Sanguine pools
+--   on a scheduler (telegraphed with TrialEvent "Telegraph", drawn with EliteEvent "Burst" / "Pool"; damage is a share
+--   of the hero's max health, environmental). Mob attribute RiftBolster (stacks); player attributes RiftAffixes
+--   ("Fortified,Volcanic"), RiftNecrotic (stacks).
+-- Boss intro: when the guardian spawns, Online/BossIntroService.Play(players, bossKey, displayName, model) if that
+--   module exists (Stream D; pcall'd).
 --
 -- Leaderboards: OrderedDataStores (user ids as keys, value Rifts.Score(tier, seconds): higher tier first, then the
 -- faster time), "RiftLadder_v1" (all time) and "RiftLadder_v1_<seasonId>" (the season's ladder), scope "All" or
@@ -43,10 +52,13 @@
 --   "RiftStarted" { Tier, EndsAt, Goal }, "RiftGuardian" { Name }, "RiftResult" { Tier, Time, InTime, Failed?, Max,
 --   Gold, Xp, Items, Essence, Materials, NewBest, SeasonRewards = { text } }, "RiftLeaderboard" { Board, Season,
 --   SeasonName?, Entries = {{ Rank, UserId, Name, Tier, Time }}, Mine = { Tier, Time }?, Live (persisted) }, "Toast".
--- API: RiftService.Start(), RiftService.IsInRift(player) -> boolean, RiftService.Submit(player, tier, seconds, class).
+-- API: RiftService.Start(), RiftService.IsInRift(player) -> boolean, RiftService.Submit(player, tier, seconds, class),
+--   RiftService.ReadBoard(board ("All" | classId), season (bool)) -> (entries, live, seasonName?) (LeaderboardService).
+-- Also starts Online/LeaderboardService when present (until the coordinator adds it to Main.server.lua's order).
 -- Debug (TrainingService.RegisterDebugCommand): RiftStart(tier?, playerName?) (anywhere; no level / unlock / obelisk
 --   checks), RiftComplete(playerName?, seconds?) (clears the player's rift now, in time unless seconds says otherwise),
---   SetSeason(seasonId | "clear").
+--   SetSeason(seasonId | "clear"), RiftAffixes(list | "clear") (force this server's weekly affixes, e.g.
+--   "Fortified,Volcanic,Sanguine"; shown by RiftInfo, used by rifts opened afterwards).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -79,6 +91,7 @@ local getMobs = OnlineNet.Lazy("Trials/MobService")
 local getCombat = OnlineNet.Lazy("CombatService")
 local getStates = OnlineNet.Lazy("CharacterStateService")
 local getTraining = OnlineNet.Lazy("TrainingService")
+local getTelemetry = OnlineNet.Lazy("Online/Telemetry") -- wave 9: the Rift funnel (1 Started, 2 Guardian, 3 Completed)
 
 local RiftService = {}
 
@@ -548,6 +561,17 @@ local function onLeaderboard(player: Player, board: any, season: any)
 	})
 end
 
+-- The rift ladders for LeaderboardService (the same cache and boards as the LADDER tab).
+function RiftService.ReadBoard(board: any, season: any): ({ any }, boolean, string?)
+	local boardId = "All"
+	if type(board) == "string" and board ~= "All" and Classes and type(Classes.IsValid) == "function" and Classes.IsValid(board) then
+		boardId = board
+	end
+	local current = if season == true then Seasons.Current() else nil
+	local entries, live = readBoard(storeName(if current then current.Id else nil), scopeName(boardId))
+	return entries, live, if current then current.Name else nil
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Seasons
 ----------------------------------------------------------------------------------------------------
@@ -655,11 +679,20 @@ type Rift = {
 	LateWarned: boolean,
 	ReturnPosition: Vector3?,
 	ReturnFacing: Vector3,
+	Affixes: { [string]: boolean },
+	AffixList: { string },
+	NextVolcanic: number,
+	NextStorm: number,
 }
 
 local riftOf: { [Player]: Rift } = {}
 local riftByRun: { [number]: Rift } = {}
 local starting: { [Player]: boolean } = {}
+local affixOverride: { string }? = nil -- debug RiftAffixes
+-- affix state (the "Weekly affixes" section below runs it)
+local affixRifts = 0 -- rifts running with affixes (the hit filters do nothing while 0)
+local necrotic: { [Player]: { Stacks: number, Until: number } } = {}
+local affixesEnded: (rift: Rift) -> ()
 
 function RiftService.IsInRift(player: Player): boolean
 	return riftOf[player] ~= nil
@@ -674,12 +707,13 @@ local function setAttributes(rift: Rift)
 			player:SetAttribute("RiftProgress", math.clamp(rift.Progress / math.max(rift.Goal, 1), 0, 1))
 			player:SetAttribute("RiftGuardian", if rift.Guardian ~= nil or rift.Completed then true else nil)
 			player:SetAttribute("RiftDone", if rift.Completed then true else nil)
+			player:SetAttribute("RiftAffixes", if #rift.AffixList > 0 then table.concat(rift.AffixList, ",") else nil)
 		end
 	end
 end
 
 local function clearAttributes(player: Player)
-	for _, name in { "RiftTier", "RiftEndsAt", "RiftStartedAt", "RiftProgress", "RiftGuardian", "RiftDone" } do
+	for _, name in { "RiftTier", "RiftEndsAt", "RiftStartedAt", "RiftProgress", "RiftGuardian", "RiftDone", "RiftAffixes", "RiftNecrotic" } do
 		player:SetAttribute(name, nil)
 	end
 end
@@ -691,8 +725,12 @@ local function forget(player: Player)
 	clearAttributes(player)
 	if rift then
 		rift.Entries[player] = nil
-		if next(rift.Entries) == nil and rift.RunId then
-			riftByRun[rift.RunId] = nil
+		necrotic[player] = nil
+		if next(rift.Entries) == nil then
+			affixesEnded(rift)
+			if rift.RunId then
+				riftByRun[rift.RunId] = nil
+			end
 		end
 	end
 end
@@ -828,6 +866,13 @@ local function reward(rift: Rift, entry: Entry, seconds: number, inTime: boolean
 	if achievements then
 		call(achievements, "Progress", player, "RiftClears", 1)
 	end
+	local telemetryModule = script.Parent:FindFirstChild("Telemetry")
+	if telemetryModule then
+		local okT, T = pcall(require, telemetryModule)
+		if okT and type(T) == "table" and type((T :: any).Progression) == "function" then
+			pcall((T :: any).Progression, player, "Rift", rift.Tier, { Value = math.floor(seconds), Detail = if inTime then "InTime" else "Late" })
+		end
+	end
 	return {
 		Tier = rift.Tier,
 		Time = math.floor(seconds),
@@ -843,11 +888,32 @@ local function reward(rift: Rift, entry: Entry, seconds: number, inTime: boolean
 	}
 end
 
+-- The Rift funnel (Telemetry, wave 9): a step for every member; a timeout / wipe logs Custom "RiftResult" and ends
+-- the session.
+local function riftFunnel(rift: Rift, step: number)
+	local telemetry = getTelemetry()
+	for _, player in members(rift) do
+		call(telemetry, "Funnel", player, "Rift", step)
+		if step == 3 then
+			call(telemetry, "EndFunnel", player, "Rift")
+		end
+	end
+end
+
+local function riftLost(rift: Rift, why: string)
+	local telemetry = getTelemetry()
+	for _, player in members(rift) do
+		call(telemetry, "Custom", player, "RiftResult", 1, { `Tier - {rift.Tier}`, `Result - {why}` })
+		call(telemetry, "EndFunnel", player, "Rift")
+	end
+end
+
 local function complete(rift: Rift, how: string, at: Vector3?, forcedSeconds: number?)
 	if rift.Completed or rift.Failed then
 		return
 	end
 	rift.Completed = true
+	affixesEnded(rift)
 	rift.Progress = math.max(rift.Progress, rift.Goal)
 	local seconds = forcedSeconds or (if rift.StartedAt then os.clock() - rift.StartedAt else 0)
 	local inTime = seconds <= Rifts.TimeLimit
@@ -876,6 +942,7 @@ local function complete(rift: Rift, how: string, at: Vector3?, forcedSeconds: nu
 				else `Rift {rift.Tier} cleared, but the obelisk's light had run out ({Rifts.FormatTime(seconds)}).`, "Level")
 		end
 	end
+	riftFunnel(rift, 3)
 	if how == "Guardian" and rift.RunId then
 		-- let the spoils land, then the results screen
 		local runId = rift.RunId
@@ -904,6 +971,26 @@ local function pickGuardian(): (string?, string?)
 		name = entry.Name
 	end
 	return id, name
+end
+
+----------------------------------------------------------------------------------------------------
+-- Boss intro (Stream D's Online/BossIntroService, when it exists)
+----------------------------------------------------------------------------------------------------
+
+local function bossIntro(players: { Player }, bossKey: string, displayName: string, model: Model)
+	local module = script.Parent:FindFirstChild("BossIntroService")
+	if not module or not module:IsA("ModuleScript") then
+		return
+	end
+	task.spawn(function()
+		local ok, service = pcall(require, module)
+		if ok and type(service) == "table" and type(service.Play) == "function" then
+			local played, err = pcall(service.Play, players, bossKey, displayName, model)
+			if not played then
+				warnOnce("intro" .. tostring(err), `BossIntroService.Play failed: {err}`)
+			end
+		end
+	end)
 end
 
 local function spawnGuardian(rift: Rift)
@@ -953,6 +1040,8 @@ local function spawnGuardian(rift: Rift)
 		OnlineNet.Fire(player, "RiftGuardian", { Name = name })
 		toast(player, `◆ The Rift Guardian {name} tears through!`, "Warn")
 	end
+	bossIntro(members(rift), id, `{name}, Rift Guardian`, model)
+	riftFunnel(rift, 2)
 end
 
 local function addProgress(rift: Rift, amount: number)
@@ -964,6 +1053,391 @@ local function addProgress(rift: Rift, amount: number)
 		task.spawn(spawnGuardian, rift)
 	end
 	setAttributes(rift)
+end
+
+----------------------------------------------------------------------------------------------------
+-- Weekly affixes (Shared/Online/Rifts.Affixes; see the header)
+----------------------------------------------------------------------------------------------------
+
+local Affix = Rifts.Affixes
+local TELEGRAPH_BASE = 2 ^ 30 + 2 ^ 28 -- telegraph ids clear of MobService's and EliteService's
+local telegraphCount = 0
+type Strike = { At: number, Rift: Rift, Position: Vector3, Radius: number, Fraction: number, Kind: string, Id: string }
+local strikes: { Strike } = {}
+type Pool = { Rift: Rift, Position: Vector3, Radius: number, Until: number, NextTick: number }
+local pools: { Pool } = {}
+
+-- The affixes a rift opened now at `tier` gets (the debug override, else the week's).
+local function affixesFor(tier: number): { string }
+	if affixOverride then
+		local count = Rifts.AffixCount(tier)
+		local list = {}
+		for i = 1, math.min(count, #affixOverride) do
+			table.insert(list, affixOverride[i])
+		end
+		return list
+	end
+	return Rifts.AffixesFor(tier, Rifts.AffixWeek())
+end
+
+local function weeklyList(): { string }
+	return affixOverride or Rifts.WeeklyAffixes(Rifts.AffixWeek())
+end
+
+local function remoteNamed(name: string): RemoteEvent?
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local remote = remotes and remotes:FindFirstChild(name)
+	return if remote and remote:IsA("RemoteEvent") then remote else nil
+end
+
+local function fireMembers(rift: Rift, remoteName: string, kind: string, data: any)
+	local remote = remoteNamed(remoteName)
+	if not remote then
+		return
+	end
+	for _, player in members(rift) do
+		remote:FireClient(player, kind, data)
+	end
+end
+
+local function telegraph(rift: Rift, position: Vector3, radius: number, duration: number)
+	telegraphCount += 1
+	fireMembers(rift, "TrialEvent", "Telegraph", {
+		Id = TELEGRAPH_BASE + telegraphCount,
+		Shape = "Circle",
+		Position = position,
+		Radius = radius,
+		Duration = duration,
+		Danger = "Elite",
+		At = serverNow(),
+		Direction = Vector3.new(0, 0, -1),
+	})
+end
+
+local function mobRift(model: Model?): Rift?
+	if affixRifts == 0 or typeof(model) ~= "Instance" then
+		return nil
+	end
+	local runId = model:GetAttribute("RunId")
+	if typeof(runId) ~= "number" or model:GetAttribute("MobId") == nil then
+		return nil
+	end
+	local rift = riftByRun[runId]
+	return if rift and #rift.AffixList > 0 then rift else nil
+end
+
+local function playerRift(model: Model?): (Player?, Rift?)
+	if affixRifts == 0 or typeof(model) ~= "Instance" then
+		return nil, nil
+	end
+	local player = Players:GetPlayerFromCharacter(model)
+	local rift = player and riftOf[player]
+	if rift and #rift.AffixList > 0 then
+		return player, rift
+	end
+	return player, nil
+end
+
+local function isBossMob(rift: Rift, model: Model): boolean
+	return model == rift.Guardian or model:GetAttribute("Boss") == true or model:GetAttribute("RiftGuardian") == true
+end
+
+local function healthFraction(model: Model): number
+	local health = model:GetAttribute("Health")
+	local maxHealth = model:GetAttribute("MaxHealth")
+	if type(health) ~= "number" or type(maxHealth) ~= "number" or maxHealth <= 0 then
+		return 1
+	end
+	return health / maxHealth
+end
+
+-- CombatService.DamageFilters: rift mobs hit harder / take less under the run's affixes; Necrotic stacks on heroes.
+local function affixDamageFilter(target: Model, amount: number, source: Model?, _abilityId: string?): number
+	if affixRifts == 0 or amount <= 0 then
+		return amount
+	end
+	local attacker = mobRift(source)
+	if attacker and source then
+		local a = attacker.Affixes
+		local boss = isBossMob(attacker, source)
+		local mult = 1
+		if a.Tyrannical and boss then
+			mult *= Affix.Tyrannical.DamageMult
+		end
+		if a.Fortified and not boss then
+			mult *= Affix.Fortified.DamageMult
+		end
+		if a.Bolstering then
+			local stacks = source:GetAttribute("RiftBolster")
+			if type(stacks) == "number" and stacks > 0 then
+				mult *= 1 + Affix.Bolstering.PerStack * stacks
+			end
+		end
+		if a.Raging and not boss and healthFraction(source) < Affix.Raging.Threshold then
+			mult *= Affix.Raging.DamageMult
+		end
+		amount *= mult
+		if a.Necrotic then
+			local player, rift = playerRift(target)
+			if player and rift == attacker then
+				local def = Affix.Necrotic
+				local entry = necrotic[player]
+				local t = os.clock()
+				if not entry or entry.Until < t then
+					entry = { Stacks = 0, Until = 0 }
+					necrotic[player] = entry
+				end
+				entry.Stacks = math.min(entry.Stacks + 1, def.MaxStacks)
+				entry.Until = t + def.Duration
+				player:SetAttribute("RiftNecrotic", entry.Stacks)
+			end
+		end
+	end
+	local defender = mobRift(target)
+	if defender then
+		local a = defender.Affixes
+		local boss = isBossMob(defender, target)
+		local div = 1
+		if a.Tyrannical and boss then
+			div *= Affix.Tyrannical.HealthMult
+		end
+		if a.Fortified and not boss then
+			div *= Affix.Fortified.HealthMult
+		end
+		if a.Bolstering then
+			local stacks = target:GetAttribute("RiftBolster")
+			if type(stacks) == "number" and stacks > 0 then
+				div *= 1 + Affix.Bolstering.PerStack * stacks
+			end
+		end
+		amount /= div
+	end
+	return amount
+end
+
+-- CombatService.HealFilters: Necrotic cuts the healing a rotting hero receives.
+local function affixHealFilter(_source: Model?, target: Model, amount: number, _kind: string?, _nested: boolean): number
+	if affixRifts == 0 or amount <= 0 then
+		return amount
+	end
+	local player = Players:GetPlayerFromCharacter(target)
+	local entry = player and necrotic[player]
+	if entry and entry.Until > os.clock() then
+		return amount * math.max(1 - Affix.Necrotic.PerStack * entry.Stacks, 0)
+	end
+	return amount
+end
+
+local function floorUnder(player: Player, root: BasePart): Vector3
+	local okRegion, region = call(getTrials(), "RegionOf", player)
+	local y = if okRegion and type(region) == "table" and type(region.FloorY) == "number" then region.FloorY
+		else (Config.Trials and Config.Trials.FloorY or root.Position.Y - 3)
+	return Vector3.new(root.Position.X, y, root.Position.Z)
+end
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function riftMobs(rift: Rift): { Model }
+	local ok, list = call(getMobs(), "Alive", rift.RunId)
+	return if ok and type(list) == "table" then list else {}
+end
+
+-- A hero of the rift with a living rift monster within `range` (in a fight), picked at random.
+local function heroInFight(rift: Rift, range: number): (Player?, BasePart?, Model?)
+	local mobs = riftMobs(rift)
+	if #mobs == 0 then
+		return nil, nil, nil
+	end
+	local candidates = {}
+	for _, player in members(rift) do
+		local root = rootOf(player)
+		if root and alive(player) then
+			local nearest, best = nil, range
+			for _, mob in mobs do
+				local mobRoot = mob:FindFirstChild("HumanoidRootPart")
+				if mobRoot and mobRoot:IsA("BasePart") then
+					local d = flatDistance(mobRoot.Position, root.Position)
+					if d <= best then
+						nearest, best = mob, d
+					end
+				end
+			end
+			if nearest then
+				table.insert(candidates, { Player = player, Root = root, Mob = nearest })
+			end
+		end
+	end
+	if #candidates == 0 then
+		return nil, nil, nil
+	end
+	local pick = candidates[math.random(1, #candidates)]
+	return pick.Player, pick.Root, pick.Mob
+end
+
+local function queueStrike(rift: Rift, position: Vector3, radius: number, delay: number, fraction: number, kind: string, id: string)
+	telegraph(rift, position, radius, delay)
+	table.insert(strikes, { At = os.clock() + delay, Rift = rift, Position = position, Radius = radius, Fraction = fraction, Kind = kind, Id = id })
+end
+
+local function hitHeroes(rift: Rift, position: Vector3, radius: number, fraction: number, abilityId: string)
+	local combat = getCombat()
+	if not combat or type(combat.ApplyDamage) ~= "function" then
+		return
+	end
+	for _, player in members(rift) do
+		local character = player.Character
+		local root = rootOf(player)
+		if character and root and alive(player) and flatDistance(root.Position, position) <= radius then
+			local maxHealth = character:GetAttribute("MaxHealth")
+			if type(maxHealth) == "number" and maxHealth > 0 then
+				pcall(combat.ApplyDamage, { Target = character, Amount = maxHealth * fraction, Source = nil, AbilityId = abilityId })
+			end
+		end
+	end
+end
+
+local function volcanic(rift: Rift)
+	local def = Affix.Volcanic
+	local player, root = heroInFight(rift, def.CombatRange)
+	if player and root then
+		queueStrike(rift, floorUnder(player, root), def.Radius, def.Delay, def.HealthFraction, "Mortar", "RiftVolcanic")
+	end
+end
+
+local function storming(rift: Rift)
+	local def = Affix.Storming
+	local player, root, mob = heroInFight(rift, def.CombatRange)
+	local mobRoot = mob and mob:FindFirstChild("HumanoidRootPart")
+	if not player or not root or not mobRoot or not mobRoot:IsA("BasePart") then
+		return
+	end
+	local target = floorUnder(player, root)
+	local from = Vector3.new(mobRoot.Position.X, target.Y, mobRoot.Position.Z)
+	local along = target - from
+	local direction = if along.Magnitude > 0.5 then along.Unit else Vector3.zAxis
+	-- the line walks from the monster toward the hero and ends on (and one step past) where they stood
+	local count = def.Strikes
+	local start = target - direction * def.Spacing * (count - 2)
+	for i = 0, count - 1 do
+		queueStrike(rift, start + direction * def.Spacing * i, def.Radius, def.Delay + def.Step * i, def.HealthFraction, "Frozen", "RiftStorming")
+	end
+end
+
+local function sanguinePool(rift: Rift, at: Vector3)
+	local def = Affix.Sanguine
+	local t = os.clock()
+	table.insert(pools, { Rift = rift, Position = at, Radius = def.Radius, Until = t + def.Duration, NextTick = t + def.Tick })
+	fireMembers(rift, "EliteEvent", "Pool", { Position = at, Radius = def.Radius, At = serverNow(), Warn = 0, Duration = def.Duration, Color = def.Color })
+end
+
+local function bolster(rift: Rift, dead: Model, at: Vector3)
+	local def = Affix.Bolstering
+	for _, mob in riftMobs(rift) do
+		if mob ~= dead and not isBossMob(rift, mob) then
+			local root = mob:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") and flatDistance(root.Position, at) <= def.Radius then
+				local stacks = mob:GetAttribute("RiftBolster")
+				mob:SetAttribute("RiftBolster", math.min((if type(stacks) == "number" then stacks else 0) + 1, def.MaxStacks))
+			end
+		end
+	end
+end
+
+-- MobService.Died for a rift monster (not summoned, not the guardian / warden).
+local function affixOnDeath(rift: Rift, model: Model, at: Vector3?)
+	if #rift.AffixList == 0 or not at or rift.Completed then
+		return
+	end
+	if rift.Affixes.Bolstering then
+		bolster(rift, model, at)
+	end
+	if rift.Affixes.Sanguine then
+		sanguinePool(rift, at)
+	end
+end
+
+-- Every frame (cheap when nothing is pending): strikes landing, pools ticking, the hazard timers.
+local function affixStep()
+	local t = os.clock()
+	if #strikes > 0 then
+		local i = 1
+		while i <= #strikes do
+			local strike = strikes[i]
+			if t >= strike.At then
+				table.remove(strikes, i)
+				local rift = strike.Rift
+				if not rift.Completed and not rift.Failed then
+					fireMembers(rift, "EliteEvent", "Burst", { Position = strike.Position, Radius = strike.Radius, Kind = strike.Kind })
+					hitHeroes(rift, strike.Position, strike.Radius, strike.Fraction, strike.Id)
+				end
+			else
+				i += 1
+			end
+		end
+	end
+	if #pools > 0 then
+		local combat = getCombat()
+		local def = Affix.Sanguine
+		local i = 1
+		while i <= #pools do
+			local pool = pools[i]
+			local rift = pool.Rift
+			if t >= pool.Until or rift.Completed or rift.Failed then
+				table.remove(pools, i)
+			else
+				if t >= pool.NextTick then
+					pool.NextTick += def.Tick
+					hitHeroes(rift, pool.Position, pool.Radius, def.HealthFraction, "RiftSanguine")
+					if combat and type(combat.Heal) == "function" then
+						for _, mob in riftMobs(rift) do
+							local root = mob:FindFirstChild("HumanoidRootPart")
+							local maxHealth = mob:GetAttribute("MaxHealth")
+							if root and root:IsA("BasePart") and type(maxHealth) == "number" and flatDistance(root.Position, pool.Position) <= pool.Radius then
+								pcall(combat.Heal, nil, mob, maxHealth * def.HealFraction, "Regen")
+							end
+						end
+					end
+				end
+				i += 1
+			end
+		end
+	end
+end
+
+-- Every half second from timerTick: Volcanic / Storming timers, Necrotic expiry.
+local function affixTick(rift: Rift)
+	if #rift.AffixList == 0 or rift.Completed or rift.Failed or not rift.StartedAt then
+		return
+	end
+	local t = os.clock()
+	if rift.Affixes.Volcanic and t >= rift.NextVolcanic then
+		rift.NextVolcanic = t + Affix.Volcanic.Interval * (0.85 + math.random() * 0.3)
+		volcanic(rift)
+	end
+	if rift.Affixes.Storming and t >= rift.NextStorm then
+		rift.NextStorm = t + Affix.Storming.Interval * (0.85 + math.random() * 0.3)
+		storming(rift)
+	end
+	for _, player in members(rift) do
+		local entry = necrotic[player]
+		if entry and entry.Until <= t then
+			necrotic[player] = nil
+			player:SetAttribute("RiftNecrotic", nil)
+		end
+	end
+end
+
+affixesEnded = function(rift: Rift)
+	local r = rift :: any
+	if r.AffixesOpen and not r.AffixesClosed then
+		r.AffixesClosed = true
+		affixRifts = math.max(affixRifts - 1, 0)
+	end
+	for player in rift.Entries do
+		necrotic[player] = nil
+	end
 end
 
 local function onMobDied(model: Model, _killer: Model?, mobId: string?, runId: any)
@@ -1009,6 +1483,7 @@ local function onMobDied(model: Model, _killer: Model?, mobId: string?, runId: a
 	if summoned then
 		return
 	end
+	affixOnDeath(rift, model, center)
 	addProgress(rift, cost * Rifts.ProgressPerCost * (if isElite then Rifts.EliteMult else 1))
 end
 
@@ -1048,9 +1523,11 @@ local function hooks(rift: Rift)
 			complete(rift, "Warden", nil, nil)
 		elseif not victory and not rift.Completed then
 			rift.Failed = true
+			affixesEnded(rift)
 			for _, player in members(rift) do
 				OnlineNet.Fire(player, "RiftResult", { Tier = rift.Tier, Failed = true })
 			end
+			riftLost(rift, "Wipe")
 		end
 		local lootBy, goldBy, xpBy = {}, {}, {}
 		for _, member in runMembers do
@@ -1204,7 +1681,14 @@ local function startRift(player: Player, tierArg: any, debug: boolean?): (boolea
 		LateWarned = false,
 		ReturnPosition = position,
 		ReturnFacing = facing,
+		Affixes = {},
+		AffixList = affixesFor(tier),
+		NextVolcanic = 0,
+		NextStorm = 0,
 	}
+	for _, id in rift.AffixList do
+		rift.Affixes[id] = true
+	end
 	local champions = {}
 	for _, p in party do
 		starting[p] = true
@@ -1234,9 +1718,24 @@ local function startRift(player: Player, tierArg: any, debug: boolean?): (boolea
 		riftByRun[runId] = rift
 		rift.StartedAt = os.clock()
 		rift.EndsAt = serverNow() + Rifts.TimeLimit
+		-- the first hazards wait a moment so the party can get their bearings
+		rift.NextVolcanic = os.clock() + 12
+		rift.NextStorm = os.clock() + 16
+		if #rift.AffixList > 0 then
+			affixRifts += 1;
+			(rift :: any).AffixesOpen = true
+		end
 		setAttributes(rift)
+		riftFunnel(rift, 1)
 		for _, p in members(rift) do
-			OnlineNet.Fire(p, "RiftStarted", { Tier = tier, EndsAt = rift.EndsAt, Goal = rift.Goal })
+			OnlineNet.Fire(p, "RiftStarted", { Tier = tier, EndsAt = rift.EndsAt, Goal = rift.Goal, Affixes = rift.AffixList })
+			if #rift.AffixList > 0 then
+				local names = {}
+				for _, id in rift.AffixList do
+					table.insert(names, Affix[id] and Affix[id].Name or id)
+				end
+				toast(p, `The rift burns: {table.concat(names, ", ")}.`, "Warn")
+			end
 		end
 		return true, nil
 	end
@@ -1276,6 +1775,7 @@ local function riftInfo(player: Player)
 		Party = party,
 		Season = seasonView(player),
 		NextSeason = if nextSeason then { Id = nextSeason.Id, Name = nextSeason.Name, Starts = nextSeason.Starts } else nil,
+		Affixes = { Week = Rifts.AffixWeek(), EndsAt = Rifts.WeekEndsAt(Rifts.AffixWeek()), List = weeklyList(), Tiers = Rifts.AffixTiers },
 		Titles = (function()
 			local list = {}
 			for title in EndgameData.Titles(player) or {} do
@@ -1301,6 +1801,10 @@ local function timerTick()
 		if rift.Completed or rift.Failed or not rift.StartedAt then
 			continue
 		end
+		local okAffix, affixErr = pcall(affixTick, rift)
+		if not okAffix then
+			warnOnce("affix" .. tostring(affixErr), `affix tick failed: {affixErr}`)
+		end
 		local elapsed = os.clock() - rift.StartedAt
 		if elapsed > Rifts.TimeLimit and not rift.LateWarned then
 			rift.LateWarned = true
@@ -1310,10 +1814,12 @@ local function timerTick()
 		end
 		if elapsed > Rifts.TimeLimit * 2 then
 			rift.Failed = true
+			affixesEnded(rift)
 			for _, player in members(rift) do
 				OnlineNet.Fire(player, "RiftResult", { Tier = rift.Tier, Failed = true })
 				toast(player, "The rift collapses.", "Warn")
 			end
+			riftLost(rift, "Timeout")
 			call(getTrials(), "EndOnlineRun", runId, false)
 		end
 	end
@@ -1354,6 +1860,44 @@ function RiftService.Start()
 		local loot = getLoot()
 		if loot and type(loot.DropListeners) == "table" then
 			table.insert(loot.DropListeners, onDrop)
+		end
+		-- weekly affixes: mob damage / toughness, Necrotic
+		local combat = getCombat()
+		if combat and type(combat.DamageFilters) == "table" then
+			table.insert(combat.DamageFilters, function(target, amount, source, abilityId)
+				local ok, result = pcall(affixDamageFilter, target, amount, source, abilityId)
+				return if ok and type(result) == "number" then result else amount
+			end)
+		end
+		if combat and type(combat.HealFilters) == "table" then
+			table.insert(combat.HealFilters, function(source, target, amount, kind, nested)
+				local ok, result = pcall(affixHealFilter, source, target, amount, kind, nested)
+				return if ok and type(result) == "number" then result else amount
+			end)
+		end
+	end)
+	RunService.Heartbeat:Connect(function()
+		if #strikes > 0 or #pools > 0 then
+			local ok, err = pcall(affixStep)
+			if not ok then
+				warnOnce("affixStep" .. tostring(err), `affix hazards failed: {err}`)
+			end
+		end
+	end)
+
+	-- the leaderboards (Online/LeaderboardService) ride on this service's start until Main.server.lua lists them
+	task.defer(function()
+		local module = script.Parent:FindFirstChild("LeaderboardService")
+		if module and module:IsA("ModuleScript") then
+			local ok, err = pcall(function()
+				local service = require(module) :: any
+				if type(service.Start) == "function" then
+					service.Start()
+				end
+			end)
+			if not ok then
+				warn(`[RiftService] LeaderboardService failed to start: {err}`)
+			end
 		end
 	end)
 
@@ -1418,6 +1962,23 @@ function RiftService.Start()
 			end
 			local current = Seasons.Current()
 			return if current then `season {current.Id}: {current.Name}` else "no season"
+		end)
+		-- RiftAffixes("Fortified,Volcanic,Sanguine" | "clear"): force this server's weekly affixes (rifts opened from now)
+		training.RegisterDebugCommand("RiftAffixes", function(list: any)
+			if list == nil or list == "clear" or list == "" then
+				affixOverride = nil
+			else
+				local ids = {}
+				for id in string.gmatch(tostring(list), "[^,%s]+") do
+					if Rifts.Affixes[id] then
+						table.insert(ids, id)
+					else
+						return `unknown affix {id}`
+					end
+				end
+				affixOverride = ids
+			end
+			return `affixes: {table.concat(weeklyList(), ", ")} (week {Rifts.AffixWeek()})`
 		end)
 	end
 end

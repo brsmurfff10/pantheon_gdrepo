@@ -34,6 +34,7 @@
 --   Main quest fields for the first hour: Since = questId (an old hero who already has that one skips this quest),
 --   Steps[i].SceneDelay (s before the step's Scene), StoryBoss objective RaiseAfter (s after its step began)
 --   Scene lines: Who = "@God" speaks as the scene's God (the class's god, sent with the scene); Texts = { [god] = text }
+--   Story.Acts[i].EndScene: the scene played when the act's last quest is done (wave 9: VIII "finale", IX "epilogue")
 --   Story.Codex[id] = { Title, Text, Act }
 --
 --   Story.Act(n), Story.ActOf(questId), Story.Ordered() -> { def } in story order, Story.Next(doneSet) -> def?,
@@ -70,8 +71,11 @@ Story.Acts = {
 		Blurb = "Drowned Knossos. A thread through the maze, and a door at its heart that should never have opened." },
 	{ N = 7, Numeral = "VII", Title = "The Ledger of Ash", Zone = "Gehenna", Town = v(-295, 255), Levels = { 65, 75 }, Scene = "act7", Codex = "codex_ledger",
 		Blurb = "Hell keeps accounts. Somewhere in the Burning Marches is the bill for the Shattering." },
-	{ N = 8, Numeral = "VIII", Title = "The Unlit", Zone = "Pandemonium", Town = v(-295, 255), Levels = { 75, 80 }, Scene = "act8", Codex = "codex_unlit",
+	{ N = 8, Numeral = "VIII", Title = "The Unlit", Zone = "Pandemonium", Town = v(-295, 255), Levels = { 75, 80 }, Scene = "act8", Codex = "codex_unlit", EndScene = "finale",
 		Blurb = "The capital of every fall, the last shard of the Pantheon, and the name behind it all." },
+	-- wave 9 (stream A): the epilogue, after the Halls of Erebus are cleared
+	{ N = 9, Numeral = "IX", Title = "The Rekindling", Zone = "Outskirts", Town = v(-300, 250), Levels = { 80, 80 }, Scene = "act9", Codex = "codex_rekindling", EndScene = "epilogue",
+		Blurb = "Erebus is broken in his Halls. Now the embers he stole must be carried home, and the last of his shadow put out." },
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -103,6 +107,10 @@ Story.Codex = {
 		Text = "Hell sold the dark a road up through its fires, and Titivillus wrote it down: the price, the date, the buyer. Under 'buyer' there is no name, only a page that has been burned black. One line survives: 'payment in gods'." },
 	codex_unlit = { Act = 8, Title = "Erebus, the Unlit",
 		Text = "Before light, before Night, there was Erebus: the dark under everything. He does not want to rule the world. He wants it to stop shining. He broke the Pantheon to open the way, and he waits in his Halls for the last ember to come down to him." },
+	codex_after = { Act = 9, Title = "What the Dark Left",
+		Text = "Erebus broke in his own Halls, and the light he had swallowed ran back up into the world like water finding its level. Not all of it. The embers he held longest had gone cold, and a cold ember does not relight itself. Someone has to carry the fire." },
+	codex_rekindling = { Act = 9, Title = "The Rekindling",
+		Text = "With a spark of the Pantheon Flame carried to every freed god, and the last shadow of the Unlit put out where the first one rose, the hearth on Olympus burns with every voice of the Pantheon. It is louder than Hestia remembered. Far beneath the broken Halls, below even Erebus, a door older than the gods has begun to knock." },
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -139,6 +147,10 @@ Story.Bosses = {
 	aphrodite = { MobId = "boss_aphrodite", Name = "Aphrodite", Epithet = "Mask of Want", Zone = "Labyrinth", Position = v(0, -40), Level = 64, HealthMult = 0.45, DamageMult = 0.85, Color = rgb(255, 150, 200) },
 	scribe = { MobId = "boss_titivilus", Name = "Titivillus", Epithet = "the Infernal Scribe", Zone = "Gehenna", Position = v(0, 0), Level = 74, HealthMult = 0.45, DamageMult = 0.85, Color = rgb(255, 120, 80) },
 	herald = { MobId = "boss_astaroth", Name = "Astaroth", Epithet = "Herald of the Unlit", Zone = "Pandemonium", Position = v(0, 0), Level = 79, HealthMult = 0.45, DamageMult = 0.85, Color = UNLIT },
+	-- Act IX: the last of Erebus's shadow, risen where the first one did (the Dune Fringe; see unlit_colossus)
+	unlit_remnant = { MobId = "story_unlit_colossus", Name = "The Unlit Remnant", Epithet = "What Was Left of Erebus", Zone = "Outskirts", Position = v(-55, 245), Level = 80, HealthMult = 0.55, DamageMult = 0.85, Color = UNLIT,
+		Hold = "remnant_rise",
+		Adds = { Mob = "raid_umbral_shade", Count = 4, HealthMult = 0.4, DamageMult = 0.5 } },
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -375,6 +387,41 @@ Story.Scenes = {
 		{ T = "Dark", To = 0, Time = 1 },
 		{ T = "Sound", Id = "victory" },
 		{ T = "Title", Kicker = "THE SHATTERED PANTHEON", Title = "THE HALLS OF EREBUS AWAIT", Sub = "The raid is open: ask Melinoë for a group, or open the Dungeon Finder.", Time = 4.4 },
+	} },
+	-- Act IX (wave 9, stream A): the epilogue
+	act9 = intro(9, "Outskirts", v(-300, 250), {
+		{ "Oracle", "You came back up out of the dark, Godforged. The sky over Helios' Rest is the colour of morning again. Look at it." },
+		{ "Oracle", "But the embers he held longest have gone cold. A cold ember does not relight itself. We have one more fire to carry." },
+	}),
+	remnant_rise = { Beats = {
+		{ T = "Cam", Focus = { Zone = "Outskirts", At = v(-55, 245) }, Yaw = 250, Pitch = 22, Dist = 70, Yaw2 = 205, Pitch2 = 16, Dist2 = 44, Time = 10, Height = 7 },
+		{ T = "Sound", Id = "cast_shadow" },
+		{ T = "Dark", To = 0.5, Time = 1.2 },
+		{ T = "Line", Who = "Erebus", Text = "...Here. Where you first stood up. I left a little of myself in this sand, ember. I always leave a little.", Time = 4 },
+		{ T = "Sound", Id = "boss_roar" },
+		{ T = "Flash" },
+		{ T = "Line", Who = "Erebus", Text = "You broke my Halls. You did not break the dark. Nobody breaks the dark.", Time = 3.6 },
+		{ T = "Dark", To = 0, Time = 1.2 },
+		{ T = "Cam", Focus = "Hero", Yaw = 160, Pitch = 20, Dist = 20, Yaw2 = 200, Pitch2 = 24, Dist2 = 30, Time = 2.6, Height = 3 },
+		{ T = "Line", Who = "Hero", Text = "Then I'll settle for putting it out.", Time = 2.4 },
+	} },
+	epilogue = { Zone = "Olympus", Beats = {
+		{ T = "Fade", To = 1, Time = 0.6 },
+		{ T = "Cam", Focus = { Zone = "Olympus", At = v(-345, 250) }, Yaw = 200, Pitch = 34, Dist = 120, Yaw2 = 250, Pitch2 = 22, Dist2 = 60, Time = 16, Height = 8 },
+		{ T = "Fade", To = 0, Time = 1.2 },
+		{ T = "Line", Who = "Narrator", Text = "On the Shattered Heights, every seat at the hearth was warm again.", Time = 3.4 },
+		{ T = "Sound", Id = "cast_holy" },
+		{ T = "Line", Who = "Hestia", Text = "Listen to it. Every god of the Pantheon in one fire. I had forgotten how loud we were.", Time = 3.8 },
+		{ T = "Line", Who = "StoryNyx", Text = "My brother is broken, not gone. The dark never goes. It only learns to wait. Well: so do we.", Time = 4 },
+		{ T = "Line", Who = "UmbralVendor", Text = "...Something else woke when he fell. Under his Halls there is a door older than Erebus. It has started knocking.", Time = 4.2 },
+		{ T = "Sound", Id = "cast_shadow" },
+		{ T = "Dark", To = 0.6, Time = 1.4 },
+		{ T = "Line", Who = "Narrator", Text = "Far below, in Tartarus, chains older than the gods began to creak.", Time = 3.6 },
+		{ T = "Dark", To = 0, Time = 1.4 },
+		{ T = "Cam", Focus = "Hero", Yaw = 200, Pitch = 16, Dist = 14, Yaw2 = 170, Pitch2 = 12, Dist2 = 10, Time = 8, Height = 2.5 },
+		{ T = "Line", Who = "Oracle", Text = "Rest, ember. You have earned one night by the fire. Tomorrow we find out who is knocking.", Time = 3.8 },
+		{ T = "Sound", Id = "victory" },
+		{ T = "Title", Kicker = "THE SHATTERED PANTHEON", Title = "THE PANTHEON BURNS AGAIN", Sub = "The story so far is told. Below the broken Halls, Tartarus stirs. To be continued.", Time = 4.6 },
 	} },
 }
 
@@ -1227,6 +1274,104 @@ q("m8_unlit", {
 		} },
 	},
 	Rewards = { XpPct = 0.5, Gold = 1600, GoldScale = true, Item = { MinRarity = "Legendary" }, Essence = 150, Lore = "codex_unlit" },
+})
+
+-- ACT IX · THE REKINDLING (epilogue, 80; wave 9, stream A) --------------------------------------------
+-- Opens after Act VIII; its first quest waits on a Halls of Erebus clear (the RaidClears tally, so a hero who
+-- already cleared the raid before this act existed goes straight on).
+
+q("m9_halls", {
+	Act = 9, Order = 1, Level = 80, MinLevel = 80, Requires = { "m8_unlit" },
+	Name = "The Halls of Erebus",
+	Summary = "Melinoë showed you the way down. Gather a raid, descend into the Halls of Erebus and break the Unlit on his own throne.",
+	Recap = "We went down into the Halls of Erebus together, and broke the Unlit on his own throne. The dark let go of the sky.",
+	Steps = {
+		{ Text = "Break Erebus in his Halls.", Objectives = {
+			{ Type = "Tally", Stat = "RaidClears", Count = 1, Ever = true, Text = "Clear the Halls of Erebus with a raid group (ask Melinoë, or the Dungeon Finder)" },
+		} },
+	},
+	Rewards = { XpPct = 0.5, Gold = 1800, GoldScale = true, Essence = 150 },
+})
+
+q("m9_ashes", {
+	Act = 9, Order = 2, Level = 80, MinLevel = 80, Requires = { "m9_halls" }, Scene = "act9",
+	Name = "What the Dark Left",
+	Summary = "Erebus is broken. Return to Helios' Rest, where it began, and hear what the Oracle saw when the dark let go.",
+	Recap = "The Oracle told me the embers Erebus held longest had gone cold. Someone has to carry the Pantheon Flame to every god it saved.",
+	Steps = {
+		{ Text = "Return to Helios' Rest.", Objectives = {
+			{ Type = "Explore", Zone = "Outskirts", Position = v(-300, 250), Radius = 40, Text = "Return to Helios' Rest" },
+		} },
+		{ Text = "Speak with the Oracle.", Objectives = {
+			{ Type = "Talk", Zone = "Outskirts", Npc = "Oracle", Text = "Speak with the Oracle",
+				Lines = {
+					"I felt it when he broke. Every candle in Helios' Rest stood up straight at once. The children cheered and did not know why.",
+					"But the gods he held longest came back cold, ember. Tamamo cannot find her foxfire. Skadi's winter will not end. Their embers need fire from the hearth.",
+					"Carry the Pantheon Flame to them. One spark each. Then we will see what is left of the dark.",
+				} },
+		} },
+	},
+	Rewards = { XpPct = 0.35, Gold = 1500, GoldScale = true, Essence = 80, Lore = "codex_after" },
+})
+
+q("m9_sparks", {
+	Act = 9, Order = 3, Level = 80, MinLevel = 80, Requires = { "m9_ashes" },
+	Name = "Sparks of the Hearth",
+	Summary = "Carry a spark of the Pantheon Flame to the gods whose embers went cold: Tamamo in Yomi, Maren in Asphodel, Skadi in Frostveil and Ariadne in the Labyrinth.",
+	Recap = "I carried sparks of the Pantheon Flame to Tamamo, Maren, Skadi and Ariadne. Each fire caught. Each god felt the same thing: something left behind, out in the dunes.",
+	Steps = {
+		{ Text = "Carry the sparks.", Objectives = {
+			{ Type = "Deliver", Zone = "Yomi", Npc = "StoryTamamo", Item = "Spark of the Pantheon Flame", Text = "Bring a spark to Tamamo in Yomi",
+				Lines = { "Oh. Oh, there it is. My foxfire. I thought I had lost the colour of it forever.", "Nine tails' worth of thanks, little ember. ...Did you feel that? Something in the west is still cold." } },
+			{ Type = "Deliver", Zone = "Asphodel", Npc = "StoryMaren", Item = "Spark of the Pantheon Flame", Text = "Bring a spark to Maren in Asphodel",
+				Lines = { "The asphodel is opening. Look. White, all the way to the river. It has been grey so long I forgot.", "Something is wrong in the Outskirts, though. A cold place where the first ember fell." } },
+			{ Type = "Deliver", Zone = "Frostveil", Npc = "StorySkadi", Item = "Spark of the Pantheon Flame", Text = "Bring a spark to Skadi in Frostveil",
+				Lines = { "Ha! Feel it melt! The first thaw in a year. Ravenhold will be insufferable.", "Hunt carefully, ember. My hounds smell the dark still, in the sand of your first home." } },
+			{ Type = "Deliver", Zone = "Labyrinth", Npc = "StoryAriadne", Item = "Spark of the Pantheon Flame", Text = "Bring a spark to Ariadne in the Labyrinth",
+				Lines = { "My thread is glowing again. Every turning of the maze, lit end to end.", "Follow it back, ember. It ends where you began: the Dune Fringe. Something waits there." } },
+		} },
+	},
+	Rewards = { XpPct = 0.45, Gold = 1700, GoldScale = true, Essence = 120, Item = { MinRarity = "Rare" } },
+})
+
+q("m9_remnant", {
+	Act = 9, Order = 4, Level = 80, MinLevel = 80, Requires = { "m9_sparks" },
+	Name = "Where It Began",
+	Summary = "Every god felt the same cold place: the Dune Fringe, where the first Unlit rose against you. Put out the last of Erebus's shadow.",
+	Recap = "In the Dune Fringe, where I first stood up, the last shadow of Erebus rose to meet me. I put it out.",
+	Steps = {
+		{ Text = "Return to the Dune Fringe.", Objectives = {
+			{ Type = "Explore", Zone = "Outskirts", Position = v(-55, 245), Radius = 30, Text = "Return to the dunes where the first Unlit rose" },
+		} },
+		{ Text = "Put out the last shadow.", Scene = "remnant_rise", SceneDelay = 1.5, Objectives = {
+			{ Type = "StoryBoss", Boss = "unlit_remnant", RaiseAfter = 4.4, Text = "Defeat the Unlit Remnant" },
+		} },
+	},
+	Rewards = { XpPct = 0.7, Gold = 2000, GoldScale = true, Essence = 150, Item = { MinRarity = "Legendary" } },
+})
+
+q("m9_rekindling", {
+	Act = 9, Order = 5, Level = 80, MinLevel = 80, Requires = { "m9_remnant" },
+	Name = "The Rekindling",
+	Summary = "The dark is out. Return to Hestia's Hearth on Olympus, where every god of the Pantheon waits to light the flame together.",
+	Recap = "At Hestia's Hearth the whole Pantheon lit the flame together. It burns again. And far below, something older than Erebus has started knocking.",
+	Steps = {
+		{ Text = "Return to Hestia's Hearth.", Objectives = {
+			{ Type = "Explore", Zone = "Olympus", Position = v(-300, 262), Radius = 40, Text = "Return to Hestia's Hearth on Olympus" },
+		} },
+		{ Text = "Light the flame with Hestia.", Objectives = {
+			{ Type = "Choice", Zone = "Olympus", Npc = "Hestia", Key = "rekindling", Text = "Light the Pantheon Flame with Hestia",
+				Lines = {
+					"There you are. Every god you freed is here, ember, or as near as gods ever get to being in one place.",
+					"The flame is yours to light. It was always going to be. What will you say to them?",
+				},
+				Options = {
+					{ Id = "together", Text = "\"We light it together.\"", Lines = { "Together, then. That is how a hearth is meant to burn." } },
+					{ Id = "home", Text = "\"Welcome home.\"", Lines = { "Home. Yes. I had forgotten the word tasted like this." } },
+				} },
+		} },
+	},
+	Rewards = { XpPct = 0.6, Gold = 2500, GoldScale = true, Item = { MinRarity = "Legendary" }, Essence = 200, Lore = "codex_rekindling" },
 })
 
 Story.Quests = quests

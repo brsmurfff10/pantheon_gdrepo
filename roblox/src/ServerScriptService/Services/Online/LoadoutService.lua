@@ -69,6 +69,9 @@
 --                                                           Summoned, Level }
 --   LoadoutService.SetLoadout / ClearSlot / ChangeVessel / RankUp / Socket / BuyAbility (player, ...) -> (ok, reason?)
 --   LoadoutService.Changed: Signal (player, hero)
+--   LoadoutService.Snapshot(player) -> { Loadout, Sockets }?          saved builds (Online/BuildService)
+--   LoadoutService.ApplyBuild(player, loadout, sockets) -> { Abilities, Runes }?   swaps them in, re-validated
+--                                                           (counts of what had to be skipped)
 --   LoadoutService.Start()
 
 local Players = game:GetService("Players")
@@ -940,6 +943,114 @@ function LoadoutService.BuyAbility(player: Player, abilityId: any): (boolean, st
 	changed(player, hero, true)
 	toast(player, `The Oracle teaches you {entry.Name}.`, "Loot")
 	return true, nil
+end
+
+-- Saved builds (Online/BuildService, ONLINE.md "Wave 9" Stream B) -------------------------------------------------
+
+-- The build-defining parts of the hero this service owns: the class's loadout and the sockets of its equipped
+-- abilities (runes in other abilities' sockets aren't part of a build).
+function LoadoutService.Snapshot(player: Player): any?
+	local hero = heroOf(player)
+	if not hero then
+		return nil
+	end
+	ensureHero(hero)
+	local loadout, sockets = {}, {}
+	for _, slot in Codex.Slots do
+		local id = hero.Loadout[slot]
+		if type(id) == "string" then
+			loadout[slot] = id
+			local pair = socketsOf(hero, id)
+			if pair[1] or pair[2] then
+				sockets[id] = pair
+			end
+		end
+	end
+	return { Loadout = loadout, Sockets = sockets }
+end
+
+-- Swaps in a saved loadout + sockets (the caller checked where / when). Everything is re-validated: an ability the
+-- hero no longer knows, that doesn't fit the slot (class, signature without its patron, group) or repeats is skipped
+-- (ensureHero's kit fallback fills the slot); runes come off the stack only when the hero still has them, they fit and
+-- the ability's rank opens the socket. Runes in the sockets of the abilities being replaced go back to the stack
+-- first. Returns { Abilities = skipped abilities, Runes = runes that couldn't be socketed }.
+function LoadoutService.ApplyBuild(player: Player, loadout: any, sockets: any): any?
+	local hero = heroOf(player)
+	if not hero then
+		return nil
+	end
+	ensureHero(hero)
+	local report = { Abilities = 0, Runes = 0 }
+	local wanted: { [string]: string } = {}
+	local seen: { [string]: boolean } = {}
+	for _, slot in Codex.Slots do
+		local id = type(loadout) == "table" and loadout[slot] or nil
+		if type(id) == "string" then
+			if not seen[id] and Codex.Get(id) and fitsIgnoringLevel(hero, id, slot) then
+				wanted[slot] = id
+				seen[id] = true
+			else
+				report.Abilities += 1
+			end
+		end
+	end
+	-- unsocket what the build brings sockets for (and the outgoing abilities), back onto the stack
+	local touched: { [string]: boolean } = {}
+	for _, id in hero.Loadout do
+		touched[id] = true
+	end
+	for id in seen do
+		touched[id] = true
+	end
+	if type(sockets) == "table" then
+		for id in sockets do
+			if type(id) == "string" then
+				touched[id] = true
+			end
+		end
+	end
+	for id in touched do
+		local pair = hero.Sockets[id]
+		if type(pair) == "table" then
+			for i = 1, Codex.MaxSockets do
+				local runeId = pair[i]
+				if type(runeId) == "string" and Runes.Get(runeId) then
+					hero.Runes[runeId] = math.min((hero.Runes[runeId] or 0) + 1, MAX_RUNE_STACK)
+				end
+			end
+			hero.Sockets[id] = nil
+		end
+	end
+	hero.Loadout = wanted
+	ensureHero(hero) -- fills emptied slots from the kit
+	if type(sockets) == "table" then
+		for id, pair in sockets do
+			if type(id) == "string" and type(pair) == "table" and hero.Abilities[id] and Codex.Get(id) then
+				local out = { false, false }
+				for i = 1, Codex.MaxSockets do
+					local runeId = pair[i]
+					if type(runeId) == "string" then
+						if i <= Codex.SocketCount(rankOf(hero, id)) and Runes.Get(runeId) and Runes.CanSocket(runeId, id)
+							and (hero.Runes[runeId] or 0) >= 1
+						then
+							hero.Runes[runeId] -= 1
+							if hero.Runes[runeId] <= 0 then
+								hero.Runes[runeId] = nil
+							end
+							out[i] = runeId
+						else
+							report.Runes += 1
+						end
+					end
+				end
+				if out[1] or out[2] then
+					hero.Sockets[id] = out
+				end
+			end
+		end
+	end
+	changed(player, hero)
+	return report
 end
 
 -- Drops ----------------------------------------------------------------------------------------------------------

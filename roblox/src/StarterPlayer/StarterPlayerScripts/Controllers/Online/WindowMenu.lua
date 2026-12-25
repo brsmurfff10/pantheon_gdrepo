@@ -83,6 +83,7 @@ WindowMenu.Entries = {
 	{ Id = "Exchange", Label = "EXCHANGE", Glyph = "◇", Module = "ExchangeUi", Open = call("ExchangeUi", "Toggle") },
 	{ Id = "War", Label = "WAR", Glyph = "⚔", Module = "FactionUi", Open = war },
 	{ Id = "Rifts", Label = "RIFTS", Glyph = "▼", Module = "RiftUi", Open = call("RiftUi", "Toggle") },
+	{ Id = "Leaderboards", Label = "LADDERS", Glyph = "▲", Module = "LeaderboardUi", Open = call("LeaderboardUi", "Toggle") },
 	{ Id = "Crafts", Label = "CRAFTS", Glyph = "✚", Module = "ProfessionsUi", Open = call("ProfessionsUi", "Toggle") },
 	{ Id = "Pass", Label = "SEASON", Glyph = "★", Module = "BattlePassUi", Open = call("BattlePassUi", "Toggle") },
 	{ Id = "Shop", Label = "AGORA", Glyph = "◆", Module = "ShopUi", Open = call("ShopUi", "Toggle") },

@@ -11,6 +11,11 @@
 --   * the rift tracker while the player attribute RiftTier is set: tier, timer (RiftEndsAt, server time; red past the
 --     limit), the progress bar (RiftProgress), "GUARDIAN" once summoned, the clear's result
 --   * the season chip (click: the SEASON tab) while in the world and a season runs
+-- Weekly affixes (Wave 9, Stream C; Shared/Online/Rifts.Affixes): the RIFTS tab lists this week's affixes for the
+-- picked tier (RiftInfo.Affixes, else computed from the shared week index) before you open the rift; the tracker shows
+-- the run's (player attribute RiftAffixes) as coloured glyphs, plus Necrotic stacks (RiftNecrotic).
+-- The LADDER tab's ALL BOARDS button opens Controllers/Online/LeaderboardUi, which RiftUi.Start also starts (guarded)
+-- until ClientMain lists it.
 -- API: RiftUi.Start(), RiftUi.Toggle(open?, tab?)
 
 local GuiService = game:GetService("GuiService")
@@ -54,6 +59,7 @@ local paragon: any = nil -- the last "Paragon"
 local weekly: any = nil -- the last "Weekly"
 local ladder: any = nil -- the last "RiftLeaderboard"
 local selectedTier = 1
+local affixText: (tier: number) -> string
 local ladderBoard = "All"
 local ladderSeason = false
 local lastResult: any = nil
@@ -140,11 +146,20 @@ local function buildRifts(page: Frame)
 	UiKit.Padding(10).Parent = party
 	rifts.Party = label({ Size = UDim2.fromScale(1, 1), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Text = "", Parent = party })
 
-	rifts.Rules = label({
-		Position = UDim2.fromOffset(0, 316),
-		Size = UDim2.new(1, 0, 0, 64),
+	rifts.Affixes = label({
+		Position = UDim2.fromOffset(0, 314),
+		Size = UDim2.new(1, 0, 0, 46),
 		TextWrapped = true,
 		TextSize = 13,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Text = "",
+		Parent = page,
+	})
+	rifts.Rules = label({
+		Position = UDim2.fromOffset(0, 362),
+		Size = UDim2.new(1, 0, 0, 36),
+		TextWrapped = true,
+		TextSize = 12,
 		TextColor3 = Theme.Subtext,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Text = "",
@@ -175,6 +190,45 @@ local function buildRifts(page: Frame)
 		Text = "",
 		Parent = page,
 	})
+end
+
+-- This week's affix ids (the server's list when it sent one: a debug override shows too).
+local function weeklyAffixes(): { string }
+	local a = info and info.Affixes
+	if type(a) == "table" and type(a.List) == "table" then
+		return a.List
+	end
+	return Rifts.WeeklyAffixes(Rifts.AffixWeek(math.floor(workspace:GetServerTimeNow())))
+end
+
+local function affixGlyphs(list: { string }): string
+	local parts = {}
+	for _, id in list do
+		local def = Rifts.Affixes[id]
+		if def then
+			table.insert(parts, `<font color="{hex(def.Color)}">{def.Glyph}</font>`)
+		end
+	end
+	return table.concat(parts, " ")
+end
+
+affixText = function(tier: number): string
+	local weekly = weeklyAffixes()
+	local count = Rifts.AffixCount(tier)
+	local week = Rifts.AffixWeek(math.floor(workspace:GetServerTimeNow()))
+	local left = duration(Rifts.WeekEndsAt(week) - workspace:GetServerTimeNow())
+	if count == 0 then
+		return `<font color="{hex(GOLD)}"><b>WEEKLY AFFIXES</b></font>  <font color="#A89C88">none below Rift {Rifts.AffixTiers[1]} · this week: {affixGlyphs(weekly)} · new in {left}</font>`
+	end
+	local parts = {}
+	for i = 1, math.min(count, #weekly) do
+		local def = Rifts.Affixes[weekly[i]]
+		if def then
+			table.insert(parts, `<font color="{hex(def.Color)}"><b>{def.Glyph} {rich(def.Name)}</b></font> <font color="#A89C88">{rich(def.Text)}</font>`)
+		end
+	end
+	local more = if count < 3 then `  ·  a third from Rift {Rifts.AffixTiers[2]}` else ""
+	return `<font color="{hex(GOLD)}"><b>THIS WEEK'S AFFIXES</b></font> <font color="#A89C88">(new in {left}{more})</font><br/>{table.concat(parts, "<br/>")}`
 end
 
 local function refreshRifts()
@@ -213,6 +267,7 @@ local function refreshRifts()
 	end
 	table.insert(lines, `<font color="#A89C88">Party members within {Rifts.PartyRadius} studs of the obelisk come along (up to 4).</font>`)
 	rifts.Party.Text = table.concat(lines, "<br/>")
+	rifts.Affixes.Text = affixText(selectedTier)
 	rifts.Rules.Text = "Slay the rift's monsters to fill the bar (elites fill it faster). When it is full the <b>Rift Guardian</b> tears through: slay it to clear the rift. Clear it before the light runs out and deeper rifts open (fast clears skip tiers); your best clear goes on the obelisk's ladders."
 	local why = nil
 	if info.InRift then
@@ -288,7 +343,17 @@ local function buildLadder(page: Frame)
 		UiKit.Create("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }),
 		UiKit.Create("UIPadding", { PaddingRight = UDim.new(0, 10) }),
 	})
-	ladderUi.Mine = label({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 24), Text = "", Parent = page })
+	ladderUi.Mine = label({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, -150, 0, 24), Text = "", Parent = page })
+	OnlineUi.Button({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 0, 1, 0), Size = UDim2.fromOffset(140, 26), Text = "ALL BOARDS", TextSize = 12, Parent = page }, false, function()
+		local module = script.Parent:FindFirstChild("LeaderboardUi")
+		if module then
+			local ok, ui = pcall(require, module)
+			if ok and type(ui) == "table" and type(ui.Toggle) == "function" then
+				RiftUi.Toggle(false)
+				ui.Toggle(true)
+			end
+		end
+	end)
 end
 
 local function refreshLadder()
@@ -710,7 +775,12 @@ local function refreshHud()
 		local progress = player:GetAttribute("RiftProgress")
 		local guardian = player:GetAttribute("RiftGuardian") == true
 		local done = player:GetAttribute("RiftDone") == true
-		trackerTitle.Text = `<font color="{hex(Rifts.Colors.Rift)}">◆ RIFT {tier}</font>`
+		local runAffixes = player:GetAttribute("RiftAffixes")
+		local glyphs = ""
+		if type(runAffixes) == "string" and runAffixes ~= "" then
+			glyphs = "  " .. affixGlyphs(string.split(runAffixes, ","))
+		end
+		trackerTitle.Text = `<font color="{hex(Rifts.Colors.Rift)}">◆ RIFT {tier}</font>{glyphs}`
 		if done and lastResult and lastResult.Tier == tier then
 			trackerTimer.Text = Rifts.FormatTime(lastResult.Time or 0)
 			trackerTimer.TextColor3 = if lastResult.InTime then GREEN else RED
@@ -735,6 +805,10 @@ local function refreshHud()
 			trackerNote.Text = `<font color="{hex(Rifts.Colors.Guardian)}"><b>THE GUARDIAN IS HERE</b></font>: slay it!`
 		else
 			trackerNote.Text = `{math.floor(fraction * 100)}%: slay monsters (elites count more)`
+		end
+		local rot = player:GetAttribute("RiftNecrotic")
+		if typeof(rot) == "number" and rot > 0 and not done then
+			trackerNote.Text ..= `  <font color="{hex(Rifts.Affixes.Necrotic.Color)}">☠{rot}</font>`
 		end
 	else
 		tracker.Visible = false
@@ -770,6 +844,21 @@ function RiftUi.Start()
 	end
 	build()
 	buildHud()
+	-- the leaderboards window (Wave 9) rides on this controller's start until ClientMain lists it (it guards re-starts)
+	task.defer(function()
+		local module = script.Parent:FindFirstChild("LeaderboardUi")
+		if module and module:IsA("ModuleScript") then
+			local okL, err = pcall(function()
+				local ui = require(module) :: any
+				if type(ui.Start) == "function" then
+					ui.Start()
+				end
+			end)
+			if not okL then
+				warn(`[RiftUi] LeaderboardUi failed to start: {err}`)
+			end
+		end
+	end)
 
 	UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if Keybinds.Pressed("Ascension", input.KeyCode) and OnlineClient.InWorld() and OnlineUi.KeysAllowed(input, gameProcessed) then

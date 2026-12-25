@@ -813,7 +813,7 @@ buildLookStep = function()
 	UiKit.Label({
 		Position = UDim2.fromOffset(24, 0),
 		Size = UDim2.new(1, -48, 0, 16),
-		Text = "PANTHEON ONLINE  ·  A NEW HERO",
+		Text = "MYTH MMO  ·  A NEW HERO",
 		Font = Enum.Font.GothamBold,
 		TextSize = 14,
 		TextColor3 = GOLD,
@@ -899,7 +899,7 @@ local function build()
 	UiKit.Label({
 		Position = UDim2.fromOffset(24, 0),
 		Size = UDim2.new(1, -48, 0, 16),
-		Text = "PANTHEON ONLINE  ·  A NEW HERO",
+		Text = "MYTH MMO  ·  A NEW HERO",
 		Font = Enum.Font.GothamBold,
 		TextSize = 14,
 		TextColor3 = GOLD,

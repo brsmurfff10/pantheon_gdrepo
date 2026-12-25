@@ -50,6 +50,9 @@
 -- BossName attribute) rises at the event centre with health scaled by the heroes there (and raised as more arrive);
 -- killing it in time is a success. Rewards: the usual tiers x RewardScale, plus a guaranteed item (Def.Loot.MinRarity
 -- for Silver / Gold, BronzeRarity for Bronze) and Essence (LoadoutService.AddEssence).
+-- Entrances (wave 9): heroes reaching a living world / Myth boss get BossIntroService's entrance once per body (see
+-- introTick: the camera swing only before the boss fights). Analytics: Custom "WorldBoss" (Step - Arrived / Success /
+-- Fail, the tier) and Progression "WorldBoss" per kill.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -75,6 +78,9 @@ local getProgression = OnlineNet.Lazy("Online/ProgressionService")
 local getLoadout = OnlineNet.Lazy("Online/LoadoutService")
 local getGear = OnlineNet.Lazy("Online/GearStatService")
 local getTraining = OnlineNet.Lazy("TrainingService")
+-- wave 9 (stream D): world boss entrances and participation analytics
+local getIntro = OnlineNet.Lazy("Online/BossIntroService")
+local getTelemetry = OnlineNet.Lazy("Online/Telemetry")
 
 local WorldEventService = {}
 -- Endgame hooks (ONLINE.md "Endgame loops"; WeeklyChallengeService), each pcall'd:
@@ -203,6 +209,12 @@ end
 
 local function heroCount(ev: any): number
 	return math.max(#heroesNear(ev, 40), 1)
+end
+
+-- A world / Myth boss's stable key (BossIntroService's "seen", analytics): its mob id, else the event def id.
+local function bossKeyOf(ev: any, model: Model): string
+	local mobId = model:GetAttribute("MobId")
+	return if type(mobId) == "string" then mobId else tostring(ev.DefId)
 end
 
 local function floorAt(zone: any, p: Vector3): Vector3
@@ -1681,6 +1693,16 @@ local function rewardAll(ev: any, success: boolean)
 				if not ok then
 					warn(`[WorldEventService] reward for {player.Name} failed: {err}`)
 				end
+				-- analytics (wave 9): world / Myth boss participation and kills
+				if ev.Kind == "WorldBoss" or ev.Kind == "MythBoss" then
+					local model = ev.S and ev.S.Model
+					local key = if model then bossKeyOf(ev, model) else tostring(ev.DefId)
+					local telemetry = getTelemetry()
+					call(telemetry, "Custom", player, "WorldBoss", 1, { `Boss - {key}`, `Step - {if success then "Success" else "Fail"}`, `Tier - {tier.Id}` })
+					if success then
+						call(telemetry, "Progression", player, "WorldBoss", key, `Tier - {tier.Id}`)
+					end
+				end
 				-- endgame (WeeklyChallengeService): the weekly first-kill chest
 				for _, hook in WorldEventService.Rewarded do
 					pcall(hook, player, ev.DefId or ev.Id, ev.Kind, tier.Id, success, ev)
@@ -2079,6 +2101,48 @@ end
 -- Tick and network
 ----------------------------------------------------------------------------------------------------
 
+-- World and Myth boss entrances (wave 9, BossIntroService): every hero who comes within INTRO_PAD of a living boss's
+-- area gets its entrance once per body: the short camera swing the first time they ever meet it (only while the
+-- boss isn't fighting yet: it holds still through the swing), else the name card. Also the "Arrived" participation
+-- event. ev.S.Engaged is set by the combat hooks below (the boss hit or was hit).
+local INTRO_PAD = 12
+
+local function introTick(ev: any)
+	local s = ev.S
+	local model = s and s.Model
+	if not model or not model.Parent then
+		return
+	end
+	if s.IntroFor ~= model then
+		s.IntroFor = model
+		s.Introduced = {}
+		s.Engaged = false
+	end
+	local fresh = {}
+	for _, player in heroesNear(ev, INTRO_PAD) do
+		if not s.Introduced[player] then
+			s.Introduced[player] = true
+			table.insert(fresh, player)
+		end
+	end
+	if #fresh == 0 then
+		return
+	end
+	local key = bossKeyOf(ev, model)
+	local boss = ev.Kind == "MythBoss" and ev.Def and ev.Def.Boss
+	local name = if boss then boss.Name else ev.Name
+	local epithet = if boss and type(boss.Title) == "string" and boss.Title ~= "" then boss.Title else nil
+	-- hurt already (a fight under way, or one that just broke off): no camera
+	local health = tonumber(model:GetAttribute("Health")) or 0
+	local maxHealth = tonumber(model:GetAttribute("MaxHealth")) or health
+	local engaged = s.Engaged == true or health < maxHealth * 0.995
+	call(getIntro(), "Play", fresh, key, name, model, { Engaged = engaged, Epithet = epithet, MobId = key })
+	local telemetry = getTelemetry()
+	for _, player in fresh do
+		call(telemetry, "Custom", player, "WorldBoss", 1, { `Boss - {key}`, "Step - Arrived", `Kind - {ev.Kind}` })
+	end
+end
+
 local function tickEvent(ev: any, dt: number)
 	local t = os.clock()
 	if ev.Phase == "Announce" then
@@ -2100,6 +2164,12 @@ local function tickEvent(ev: any, dt: number)
 	local kind = Kinds[ev.Kind]
 	if kind and kind.Tick then
 		kind.Tick(ev, dt)
+	end
+	if (ev.Kind == "WorldBoss" or ev.Kind == "MythBoss") and ev.Phase == "Active" then
+		local ok, err = pcall(introTick, ev)
+		if not ok then
+			warnOnce("intro" .. tostring(err), `boss entrance failed: {err}`)
+		end
 	end
 	if ev.Phase == "Active" and t >= ev.PhaseEndsAt then
 		if kind and kind.Timeout then
@@ -2212,9 +2282,17 @@ local function onDamaged(target: Model, amount: number, source: Model?)
 	if amount <= 0 then
 		return
 	end
+	-- a world / Myth boss in a fight (it hit someone): later arrivals get its name card, never the camera swing
+	local sourceEv = source and mobEvent[source]
+	if sourceEv and sourceEv.S and sourceEv.S.Model == source then
+		sourceEv.S.Engaged = true
+	end
 	local ev = mobEvent[target]
 	if not ev or ev.Phase ~= "Active" then
 		return
+	end
+	if ev.S and ev.S.Model == target then
+		ev.S.Engaged = true
 	end
 	local kind = Kinds[ev.Kind]
 	if kind and kind.Damaged then

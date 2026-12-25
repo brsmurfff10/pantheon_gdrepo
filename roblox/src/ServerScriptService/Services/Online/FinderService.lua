@@ -423,6 +423,12 @@ local function queue(player: Player, activityId: any, role: any)
 		table.insert(ticket.Players, p)
 		ticketOf[p] = ticket
 		p:SetAttribute("LfgQueued", activity.Id)
+		if activity.Kind ~= "Raid" then -- Telemetry's Dungeon funnel, step 1 (Queued) from the Finder
+			pcall(function()
+				require(script.Parent.Telemetry).Funnel(p, "Dungeon", 1, nil,
+					{ "Dungeon - " .. tostring(activity.RealmId), "Source - Finder", "Role - " .. tostring(roles[p]) })
+			end)
+		end
 		if p ~= player then
 			toast(p, `{player.DisplayName} queued your party for {activity.Name}.`, "Info")
 		end

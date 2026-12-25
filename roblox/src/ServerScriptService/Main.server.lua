@@ -104,6 +104,10 @@ local START_ORDER = {
 	"Online/CombatFeelDebug", -- Studio debug commands for combat feel / telegraphs (ONLINE.md "Combat feel and telegraphs")
 	"Online/FactionService", -- the Faction War's banners, War Marks, PvP rank, quartermaster (ONLINE.md "Factions")
 	"Online/WarService", -- the Sundered Fields warzone: shrines, soldiers, the Titan, the weekly war (ONLINE.md "The Sundered Fields")
+	-- wave 9 (ONLINE.md "Wave 9: Closing the gaps"): leaderboards + the monument, boss entrances, tutorial cards
+	"Online/LeaderboardService",
+	"Online/BossIntroService",
+	"Online/TutorialService",
 	"Online/Telemetry", -- analytics: onboarding funnel + gold economy (ONLINE.md "Launch readiness"); last, it hooks the others' signals
 }
 -- Started if present (the VS AI bots; MatchService also requires it lazily). Its Start drives the bots every
@@ -165,6 +169,9 @@ local OPTIONAL: { [string]: boolean } = {
 	["Online/FishingService"] = true,
 	["Online/FactionService"] = true,
 	["Online/WarService"] = true,
+	["Online/LeaderboardService"] = true,
+	["Online/BossIntroService"] = true,
+	["Online/TutorialService"] = true,
 	["Online/Telemetry"] = true,
 }
 

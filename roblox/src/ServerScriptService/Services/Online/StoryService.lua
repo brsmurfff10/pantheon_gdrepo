@@ -4,7 +4,7 @@
 --    Requires done, MinLevel reached); checked on entering the world, on every main quest completion, on level-ups and
 --    every few seconds. A new hero's first-quest popup (QuestService's auto-offer) is skipped: the story starts itself.
 --  * Scenes: a main quest's Scene plays once when accepted (the opening is m1_awaken's), a step's Scene when that step
---    begins, the finale after the last act; each id once per hero (Hero.Story.Seen). OnlineEvent "StoryScene" { Id }.
+--    begins, an act's EndScene when it ends (VIII "finale", IX "epilogue"); each id once per hero (Hero.Story.Seen). OnlineEvent "StoryScene" { Id }.
 --  * Escort objectives: StoryService places the escort's NPC anchor (tag "OnlineNpc", NpcId "<npc>_<userId>", NpcDef,
 --    Follow, NoTalk; NpcView draws and follows it) at the leg it has reached; it walks the Path while its hero is
 --    within ESCORT_NEAR, waits for them (and for its ambushers to die), and says its Say lines on the way
@@ -1168,8 +1168,10 @@ local function onCompleted(player: Player, questId: string)
 				Codex = if page then { Id = act.Codex, Title = page.Title } else nil,
 				Next = if nextAct then { Numeral = nextAct.Numeral, Title = nextAct.Title, Level = nextAct.Levels[1] } else nil,
 			})
-			if not nextAct then
-				task.delay(6, playScene, player, "finale")
+			-- wave 9: an act can close on its own scene (VIII: "finale", IX: "epilogue"); the last act defaults to "finale"
+			local endScene = act.EndScene or (if not nextAct then "finale" else nil)
+			if endScene and Story.Scenes[endScene] then
+				task.delay(6, playScene, player, endScene)
 			end
 		end)
 	end

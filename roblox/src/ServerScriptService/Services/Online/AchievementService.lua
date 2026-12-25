@@ -14,6 +14,10 @@
 --   AchievementService.Has(player, achievementId) -> boolean
 --   AchievementService.Unlock(player, achievementId) -> boolean   (forced; debug / scripted moments)
 --   AchievementService.Title(player) -> string?               the equipped title's display text
+--   AchievementService.Points(player) -> number               the hero's achievement points (LeaderboardService)
+--   Earned titles (Wave 9, Stream C): titles granted outside achievements (rift season milestones, arena season
+--   rewards) live in Hero.Endgame.Titles (EndgameData). SetTitle("T:<text>") equips one of them (stored as
+--   hero.Title = "T:<text>"); "Journal" lists them as ExtraTitles = { text }.
 --   AchievementService.Publish(player)                         re-sends "Journal"
 --   AchievementService.Unlocked                                Signal (player, achievementId)
 --   Stat keys and what feeds them: see the header of Shared/Online/Achievements. Builder D (world events) calls
@@ -68,6 +72,7 @@ local getPetService = OnlineNet.Lazy("Online/PetService")
 local getCombatService = OnlineNet.Lazy("CombatService")
 local getMobService = OnlineNet.Lazy("Trials/MobService")
 local getTrainingService = OnlineNet.Lazy("TrainingService")
+local getEndgameData = OnlineNet.Lazy("Online/EndgameData")
 
 local AchievementService = {}
 AchievementService.Unlocked = Signal.new() -- (player, achievementId)
@@ -167,6 +172,31 @@ local function points(hero: any): number
 	return total
 end
 
+function AchievementService.Points(player: Player): number
+	local hero = heroOf(player)
+	return if hero then points(hero) else 0
+end
+
+-- Titles granted outside achievements (EndgameData's Hero.Endgame.Titles), sorted.
+local function extraTitles(player: Player): { string }
+	local list = {}
+	local endgame = getEndgameData()
+	if endgame and type(endgame.Titles) == "function" then
+		local ok, titles = pcall(endgame.Titles, player)
+		if ok and type(titles) == "table" then
+			for text, on in titles do
+				if type(text) == "string" and on == true then
+					table.insert(list, text)
+				end
+			end
+		end
+	end
+	table.sort(list)
+	return list
+end
+
+local EXTRA_PREFIX = "T:"
+
 local function dailyView(hero: any): any
 	local daily = hero.Dailies
 	local tasks = {}
@@ -207,6 +237,7 @@ function AchievementService.Publish(player: Player)
 		Tally = tally,
 		Title = hero.Title or false,
 		Points = points(hero),
+		ExtraTitles = extraTitles(player),
 		Dailies = dailyView(hero),
 		Login = loginView(hero),
 	})
@@ -231,6 +262,10 @@ end
 
 function AchievementService.Title(player: Player): string?
 	local hero = heroOf(player)
+	if hero and type(hero.Title) == "string" and string.sub(hero.Title, 1, #EXTRA_PREFIX) == EXTRA_PREFIX then
+		local text = string.sub(hero.Title, #EXTRA_PREFIX + 1)
+		return if table.find(extraTitles(player), text) then text else nil
+	end
 	return hero and hero.Title and Achievements.TitleOf(hero.Title) or nil
 end
 
@@ -246,6 +281,9 @@ local function setTitle(player: Player, id: any)
 	if id == "" or id == false or id == nil then
 		hero.Title = nil
 	elseif OnlineNet.IsString(id, 64) and hero.Achievements[id] and Achievements.TitleOf(id) then
+		hero.Title = id
+	elseif OnlineNet.IsString(id, 80) and string.sub(id, 1, #EXTRA_PREFIX) == EXTRA_PREFIX
+		and table.find(extraTitles(player), string.sub(id, #EXTRA_PREFIX + 1)) then
 		hero.Title = id
 	else
 		OnlineNet.Toast(player, "You haven't earned that title.", "Warn")

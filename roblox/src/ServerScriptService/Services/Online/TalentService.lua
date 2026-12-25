@@ -30,6 +30,8 @@
 -- Level-ups toast "Talent point available" (and "Specialization unlocked" at 30).
 -- Debug (game.ServerStorage.DebugCommand:Invoke): GrantTalentPoints(playerName?, n), SetLevel(playerName?, level).
 --
+-- Saved builds: Snapshot(player) -> { Class, Nodes, Spec? } and ApplyBuild(player, nodes, specId) -> (droppedRanks,
+-- specDropped) for Online/BuildService (started from Start below); hero.Talents.Builds is BuildService's.
 -- API: TalentService.Get(player) -> Compiled?, TalentService.Refresh(player), TalentService.Publish(player),
 --      TalentService.Learn / Unlearn / Respec / ChooseSpec (player, ...) -> (ok, reason?), TalentService.Start()
 
@@ -263,6 +265,47 @@ end
 
 function TalentService.Get(player: Player): Talents.Compiled?
 	return compiled[player]
+end
+
+-- Saved builds (Online/BuildService) ---------------------------------------------------------------------------------
+
+-- The current class's tree: { Class, Nodes, Spec? } (a copy).
+function TalentService.Snapshot(player: Player): any?
+	local hero = heroOf(player)
+	if not hero then
+		return nil
+	end
+	local classId, entry = treeOf(player, hero)
+	if not classId then
+		return nil
+	end
+	return { Class = classId, Nodes = table.clone(entry.Nodes), Spec = entry.Spec }
+end
+
+-- Swaps a saved tree in for the current class, free (the caller checked where / when). The spec comes back only at
+-- SpecLevel+ and if it's this class's; the nodes are re-learned under today's rules (Talents.Restore). Returns
+-- (droppedRanks, specDropped) or nil without a hero / class.
+function TalentService.ApplyBuild(player: Player, nodes: any, specId: any): (number?, boolean?)
+	local hero = heroOf(player)
+	if not hero then
+		return nil, nil
+	end
+	local classId, entry = treeOf(player, hero)
+	if not classId then
+		return nil, nil
+	end
+	local spec = Talents.GetSpec(specId)
+	local keepSpec = spec ~= nil and spec.Class == classId and levelOf(hero) >= Talents.SpecLevel
+	local specDropped = specId ~= nil and specId ~= false and not keepSpec
+	-- an already chosen spec stays when the build had none (picking one is free the first time, never undone here)
+	local useSpec = if keepSpec then spec.Id else entry.Spec
+	local restored, dropped = Talents.Restore(classId, nodes, useSpec, levelOf(hero), bonusOf(hero))
+	entry.Spec = useSpec
+	entry.Nodes = restored
+	-- (the local changed() is declared further down, so do its two steps here)
+	call(getProfile(), "SaveSoon", player)
+	TalentService.Refresh(player)
+	return dropped, specDropped
 end
 
 local function changed(player: Player)
@@ -703,6 +746,16 @@ function TalentService.Start()
 			local ok, err = pcall(progression.SetLevel, player, math.floor(tonumber(level) or 1))
 			return if ok then `level {player:GetAttribute("OnlineLevel")}` else tostring(err)
 		end)
+	end
+
+	-- saved builds (ONLINE.md "Wave 9" Stream B): started here, after LoadoutService / ClassService, unless Main
+	-- starts it itself (Start is idempotent)
+	local builds = OnlineNet.Lazy("Online/BuildService")()
+	if builds and type(builds.Start) == "function" then
+		local ok, err = pcall(builds.Start)
+		if not ok then
+			warn(`[TalentService] BuildService.Start failed: {err}`)
+		end
 	end
 
 	Players.PlayerAdded:Connect(watchPlayer)

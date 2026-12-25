@@ -1613,6 +1613,356 @@ defs.Sigrun = {
 }
 
 ----------------------------------------------------------------------------------------------------
+-- Wave 9 (stream A): the Waygate worlds' side questgivers and notice-boards. Olympus: Atalanta and Thalia at Hestia's
+-- Hearth, Kedalion on the forge island by its waypoint, the herm of notices by the hearth's stash. Frostveil: Hrafn,
+-- Ásta and Eitri inside Ravenhold's palisade, the notice-pole by the waypoint. The Sundered Fields: a contract board
+-- in each banner's camp.
+----------------------------------------------------------------------------------------------------
+
+defs.Atalanta = {
+	Zone = "Olympus",
+	Name = "Atalanta",
+	Title = "Huntress of Arcadia",
+	Role = "Quest",
+	Position = v(-398, 238),
+	Yaw = 60,
+	Look = "Atalanta, a lean, sun-browned Greek huntress with a long braid of dark hair, a short saffron hunting chiton belted with leather, a bearskin over one shoulder, laced sandals to the knee and a recurved bow of horn and bronze.",
+	Gender = "female",
+	Figure = {
+		Kind = "Figure", Skin = SKIN_MID, Robe = rgb(214, 160, 60), Trim = rgb(110, 76, 48), Accent = rgb(240, 214, 140),
+		Head = "Wrap", Prop = "Spear",
+	},
+	Portrait = { Kind = "Npc", Id = "Atalanta", Glyph = "A", Color = rgb(240, 200, 110) },
+	Ambient = {
+		"Lions on Olympus. Of course there are lions on Olympus. Where else would the gods keep their worst ideas?",
+		"I raced a man for a golden apple once. I lost. I'm still annoyed.",
+		"Quiet feet, champion. The mountain has ears, and most of them have teeth.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"You walk like someone who's never had to stalk anything. Loud. Bright. We can fix the loud.",
+				"Atalanta of Arcadia. I was raised by a she-bear and taught by Artemis. Neither of them would let me sit still, so here I am, on a broken mountain, hunting lions.",
+			},
+			Lines = {
+				{ Text = "The Nemean pride is back, and growing fat on the gods' gardens.", If = { NotDone = "ol_side_hunt_3" } },
+				{ Text = "The garden's champion is a rug now. A very shiny rug. I'll have it cleaned for the hearth.", If = { Done = "ol_side_hunt_3" } },
+			},
+			Choices = {
+				{ Id = "lions", Text = "Why are there lions up here?", Goto = "lions" },
+			},
+		},
+		lions = {
+			Lines = {
+				"Hera bred the first Nemean lion to make Heracles's life hard. She never cleaned up after herself.",
+				"When the Pantheon broke, the pride climbed the light-bridges looking for its mistress. Now they guard empty temples, and their hides turn arrows like bronze.",
+			},
+			Choices = { { Id = "back", Text = "Something else.", Goto = "Root" } },
+		},
+	},
+}
+
+defs.Thalia = {
+	Zone = "Olympus",
+	Name = "Thalia",
+	Title = "Muse of Comedy",
+	Role = "Quest",
+	Position = v(-282, 200),
+	Yaw = -20,
+	Look = "Thalia, a merry young Greek Muse with ivy woven through curly auburn hair, a rose-pink chiton with a gold-ivy border, a laughing theatre mask pushed up on her head and a shepherd's crook hung with tiny bells.",
+	Gender = "female",
+	Figure = {
+		Kind = "Figure", Skin = SKIN_WARM, Robe = rgb(232, 140, 150), Trim = rgb(214, 170, 60), Accent = rgb(150, 210, 110),
+		Head = "Veil", Prop = "Scroll", Glow = true,
+	},
+	Portrait = { Kind = "Npc", Id = "Thalia", Glyph = "T", Color = rgb(255, 160, 170) },
+	Ambient = {
+		"Why did the harpy cross the bridge of light? To steal my songbook. It's not a joke. It's a grievance.",
+		"Nine Muses, and I'm the only one who stayed. The others said it was 'no longer the right venue'.",
+		"A god without a song is just a very tall person with opinions.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"A live audience! On Olympus! Stand there, would you? Laugh when I pause. You'll know the pause.",
+				"Thalia, Muse of comedy, last of the Nine still on the mountain. Tragedy is when you leave. Comedy is when you stay and it gets worse.",
+			},
+			Lines = {
+				{ Text = "The harpies have the songbook of the Muses. Every hymn the gods ever loved, in a nest.", If = { NotDone = "ol_side_muse_3" } },
+				{ Text = "The hymn was sung and the hearth leaned to listen. Best review I've had in centuries.", If = { Done = "ol_side_muse_3" } },
+			},
+			Choices = {
+				{ Id = "muses", Text = "Where are the other Muses?", Goto = "muses" },
+			},
+		},
+		muses = {
+			Lines = {
+				"Scattered with everyone else. Calliope's writing an epic about it somewhere. It'll be very long. Melpomene's taking it very hard, which is her job.",
+				"Songs hold the gods together, you know. Remembered names. Every hymn that's forgotten, some god gets a little thinner.",
+			},
+			Choices = { { Id = "back", Text = "Something else.", Goto = "Root" } },
+		},
+	},
+}
+
+defs.Kedalion = {
+	Zone = "Olympus",
+	Name = "Kedalion",
+	Title = "Apprentice of Hephaestus",
+	Role = "Quest",
+	Position = v(312, 18),
+	Yaw = 200,
+	Look = "Kedalion, a short, broad-shouldered Greek smith's apprentice with a scorched leather apron over a soot-grey tunic, a bronze cap, forearms covered in old burn scars, a pair of long iron tongs over one shoulder.",
+	Gender = "male",
+	Figure = {
+		Kind = "Figure", Skin = SKIN_MID, Robe = rgb(96, 90, 86), Trim = rgb(120, 76, 44), Accent = rgb(255, 140, 60),
+		Head = "Cap", Prop = "Pack",
+	},
+	Portrait = { Kind = "Npc", Id = "Kedalion", Glyph = "K", Color = rgb(255, 150, 70) },
+	Ambient = {
+		"Three hundred years I held the tongs. The master never once let me hold the hammer.",
+		"Mind the anvil. It's older than most of the gods, and it holds grudges.",
+		"Hear the forge breathe? Somebody woke her. She's happy. I'm terrified.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"Careful, that's hot. Everything's hot here. Kedalion. I was the god of fire's apprentice, before the god of fire went wherever gods go.",
+				"I keep his forge. Mostly I sweep it. But he left one job unfinished, and I'd like to finish it before I'm a constellation too.",
+			},
+			Lines = {
+				{ Text = "The lens. Heart-stone glass, thunder-iron frame. If I get it right, a blind man could see the stars.", If = { NotDone = "ol_side_kedalion_3" } },
+				{ Text = "One flaw, Daedalus said. One! I'm having it carved on my anvil.", If = { Done = "ol_side_kedalion_3" } },
+			},
+			Choices = {
+				{ Id = "master", Text = "What was Hephaestus like?", Goto = "master" },
+			},
+		},
+		master = {
+			Lines = {
+				"Lame, ugly, kind and very, very loud. He built the thrones the other gods sat on, and none of them ever offered him a seat.",
+				"He made Talos, the automatons, Achilles's shield, Pandora. He said his best work was always the next one.",
+			},
+			Choices = { { Id = "back", Text = "Something else.", Goto = "Root" } },
+		},
+	},
+}
+
+defs.OlympusBoard = {
+	Zone = "Olympus",
+	Name = "Herm of Notices",
+	Title = "Notices of the Hearth",
+	Role = "Bounty",
+	Position = v(-290, 244),
+	Yaw = 0,
+	Look = "A Greek herm: a tall square marble pillar topped with a bearded bronze head of Hermes, wax tablets and papyrus bounty notices tied to it with red cord, a little bowl of embers from the sacred fire at its foot.",
+	Figure = { Kind = "Board", Robe = rgb(226, 218, 200), Trim = rgb(180, 140, 60), Accent = rgb(255, 200, 110) },
+	Portrait = { Kind = "Npc", Id = "OlympusBoard", Glyph = "!", Color = rgb(255, 200, 110) },
+	Dialog = {
+		Root = {
+			Lines = {
+				"Notices of Hestia's Hearth, written fresh in ash each time the sun clears the clouds below (UTC).",
+				"Bounties paid on return, to the herm. Hermes's head is decorative. Please stop asking it questions. -- Aglaia",
+			},
+			Choices = {},
+		},
+	},
+}
+
+defs.Hrafn = {
+	Zone = "Frostveil",
+	Name = "Hrafn",
+	Title = "Brewer of Ravenhold",
+	Role = "Quest",
+	Position = v(-290, 304),
+	Yaw = 200,
+	Look = "Hrafn, a big, ruddy, bald Norse brewer with a forked red beard tied with leather thongs, a stained brown wool tunic under a sheepskin vest, a copper brewing ladle on his belt and a drinking horn on a cord.",
+	Gender = "male",
+	Figure = {
+		Kind = "Figure", Skin = SKIN_PALE, Robe = rgb(120, 82, 52), Trim = rgb(220, 210, 190), Accent = rgb(240, 180, 60),
+		Head = "Bald", Prop = "Jar",
+	},
+	Portrait = { Kind = "Npc", Id = "Hrafn", Glyph = "H", Color = rgb(240, 180, 60) },
+	Ambient = {
+		"A year without mead. The skald's started rhyming 'dark' with 'dark'. That's how bad it's got.",
+		"Honey, water, patience. Two of those I've got.",
+		"Mead's the only thing in Ravenhold that gets better in the cold. Besides me.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"Stranger! You look thirsty. Everyone looks thirsty. Hrafn. I brew. I used to brew. I'm between brews. For a year.",
+			},
+			Lines = {
+				{ Text = "No sun, no bees, no honey, no mead. A long night's bad enough sober.", If = { NotDone = "fv_side_mead_3" } },
+				{ Text = "The midwinter mead's flowing and the jarl laughed. I'm calling it the best year of my life. Don't tell her.", If = { Done = "fv_side_mead_3" } },
+			},
+			Choices = {
+				{ Id = "kvasir", Text = "Tell me about the mead of poetry.", Goto = "kvasir" },
+			},
+		},
+		kvasir = {
+			Lines = {
+				"Kvasir was the wisest being ever made. Two dwarves killed him and brewed his blood with honey. One sip, and you're a poet.",
+				"Odin stole it as an eagle and spilled a few drops on the way home. That's where bad poets come from. Ask Bragi; he's very defensive about it.",
+			},
+			Choices = { { Id = "back", Text = "Something else.", Goto = "Root" } },
+		},
+	},
+}
+
+defs.Asta = {
+	Zone = "Frostveil",
+	Name = "Ásta",
+	Title = "Fisher-Wife",
+	Role = "Quest",
+	Position = v(-372, 302),
+	Yaw = 160,
+	Look = "Ásta, a weathered Norse fisher-wife in a long grey wool apron dress with tortoise brooches and a string of glass beads, a dark shawl pulled over pale braids, a net-mending needle and a coil of tarred rope at her belt.",
+	Gender = "female",
+	Figure = {
+		Kind = "Figure", Skin = SKIN_PALE, Robe = rgb(110, 112, 118), Trim = rgb(60, 70, 90), Accent = rgb(140, 200, 230),
+		Head = "Veil", Prop = "Pack",
+	},
+	Portrait = { Kind = "Npc", Id = "Asta", Glyph = "Á", Color = rgb(140, 200, 230) },
+	Ambient = {
+		"I still mend his nets. Somebody should.",
+		"The fjord took six men the week the sun went. It's never given any back.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"You came out of the stone ring warm. I put my hand near you without meaning to. Sorry. Nothing's warm here any more.",
+				"Ásta. My husband Thorgest had a boat, the Sea-Raven. Had.",
+			},
+			Lines = {
+				{ Text = "The drowned at the Hulk... some of them are ours. I've seen them on the ice at night.", If = { NotDone = "fv_side_crew_2" } },
+				{ Text = "Their stones face the water and their song is sung. I sleep now. Thank you.", If = { Done = "fv_side_crew_2" } },
+			},
+			Choices = {
+				{ Id = "draugr", Text = "Why do the drowned walk?", Goto = "draugr" },
+			},
+		},
+		draugr = {
+			Lines = {
+				"Men lost at sea are meant to go to Rán's hall under the waves. She nets them, feeds them, keeps them.",
+				"But Rán's hall needs the sun to find, like everything. In the dark the drowned can't find their way down. So they come up.",
+			},
+			Choices = { { Id = "back", Text = "Something else.", Goto = "Root" } },
+		},
+	},
+}
+
+defs.Eitri = {
+	Zone = "Frostveil",
+	Name = "Eitri",
+	Title = "Dwarf-Smith",
+	Role = "Quest",
+	Position = v(-244, 292),
+	Yaw = 220,
+	Look = "Eitri, a short, barrel-chested Norse dwarf-smith with a huge iron-grey beard braided into three forks and tucked into his belt, a scorched leather apron over chainmail, a soot-black hood and a heavy smithing hammer.",
+	Gender = "male",
+	Figure = {
+		Kind = "Figure", Skin = rgb(214, 170, 140), Robe = rgb(70, 62, 58), Trim = rgb(150, 150, 156), Accent = rgb(110, 200, 255),
+		Head = "Hood", Prop = "Pack", Scale = 0.78,
+	},
+	Portrait = { Kind = "Npc", Id = "Eitri", Glyph = "E", Color = rgb(110, 200, 255) },
+	Ambient = {
+		"Mjölnir's handle is short because Loki was a fly on my brother's eyelid. I want that on the record.",
+		"Cold iron, cold hands, cold forge. A dwarf without a fire is just a beard with opinions.",
+		"Don't touch the beard.",
+	},
+	Dialog = {
+		Root = {
+			First = {
+				"What are you looking at? The beard? Everyone looks at the beard. Eitri. Smith. Maker of Draupnir, Gullinbursti and, with my brother, the hammer of Thor.",
+				"My forge is up in the Glacier's Maw. Was. The golems and trolls took it when the night came. So now I'm down here, being short at people.",
+			},
+			Lines = {
+				{ Text = "Rime-hearts and my tool-chest. Then I can make something worth the name again.", If = { NotDone = "fv_side_eitri_2" } },
+				{ Text = "Tongs in my hand, fire in my forge. Bring me a sunrise and I'll put a handle on it.", If = { Done = "fv_side_eitri_2" } },
+			},
+			Choices = {
+				{ Id = "hammer", Text = "You made Thor's hammer?", Goto = "hammer" },
+			},
+		},
+		hammer = {
+			Lines = {
+				"Brokkr worked the bellows, I worked the iron. A fly kept biting him. The handle came out short. Thor loves it anyway.",
+				"Loki made the bet, Loki sent the fly, Loki got his lips sewn shut for it. Good times.",
+			},
+			Choices = { { Id = "back", Text = "Something else.", Goto = "Root" } },
+		},
+	},
+}
+
+defs.FrostveilBoard = {
+	Zone = "Frostveil",
+	Name = "Notice-Pole",
+	Title = "Notices of Ravenhold",
+	Role = "Bounty",
+	Position = v(-266, 244),
+	Yaw = 0,
+	Look = "A tall carved pine pole topped with a raven's head, runes cut down its length, birch-bark bounty notices pegged on with whittled pins and a skin of frost on everything.",
+	Figure = { Kind = "Board", Robe = rgb(110, 84, 60), Trim = rgb(60, 70, 90), Accent = rgb(140, 220, 255) },
+	Portrait = { Kind = "Npc", Id = "FrostveilBoard", Glyph = "!", Color = rgb(140, 220, 255) },
+	Dialog = {
+		Root = {
+			Lines = {
+				"Notices of Ravenhold, pinned fresh each time the night turns over (UTC). It's always night. We count anyway.",
+				"Bounties paid on return, to the pole. -- Ulfhild, Jarl of Ravenhold",
+			},
+			Choices = {},
+		},
+	},
+}
+
+-- the Sundered Fields' contract boards, one in each banner's camp (each hidden from the other banner)
+defs.ConcordBoard = {
+	Zone = "Sundered",
+	Name = "War Tablets of the Concord",
+	Title = "Contracts of the Gilded Bastion",
+	Role = "Bounty",
+	Position = v(-414, 22),
+	Yaw = 90,
+	HiddenIf = { Flag = "faction_pact" },
+	Look = "A gilded marble stele bearing the sun-over-sky banner of the Concord, bronze-framed wax war tablets hanging from it on sky-blue cords.",
+	Figure = { Kind = "Board", Robe = rgb(236, 226, 200), Trim = rgb(90, 150, 220), Accent = rgb(255, 206, 96) },
+	Portrait = { Kind = "Npc", Id = "ConcordBoard", Glyph = "★", Color = rgb(255, 206, 96) },
+	Dialog = {
+		Root = {
+			Lines = {
+				"War contracts of the Concord, renewed every dawn (UTC). Every shrine held is an ember gathered home.",
+				"Contracts paid on return, to the tablets. -- Aristaios, Quartermaster",
+			},
+			Choices = {},
+		},
+	},
+}
+
+defs.PactBoard = {
+	Zone = "Sundered",
+	Name = "Black Stele of the Pact",
+	Title = "Contracts of the Ashen Redoubt",
+	Role = "Bounty",
+	Position = v(414, 22),
+	Yaw = -90,
+	HiddenIf = { Flag = "faction_concord" },
+	Look = "A black basalt stele carved with the descending flame of the Chthonic Pact, contracts scratched into slate tablets hung on green-glowing chains.",
+	Figure = { Kind = "Board", Robe = rgb(40, 30, 52), Trim = rgb(110, 236, 160), Accent = rgb(184, 120, 255) },
+	Portrait = { Kind = "Npc", Id = "PactBoard", Glyph = "▼", Color = rgb(184, 120, 255) },
+	Dialog = {
+		Root = {
+			Lines = {
+				"War contracts of the Pact, renewed at every dusk that never ends (UTC). What falls is ours.",
+				"Contracts paid on return, to the stele. -- Stygia, Quartermistress",
+			},
+			Choices = {},
+		},
+	},
+}
+
+----------------------------------------------------------------------------------------------------
 -- The Sunken Labyrinth (wave 5, zones builder): Amnisos, the last Minoan harbour town (walls x -430..-230,
 -- z 170..330, sacred fire at (-330, 248), waypoint (-295, 255)); Chapter VI givers, the trader and the Tide-Stele
 ----------------------------------------------------------------------------------------------------

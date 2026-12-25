@@ -684,17 +684,19 @@ function PatronPassives.Detach(model: Model)
 	end
 end
 
-function PatronPassives.Attach(player: Player, model: Model, championId: string?)
+function PatronPassives.Attach(player: Player, model: Model, championId: string?, tuningOverride: any?)
 	if typeof(model) ~= "Instance" or not model:IsA("Model") then
 		return
 	end
+	-- tuningOverride: a 4-piece patron set's empowered numbers (Patrons.EmpoweredTuning); re-attach when it changes
 	local existing = states[model]
-	if existing and existing.Champion == championId and existing.Player == player then
+	if existing and existing.Champion == championId and existing.Player == player
+		and existing.Empowered == (tuningOverride ~= nil) then
 		return
 	end
 	PatronPassives.Detach(model)
 	local handler = championId and HANDLERS[championId]
-	local tuning = championId and Patrons.Tuning(championId)
+	local tuning = championId and (tuningOverride or Patrons.Tuning(championId))
 	if not handler or not tuning then
 		return
 	end
@@ -703,6 +705,7 @@ function PatronPassives.Attach(player: Player, model: Model, championId: string?
 		Model = model,
 		Champion = championId :: string,
 		Tuning = tuning,
+		Empowered = tuningOverride ~= nil, -- EmpoweredTuning returns a fresh table each call: compare the flag
 		Handler = handler,
 		Destroying = nil,
 		Throttle = {},

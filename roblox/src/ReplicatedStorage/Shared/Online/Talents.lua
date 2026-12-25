@@ -44,6 +44,8 @@
 --   Talents.IsValid(classId, nodes, specId?) -> (ok, reason?)
 --   Talents.CanLearn(classId, nodes, specId?, nodeId, level, bonus?) -> (ok, reason?)
 --   Talents.CanUnlearn(classId, nodes, specId?, nodeId) -> (ok, reason?)
+--   Talents.Restore(classId, savedNodes, specId?, level, bonus?) -> (nodes, droppedRanks)   a saved build's tree,
+--                                                   re-learned under today's rules (BuildService)
 --   Talents.Compile(classId, nodes, specId?) -> Compiled   the summed effects (see TalentService)
 --   Talents.Describe(effect, rank, classId?) -> string      Talents.DescribeNode(node, rank) -> { string }
 --   Talents.SpecOf(hero) -> specId?                Talents.RespecCost(level), Talents.UnlearnCost(level)
@@ -645,6 +647,53 @@ function Talents.CanUnlearn(classId: any, nodes: any, specId: any?, nodeId: any)
 		return false, "Dependents"
 	end
 	return true, nil
+end
+
+-- Rebuilds a saved tree (a saved build, ONLINE.md "Wave 9" Stream B) under today's rules: learns the saved ranks one
+-- at a time, lowest tier first, keeping every rank that CanLearn still allows (points, tier gates, Requires, spec,
+-- "Later" nodes), so a build saved at a higher level or before a tree change comes back as much as it legally can.
+-- Returns (nodes, dropped ranks).
+function Talents.Restore(classId: any, saved: any, specId: any?, level: any, bonus: any?): ({ [string]: number }, number)
+	local wanted: { [string]: number } = {}
+	local total = 0
+	if type(saved) == "table" then
+		for id, rank in saved do
+			local node = byId[id]
+			if node and node.Class == classId and type(rank) == "number" and rank >= 1 then
+				wanted[id] = math.clamp(math.floor(rank), 1, node.MaxRank)
+				total += wanted[id]
+			end
+		end
+	end
+	local order = {}
+	for id in wanted do
+		table.insert(order, byId[id])
+	end
+	table.sort(order, function(a, b)
+		if (a.Spec ~= nil) ~= (b.Spec ~= nil) then
+			return a.Spec == nil
+		end
+		if a.Tier ~= b.Tier then
+			return a.Tier < b.Tier
+		end
+		return a.Id < b.Id
+	end)
+	local nodes: { [string]: number } = {}
+	local learned = 0
+	local progress = true
+	while progress do
+		progress = false
+		for _, node in order do
+			while (nodes[node.Id] or 0) < wanted[node.Id]
+				and Talents.CanLearn(classId, nodes, specId, node.Id, level, bonus)
+			do
+				nodes[node.Id] = (nodes[node.Id] or 0) + 1
+				learned += 1
+				progress = true
+			end
+		end
+	end
+	return nodes, total - learned
 end
 
 function Talents.RespecCost(level: any): number

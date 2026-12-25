@@ -687,6 +687,16 @@ local function socketFx(def: any, body: any)
 			l.Shadows = false
 			l.Parent = a
 		end
+		-- 2026-12-24: the lights alone left it murky; a faint fill-only Highlight lifts the whole body to bronze
+		-- (only bodies with BodyFill get one, so the 31-highlight budget isn't at risk)
+		local h = Instance.new("Highlight")
+		h.Name = "BodyFillTint"
+		h.FillColor = def.Colors.Body:Lerp(Color3.new(1, 0.85, 0.6), 0.3)
+		h.FillTransparency = 0.72
+		h.OutlineTransparency = 1
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.Adornee = body.Model
+		h.Parent = body.Model
 	end
 	local fiery = def.Trail == "Embers" or def.Trail == "Flame" or def.Trail == "Sparks"
 	for name, a in MountBody.Sockets(body) do

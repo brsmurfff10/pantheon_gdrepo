@@ -19,6 +19,8 @@
 --     Fx?          Capes only: the hem's extra ("Stars" | "Embers" | "Glow" | "Gold"; none: a plain cloth hem)
 --     Cost         { Ambrosia = n } (the shop) or { Gold = n } (the shop, for gold)
 --     Unlock?      { Kind = "Achievement", Achievement = id }: not sold; granted with that achievement
+--                  { Kind = "Arena", Tier = rankTierId }: not sold; an arena season reward (Seasons.ArenaRewards,
+--                  granted by RatingService through CosmeticService.Grant when a season closes)
 --   }
 --   Cosmetics.Slots                 { "Back", "Aura", "Trail", "Steps" } (shop tab order)
 --   Cosmetics.SlotLabels            { [slot] = "Wings & Capes" ... }
@@ -143,6 +145,21 @@ local defs: { [string]: any } = {
 		Colors = { Main = rgb(44, 22, 66), Accent = rgb(110, 236, 160), Glow = rgb(184, 120, 255) },
 		Unlock = { Kind = "Achievement", Achievement = "war_cape_pact" },
 	},
+	-- Coliseum season rewards (Seasons.ArenaRewards; ranked 2v2 / 3v3 peak tier): never sold
+	gladiator_cape = {
+		Fx = "Gold", Slot = "Back", Order = 18, Rarity = "Rare", Style = "Cape",
+		Name = "Gladiator's Mantle",
+		Description = "Sand-red wool with a bronze hem, handed out under the Coliseum's arches to those who reach Gold.",
+		Colors = { Main = rgb(170, 64, 36), Accent = rgb(214, 150, 74), Glow = rgb(255, 196, 120) },
+		Unlock = { Kind = "Arena", Tier = "Gold" },
+	},
+	gladiator_master_cape = {
+		Fx = "Stars", Slot = "Back", Order = 19, Rarity = "Mythic", Style = "Cape",
+		Name = "Cloak of the Master Gladiator",
+		Description = "Imperial purple scattered with the crowd's thrown stars. Only a Master of the arena wears it.",
+		Colors = { Main = rgb(58, 18, 74), Accent = rgb(230, 120, 255), Glow = rgb(255, 214, 140) },
+		Unlock = { Kind = "Arena", Tier = "Master" },
+	},
 	------------------------------------------------------------------------------------------------ Aura
 	golden_halo = {
 		Slot = "Aura", Order = 1, Rarity = "Legendary", Style = "Halo",
@@ -181,6 +198,20 @@ local defs: { [string]: any } = {
 		Colors = { Main = rgb(235, 245, 255), Accent = rgb(170, 220, 255), Glow = rgb(200, 235, 255) },
 		Unlock = { Kind = "Achievement", Achievement = "zones_5" },
 	},
+	gladiator_storm = {
+		Slot = "Aura", Order = 7, Rarity = "Legendary", Style = "Storm",
+		Name = "Roar of the Crowd",
+		Description = "Pale lightning that crackles like applause. Earned at Platinum in a Coliseum season.",
+		Colors = { Main = rgb(210, 226, 240), Accent = rgb(255, 255, 255), Glow = rgb(190, 220, 245) },
+		Unlock = { Kind = "Arena", Tier = "Platinum" },
+	},
+	gladiator_halo = {
+		Slot = "Aura", Order = 8, Rarity = "Mythic", Style = "Halo",
+		Name = "Grand Gladiator's Laurel",
+		Description = "A crimson-gold ring of light, the Coliseum's highest honour: Grandmaster in a season.",
+		Colors = { Main = rgb(255, 90, 60), Accent = rgb(255, 222, 130), Glow = rgb(255, 150, 90) },
+		Unlock = { Kind = "Arena", Tier = "Grandmaster" },
+	},
 	------------------------------------------------------------------------------------------------ Trail
 	solar_trail = {
 		Slot = "Trail", Order = 1, Rarity = "Rare", Style = "Ribbon",
@@ -218,6 +249,13 @@ local defs: { [string]: any } = {
 		Description = "A smear of shadow that clings a moment too long.",
 		Colors = { Main = rgb(60, 30, 90), Accent = rgb(150, 90, 220), Glow = rgb(120, 70, 200) },
 		Cost = { Gold = 8000 },
+	},
+	gladiator_trail = {
+		Slot = "Trail", Order = 7, Rarity = "Legendary", Style = "Spark",
+		Name = "Diamond Edge",
+		Description = "An ice-bright streak that cuts the air like a cut gem. Earned at Diamond in a Coliseum season.",
+		Colors = { Main = rgb(120, 236, 255), Accent = rgb(235, 255, 255), Glow = rgb(140, 240, 255) },
+		Unlock = { Kind = "Arena", Tier = "Diamond" },
 	},
 	------------------------------------------------------------------------------------------------ Steps
 	blossom_steps = {
@@ -349,13 +387,13 @@ end
 ----------------------------------------------------------------------------------------------------
 
 -- ProductId: set each to the developer product's id once it exists on Roblox (Creator Hub > Monetization >
--- Developer Products, or Open Cloud). 0 = not created yet.
+-- Developer Products, or Open Cloud). 0 = not created yet. Created 2026-12-24 in universe 10773630789.
 Cosmetics.Bundles = table.freeze({
-	table.freeze({ Id = "ambrosia_1", Name = "A Sip of Ambrosia", ProductId = 0, Robux = 99, Ambrosia = 100, Bonus = 0 }),
-	table.freeze({ Id = "ambrosia_2", Name = "A Cup of Ambrosia", ProductId = 0, Robux = 399, Ambrosia = 400, Bonus = 50 }),
-	table.freeze({ Id = "ambrosia_3", Name = "An Amphora", ProductId = 0, Robux = 799, Ambrosia = 800, Bonus = 200 }),
-	table.freeze({ Id = "ambrosia_4", Name = "A Feast of the Gods", ProductId = 0, Robux = 1699, Ambrosia = 1700, Bonus = 500 }),
-	table.freeze({ Id = "ambrosia_5", Name = "The Cup of Hebe", ProductId = 0, Robux = 4499, Ambrosia = 4500, Bonus = 1500 }),
+	table.freeze({ Id = "ambrosia_1", Name = "A Sip of Ambrosia", ProductId = 3751821906, Robux = 99, Ambrosia = 100, Bonus = 0 }),
+	table.freeze({ Id = "ambrosia_2", Name = "A Cup of Ambrosia", ProductId = 3751821991, Robux = 399, Ambrosia = 400, Bonus = 50 }),
+	table.freeze({ Id = "ambrosia_3", Name = "An Amphora", ProductId = 3751822001, Robux = 799, Ambrosia = 800, Bonus = 200 }),
+	table.freeze({ Id = "ambrosia_4", Name = "A Feast of the Gods", ProductId = 3751822057, Robux = 1699, Ambrosia = 1700, Bonus = 500 }),
+	table.freeze({ Id = "ambrosia_5", Name = "The Cup of Hebe", ProductId = 3751822061, Robux = 4499, Ambrosia = 4500, Bonus = 1500 }),
 })
 
 function Cosmetics.BundleByProduct(productId: any): any?
@@ -458,6 +496,9 @@ function Cosmetics.SourceText(def: any): string
 		end)
 		local a = ok and Achievements.Get(unlock.Achievement)
 		return if a then `Earned: the achievement {a.Name} ({a.Text})` else "Earned through an achievement"
+	end
+	if unlock and unlock.Kind == "Arena" then
+		return `Earned in the Coliseum: reach {unlock.Tier or "a high rank"} in a ranked season (2v2 or 3v3)`
 	end
 	return ""
 end

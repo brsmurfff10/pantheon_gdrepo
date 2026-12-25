@@ -137,8 +137,11 @@ startOnline("RaidUi")
 startOnline("RaidFx")
 -- The Agora Exchange: the player market window and the HUD mailbox chip (ONLINE.md "The Agora Exchange")
 startOnline("ExchangeUi")
+-- Wave 9: the HALL OF CHAMPIONS leaderboards window (RiftUi.Start also starts it; idempotent)
+startOnline("LeaderboardUi")
 -- the main story campaign (ONLINE.md "Main Story"): cutscenes, boss intros, the chapter fanfare and the STORY tab
 startOnline("Cutscene")
+startOnline("TutorialCards") -- wave 9: one-time hint cards (Cutscene.Start also starts it; idempotent)
 startOnline("StoryUi")
 -- Mounts and companions (ONLINE.md "Mounts and Companions"): companion rendering + follow AI, the Stable window
 startOnline("PetController")

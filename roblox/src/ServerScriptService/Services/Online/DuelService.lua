@@ -19,9 +19,15 @@
 -- same-server arena, Config.Match.Mode). When their ranked match is over (attribute MatchTeam came and went and
 -- MatchService.IsPlayerBusy is false) they are put back where they stood (WorldService.ReturnToWorld).
 -- ColiseumLeave (before a match starts) unreadies and returns them. Player attribute ColiseumQueued while queued.
+-- Queues (Wave 9): ColiseumJoin(mode) picks a Config.Match.QueueModes queue ("2v2" | "3v3", default Config.Match.Mode;
+-- separate queues and ratings, RatingService); attribute ColiseumMode while queued. ColiseumInfo() answers
+-- "ColiseumInfo" { Modes = { { Id, Name, TeamSize, Rating, Wins, Losses, Tier, Peak, Games } }, Season = { Id, Name,
+-- Ends }?, Rewards = { { Tier, Title?, Cosmetic?, Gold? } }, Claimed = { { Season, Tier } }, Queued = mode?,
+-- MinGames } (the Coliseum panel and LeaderboardUi's ARENA view).
 --
 -- OnlineAction handled: GetState (active duels), DuelChallenge(userId), DuelAccept(fromUserId),
---   DuelDecline(fromUserId), DuelForfeit(), ColiseumJoin(), ColiseumLeave(); Studio: DebugDuelBot(championId?).
+--   DuelDecline(fromUserId), DuelForfeit(), ColiseumJoin(mode?), ColiseumLeave(), ColiseumInfo(); Studio:
+--   DebugDuelBot(championId?).
 -- OnlineEvent fired:
 --   "DuelInvite" { FromUserId, FromName, Expires (s) }       to the challenged player
 --   "Duel" { Id, ZoneId, Center, Radius, Phase = "Countdown" | "Fighting" | "Over", StartsAt, EndsAt (server time),
@@ -48,6 +54,7 @@ local getAchievementService = OnlineNet.Lazy("Online/AchievementService")
 local getMatchService = OnlineNet.Lazy("MatchService")
 local getBotService = OnlineNet.Lazy("BotService")
 local getTrainingService = OnlineNet.Lazy("TrainingService")
+local getRatingService = OnlineNet.Lazy("RatingService")
 
 local DuelService = {}
 
@@ -84,7 +91,17 @@ local duelOf: { [Player]: Duel } = {}
 local modelDuel: { [Model]: Duel } = {}
 local invites: { [Player]: { [number]: number } } = {} -- challenged -> { [challenger userId] = expires (os.clock) }
 local lastChallenge: { [Player]: number } = {}
-local coliseum: { [Player]: { ZoneId: string, Position: Vector3, Facing: Vector3, Played: boolean, Since: number } } = {}
+local coliseum: { [Player]: { ZoneId: string, Position: Vector3, Facing: Vector3, Played: boolean, Since: number, Mode: string } } = {}
+
+local matchConfig = Config.Match :: any
+local function queueMode(value: any): string
+	for _, id in matchConfig.QueueModes or {} do
+		if id == value then
+			return id
+		end
+	end
+	return matchConfig.Mode
+end
 
 local function call(module: any, fn: string, ...): (boolean, any)
 	if type(module) ~= "table" or type(module[fn]) ~= "function" then
@@ -566,6 +583,7 @@ local function returnFromColiseum(player: Player, note: string?)
 	coliseum[player] = nil
 	if player.Parent then
 		player:SetAttribute("ColiseumQueued", nil)
+		player:SetAttribute("ColiseumMode", nil)
 	end
 	if not record or player.Parent ~= Players then
 		return
@@ -581,10 +599,12 @@ local function returnFromColiseum(player: Player, note: string?)
 	end)
 end
 
-local function onColiseumJoin(player: Player)
+local function onColiseumJoin(player: Player, modeArg: any)
 	if coliseum[player] then
 		return
 	end
+	local modeId = queueMode(modeArg)
+	local modeDef = matchConfig.Modes[modeId] or {}
 	local matches = getMatchService()
 	if not matches or type(matches.SetReady) ~= "function" then
 		OnlineNet.Toast(player, "The Coliseum gates are closed today.", "Warn")
@@ -615,8 +635,10 @@ local function onColiseumJoin(player: Player)
 		Facing = root.CFrame.LookVector,
 		Played = false,
 		Since = os.clock(),
+		Mode = modeId,
 	}
 	player:SetAttribute("ColiseumQueued", true)
+	player:SetAttribute("ColiseumMode", modeId)
 	call(getWorldService(), "LeaveWorld", player, true)
 	task.spawn(function()
 		-- the lobby body loads first; then ready up (a few tries while the lobby catches up)
@@ -625,9 +647,9 @@ local function onColiseumJoin(player: Player)
 			if not coliseum[player] or player.Parent ~= Players then
 				return
 			end
-			local done, readied = call(matches, "SetReady", player, true)
+			local done, readied = call(matches, "SetReady", player, true, modeId)
 			if done and readied == true then
-				OnlineNet.Toast(player, "⚔ You wait at the Coliseum gate for a ranked match. The crowd is already chanting.", "Info")
+				OnlineNet.Toast(player, `⚔ You wait at the Coliseum gate for a ranked {modeId}{if modeDef.Name then " (" .. modeDef.Name .. ")" else ""}. The crowd is already chanting.`, "Info")
 				return
 			end
 		end
@@ -652,6 +674,7 @@ local function tickColiseum()
 		elseif player:GetAttribute("InWorld") == true then
 			coliseum[player] = nil -- back in the world some other way
 			player:SetAttribute("ColiseumQueued", nil)
+			player:SetAttribute("ColiseumMode", nil)
 		elseif player:GetAttribute("MatchTeam") ~= nil then
 			record.Played = true
 		elseif record.Played then
@@ -661,6 +684,47 @@ local function tickColiseum()
 			end
 		end
 	end
+end
+
+-- The hero's arena standing per queue, the arena season and its rewards (the Coliseum panel, LeaderboardUi).
+local function onColiseumInfo(player: Player)
+	local _, summary = call(getRatingService(), "Summary", player)
+	local modes = {}
+	for _, id in matchConfig.QueueModes or { matchConfig.Mode } do
+		local def = matchConfig.Modes[id] or {}
+		local m = type(summary) == "table" and summary.Modes and summary.Modes[id] or {}
+		table.insert(modes, {
+			Id = id,
+			Name = def.Name or id,
+			TeamSize = def.TeamSize,
+			Rating = m.Rating or 0,
+			Wins = m.Wins or 0,
+			Losses = m.Losses or 0,
+			Tier = m.Tier,
+			Peak = m.Peak or m.Rating or 0,
+			Games = m.Games or 0,
+		})
+	end
+	local seasonView, rewards = nil, {}
+	local okSeasons, Seasons = pcall(require, ReplicatedStorage.Shared.Online.Seasons)
+	if okSeasons and type(Seasons) == "table" then
+		local current = Seasons.Current()
+		if current then
+			seasonView = { Id = current.Id, Name = current.Name, Ends = current.Ends }
+		end
+		for _, row in Seasons.ArenaRewards or {} do
+			table.insert(rewards, { Tier = row.Tier, Title = row.Title, Cosmetic = row.Cosmetic, Gold = row.Gold })
+		end
+	end
+	local record = coliseum[player]
+	OnlineNet.Fire(player, "ColiseumInfo", {
+		Modes = modes,
+		Season = seasonView,
+		Rewards = rewards,
+		Claimed = if type(summary) == "table" then summary.Claimed else {},
+		Queued = if record then record.Mode else nil,
+		MinGames = matchConfig.SeasonMinGames,
+	})
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -785,6 +849,7 @@ function DuelService.Start()
 	OnlineNet.On("DuelForfeit", onForfeit)
 	OnlineNet.On("ColiseumJoin", onColiseumJoin)
 	OnlineNet.On("ColiseumLeave", onColiseumLeave)
+	OnlineNet.On("ColiseumInfo", onColiseumInfo)
 	OnlineNet.On("DebugDuelBot", function(player, championId)
 		if OnlineNet.IsStudio then
 			OnlineNet.Toast(player, "DuelBot: " .. duelBot(player, championId, nil), "Info")

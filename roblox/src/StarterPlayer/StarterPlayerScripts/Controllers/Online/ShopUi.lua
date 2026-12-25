@@ -202,7 +202,7 @@ local function priceRow(parent: Instance, def: any, position: UDim2)
 	if not currency then
 		UiKit.Label({
 			Size = UDim2.new(1, 0, 0, 20),
-			Text = "Earned in the world",
+			Text = if def.Unlock and def.Unlock.Kind == "Arena" then "Earned in the Coliseum" else "Earned in the world",
 			TextSize = 13,
 			TextColor3 = Theme.Subtext,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -739,6 +739,7 @@ end
 
 startPreview = function(def: any)
 	previewing = def
+	OnlineClient.Send("ShopFunnel", 2) -- the server keeps only the first preview of a shop visit
 	CosmeticFx.Preview(def.Slot, def.Id)
 	window.Visible = false
 	gui.Enabled = true
@@ -798,6 +799,7 @@ function ShopUi.Toggle(want: boolean?)
 		confirming = nil
 		state.Day = Cosmetics.Day()
 		OnlineClient.Send("GetCosmetics")
+		OnlineClient.Send("ShopFunnel", 1)
 		refresh()
 		OnlineUi.Sound("ui_click")
 	end

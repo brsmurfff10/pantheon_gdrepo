@@ -328,7 +328,7 @@ function StoryUi.RefreshPane(newState: any?)
 	end
 	if state and state.Finished then
 		label(body, nextOrder(), {
-			Text = `<b><font color="{OnlineUi.Hex(MAIN)}">The story so far is told.</font></b> The Halls of Erebus wait below: gather a group.`,
+			Text = `<b><font color="{OnlineUi.Hex(MAIN)}">The story so far is told.</font></b> The Pantheon burns again, and below the broken Halls, Tartarus stirs. To be continued.`,
 		})
 	end
 end

@@ -11,7 +11,14 @@
 --    Hover: tooltip with the current rank's effect, the next rank's, and what is still missing.
 -- Reads OnlineEvent "Talents" (TalentService); sends GetTalents / TalentLearn / TalentUnlearn / TalentRespec /
 -- TalentSpec. The rules for what can be learned are Shared/Online/Talents', the same the server checks.
+--  * BUILDS strip under the header (ONLINE.md "Wave 9" Stream B, Online/BuildService): the saved build slots (3, a 4th at
+--    level 40, a 5th at 60). Click a slot to select it (hover: what it holds); LOAD swaps it in (free, out of combat;
+--    the server says what it had to leave out); SAVE stores the current abilities, runes, talents and spec in it
+--    (asks to confirm over a saved build; the name box names it); Enter in the name box renames the selected build;
+--    right-click a saved slot twice clears it. Reads OnlineEvent "Builds"; sends GetBuilds / BuildSave / BuildLoad /
+--    BuildRename / BuildClear.
 --   TalentsUi.Start()   TalentsUi.Toggle(open?)   TalentsUi.Get() -> the latest "Talents" payload
+--   TalentsUi.Builds() -> the latest "Builds" payload
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -23,6 +30,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local OnlineShared = Shared:WaitForChild("Online")
 local Talents = require(OnlineShared:WaitForChild("Talents")) :: any
 local Classes = require(OnlineShared:WaitForChild("Classes")) :: any
+local Codex = require(OnlineShared:WaitForChild("Codex")) :: any
 local Keybinds = require(Shared:WaitForChild("Keybinds"))
 local UiKit = require(script.Parent.Parent.Parent:WaitForChild("Ui"):WaitForChild("UiKit"))
 local OnlineUi = require(script.Parent:WaitForChild("OnlineUi"))
@@ -38,8 +46,9 @@ local INK = OnlineUi.Ink
 local LOCKED = OnlineUi.Muted
 local BAD = Color3.fromRGB(255, 110, 95)
 local GOOD = Color3.fromRGB(110, 230, 120)
-local WINDOW = Vector2.new(1080, 650)
-local BODY_TOP = 98
+local WINDOW = Vector2.new(1080, 684)
+local BODY_TOP = 132
+local STRIP_TOP = 96 -- the BUILDS strip (saved builds, ONLINE.md "Wave 9" Stream B)
 local GAP = 12
 local NODE = 50
 local COL_SPACING = 66
@@ -57,6 +66,16 @@ local tooltip: Frame
 local tooltipText: TextLabel
 
 local data: any = nil
+local builds: any = nil -- the latest "Builds" payload
+local buildStrip: Frame
+local buildButtons: { TextButton } = {}
+local buildName: TextBox
+local buildSave: TextButton
+local buildLoad: TextButton
+local selectedBuild = 1
+local saveArmedUntil = 0
+local clearArmed: { index: number, expires: number }? = nil
+local hoveredBuild: number? = nil
 local hoveredId: string? = nil
 local specPicking = false
 local respecArmedUntil = 0
@@ -592,6 +611,228 @@ local function buildSpecColumn(col: Frame, classId: string, color: Color3)
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Builds strip (saved builds)
+----------------------------------------------------------------------------------------------------
+
+local function buildSlot(index: number): any
+	local slots = builds and type(builds.Slots) == "table" and builds.Slots
+	return if slots then slots[index] else nil
+end
+
+local function showBuildTooltip(index: number)
+	local slot = buildSlot(index)
+	if not slot then
+		hideTooltip()
+		return
+	end
+	local parts = {}
+	if not slot.Unlocked then
+		local need = builds.UnlockLevels and builds.UnlockLevels[index] or "?"
+		table.insert(parts, `<font size="16" color="#{OnlineUi.Hex(LOCKED)}"><b>Build slot {index}</b></font>`)
+		table.insert(parts, line(`Opens at level {need}.`, Theme.Subtext))
+	elseif slot.Empty then
+		table.insert(parts, `<font size="16" color="#{OnlineUi.Hex(GOLD)}"><b>Build slot {index}</b></font>`)
+		table.insert(parts, line("Empty. SAVE stores your current abilities, runes, talents and specialization here.", Theme.Subtext))
+	else
+		local def = Classes.Get(slot.Class)
+		local color = classColor(slot.Class)
+		table.insert(parts, `<font size="16" color="#{OnlineUi.Hex(color)}"><b>{OnlineUi.EscapeRich(tostring(slot.Name))}</b></font>`)
+		local spec = Talents.GetSpec(slot.Spec)
+		table.insert(parts, line(`{if def then def.DisplayName else "?"}{if spec then "  ·  " .. spec.Name else ""}  ·  {slot.Points or 0} talent points`, Theme.Subtext))
+		if typeof(slot.Patron) == "string" then
+			table.insert(parts, line(`Saved under {slot.Patron}`, GOLD))
+		end
+		table.insert(parts, "")
+		for _, key in Codex.Slots do
+			local id = slot.Loadout and slot.Loadout[key]
+			if typeof(id) == "string" then
+				local entry = Codex.Get(id)
+				table.insert(parts, line(`{key}: {if entry then entry.Name else id}`))
+			end
+		end
+		if (slot.Runes or 0) > 0 then
+			table.insert(parts, line(`{slot.Runes} rune{if slot.Runes == 1 then "" else "s"} socketed`, Theme.Subtext))
+		end
+		if builds.Class and slot.Class ~= builds.Class then
+			table.insert(parts, "")
+			table.insert(parts, line("Another class's build: change class to load it.", BAD))
+		end
+		table.insert(parts, "")
+		table.insert(parts, line("LOAD: free, out of combat (not in a rift or raid fight).\nRight-click twice: clear this slot.", Theme.Subtext))
+	end
+	tooltipText.Text = table.concat(parts, "\n")
+	tooltip.Visible = true
+	placeTooltip()
+end
+
+local function refreshBuilds()
+	if not buildStrip then
+		return
+	end
+	local now = os.clock()
+	for index, button in buildButtons do
+		local slot = buildSlot(index)
+		local active = builds and builds.Active == index
+		local label
+		if not slot then
+			label = `{index}  ·  …`
+		elseif not slot.Unlocked then
+			label = `🔒 Lv {builds.UnlockLevels and builds.UnlockLevels[index] or "?"}`
+		elseif slot.Empty then
+			label = `{index}  ·  empty`
+		else
+			label = `{if active then "★ " else ""}{slot.Name}`
+		end
+		if clearArmed and clearArmed.index == index and now < clearArmed.expires then
+			label = "CLEAR?"
+		end
+		button.Text = label
+		OnlineUi.Select(button, index == selectedBuild)
+		button.TextColor3 = if slot and not slot.Unlocked then LOCKED
+			elseif slot and not slot.Empty and builds.Class and slot.Class ~= builds.Class then Theme.Subtext
+			elseif index == selectedBuild then GOLD
+			else Theme.Text
+	end
+	local slot = buildSlot(selectedBuild)
+	local usable = slot ~= nil and slot.Unlocked == true
+	local loadable = usable and not slot.Empty and (builds.Class == nil or slot.Class == builds.Class)
+	local armed = now < saveArmedUntil
+	buildSave.Text = if armed then "OVERWRITE?" else "SAVE"
+	OnlineUi.SetEnabled(buildSave, usable, if armed then BAD else nil)
+	OnlineUi.SetEnabled(buildLoad, loadable)
+	if hoveredBuild then
+		showBuildTooltip(hoveredBuild)
+	end
+end
+
+local function buildStripUi()
+	buildStrip = UiKit.Create("Frame", {
+		Name = "Builds",
+		Position = UDim2.fromOffset(20, STRIP_TOP),
+		Size = UDim2.new(1, -40, 0, 30),
+		BackgroundTransparency = 1,
+		Parent = window,
+	})
+	UiKit.Label({
+		Size = UDim2.fromOffset(70, 30),
+		Text = "BUILDS",
+		Font = Enum.Font.GothamBlack,
+		TextSize = 13,
+		TextColor3 = GOLD,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = buildStrip,
+	})
+	local x = 70
+	for index = 1, 5 do
+		local button = OnlineUi.Button({
+			Position = UDim2.fromOffset(x, 0),
+			Size = UDim2.fromOffset(112, 30),
+			Text = `{index}`,
+			TextSize = 12,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Parent = buildStrip,
+		}, false, function()
+			selectedBuild = index
+			saveArmedUntil = 0
+			local slot = buildSlot(index)
+			buildName.Text = if slot and not slot.Empty and typeof(slot.Name) == "string" then slot.Name else ""
+			OnlineUi.Sound("ui_click")
+			refreshBuilds()
+		end)
+		button.MouseButton2Click:Connect(function()
+			local slot = buildSlot(index)
+			if not slot or slot.Empty then
+				return
+			end
+			if clearArmed and clearArmed.index == index and os.clock() < clearArmed.expires then
+				clearArmed = nil
+				OnlineClient.Send("BuildClear", index)
+			else
+				clearArmed = { index = index, expires = os.clock() + 3 }
+				task.delay(3.1, refreshBuilds)
+			end
+			refreshBuilds()
+		end)
+		button.MouseEnter:Connect(function()
+			hoveredBuild = index
+			hoveredId = nil
+			showBuildTooltip(index)
+		end)
+		button.MouseLeave:Connect(function()
+			if hoveredBuild == index then
+				hoveredBuild = nil
+				hideTooltip()
+			end
+		end)
+		buildButtons[index] = button
+		x += 118
+	end
+	buildName = UiKit.Create("TextBox", {
+		Position = UDim2.fromOffset(x + 6, 0),
+		Size = UDim2.fromOffset(150, 30),
+		BackgroundColor3 = OnlineUi.Cell,
+		TextColor3 = Theme.Text,
+		PlaceholderColor3 = Theme.Subtext,
+		PlaceholderText = "Build name (Enter: rename)",
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		ClearTextOnFocus = false,
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Parent = buildStrip,
+	}, { UiKit.Corner(6), UiKit.Padding(6), UiKit.Stroke(Theme.PanelStroke, 1) })
+	buildName:GetPropertyChangedSignal("Text"):Connect(function()
+		if utf8.len(buildName.Text) and (utf8.len(buildName.Text) or 0) > 20 then
+			buildName.Text = string.sub(buildName.Text, 1, (utf8.offset(buildName.Text, 21) or 21) - 1)
+		end
+	end)
+	buildName.FocusLost:Connect(function(enterPressed)
+		local slot = buildSlot(selectedBuild)
+		if enterPressed and slot and not slot.Empty and buildName.Text ~= "" and buildName.Text ~= slot.Name then
+			OnlineClient.Send("BuildRename", selectedBuild, buildName.Text)
+		end
+	end)
+	buildSave = OnlineUi.Button({
+		Position = UDim2.fromOffset(x + 162, 0),
+		Size = UDim2.fromOffset(96, 30),
+		Text = "SAVE",
+		TextSize = 12,
+		Parent = buildStrip,
+	}, true, function()
+		local slot = buildSlot(selectedBuild)
+		if not slot or not slot.Unlocked then
+			return
+		end
+		if not slot.Empty and os.clock() >= saveArmedUntil then
+			saveArmedUntil = os.clock() + 4
+			task.delay(4.1, refreshBuilds)
+			refreshBuilds()
+			return
+		end
+		saveArmedUntil = 0
+		OnlineUi.Sound("ui_click")
+		OnlineClient.Send("BuildSave", selectedBuild, if buildName.Text ~= "" then buildName.Text else nil)
+		refreshBuilds()
+	end)
+	buildLoad = OnlineUi.Button({
+		Position = UDim2.fromOffset(x + 264, 0),
+		Size = UDim2.fromOffset(96, 30),
+		Text = "LOAD",
+		TextSize = 12,
+		Parent = buildStrip,
+	}, true, function()
+		local slot = buildSlot(selectedBuild)
+		if not slot or slot.Empty or not slot.Unlocked then
+			return
+		end
+		OnlineUi.Sound("ui_click")
+		OnlineClient.Send("BuildLoad", selectedBuild)
+	end)
+	refreshBuilds()
+end
+
+----------------------------------------------------------------------------------------------------
 -- Window
 ----------------------------------------------------------------------------------------------------
 
@@ -720,6 +961,7 @@ local function buildWindow()
 		end
 		refreshHeader()
 	end)
+	buildStripUi()
 	body = UiKit.Create("Frame", {
 		Name = "Body",
 		Position = UDim2.fromOffset(20, BODY_TOP),
@@ -785,6 +1027,7 @@ function TalentsUi.Toggle(open: boolean?)
 		window.Visible = true
 		specPicking = false
 		OnlineClient.Send("GetTalents")
+		OnlineClient.Send("GetBuilds")
 		TalentsUi.Refresh()
 		local home = UDim2.fromScale(0.5, 0.5)
 		window.Position = home + UDim2.fromOffset(0, 30)
@@ -793,6 +1036,7 @@ function TalentsUi.Toggle(open: boolean?)
 	else
 		window.Visible = false
 		hoveredId = nil
+		hoveredBuild = nil
 		hideTooltip()
 		clear(body)
 	end
@@ -800,6 +1044,10 @@ end
 
 function TalentsUi.Get(): any
 	return data
+end
+
+function TalentsUi.Builds(): any
+	return builds
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -820,6 +1068,13 @@ function TalentsUi.Start()
 			if window.Visible then
 				TalentsUi.Refresh()
 			end
+		elseif kind == "Builds" and type(payload) == "table" then
+			builds = payload
+			local first = buildSlot(selectedBuild)
+			if first and not first.Unlocked then
+				selectedBuild = 1
+			end
+			refreshBuilds()
 		elseif kind == "InWorld" and payload ~= true and not OnlineUi.InWorld() then
 			TalentsUi.Toggle(false)
 		end

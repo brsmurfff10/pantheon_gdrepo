@@ -30,6 +30,9 @@
 --                (LootService.CollectAll) and the player is put back in the world at the gate
 --                (WorldService.ReturnToWorld); the lobby only if that fails.
 --   quests       Signal DungeonCleared(player, realmId) for every player still in the run at a victory (QuestService).
+--   warden       when the realm boss rises (Workspace.Trials.Mobs), BossIntroService plays its entrance (wave 9)
+--   analytics    the Dungeon funnel (Telemetry): 1 Queued (gate) · 2 Entered · 3 Warden · 4 Cleared, Progression
+--                "DungeonClear"; not for the raid (Scripted runs: RaidService logs its own)
 --
 -- OnlineEvent kinds (server -> client):
 --   "DungeonPrompt"   { GateId, ZoneId, Name, Realm, RealmId, RecommendedLevel, Level, PartyMembers = {{ UserId, Name,
@@ -132,6 +135,11 @@ local getStates = lazy(Services, "CharacterStateService")
 local getTraining = lazy(Services, "TrainingService")
 local getLeveling = lazy(ReplicatedStorage, "Shared/Online/Leveling")
 local getRealms = lazy(ReplicatedStorage, "Shared/Trials/Realms")
+-- wave 9 (stream D): the warden's entrance and the Dungeon funnel
+local getIntro = lazy(Services, "Online/BossIntroService")
+local getTelemetry = lazy(Services, "Online/Telemetry")
+-- wave 9 (integration): fastest-clear boards
+local getBoards = lazy(Services, "Online/LeaderboardService")
 
 local function call(module: any, name: string, ...): (boolean, any)
 	if type(module) ~= "table" or type(module[name]) ~= "function" then
@@ -382,6 +390,9 @@ type RunInfo = {
 	Returns: { [Player]: { ZoneId: string?, Position: Vector3?, Facing: Vector3? } }?, -- Finder: where each one queued
 	Name: string?,
 	Finished: ((runId: number, victory: boolean, players: { Player }) -> ())?,
+	Scripted: boolean?, -- the raid (RaidService's Online hooks): its own entrances and funnel, not the Dungeon one
+	Warden: Model?, -- the realm boss once it has risen (its entrance played)
+	StartedAt: number?, -- os.clock() when the run was launched (the fastest-clear boards)
 }
 
 local infoOf: { [Player]: RunInfo } = {} -- players in (or entering) an Online dungeon run
@@ -506,9 +517,92 @@ local function forget(player: Player)
 	end
 end
 
+-- The Dungeon funnel (Telemetry, wave 9): 1 Queued (a gate here; FinderService logs it for Finder queues) ·
+-- 2 Entered · 3 Warden · 4 Cleared. Not for the raid (RaidService has its own).
+local function dungeonFunnel(players: { Player }, step: number, fields: any?)
+	local telemetry = getTelemetry()
+	for _, p in players do
+		call(telemetry, "Funnel", p, "Dungeon", step, nil, fields)
+	end
+end
+
+local function endFunnel(player: Player)
+	call(getTelemetry(), "EndFunnel", player, "Dungeon")
+end
+
+local function runPlayers(info: RunInfo): { Player }
+	local list = {}
+	for player in info.Entries do
+		if player.Parent == Players and (info.RunId == nil or player:GetAttribute("TrialRunId") == info.RunId) then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+-- The realm boss (the warden) has risen in one of our runs: its entrance (BossIntroService: the short camera swing
+-- the first time a hero meets it, the name card after) and the funnel's Warden step. MobService parents a mob with
+-- its attributes already set (Boss, OnlineRun, RunId); the entrance waits a frame for it to be registered (stun).
+local function onMobAdded(model: Instance)
+	if not model:IsA("Model") or model:GetAttribute("Boss") ~= true or model:GetAttribute("OnlineRun") ~= true then
+		return
+	end
+	if model:GetAttribute("MobSummoned") == true then
+		return
+	end
+	local runId = model:GetAttribute("RunId")
+	local info = if typeof(runId) == "number" then infoByRun[runId] else nil
+	if not info or info.Scripted or info.Warden then
+		return
+	end
+	info.Warden = model :: Model
+	task.defer(function()
+		if not model.Parent then
+			return
+		end
+		local players = runPlayers(info)
+		local mobId = model:GetAttribute("MobId")
+		local key = if type(mobId) == "string" then mobId else model.Name
+		call(getIntro(), "Play", players, key, model.Name, model, { MobId = key })
+		dungeonFunnel(players, 3)
+	end)
+end
+
+local function watchMobs()
+	local function hookFolder(folder: Instance)
+		folder.ChildAdded:Connect(function(child)
+			local ok, err = pcall(onMobAdded, child)
+			if not ok then
+				warnOnce("warden" .. tostring(err), `warden entrance failed: {err}`)
+			end
+		end)
+	end
+	local function hookTrials(trials: Instance)
+		local mobs = trials:FindFirstChild("Mobs")
+		if mobs then
+			hookFolder(mobs)
+		end
+		trials.ChildAdded:Connect(function(child)
+			if child.Name == "Mobs" and child:IsA("Folder") then
+				hookFolder(child)
+			end
+		end)
+	end
+	local trials = workspace:FindFirstChild("Trials")
+	if trials then
+		hookTrials(trials)
+	end
+	workspace.ChildAdded:Connect(function(child)
+		if child.Name == "Trials" and child:IsA("Folder") then
+			hookTrials(child)
+		end
+	end)
+end
+
 -- TrialService hooks (run.Online.*) for one run.
 local function hooks(info: RunInfo)
 	local h = {}
+	info.StartedAt = os.clock() -- hooks() is built right before TrialService.StartOnlineRun
 
 	-- right before the run body spawns: out of the world (no lobby body), remembering the lobby champion
 	function h.Enter(player: Player)
@@ -544,6 +638,24 @@ local function hooks(info: RunInfo)
 				if victory then
 					DungeonGateService.DungeonCleared:Fire(player, info.RealmId)
 				end
+				if not info.Scripted then
+					if victory then
+						dungeonFunnel({ player }, 4)
+						call(getTelemetry(), "Progression", player, "DungeonClear", info.RealmId, `Level - {info.Level}`)
+					end
+					endFunnel(player)
+				end
+			end
+		end
+		if victory and not info.Scripted and info.StartedAt then
+			local cleared = {}
+			for _, member in members do
+				if member.Player and info.Entries[member.Player] then
+					table.insert(cleared, member.Player)
+				end
+			end
+			if #cleared > 0 then
+				call(getBoards(), "SubmitClear", cleared, "Dungeon", info.RealmId, os.clock() - info.StartedAt)
 			end
 		end
 		if info.Finished and info.RunId then
@@ -573,6 +685,7 @@ local function hooks(info: RunInfo)
 			return false -- not ours any more: TrialService's lobby fallback
 		end
 		settle(info, entry, tonumber(member and member.Obols) or 0)
+		endFunnel(player) -- left before (or after) the end: the next run is a new funnel session
 		local world = getWorld()
 		local handled = true
 		if entry.LeftWorld then
@@ -649,6 +762,7 @@ local function startDungeon(player: Player, gate: Gate)
 	opts.MobPower = mobPower(level)
 	opts.Champions = champions
 	opts.ReturnTo = { ZoneId = gate.ZoneId, GateId = gate.GateId, Position = position, Facing = facing }
+	dungeonFunnel(party, 1, { `Dungeon - {gate.RealmId}`, "Source - Gate", `Party - {#party}` })
 	local ok, result, reason, runId = pcall(trials.StartOnlineRun, party, gate.RealmId, opts)
 	for _, p in party do
 		starting[p] = nil
@@ -656,6 +770,7 @@ local function startDungeon(player: Player, gate: Gate)
 	if ok and result == true and typeof(runId) == "number" then
 		info.RunId = runId
 		infoByRun[runId] = info
+		dungeonFunnel(party, 2)
 		return
 	end
 	if not ok then
@@ -878,6 +993,7 @@ function DungeonGateService.StartGroupRun(players: { Player }, realmId: string, 
 		Returns = if type(options.Returns) == "table" then options.Returns else nil,
 		Name = name,
 		Finished = if type(options.Finished) == "function" then options.Finished else nil,
+		Scripted = type(options.Hooks) == "table" and type(options.Hooks.Room) == "function",
 	}
 	local champions = {}
 	for _, p in party do
@@ -913,6 +1029,9 @@ function DungeonGateService.StartGroupRun(players: { Player }, realmId: string, 
 	if ok and result == true and typeof(runId) == "number" then
 		info.RunId = runId
 		infoByRun[runId] = info
+		if not info.Scripted then
+			dungeonFunnel(party, 2, { `Dungeon - {realmId}`, "Source - Finder", `Party - {#party}` })
+		end
 		return true, nil, runId
 	end
 	if not ok then
@@ -954,6 +1073,9 @@ function DungeonGateService.Start()
 	else
 		warn("[DungeonGateService] OnlineNet unavailable: dungeon gates can't be used this session.")
 	end
+
+	-- the realm boss's entrance (wave 9): watch Workspace.Trials.Mobs for it
+	watchMobs()
 
 	-- MobService / LootService may start after us: hook them once they're there
 	task.defer(function()

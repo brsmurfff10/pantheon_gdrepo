@@ -62,6 +62,14 @@
 --     Def, Entry, Step, Index, Objective } } (unfinished objectives of active quests), Signal StepChanged(player,
 --     questId, step) (also step 1 on accept), QuestService.MarkerHooks: { fn(player, def, entry, index, objective) ->
 --     (Vector3?, radius?) } asked for Escort markers.
+-- Wave 9 (stream A):
+--   * Tally objectives: progress = Hero.Tally[Stat] (AchievementService) minus its value when the objective began
+--     (entry.Base = { ["step:index"] = n }), or the whole tally with Ever = true; read by the 0.5 s poll.
+--   * Weekly contracts (def.Weekly, Kind "Bounty"): Hero.Quests.Weekly = { Week, Offered, Taken } (UTC weeks from
+--     Monday, Quests.Week), rolled like the daily boards; "Quests" gains Weeklies = { Week, Offered, Taken, ResetIn }.
+--   * def.Faction ("Concord" | "Pact" | "Any"): only heroes sworn to that banner (Hero.War.Faction) can take it.
+--   * Rewards.GoldPerLevel and Rewards.Shards (CraftService.AddShards; RewardView.Shards = { { Id, Count } }).
+--   * QuestView gains Weekly and Faction. Telemetry.Progression(player, "Quest<Kind>", questId) on completion.
 -- API (server): QuestService.State(player, questId) -> "Done" | "Ready" | "Active" | "Available" | "Locked",
 --   Accept(player, questId, npcId?) -> boolean, TurnIn(player, questId, npcId?) -> boolean, Abandon(player, questId),
 --   DialogEntries(player, npcId) -> { { Text, Icon, Kind, Open = fn() -> node | "Root" | nil } } (NpcService),
@@ -104,6 +112,8 @@ local getDungeonGateService = OnlineNet.Lazy("Online/DungeonGateService")
 local getMobService = OnlineNet.Lazy("Trials/MobService")
 local getCombatService = OnlineNet.Lazy("CombatService")
 local getPartyService = OnlineNet.Lazy("Online/PartyService") -- wave 3: shared party kill credit
+local getCraftService = OnlineNet.Lazy("Online/CraftService") -- wave 9: Forge shard rewards
+local getTelemetry = OnlineNet.Lazy("Online/Telemetry") -- wave 9: quest progression analytics (optional)
 
 local Story: any = nil -- main story data (Codex titles for the Lore reward)
 local Mounts: any = nil -- mounts unlocked by finishing a quest (shown in the reward list)
@@ -206,6 +216,9 @@ local function questsOf(hero: any): any
 	if type(q.Daily) ~= "table" then
 		q.Daily = { Day = 0, Offered = {}, Taken = {} }
 	end
+	if type(q.Weekly) ~= "table" then
+		q.Weekly = { Week = 0, Offered = {}, Taken = {} } -- wave 9: weekly contracts (older heroes have none)
+	end
 	if not repaired[q] then
 		repaired[q] = true
 		for id, entry in q.Active do
@@ -235,7 +248,22 @@ local function questsOf(hero: any): any
 				end
 				entry.Used = used
 			end
+			if entry.Base ~= nil then
+				-- Tally objectives' starting counts ("step:objective" -> number)
+				local base = {}
+				local n = 0
+				for key, value in (if type(entry.Base) == "table" then entry.Base else {}) do
+					if type(key) == "string" and type(value) == "number" and n < 16 then
+						base[key] = value
+						n += 1
+					end
+				end
+				entry.Base = base
+			end
 		end
+		q.Weekly.Offered = stringList(q.Weekly.Offered)
+		q.Weekly.Taken = stringList(q.Weekly.Taken)
+		q.Weekly.Week = tonumber(q.Weekly.Week) or 0
 		q.Daily.Offered = stringList(q.Daily.Offered)
 		q.Daily.Taken = stringList(q.Daily.Taken)
 		q.Daily.Day = tonumber(q.Daily.Day) or 0
@@ -260,6 +288,67 @@ local function ensureDaily(player: Player, hero: any, q: any): boolean
 	q.Daily = { Day = day, Version = version, Offered = Quests.OfferedBounties(day, player.UserId, levelOf(hero)), Taken = taken }
 	markDirty(player)
 	return true
+end
+
+-- Rolls the hero's weekly contracts at the UTC week change (Monday 00:00). Returns true when they changed.
+local function ensureWeekly(player: Player, hero: any, q: any): boolean
+	if not Quests or type(Quests.Week) ~= "function" or type(Quests.OfferedWeeklies) ~= "function" then
+		return false
+	end
+	local week = Quests.Week()
+	if q.Weekly.Week == week then
+		return false
+	end
+	q.Weekly = { Week = week, Offered = Quests.OfferedWeeklies(week, player.UserId, levelOf(hero)), Taken = {} }
+	markDirty(player)
+	return true
+end
+
+-- Tally objectives (wave 9): an AchievementService stat on the hero (Hero.Tally[Stat]), counted from when the
+-- objective began (entry.Base["step:index"], set on first sight) or in full with Ever = true.
+local function tallyOf(hero: any, stat: any): number
+	local tally = hero.Tally
+	return if type(tally) == "table" and type(stat) == "string" then tonumber(tally[stat]) or 0 else 0
+end
+
+local function tallyHave(hero: any, entry: any, index: number, objective: any): number
+	local value = tallyOf(hero, objective.Stat)
+	if objective.Ever then
+		return value
+	end
+	if type(entry.Base) ~= "table" then
+		entry.Base = {}
+	end
+	local key = `{entry.Step}:{index}`
+	local base = tonumber(entry.Base[key])
+	if base == nil then
+		entry.Base[key] = value
+		return 0
+	end
+	return math.max(value - base, 0)
+end
+
+-- Notes the starting count of every Tally objective of the entry's current step (on accept and on each new step).
+local function primeTally(hero: any, def: any, entry: any)
+	local step = def.Steps[entry.Step]
+	for index, objective in (if step then step.Objectives else {}) do
+		if objective.Type == "Tally" and not objective.Ever then
+			tallyHave(hero, entry, index, objective)
+		end
+	end
+end
+
+-- A def's banner requirement (def.Faction: "Concord" | "Pact" | "Any"; Hero.War.Faction).
+local function factionOk(hero: any, def: any): boolean
+	if def.Faction == nil then
+		return true
+	end
+	local war = hero.War
+	local faction = if type(war) == "table" then war.Faction else nil
+	if faction ~= "Concord" and faction ~= "Pact" then
+		return false
+	end
+	return def.Faction == "Any" or def.Faction == faction
 end
 
 -- The zone an objective happens in (its own Zone, else its quest's).
@@ -319,6 +408,13 @@ local function available(player: Player, hero: any, q: any, def: any, ignoreLeve
 			return false
 		end
 	end
+	if not factionOk(hero, def) then
+		return false
+	end
+	if def.Kind == "Bounty" and def.Weekly then
+		ensureWeekly(player, hero, q)
+		return table.find(q.Weekly.Offered, def.Id) ~= nil and table.find(q.Weekly.Taken, def.Id) == nil
+	end
 	if def.Kind == "Bounty" then
 		ensureDaily(player, hero, q)
 		return table.find(q.Daily.Offered, def.Id) ~= nil and table.find(q.Daily.Taken, def.Id) == nil
@@ -345,7 +441,11 @@ function QuestService.State(player: Player, questId: string): string
 	if def.Kind ~= "Bounty" and q.Done[questId] == true then
 		return "Done"
 	end
-	if def.Kind == "Bounty" and q.Daily.Day == Quests.Day() and table.find(q.Daily.Taken, questId) then
+	if def.Kind == "Bounty" and def.Weekly then
+		if q.Weekly.Week == Quests.Week() and table.find(q.Weekly.Taken, questId) then
+			return "Done" -- finished this week
+		end
+	elseif def.Kind == "Bounty" and q.Daily.Day == Quests.Day() and table.find(q.Daily.Taken, questId) then
 		return "Done" -- finished today
 	end
 	return if available(player, hero, q, def) then "Available" else "Locked"
@@ -381,6 +481,9 @@ local function rewardNumbers(hero: any, def: any): (number, number)
 		xp += math.floor(Leveling.XpToNext(level) * r.XpPct)
 	end
 	local gold = tonumber(r.Gold) or 0
+	if tonumber(r.GoldPerLevel) then
+		gold += r.GoldPerLevel * level -- weekly contracts: grows with the hero
+	end
 	if r.GoldScale then
 		gold = math.floor(gold * Leveling.Power(level) + 0.5)
 	end
@@ -418,6 +521,18 @@ local function rewardView(hero: any, def: any): any
 	end
 	if tonumber(r.Essence) then
 		view.Essence = r.Essence
+	end
+	if type(r.Shards) == "table" then -- Forge shards (CraftService.AddShards), in Crafting.ShardOrder
+		local shards = {}
+		for _, id in { "Dust", "Shard", "Ember" } do
+			local n = tonumber(r.Shards[id])
+			if n and n > 0 then
+				table.insert(shards, { Id = id, Count = n })
+			end
+		end
+		if #shards > 0 then
+			view.Shards = shards
+		end
 	end
 	if type(r.Lore) == "string" then
 		local page = Story and Story.Codex and Story.Codex[r.Lore]
@@ -494,6 +609,15 @@ local function grantRewards(player: Player, hero: any, def: any): any
 			warnOnce("essence", "LoadoutService.AddEssence unavailable: quest Essence rewards are not granted.")
 		end
 	end
+	if view.Shards then
+		local shards = {}
+		for _, s in view.Shards do
+			shards[s.Id] = s.Count
+		end
+		if not call(getCraftService(), "AddShards", player, shards) then
+			warnOnce("shards", "CraftService.AddShards unavailable: quest shard rewards are not granted.")
+		end
+	end
 	return view
 end
 
@@ -519,6 +643,8 @@ local function questView(hero: any, def: any, entry: any?): any
 		Line = def.Line,
 		Act = def.Act,
 		Index = def.Index,
+		Weekly = if def.Weekly then true else nil,
+		Faction = def.Faction,
 		Rewards = rewardView(hero, def),
 	}
 	local step = if entry then entry.Step else 1
@@ -766,6 +892,7 @@ function QuestService.Publish(player: Player)
 	end
 	local q = questsOf(hero)
 	ensureDaily(player, hero, q)
+	ensureWeekly(player, hero, q)
 	local active = {}
 	for id, entry in q.Active do
 		local def = Quests.Get(id)
@@ -796,6 +923,10 @@ function QuestService.Publish(player: Player)
 		Markers = markersFor(player, hero, q),
 		Indicators = indicatorsFor(player, hero, q),
 		Bounties = { Day = q.Daily.Day, Offered = table.clone(q.Daily.Offered), Taken = table.clone(q.Daily.Taken) },
+		Weeklies = {
+			Week = q.Weekly.Week, Offered = table.clone(q.Weekly.Offered), Taken = table.clone(q.Weekly.Taken),
+			ResetIn = if type(Quests.WeekResetIn) == "function" then Quests.WeekResetIn() else nil,
+		},
 	})
 end
 
@@ -813,7 +944,7 @@ local function publishSoon(player: Player)
 end
 
 local function update(player: Player, def: any, event: string, extra: { [string]: any }?)
-	local data: any = { Id = def.Id, Name = def.Name, Kind = def.Kind, Event = event }
+	local data: any = { Id = def.Id, Name = def.Name, Kind = def.Kind, Event = event, Weekly = if def.Weekly then true else nil }
 	for k, value in extra or {} do
 		data[k] = value
 	end
@@ -858,6 +989,9 @@ local function instantDone(player: Player, hero: any, def: any, objective: any):
 		local origin = if typeof(zone.Origin) == "Vector3" then zone.Origin else Vector3.zero
 		local ok, region = pcall(Regions.RegionAt, where, Vector3.new(root.Position.X - origin.X, 0, root.Position.Z - origin.Z))
 		return ok and type(region) == "table" and region.Id == objective.Region
+	elseif t == "Tally" and objective.Ever then
+		-- a whole-life tally (the epilogue's raid clear): true the moment it is reached, even before the quest
+		return tallyOf(hero, objective.Stat) >= Quests.Need(objective)
 	elseif (t == "Talk" or t == "Deliver") and objective.SetFlag then
 		local _, flagged = call(getNpcService(), "HasFlag", player, objective.SetFlag)
 		return flagged == true
@@ -892,6 +1026,7 @@ local function settle(player: Player, hero: any, q: any, questId: string)
 		if entry.Step < #def.Steps then
 			entry.Step += 1
 			entry.Progress = table.create(#def.Steps[entry.Step].Objectives, 0)
+			primeTally(hero, def, entry)
 			update(player, def, "StepDone", { Text = def.Steps[entry.Step].Text })
 			QuestService.StepChanged:Fire(player, questId, entry.Step)
 		else
@@ -943,6 +1078,9 @@ complete = function(player: Player, hero: any, q: any, def: any): any
 	call(getProfileService(), "SaveSoon", player)
 	publishSoon(player)
 	QuestService.Completed:Fire(player, def.Id)
+	-- analytics (Telemetry is optional: call() is a no-op while it or its Progression is missing)
+	local kind = if def.Weekly then "Weekly" else def.Kind
+	call(getTelemetry(), "Progression", player, "Quest" .. tostring(kind), def.Id, { Act = def.Act, Zone = def.Zone })
 	return rewards
 end
 
@@ -997,9 +1135,12 @@ function QuestService.Accept(player: Player, questId: any, _npcId: string?): boo
 		Tracked = main or tracked < (Quests.MaxTracked or 5),
 		Day = Quests.Day(),
 	}
-	if def.Kind == "Bounty" then
+	if def.Kind == "Bounty" and def.Weekly then
+		table.insert(q.Weekly.Taken, questId)
+	elseif def.Kind == "Bounty" then
 		table.insert(q.Daily.Taken, questId)
 	end
+	primeTally(hero, def, q.Active[questId])
 	update(player, def, "Accepted", { Quest = questView(hero, def, q.Active[questId]) })
 	QuestService.StepChanged:Fire(player, questId, 1)
 	settle(player, hero, q, questId)
@@ -1049,9 +1190,10 @@ function QuestService.Abandon(player: Player, questId: any)
 	end
 	q.Active[questId] = nil
 	if def.Kind == "Bounty" then
-		local at = table.find(q.Daily.Taken, questId)
+		local list = if def.Weekly then q.Weekly.Taken else q.Daily.Taken
+		local at = table.find(list, questId)
 		if at then
-			table.remove(q.Daily.Taken, at) -- can be taken again today
+			table.remove(list, at) -- can be taken again today (this week)
 		end
 	end
 	update(player, def, "Abandoned")
@@ -1226,6 +1368,12 @@ local function pollPlayer(player: Player)
 				end
 			elseif (t == "Waypoint" or t == "ReachLevel" or t == "Enter" or t == "Patron" or t == "Faction") and instantDone(player, hero, def, objective) then
 				addProgress(player, hero, q, questId, i, Quests.Need(objective))
+			elseif t == "Tally" then
+				local now = math.min(tallyHave(hero, entry, i, objective), Quests.Need(objective))
+				local before = have(entry, i)
+				if now > before then
+					addProgress(player, hero, q, questId, i, now - before)
+				end
 			end
 			if q.Active[questId] ~= entry or entry.Ready then
 				break -- the quest moved on (next step, ready or complete)
@@ -1893,7 +2041,12 @@ local function onDebug(player: Player, op: any, questId: any)
 		for _, required in def.Requires or {} do
 			q.Done[required] = true
 		end
-		if def.Kind == "Bounty" then
+		if def.Kind == "Bounty" and def.Weekly then
+			ensureWeekly(player, hero, q)
+			if not table.find(q.Weekly.Offered, questId) then
+				table.insert(q.Weekly.Offered, questId)
+			end
+		elseif def.Kind == "Bounty" then
 			ensureDaily(player, hero, q)
 			if not table.find(q.Daily.Offered, questId) then
 				table.insert(q.Daily.Offered, questId)
@@ -2050,6 +2203,10 @@ function QuestService.Start()
 						local hero = heroOf(player)
 						if hero and ensureDaily(player, hero, questsOf(hero)) then
 							OnlineNet.Toast(player, "New bounties are posted on the town boards.", "Info")
+							publishSoon(player)
+						end
+						if hero and ensureWeekly(player, hero, questsOf(hero)) then
+							OnlineNet.Toast(player, "New weekly contracts are posted on the Helios' Rest board.", "Info")
 							publishSoon(player)
 						end
 					end

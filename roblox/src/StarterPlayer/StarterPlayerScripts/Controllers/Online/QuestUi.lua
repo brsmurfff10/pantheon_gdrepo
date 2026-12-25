@@ -100,15 +100,30 @@ local buildRewards: () -> ()
 local showRewards: (kicker: string, name: string, rewards: any, color: Color3) -> ()
 local showOffer: (data: any) -> ()
 
+-- wave 9: Forge shards (weekly contracts), which DialogUi.RewardsText does not list
+local SHARD_NAMES = { Dust = "Arcane Dust", Shard = "Veiled Shard", Ember = "Godforged Ember" }
+local function shardsText(rewards: any): string
+	if type(rewards) ~= "table" or type(rewards.Shards) ~= "table" then
+		return ""
+	end
+	local parts = {}
+	for _, s in rewards.Shards do
+		if type(s) == "table" and tonumber(s.Count) then
+			table.insert(parts, `{s.Count} {SHARD_NAMES[s.Id] or tostring(s.Id)}`)
+		end
+	end
+	return if #parts > 0 then `  ·  <font color="#B48CFF">{table.concat(parts, ", ")}</font>` else ""
+end
+
 local function rewardsText(rewards: any): string
 	local dialog = getDialogUi()
 	if dialog and type(dialog.RewardsText) == "function" then
 		local ok, text = pcall(dialog.RewardsText, rewards)
 		if ok and type(text) == "string" then
-			return text
+			return text -- DialogUi.RewardsText lists Forge shards itself now
 		end
 	end
-	return ""
+	return shardsText(rewards)
 end
 
 local function activeList(): { any }
@@ -779,7 +794,8 @@ refreshLog = function()
 		return
 	end
 	for _, quest in quests do
-		local group = if quest.Kind == "Bounty" then "BOUNTIES"
+		local group = if quest.Weekly then "WEEKLY CONTRACTS"
+			elseif quest.Kind == "Bounty" then "BOUNTIES"
 			elseif quest.Kind == "Main" then "★ MAIN STORY: " .. string.upper(tostring(quest.Chapter or ""))
 			elseif quest.Kind == "Side" then "SIDE: " .. string.upper(tostring(quest.Line or "Side quests"))
 			else "STORY: " .. string.upper(tostring(quest.Chapter or "The Dawn-Ember"))
@@ -846,7 +862,7 @@ refreshLog = function()
 	detail.Abandon.Visible = quest ~= nil and not isMain
 	detail.Guide.Visible = quest ~= nil
 	if quest then
-		local kindText = if quest.Kind == "Bounty" then "DAILY BOUNTY" elseif quest.Kind == "Side" then "SIDE QUEST" elseif isMain then "★ MAIN STORY" else "STORY QUEST"
+		local kindText = if quest.Weekly then "WEEKLY CONTRACT" elseif quest.Kind == "Bounty" then "DAILY BOUNTY" elseif quest.Kind == "Side" then "SIDE QUEST" elseif isMain then "★ MAIN STORY" else "STORY QUEST"
 		local series = if type(quest.Chapter) == "string" then quest.Chapter elseif type(quest.Line) == "string" then quest.Line else nil
 		detail.Kicker.Text = `{kindText}  ·  LEVEL {tonumber(quest.Level) or 1}` .. (if series then `  ·  {string.upper(series)}` else "")
 		detail.Name.Text = OnlineUi.EscapeRich(tostring(quest.Name or ""))
@@ -1226,7 +1242,7 @@ local function onUpdate(data: any)
 			end
 			sub = table.concat(lines, "\n")
 		end
-		showBanner(if data.Kind == "Bounty" then "BOUNTY ACCEPTED" elseif data.Kind == "Main" then "★ MAIN STORY" else "QUEST ACCEPTED", name, sub, color)
+		showBanner(if data.Weekly then "WEEKLY CONTRACT ACCEPTED" elseif data.Kind == "Bounty" then "BOUNTY ACCEPTED" elseif data.Kind == "Main" then "★ MAIN STORY" else "QUEST ACCEPTED", name, sub, color)
 		OnlineUi.Sound("ui_click")
 		-- the newest quest is the one to guide toward (once QuestService's markers for it arrive)
 		local questId = data.Id
@@ -1256,7 +1272,7 @@ local function onUpdate(data: any)
 		showBanner("QUEST READY", name, `<font color="#6EE678">{OnlineUi.EscapeRich(tostring(data.Text or ""))}</font>`, color, 3.5)
 		OnlineUi.Sound("obol_pickup")
 	elseif event == "Completed" then
-		showRewards(if data.Kind == "Bounty" then "BOUNTY COMPLETE" elseif data.Kind == "Main" then "★ STORY COMPLETE" else "QUEST COMPLETE", name, data.Rewards, color)
+		showRewards(if data.Weekly then "WEEKLY CONTRACT COMPLETE" elseif data.Kind == "Bounty" then "BOUNTY COMPLETE" elseif data.Kind == "Main" then "★ STORY COMPLETE" else "QUEST COMPLETE", name, data.Rewards, color)
 	elseif event == "Abandoned" then
 		pushFeed(`Abandoned: {OnlineUi.EscapeRich(name)}`, Theme.Subtext)
 	end

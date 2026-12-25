@@ -136,14 +136,21 @@ Config.Combat = table.freeze({
 	MaxRewind = 0.3,
 })
 
--- Match flow. Mode selects a TeamSize entry; adding a mode needs no code changes.
+-- Match flow. Mode is the default queue (the lobby's READY button and Coliseum heroes who don't pick one); every
+-- mode in QueueModes has its own queue and its own rating (RatingService). Adding a mode needs no code changes.
+-- Arena seasons follow Shared/Online/Seasons: at a season's start each rating is pulled SeasonSoftReset of the way back
+-- to Config.Ranked.StartingRating, and the last season's best rank tier (a mode counts after SeasonMinGames games)
+-- earns Seasons.ArenaRewards (granted server-side, once per season, RatingService).
 Config.Match = table.freeze({
 	Mode = "2v2",
 	Modes = table.freeze({
 		["1v1"] = table.freeze({ TeamSize = 1 }),
-		["2v2"] = table.freeze({ TeamSize = 2 }),
-		["3v3"] = table.freeze({ TeamSize = 3 }),
+		["2v2"] = table.freeze({ TeamSize = 2, Name = "Duo Arena" }),
+		["3v3"] = table.freeze({ TeamSize = 3, Name = "Trio Arena" }),
 	}),
+	QueueModes = table.freeze({ "2v2", "3v3" }), -- selectable queues (lobby SetQueueMode, ColiseumJoin(mode))
+	SeasonSoftReset = 0.5, -- fraction of the distance to StartingRating a rating moves at a season's start
+	SeasonMinGames = 5, -- ranked games in a mode during a season before its tier earns season rewards
 	RoundsToWin = 3,
 	StartCountdown = 5, -- seconds after enough players are ready
 	PreRoundDuration = 3, -- frozen and invulnerable at spawn

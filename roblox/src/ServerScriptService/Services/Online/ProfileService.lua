@@ -763,8 +763,9 @@ local function sanitizeToyFields(character: Character, raw: any)
 			end
 		end
 	end
-	local title = str(raw.Title, 64)
-	character.Title = if title and character.Achievements[title] then title else nil
+	local title = str(raw.Title, 80) -- SetTitle accepts up to 80 ("T:" + text)
+	-- an achievement id, or an earned title text "T:<text>" (season / arena titles, Hero.Endgame.Titles; wave 9)
+	character.Title = if title and (character.Achievements[title] or (string.sub(title, 1, 2) == "T:" and #title > 2)) then title else nil
 	local login = type(raw.Login) == "table" and raw.Login or {}
 	character.Login = {
 		Last = int(login.Last, 0, 0, 1e7),

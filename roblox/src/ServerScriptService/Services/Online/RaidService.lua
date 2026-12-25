@@ -32,6 +32,11 @@
 -- Scaling: health x Leveling.MobPower(group level) x (1 + HealthPerMember x (weighted members - 1)), companions
 -- weighted CompanionWeight; damage x MobPower; mechanics' damage is a fraction of each victim's max health.
 --
+-- Entrances and analytics (wave 9): each boss's pull plays BossIntroService (the short camera swing the first time a
+-- hero meets it, the name card after; the boss holds still through the swing) and its mechanics banner follows
+-- INTRO_HOLD later. Telemetry: the Raid funnel (Entered / Achlys Engaged / Achlys Defeated / Erebus Engaged /
+-- Cleared), Progression "RaidBoss" per kill, Custom "RaidWipe".
+--
 -- Player attributes: InRaid (run id, while in the raid). Model attributes: UmbralWeight (stacks, on members),
 -- RaidBoss (boss key, on bosses), Shrouded (adds alive, on Erebus).
 -- OnlineEvent (server -> client):
@@ -84,6 +89,10 @@ local getTrials = OnlineNet.Lazy("Trials/TrialService")
 local getMobs = OnlineNet.Lazy("Trials/MobService")
 local getStates = OnlineNet.Lazy("CharacterStateService")
 local getTraining = OnlineNet.Lazy("TrainingService")
+-- wave 9 (stream D): boss entrances (BossIntroService) and the Raid funnel / progression events (Telemetry)
+local getIntro = OnlineNet.Lazy("Online/BossIntroService")
+local getTelemetry = OnlineNet.Lazy("Online/Telemetry")
+local getBoards = OnlineNet.Lazy("Online/LeaderboardService") -- wave 9: the Erebus fastest-clear board
 
 local RaidService = {}
 
@@ -115,6 +124,7 @@ type Raid = {
 	Fx: Folder?,
 	Finished: ((number, boolean, { Player }) -> ())?,
 	Opts: any,
+	StartedAt: number?, -- os.clock() at launch (the Erebus fastest-clear board)
 }
 
 local raids: { [number]: Raid } = {}
@@ -245,6 +255,37 @@ end
 
 local function banner(raid: Raid, text: string, sub: string?, color: Color3?)
 	fx(raid, { Kind = "Banner", Text = text, Sub = sub, Color = color })
+end
+
+-- The Raid funnel step for everyone in the raid (Telemetry: 1 Entered, 2 Achlys Engaged, 3 Achlys Defeated,
+-- 4 Erebus Engaged, 5 Cleared).
+local function funnel(raid: Raid, step: number, players: { Player }?)
+	local telemetry = getTelemetry()
+	for _, p in players or humansIn(raid) do
+		call(telemetry, "Funnel", p, "Raid", step, nil, if step == 1 then { `Level - {raid.Level}`, `Players - {#raid.Players}`, `Companions - {raid.Companions or 0}` } else nil)
+	end
+end
+
+local INTRO_HOLD = 2.6 -- s: the boss's mechanics banner waits for its entrance (name card) to land first
+
+-- A boss's entrance (BossIntroService: the short camera swing the first time, the name card after), then its
+-- mechanics banner. Returns at once; the banner follows INTRO_HOLD later while the same encounter runs.
+local function introduce(raid: Raid, e: any, bossKey: string, model: Model?, color: Color3, text: string, sub: string)
+	local intro = getIntro()
+	local played = false
+	if intro and model then
+		local ok = call(intro, "Play", humansIn(raid), bossKey, R.Bosses[bossKey].Name, model, { Color = color })
+		played = ok
+	end
+	if not played then
+		banner(raid, text, sub, color)
+		return
+	end
+	task.delay(INTRO_HOLD, function()
+		if raid.Encounter == e then
+			banner(raid, text, sub, color)
+		end
+	end)
 end
 
 local function telegraph(raid: Raid, data: { [string]: any }): number
@@ -884,7 +925,8 @@ local function startAchlys(raid: Raid, room: any)
 	end
 	e.Pools = {}
 	setTimer(raid, "tears", "Tears of Achlys", T.TearsEvery, Color3.fromRGB(200, 210, 230))
-	banner(raid, "ACHLYS, THE DEATH-MIST", "Spread from the marked. Kill the mourners.", Color3.fromRGB(210, 215, 235))
+	introduce(raid, e, "achlys", boss, Color3.fromRGB(210, 215, 235), "ACHLYS, THE DEATH-MIST", "Spread from the marked. Kill the mourners.")
+	funnel(raid, 2)
 	broadcast(raid)
 end
 
@@ -1227,7 +1269,8 @@ local function startErebus(raid: Raid, room: any)
 	end
 	setTimer(raid, "adds", "Heralds of Night", T.AddEvery * 0.6, VIOLET)
 	e.Clock.adds = os.clock() + T.AddEvery * 0.6
-	banner(raid, "EREBUS, THE UNLIT", "Tanks: swap at 5 Umbral Weight. Kill the heralds.", VIOLET)
+	introduce(raid, e, "erebus", boss, VIOLET, "EREBUS, THE UNLIT", "Tanks: swap at 5 Umbral Weight. Kill the heralds.")
+	funnel(raid, 4)
 	broadcast(raid)
 end
 
@@ -1522,6 +1565,11 @@ local function victory(raid: Raid, bossKey: string, at: Vector3)
 		end
 	end
 	banner(raid, `{string.upper(R.Bosses[bossKey].Name)} IS DEFEATED`, if bossKey == "erebus" then "The Halls of Erebus are cleared" else "The way down opens", GOLD)
+	funnel(raid, if bossKey == "erebus" then 5 else 3)
+	local telemetry = getTelemetry()
+	for _, player in humansIn(raid) do
+		call(telemetry, "Progression", player, "RaidBoss", bossKey, { Value = raid.Wipes, Detail = `Wipes - {math.min(raid.Wipes, 5)}{if raid.Wipes > 5 then "+" else ""}` })
+	end
 	if bossKey == "erebus" then
 		for _, player in humansIn(raid) do
 			call(getAchievements(), "Progress", player, "RaidClears", 1)
@@ -1533,6 +1581,10 @@ local function victory(raid: Raid, bossKey: string, at: Vector3)
 				data.Clears += 1
 				EndgameData.Dirty(player, true)
 			end
+		end
+		local cleared = humansIn(raid)
+		if #cleared > 0 and raid.StartedAt then
+			call(getBoards(), "SubmitClear", cleared, "Raid", "Erebus", os.clock() - raid.StartedAt)
 		end
 	end
 	bossChest(raid, bossKey, at)
@@ -1711,6 +1763,10 @@ local function hooksFor(raid: Raid)
 		end
 		local roomId = e.Room.Id
 		raid.Wipes += 1
+		local telemetry = getTelemetry()
+		for _, p in humansIn(raid) do
+			call(telemetry, "Custom", p, "RaidWipe", 1, { `Boss - {if e.Kind == "Trash" then "trash" else string.lower(tostring(e.Kind))}`, `Phase - {e.Phase or 1}` })
+		end
 		endEncounter(raid)
 		fx(raid, { Kind = "Wipe" })
 		banner(raid, "THE RAID HAS FALLEN", "Regroup at the door and try again", RED)
@@ -1746,6 +1802,7 @@ function RaidService.Launch(players: { Player }, opts: { [string]: any }): (bool
 		Fx = nil,
 		Finished = opts.Finished,
 		Opts = nil,
+		StartedAt = os.clock(),
 	}
 	local h = hooksFor(raid)
 	pending[raid] = true
@@ -1775,6 +1832,7 @@ function RaidService.Launch(players: { Player }, opts: { [string]: any }): (bool
 	for _, p in players do
 		p:SetAttribute("InRaid", runId)
 	end
+	funnel(raid, 1, players)
 	return true, nil, runId
 end
 

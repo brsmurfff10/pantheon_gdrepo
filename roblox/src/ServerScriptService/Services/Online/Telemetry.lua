@@ -24,9 +24,30 @@
 --                                                  name or reason ("Vendor", "Respec"); nil = taken from the caller
 --   Telemetry.Start()                              hooks QuestService / ProgressionService / MobService / dungeon
 --                                                  signals (each optional)
+--
+-- Recurring funnels (LogFunnelStepEvent, wave 9; at most 9 besides onboarding, so only these four):
+--   Dungeon  1 Queued (gate or Finder) · 2 Entered · 3 Warden · 4 Cleared
+--   Raid     1 Entered · 2 Achlys Engaged · 3 Achlys Defeated · 4 Erebus Engaged · 5 Cleared
+--   Rift     1 Started · 2 Guardian · 3 Completed        (a timeout ends the session at 2; see Custom "RiftResult")
+--   Shop     1 Opened · 2 Previewed · 3 Purchase Attempt · 4 Purchased
+-- Each (player, funnel) has one open session: step 1 always opens a new one (a fresh GUID), a later step joins the
+-- open one (or opens one: Roblox then counts the skipped steps as done), a step at or below the session's last is
+-- dropped (a wipe and re-pull doesn't log "Achlys Engaged" twice). Custom fields go on step 1 (the dashboard
+-- segments by the first step's).
+-- Custom events (LogCustomEvent; at most 100 names, so few names and custom fields): "Progression" (kind, id,
+-- detail) and whatever Telemetry.Custom names (RaidWipe, WorldBoss, RiftResult ...).
+--
+--   Telemetry.Funnel(player, funnel, step, name?, fields?)   funnel: "Dungeon" | "Raid" | "Rift" | "Shop"; step: a
+--                                                  number or a step name from FUNNELS ("Warden"); fields: up to three
+--                                                  strings ({ "Dungeon - Yomi", "Level - 20" }) for step 1
+--   Telemetry.EndFunnel(player, funnel)            closes the open session (the next step starts a new one)
+--   Telemetry.Progression(player, kind, id, extra?) a milestone: Custom "Progression" { "Kind - <kind>", "Id - <id>",
+--                                                  extra (a string, or { Value = n, Detail = string }) }
+--   Telemetry.Custom(player, name, value?, fields?) LogCustomEvent (value defaults to 1; fields as Funnel's)
 
 local Players = game:GetService("Players")
 local AnalyticsService = game:GetService("AnalyticsService")
+local HttpService = game:GetService("HttpService")
 
 local OnlineNet = require(script.Parent.OnlineNet)
 
@@ -187,11 +208,161 @@ local function flush(player: Player)
 	end
 end
 
+----------------------------------------------------------------------------------------------------
+-- Recurring funnels, progression and custom events (wave 9)
+----------------------------------------------------------------------------------------------------
+
+local FUNNELS: { [string]: { string } } = {
+	Dungeon = { "Queued", "Entered", "Warden", "Cleared" },
+	Raid = { "Entered", "Achlys Engaged", "Achlys Defeated", "Erebus Engaged", "Cleared" },
+	Rift = { "Started", "Guardian", "Completed" },
+	Shop = { "Opened", "Previewed", "Purchase Attempt", "Purchased" },
+}
+Telemetry.Funnels = FUNNELS
+
+local MAX_CUSTOM_NAMES = 100
+local FIELD_KEYS = { "CustomField01", "CustomField02", "CustomField03" }
+
+local sessions: { [Player]: { [string]: { Id: string, Last: number } } } = {}
+local customNames: { [string]: boolean } = {}
+local customCount = 0
+
+local function isPlayer(player: any): boolean
+	return typeof(player) == "Instance" and player:IsA("Player")
+end
+
+-- { "A - b", ... } or { CustomField01 = ... } -> the AnalyticsService custom-field map (strings, at most 3), or nil.
+local function fieldsOf(fields: any): { [string]: string }?
+	if type(fields) ~= "table" then
+		return nil
+	end
+	local out: { [string]: string } = {}
+	local any = false
+	for i, key in FIELD_KEYS do
+		local v = fields[i]
+		if v == nil then
+			v = fields[key]
+		end
+		if v ~= nil then
+			local text = string.sub(tostring(v), 1, 60)
+			if text ~= "" then
+				out[(Enum.AnalyticsCustomFieldKeys :: any)[key].Name] = text
+				any = true
+			end
+		end
+	end
+	return if any then out else nil
+end
+
+local function fieldsText(fields: { [string]: string }?): string
+	if not fields then
+		return ""
+	end
+	local parts = {}
+	for _, key in FIELD_KEYS do
+		if fields[key] then
+			table.insert(parts, fields[key])
+		end
+	end
+	return if #parts > 0 then " {" .. table.concat(parts, ", ") .. "}" else ""
+end
+
+function Telemetry.Funnel(player: Player, funnel: string, step: any, name: string?, fields: any?)
+	local steps = FUNNELS[funnel]
+	if not steps or not isPlayer(player) then
+		return
+	end
+	local index: number? = nil
+	if type(step) == "number" then
+		index = math.floor(step)
+	elseif type(step) == "string" then
+		index = table.find(steps, step)
+	end
+	if not index or index < 1 or index > #steps then
+		return
+	end
+	local stepName = if type(name) == "string" and name ~= "" then name else steps[index]
+	local byPlayer = sessions[player]
+	if not byPlayer then
+		byPlayer = {}
+		sessions[player] = byPlayer
+	end
+	local session = byPlayer[funnel]
+	if index == 1 or not session then
+		session = { Id = HttpService:GenerateGUID(false), Last = 0 }
+		byPlayer[funnel] = session
+	elseif index <= session.Last then
+		return -- already logged in this session (a wipe and re-pull, a second preview)
+	end
+	session.Last = index
+	local custom = fieldsOf(fields)
+	if IS_STUDIO then
+		print(`[Analytics] funnel {funnel}#{string.sub(session.Id, 1, 8)} {index} {stepName} ({player.Name}){fieldsText(custom)}`)
+		return
+	end
+	pcall(AnalyticsService.LogFunnelStepEvent, AnalyticsService, player, funnel, session.Id, index, stepName, custom)
+end
+
+function Telemetry.EndFunnel(player: Player, funnel: string)
+	local byPlayer = sessions[player]
+	if byPlayer then
+		byPlayer[funnel] = nil
+	end
+end
+
+function Telemetry.Custom(player: Player, name: string, value: number?, fields: any?)
+	if not isPlayer(player) or type(name) ~= "string" or name == "" then
+		return
+	end
+	if not customNames[name] then
+		if customCount >= MAX_CUSTOM_NAMES then
+			return -- Roblox's cap on custom event names: never spend it on a typo
+		end
+		customNames[name] = true
+		customCount += 1
+	end
+	local amount = if type(value) == "number" and value == value then value else 1
+	local custom = fieldsOf(fields)
+	if IS_STUDIO then
+		print(`[Analytics] custom {name} {amount} ({player.Name}){fieldsText(custom)}`)
+		return
+	end
+	pcall(AnalyticsService.LogCustomEvent, AnalyticsService, player, name, amount, custom)
+end
+
+-- A milestone (a dungeon cleared, a raid boss felled, a world boss slain, a rift tier, ...). Kept to one event name
+-- ("Progression") with the kind and id in custom fields, so it never eats the 100-name budget.
+function Telemetry.Progression(player: Player, kind: string, id: any, extra: any?)
+	if type(kind) ~= "string" then
+		return
+	end
+	local value = 1
+	local detail: string? = nil
+	if type(extra) == "table" then
+		value = if type(extra.Value) == "number" then extra.Value else 1
+		detail = if extra.Detail ~= nil then tostring(extra.Detail) else nil
+	elseif extra ~= nil then
+		detail = tostring(extra)
+	end
+	Telemetry.Custom(player, "Progression", value, { `Kind - {kind}`, `Id - {tostring(id)}`, detail })
+end
+
 function Telemetry.Start()
 	if started then
 		return
 	end
 	started = true
+	-- the wave 9 tutorial tips' server half (Services/Online/TutorialService): started here too, so the cards work
+	-- before Main.server.lua lists it (its Start is idempotent)
+	task.defer(function()
+		local tutorial = OnlineNet.Lazy("Online/TutorialService")()
+		if tutorial and type(tutorial.Start) == "function" then
+			local ok, err = pcall(tutorial.Start)
+			if not ok then
+				warn(`[Telemetry] TutorialService failed to start: {err}`)
+			end
+		end
+	end)
 	local function connect(path: string, signalName: string, fn: (...any) -> ())
 		local module = OnlineNet.Lazy(path)()
 		local signal = module and module[signalName]
@@ -257,6 +428,7 @@ function Telemetry.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		flush(player)
 		logged[player] = nil
+		sessions[player] = nil
 	end)
 	task.spawn(function()
 		while true do

@@ -9,7 +9,11 @@
 --   MatchEnd  results and rating changes; rematch vote, then everyone returns to the lobby.
 --
 -- One match runs at a time (one arena). Players who join or ready up during a match wait in the
--- lobby for the next one. Team size comes from Config.Match.Mode, so 1v1/3v3 need no code changes.
+-- lobby for the next one. Every Config.Match.QueueModes entry ("2v2", "3v3") is its own queue: a lobby player's
+-- readiness counts for their chosen mode (lobby action SetQueueMode, MatchService.SetReady's mode; default
+-- Config.Match.Mode), the first mode with enough ready players starts (the longest-waiting player's mode first), and
+-- the match is rated in that mode's rating (RatingService). The State snapshot's Mode / TeamSize are the running
+-- match's (else the default mode's) and Queues = { [mode] = { Ready, Required, TeamSize } } shows every queue.
 -- In Studio, empty slots are filled with target bots (Config.Debug.FillMatchWithBots).
 -- Lobby players can also enter practice (PracticeService); a practising player cannot ready up.
 --
@@ -56,7 +60,8 @@ local LobbyAction = Remotes.LobbyAction
 local settings = Config.Match
 local mode = settings.Modes[settings.Mode]
 assert(mode, `Unknown match mode {settings.Mode}`)
-local TEAM_SIZE = mode.TeamSize
+local DEFAULT_MODE = settings.Mode
+local QUEUE_MODES: { string } = (settings :: any).QueueModes or { DEFAULT_MODE }
 local TEAM_IDS = TeamService.TeamIds
 
 local Phase = table.freeze({
@@ -85,6 +90,8 @@ type Participant = {
 }
 
 type Match = {
+	Mode: string,
+	TeamSize: number,
 	Participants: { Participant },
 	Score: { [string]: number },
 	Round: number,
@@ -98,7 +105,7 @@ type Match = {
 
 local MatchService = {}
 
-local lobby: { [Player]: { Ready: boolean, ReadyAt: number } } = {}
+local lobby: { [Player]: { Ready: boolean, ReadyAt: number, Mode: string } } = {}
 local match: Match? = nil
 local phase = Phase.Lobby
 local phaseEndsAt = 0
@@ -111,11 +118,28 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
-local function humansRequired(): number
+local function teamSizeOf(modeId: string?): number
+	local def = settings.Modes[modeId or DEFAULT_MODE] or mode
+	return def.TeamSize
+end
+
+local function queueMode(value: any): string?
+	if typeof(value) ~= "string" then
+		return nil
+	end
+	for _, id in QUEUE_MODES do
+		if id == value then
+			return id
+		end
+	end
+	return nil
+end
+
+local function humansRequired(modeId: string?): number
 	if RunService:IsStudio() and Config.Debug.FillMatchWithBots then
 		return 1
 	end
-	return TEAM_SIZE * 2
+	return teamSizeOf(modeId) * 2
 end
 
 local function championOf(player: Player): string
@@ -148,6 +172,7 @@ local function snapshot()
 			Name = player.DisplayName,
 			ChampionId = championOf(player),
 			Ready = entry.Ready,
+			Mode = entry.Mode,
 			InMatch = participantOf(player) ~= nil,
 		})
 	end
@@ -182,12 +207,24 @@ local function snapshot()
 			RematchVotes = votes,
 		}
 	end
+	local shownMode = if match then match.Mode else DEFAULT_MODE
+	local queues = {}
+	for _, id in QUEUE_MODES do
+		local ready = 0
+		for _, entry in lobby do
+			if entry.Ready and entry.Mode == id then
+				ready += 1
+			end
+		end
+		queues[id] = { Ready = ready, Required = humansRequired(id), TeamSize = teamSizeOf(id) }
+	end
 	return {
 		Phase = phase,
 		PhaseEndsAt = phaseEndsAt,
-		Mode = settings.Mode,
-		TeamSize = TEAM_SIZE,
-		Required = humansRequired(),
+		Mode = shownMode,
+		TeamSize = teamSizeOf(shownMode),
+		Required = humansRequired(shownMode),
+		Queues = queues,
 		Lobby = lobbyList,
 		Match = matchView,
 		ArenaBusy = vs ~= nil, -- a VS AI match holds the arena; ranked starts once it ends
@@ -229,11 +266,11 @@ local function sendToLobby(player: Player)
 	end
 end
 
-local function readyPlayers(): { Player }
+local function readyPlayers(modeId: string?): { Player }
 	local ready = {}
 	for player, entry in lobby do
 		-- InTrial: in a Trials run (TrialService); InWorld: in the Online world (WorldService). Never drafted meanwhile.
-		if entry.Ready and not participantOf(player) and not player:GetAttribute("InTrial") and not player:GetAttribute("InWorld") then
+		if entry.Ready and (modeId == nil or entry.Mode == modeId) and not participantOf(player) and not player:GetAttribute("InTrial") and not player:GetAttribute("InWorld") then
 			table.insert(ready, player)
 		end
 	end
@@ -245,8 +282,25 @@ end
 
 local startMatch: () -> ()
 
+-- The queue that can start now: of the modes with enough ready players, the one whose longest-waiting player readied
+-- first. nil when none can.
+local function startableMode(): string?
+	local best: string? = nil
+	local bestAt = math.huge
+	for _, id in QUEUE_MODES do
+		local ready = readyPlayers(id)
+		if #ready >= humansRequired(id) then
+			local at = lobby[ready[1]].ReadyAt
+			if at < bestAt then
+				best, bestAt = id, at
+			end
+		end
+	end
+	return best
+end
+
 local function evaluateLobby()
-	local enough = #readyPlayers() >= humansRequired() and vs == nil
+	local enough = startableMode() ~= nil and vs == nil
 	if phase == Phase.Lobby and enough then
 		setPhase(Phase.Starting, settings.StartCountdown, startMatch)
 	elseif phase == Phase.Starting and not enough then
@@ -435,7 +489,7 @@ endMatch = function(winner: string, forfeit: boolean)
 			table.insert(teams[participant.TeamId], participant.Player)
 		end
 	end
-	current.RatingChanges = RatingService.ApplyMatchResult(teams, winner)
+	current.RatingChanges = RatingService.ApplyMatchResult(teams, winner, current.Mode)
 	setPhase(Phase.MatchEnd, settings.ResultsDuration, returnAllToLobby)
 end
 
@@ -471,9 +525,9 @@ local function rematch()
 end
 
 -- Snake draft by rating (1st -> A, 2nd/3rd -> B, 4th/5th -> A, ...) keeps teams balanced.
-local function draftTeams(players: { Player }): { [Player]: string }
+local function draftTeams(players: { Player }, modeId: string): { [Player]: string }
 	table.sort(players, function(a, b)
-		return RatingService.GetRating(a) > RatingService.GetRating(b)
+		return RatingService.GetRating(a, modeId) > RatingService.GetRating(b, modeId)
 	end)
 	local assignment = {}
 	for index, player in players do
@@ -484,16 +538,18 @@ local function draftTeams(players: { Player }): { [Player]: string }
 end
 
 startMatch = function()
-	local ready = readyPlayers()
-	if #ready < humansRequired() or vs ~= nil then
+	local modeId = startableMode()
+	if not modeId or vs ~= nil then
 		setPhase(Phase.Lobby)
 		return
 	end
+	local teamSize = teamSizeOf(modeId)
+	local ready = readyPlayers(modeId)
 	local selected = {}
-	for index = 1, math.min(#ready, TEAM_SIZE * 2) do
+	for index = 1, math.min(#ready, teamSize * 2) do
 		table.insert(selected, ready[index])
 	end
-	local assignment = draftTeams(selected)
+	local assignment = draftTeams(selected, modeId)
 
 	local participants: { Participant } = {}
 	local slots = { A = 0, B = 0 }
@@ -517,7 +573,7 @@ startMatch = function()
 		})
 	end
 	for _, teamId in TEAM_IDS do
-		while slots[teamId] < TEAM_SIZE do
+		while slots[teamId] < teamSize do
 			slots[teamId] += 1
 			table.insert(participants, {
 				Player = nil,
@@ -536,6 +592,8 @@ startMatch = function()
 	end
 
 	match = {
+		Mode = modeId,
+		TeamSize = teamSize,
 		Participants = participants,
 		Score = { A = 0, B = 0 },
 		Round = 0,
@@ -1287,13 +1345,19 @@ function MatchService.ClearReady(player: Player)
 end
 
 -- Readies (or unreadies) a lobby player for ranked from another service (Pantheon Online's Coliseum NPC,
--- Online/DuelService), with the SetReady lobby action's checks. True when the readiness was set.
-function MatchService.SetReady(player: Player, ready: boolean): boolean
+-- Online/DuelService), with the SetReady lobby action's checks. `modeId` (a Config.Match.QueueModes entry) picks the
+-- queue; nil keeps the player's current one. True when the readiness was set.
+function MatchService.SetReady(player: Player, ready: boolean, modeId: string?): boolean
 	local entry = lobby[player]
 	if not entry or participantOf(player) or vsParticipantOf(player) or isSpectator(player)
 		or PracticeService.IsPracticing(player) or player:GetAttribute("InTrial") or player:GetAttribute("InWorld")
 	then
 		return false
+	end
+	local chosen = queueMode(modeId)
+	if chosen then
+		entry.Mode = chosen
+		player:SetAttribute("QueueMode", chosen)
 	end
 	entry.Ready = ready == true
 	entry.ReadyAt = os.clock()
@@ -1371,6 +1435,17 @@ local function onLobbyAction(player: Player, action: any, value: any)
 		entry.Ready = value
 		entry.ReadyAt = os.clock()
 		evaluateLobby()
+	elseif action == "SetQueueMode" then
+		-- value: a Config.Match.QueueModes id; the player's readiness carries over to the new queue
+		local entry = lobby[player]
+		local chosen = queueMode(value)
+		if not entry or not chosen or participant or inVs then
+			return
+		end
+		entry.Mode = chosen
+		entry.ReadyAt = os.clock()
+		player:SetAttribute("QueueMode", chosen)
+		evaluateLobby()
 	elseif action == "Rematch" then
 		if inVs then
 			vsRematch(player)
@@ -1439,7 +1514,8 @@ local function onLobbyAction(player: Player, action: any, value: any)
 end
 
 local function onPlayerAdded(player: Player)
-	lobby[player] = { Ready = false, ReadyAt = 0 }
+	lobby[player] = { Ready = false, ReadyAt = 0, Mode = DEFAULT_MODE }
+	player:SetAttribute("QueueMode", DEFAULT_MODE)
 	sendToLobby(player)
 	broadcast()
 end
@@ -1462,7 +1538,7 @@ local function onPlayerRemoving(player: Player)
 					table.insert(opponents, other.Player)
 				end
 			end
-			RatingService.ApplyLeaverPenalty(player, RatingService.AverageRating(opponents))
+			RatingService.ApplyLeaverPenalty(player, RatingService.AverageRating(opponents, match.Mode), match.Mode)
 			if not checkForfeit() then
 				checkRoundEnd()
 				broadcast()

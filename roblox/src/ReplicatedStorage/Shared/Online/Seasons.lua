@@ -75,6 +75,49 @@ Seasons.List = {
 
 Seasons.OverrideId = nil :: string?
 
+-- Arena seasons (RatingService; ONLINE.md "Wave 9", Stream C). At the end of a season every hero whose best ranked
+-- tier (Shared/Ranks, peak rating in a mode with Config.Match.SeasonMinGames games) reached a row earns that row and
+-- every row below it: looks and titles only, never power. Granted server-side, once per season (idempotent).
+-- The cosmetics are the Coliseum's own, never sold (Cosmetics.lua, Unlock.Kind "Arena": gladiator_*).
+--   Seasons.ArenaRewards = { { Tier, Title?, Cosmetic?, Gold? } } (ascending)
+--   Seasons.ArenaRewardsFor(tierId) -> { row }   every row up to and including that tier
+--   Seasons.ArenaTitle(tierId, seasonId) -> string?   the top title earned ("Gladiator of the Dawn-Ember (S1)")
+Seasons.ArenaRewards = table.freeze({
+	table.freeze({ Tier = "Bronze", Gold = 2000 }),
+	table.freeze({ Tier = "Silver", Gold = 4000, Title = "Arena Contender" }),
+	table.freeze({ Tier = "Gold", Cosmetic = "gladiator_cape", Title = "Arena Victor" }),
+	table.freeze({ Tier = "Platinum", Cosmetic = "gladiator_storm", Title = "Arena Champion" }),
+	table.freeze({ Tier = "Diamond", Cosmetic = "gladiator_trail", Title = "Diamond Gladiator" }),
+	table.freeze({ Tier = "Master", Cosmetic = "gladiator_master_cape", Title = "Master Gladiator" }),
+	table.freeze({ Tier = "Grandmaster", Cosmetic = "gladiator_halo", Title = "Grand Gladiator" }),
+})
+
+local TIER_ORDER = { Bronze = 1, Silver = 2, Gold = 3, Platinum = 4, Diamond = 5, Master = 6, Grandmaster = 7 }
+
+function Seasons.ArenaRewardsFor(tierId: any): { any }
+	local rank = TIER_ORDER[tierId] or 0
+	local rows = {}
+	for _, row in Seasons.ArenaRewards do
+		if (TIER_ORDER[row.Tier] or 99) <= rank then
+			table.insert(rows, row)
+		end
+	end
+	return rows
+end
+
+function Seasons.ArenaTitle(tierId: any, seasonId: any): string?
+	local title: string? = nil
+	for _, row in Seasons.ArenaRewardsFor(tierId) do
+		if row.Title then
+			title = row.Title
+		end
+	end
+	if title and type(seasonId) == "string" then
+		return `{title} ({seasonId})`
+	end
+	return title
+end
+
 function Seasons.Get(id: any): Season?
 	for _, season in Seasons.List do
 		if season.Id == id then

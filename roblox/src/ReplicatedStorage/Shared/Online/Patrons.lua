@@ -24,6 +24,8 @@
 --   Patrons.Tuning(championId) -> { [string]: number }?   a patron passive's numbers (nil for champion passives)
 --   Patrons.Epithet(championId) -> string   the god's epithet ("the Scarab of Dawn")
 --   Patrons.ChangeCost(level) -> number     gold to change a patron (the first pledge of a class is free)
+--   Patrons.EmpoweredTuning(championId) -> tuning?   the patron passive's numbers + its patron set's 4-piece overrides
+--   Patrons.EmpoweredText(championId) -> string?     that 4-piece line (ItemSets.Describe)
 --   Patrons.Flag                            NPC dialog flag set while the current class has a patron ("Change patron")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -124,6 +126,48 @@ local PASSIVES: { [string]: { Name: string, Description: string, Tuning: { [stri
 		Tuning = { Cooldown = 8, Radius = 8, Fraction = 0.30 },
 	},
 }
+
+-- Empowered gifts (ONLINE.md "Wave 9" Stream B: the patron sets' 4-piece bonus). Tuning overrides merged over the
+-- patron passive's own numbers while the hero wears 4 pieces of its patron's set and is pledged to that god
+-- (PatronService passes Patrons.EmpoweredTuning to PatronPassives.Attach). Text is the tooltip line. The four champion
+-- passives (Khepri, Skadi, Tamamo, Lyra) have no tuning here: their sets lean on the boon / Favoured / Form bonuses.
+local EMPOWERED: { [string]: { Tuning: { [string]: number }?, Text: string } } = {
+	Plutus = { Tuning = { MaxStacks = 14, Reduction = 0.02, ShieldPer = 0.045 }, Text = "Golden Hoard holds 14 stacks, each -2% damage taken and 4.5% max health of shield." },
+	Bront = { Tuning = { Every = 3, Fraction = 0.55 }, Text = "Anvil Heart strikes every 3rd Primary hit, for 55% of it." },
+	Korrin = { Tuning = { MaxStacks = 4, DamagePer = 0.10, Duration = 7 }, Text = "Warpath stacks to 4, +10% damage each, and lasts 7s." },
+	Oren = { Tuning = { Above = 0.75, CritDamage = 0.60 }, Text = "Steady Brush works on enemies above 75% health, with +60% crit damage." },
+	Mammon = { Tuning = { GoldPer = 1500, MaxDamage = 0.15, GoldFind = 0.40 }, Text = "Greed: +1% damage per 1,500 gold (up to 15%), +40% gold from kills." },
+	Nyx = { Tuning = { Behind = 0.30, Cone = 150, Window = 4 }, Text = "Night's Edge: +30% from a wider blind side; the sure crit waits 4s." },
+	Ariadne = { Tuning = { Refund = 1.5, Cooldown = 1.5 }, Text = "Thread of Fate takes 1.5s off every cooldown, once every 1.5s." },
+	Vex = { Tuning = { MaxStacks = 6, DamagePer = 0.05, Window = 5 }, Text = "Arcane Hunger: 6 stacks of +5% damage, fading after 5s." },
+	Thessa = { Tuning = { Every = 4, Targets = 3, Fraction = 0.40 }, Text = "Static Charge arcs every 4th hit to 3 enemies for 40%." },
+	Liora = { Tuning = { Cap = 0.25, Duration = 8 }, Text = "Radiance shields hold up to 25% max health for 8s." },
+	Maren = { Tuning = { Below = 0.45, Bonus = 0.60 }, Text = "Tidewell: +60% healing on targets below 45% health." },
+	Ostra = { Tuning = { Cooldown = 5, Radius = 10, Fraction = 0.40 }, Text = "Dawnlight blooms every 5s, 40% of the heal within 10 studs." },
+}
+
+-- A patron passive's numbers with the patron set's 4-piece overrides merged in (a fresh table), or nil when the god
+-- has no tunable patron passive.
+function Patrons.EmpoweredTuning(championId: any): { [string]: number }?
+	local own = type(championId) == "string" and PASSIVES[championId]
+	if not own then
+		return nil
+	end
+	local out = table.clone(own.Tuning)
+	local extra = EMPOWERED[championId]
+	if extra and extra.Tuning then
+		for key, value in extra.Tuning do
+			out[key] = value
+		end
+	end
+	return out
+end
+
+-- The 4-piece "empowered gift" tooltip line for a god (nil if none).
+function Patrons.EmpoweredText(championId: any): string?
+	local extra = type(championId) == "string" and EMPOWERED[championId]
+	return if extra then extra.Text else nil
+end
 
 function Patrons.Options(classId: any): { string }
 	local class = Classes.Get(classId)

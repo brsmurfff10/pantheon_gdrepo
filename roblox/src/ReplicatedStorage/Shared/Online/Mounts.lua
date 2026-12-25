@@ -143,7 +143,7 @@ local defs = {
 		Description = "A Daedalus automaton bull of riveted bronze, a furnace for a heart. It never tires and never forgives.",
 		Style = "Bull",
 		Colors = { Body = rgb(196, 128, 64), Accent = rgb(110, 70, 40), Trim = rgb(70, 160, 140), Glow = rgb(255, 150, 60) },
-		BodyFill = 1.1, -- its baked bronze reads near-black in daylight: MountController lights its flanks
+		BodyFill = 1.8, -- its baked bronze reads near-black in daylight: MountController lights its flanks
 		SeatHeight = 2.3,
 		Stance = "Sit",
 		Trail = "Sparks",

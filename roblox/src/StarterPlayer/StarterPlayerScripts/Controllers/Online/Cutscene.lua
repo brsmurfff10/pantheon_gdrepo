@@ -8,7 +8,10 @@
 --    "Cutscene") and the camera handed to CameraController.SetOverride. SKIP (bottom right, on the lower bar) ends it at once; a click,
 --    Space or Enter finishes the line being typed, then moves to the next one.
 --  * Boss intros (OnlineEvent "StoryBossIntro" { Name, Epithet, Model, Full, Color }): Full = a short scene with the
---    camera on the boss and a name card; otherwise only the name card, over the HUD.
+--    camera on the boss and a name card; otherwise only the name card, over the HUD. With Pan (seconds, at most 2.5;
+--    Services/Online/BossIntroService: world, dungeon, raid and rift bosses) the scene is one short swing instead, and
+--    it falls back to the card when the boss isn't streamed in or another scene is queued.
+--  * Start also starts Online/TutorialCards (idempotent) so the tips run even before ClientMain lists them.
 --  * Scenes queue (one at a time); each tells the server when done (OnlineAction StorySceneDone).
 --   Cutscene.Start(), Cutscene.Play(sceneId, data?), Cutscene.IsPlaying() -> boolean, Cutscene.Ended: Signal (sceneId)
 
@@ -693,6 +696,8 @@ local function finish()
 	end)
 end
 
+local PAN_MAX = 2.5 -- s: a BossIntroService swing (data.Pan) never holds the controls longer
+
 local function bossBeats(data: any): { any }
 	-- camera from the hero's side of the boss, low and close, swinging in
 	local root = rootPart()
@@ -701,6 +706,18 @@ local function bossBeats(data: any): { any }
 	if root and typeof(model) == "Instance" and model:IsA("Model") then
 		local d = root.Position - model:GetPivot().Position
 		yaw = math.deg(math.atan2(d.X, d.Z))
+	end
+	local pan = data and tonumber(data.Pan)
+	if pan then
+		-- the short entrance (BossIntroService: world, dungeon, raid and rift bosses): one quick swing, the card,
+		-- and the controls back; the card stays up over the HUD
+		pan = math.clamp(pan, 0.8, PAN_MAX)
+		return {
+			{ T = "Cam", Focus = "Boss", Yaw = yaw - 30, Pitch = 12, Dist = 28, Yaw2 = yaw + 6, Pitch2 = 15, Dist2 = 21, Time = pan, Height = 4 },
+			{ T = "Sound", Id = "boss_roar" },
+			{ T = "BossCard" },
+			{ T = "Wait", Time = pan },
+		}
 	end
 	return {
 		{ T = "Cam", Focus = "Boss", Yaw = yaw - 35, Pitch = 10, Dist = 30, Yaw2 = yaw + 10, Pitch2 = 14, Dist2 = 20, Time = 3.6, Height = 4 },
@@ -711,6 +728,8 @@ local function bossBeats(data: any): { any }
 end
 
 local function showNameCard(data: any, seconds: number)
+	-- RegionBanner holds its zone card until this one is gone (both sit at the top centre)
+	game:GetService("Players").LocalPlayer:SetAttribute("BossCardUntil", os.clock() + seconds + 0.8)
 	nameCardName.Text = string.upper(tostring(data.Name or ""))
 	nameCardEpithet.Text = tostring(data.Epithet or "")
 	if typeof(data.Color) == "Color3" then
@@ -823,7 +842,11 @@ function Cutscene.BossIntro(data: any)
 	if type(data) ~= "table" then
 		return
 	end
-	if data.Full and not playing then
+	-- a short swing (data.Pan, BossIntroService) needs the boss on this client (streamed in) and nothing else queued;
+	-- otherwise the card alone, so it never lands late in the middle of the fight
+	local model = data.Model
+	local canPan = data.Pan == nil or (typeof(model) == "Instance" and model:IsA("Model") and model.Parent ~= nil and #queue == 0)
+	if data.Full and not playing and canPan then
 		Cutscene.Play("@boss", data)
 	else
 		showNameCard(data, 3.2)
@@ -833,6 +856,15 @@ end
 
 function Cutscene.Start()
 	build()
+	task.defer(function()
+		local cards = online("TutorialCards")
+		if cards and type(cards.Start) == "function" then
+			local ok, err = pcall(cards.Start)
+			if not ok then
+				warn(`[Cutscene] TutorialCards failed to start: {err}`)
+			end
+		end
+	end)
 	OnlineClient.Changed:Connect(function(kind, data)
 		if kind == "StoryScene" and type(data) == "table" and type(data.Id) == "string" then
 			Cutscene.Play(data.Id, data)

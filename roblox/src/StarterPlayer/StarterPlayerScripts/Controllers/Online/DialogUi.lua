@@ -357,6 +357,14 @@ function DialogUi.RewardsText(rewards: any): string
 	if tonumber(rewards.Essence) then
 		table.insert(parts, `<font color="#9AF0C8">◇ {OnlineUi.Commas(rewards.Essence)} Essence</font>`)
 	end
+	if type(rewards.Shards) == "table" then -- Forge shards (wave 9 weekly contracts)
+		local names = { Dust = "Arcane Dust", Shard = "Veiled Shard", Ember = "Godforged Ember" }
+		for _, shard in rewards.Shards do
+			if type(shard) == "table" and tonumber(shard.Count) then
+				table.insert(parts, `<font color="#B48CFF">✦ {shard.Count} {OnlineUi.EscapeRich(names[shard.Id] or tostring(shard.Id))}</font>`)
+			end
+		end
+	end
 	if type(rewards.Lore) == "table" then -- main story Codex page
 		table.insert(parts, `<font color="#FFCE54">★ Codex: {OnlineUi.EscapeRich(tostring(rewards.Lore.Title or rewards.Lore.Id))}</font>`)
 	end

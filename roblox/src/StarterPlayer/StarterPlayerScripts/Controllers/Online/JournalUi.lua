@@ -244,6 +244,17 @@ end
 -- Header
 ----------------------------------------------------------------------------------------------------
 
+-- The display text of an equipped title: an achievement id, or "T:<text>" (earned season / arena titles, wave 9)
+local function titleText(id: any): string?
+	if typeof(id) ~= "string" then
+		return nil
+	end
+	if string.sub(id, 1, 2) == "T:" then
+		return if #id > 2 then string.sub(id, 3) else nil
+	end
+	return Achievements.TitleOf(id)
+end
+
 local function refreshHeader()
 	local points = journal and tonumber(journal.Points) or 0
 	local total = 0
@@ -255,8 +266,7 @@ local function refreshHeader()
 		end
 	end
 	headerPoints.Text = `★ {OnlineUi.Commas(points)} / {OnlineUi.Commas(total)}   ·   {count} of {Achievements.Count} achievements`
-	local titleId = journal and journal.Title
-	local title = typeof(titleId) == "string" and Achievements.TitleOf(titleId)
+	local title = titleText(journal and journal.Title)
 	headerTitle.Text = if title then `Title: <font color="{OnlineUi.Hex(GOLD)}">{OnlineUi.EscapeRich(title)}</font>` else "No title equipped"
 	for id, button in tabButtons do
 		local active = id == currentTab
@@ -464,7 +474,7 @@ end
 local function buildTitles()
 	local equipped = journal and journal.Title
 	local top = cell({ Size = UDim2.new(1, 0, 0, 56), Parent = content }, GOLD_DEEP, 0.2)
-	local equippedTitle = typeof(equipped) == "string" and Achievements.TitleOf(equipped)
+	local equippedTitle = titleText(equipped)
 	UiKit.Label({
 		Position = UDim2.fromOffset(16, 0),
 		Size = UDim2.new(1, -200, 1, 0),
@@ -498,6 +508,60 @@ local function buildTitles()
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = grid,
 	})
+	-- earned titles outside the achievements (season / arena rewards: Journal.ExtraTitles), first in the grid
+	local extra = journal and journal.ExtraTitles
+	if type(extra) == "table" then
+		for i, text in extra do
+			if typeof(text) ~= "string" or text == "" then
+				continue
+			end
+			local isOn = equipped == "T:" .. text
+			local card = cell({
+				LayoutOrder = -1000 + i,
+				BackgroundColor3 = if isOn then Color3.fromRGB(60, 46, 20) else Color3.fromRGB(32, 28, 24),
+				Parent = grid,
+			}, if isOn then GOLD else GOLD_DEEP, 0)
+			UiKit.Label({
+				Position = UDim2.fromOffset(14, 10),
+				Size = UDim2.new(1, -28, 0, 24),
+				Text = text,
+				Font = Enum.Font.GothamBlack,
+				TextSize = 18,
+				TextColor3 = GOLD,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Parent = card,
+			})
+			UiKit.Label({
+				Position = UDim2.fromOffset(14, 36),
+				Size = UDim2.new(1, -120, 0, 32),
+				Text = "Earned in a season or the Coliseum",
+				TextWrapped = true,
+				Font = Enum.Font.GothamMedium,
+				TextSize = 12,
+				TextColor3 = Theme.Subtext,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextYAlignment = Enum.TextYAlignment.Top,
+				Parent = card,
+			})
+			local button = OnlineUi.Button({
+				AnchorPoint = Vector2.new(1, 1),
+				Position = UDim2.new(1, -10, 1, -10),
+				Size = UDim2.fromOffset(96, 28),
+				Text = if isOn then "EQUIPPED" else "EQUIP",
+				TextSize = 13,
+				Parent = card,
+			}, not isOn, function()
+				if not isOn then
+					OnlineClient.Send("SetTitle", "T:" .. text)
+					OnlineUi.Sound("ui_purchase")
+				end
+			end)
+			if isOn then
+				OnlineUi.SetEnabled(button, false)
+			end
+		end
+	end
 	local order = 0
 	for _, def in Achievements.List() do
 		if def.Title then

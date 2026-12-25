@@ -19,6 +19,8 @@
 --   Crafting.UpgradeCost(item, heroLevel) -> Cost?
 --   Crafting.Upgrade(item, newLevel) -> item           a copy at newLevel, flat stats (Armor, MaxHealth) rescaled
 --   Crafting.Recipes / Crafting.RecipeOrder / Crafting.RecipeCost(recipeId, heroLevel) -> Cost?
+--       Recipe = { Id, Name, Rarity, Gold, Shards, Text, NeedsPatron?, Slots? (the only base slots it makes) }:
+--       "Patron" forges a piece of the pledged god's patron set (ItemSets Patron sets; CraftService checks the pledge)
 --   Crafting.CanAfford(cost, gold, shards) -> boolean
 --   Crafting.CostText(cost) -> string                   "● 120  Dust x4  Shard x1"
 -- Cost = { Gold = number, Shards = { [shardId] = n } }
@@ -65,7 +67,7 @@ local UPGRADE = {
 	Mythic = { Ember = 2 },
 }
 
-Crafting.RecipeOrder = table.freeze({ "Rare", "Legendary", "Set" })
+Crafting.RecipeOrder = table.freeze({ "Rare", "Legendary", "Set", "Patron" })
 Crafting.Recipes = table.freeze({
 	Rare = table.freeze({ Id = "Rare", Name = "Forge a Rare", Rarity = "Rare", Gold = 60, Shards = table.freeze({ Dust = 6, Shard = 3 }),
 		Text = "A Rare item of the chosen slot at your level." }),
@@ -73,6 +75,10 @@ Crafting.Recipes = table.freeze({
 		Text = "A Legendary of the chosen slot at your level: your class's powers come up twice as often." }),
 	Set = table.freeze({ Id = "Set", Name = "Forge a Set piece", Rarity = "Set", Gold = 600, Shards = table.freeze({ Shard = 8, Ember = 5 }),
 		Text = "A random set piece that fits the chosen slot, most likely from your class's set." }),
+	-- ONLINE.md "Wave 9" Stream B: a piece of the pledged god's patron set (Helm, Chest, Amulet or Relic); needs a patron
+	Patron = table.freeze({ Id = "Patron", Name = "Forge a Patron piece", Rarity = "Set", Gold = 700, Shards = table.freeze({ Shard = 8, Ember = 6 }),
+		NeedsPatron = true, Slots = table.freeze({ "Helm", "Chest", "Amulet", "Relic" }),
+		Text = "A piece of your patron god's set (Helm, Chest, Amulet or Relic). Pledge to a patron at level 25 first." }),
 })
 
 -- gold costs grow with level like salvage gold does

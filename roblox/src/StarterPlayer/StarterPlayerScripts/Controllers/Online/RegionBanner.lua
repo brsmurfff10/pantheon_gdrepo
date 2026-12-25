@@ -107,6 +107,18 @@ local function hideCard(myToken: number)
 end
 
 local function showCard(name: string, sub: string, subColor: Color3, theme: string?)
+	-- a boss name card (Cutscene) is up in the same spot: show the zone card once it has gone
+	local busyUntil = tonumber(Players.LocalPlayer:GetAttribute("BossCardUntil")) or 0
+	if busyUntil > os.clock() then
+		token += 1
+		local waitToken = token
+		task.delay(busyUntil - os.clock(), function()
+			if token == waitToken then
+				showCard(name, sub, subColor, theme)
+			end
+		end)
+		return
+	end
 	token += 1
 	local myToken = token
 	title.Text = upper(name)

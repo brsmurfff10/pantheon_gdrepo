@@ -2,7 +2,8 @@
 
 Status: wave 1 (foundation) built and smoke-tested in Studio, 2026-12-15 (see "Wave 1 status" at the end). This file is the contract between the pieces, like
 `TRIALS.md`. Read it whole before touching code, then read `PORTING.md` (ground rules, engine APIs, Rojo naming) and
-the parts of `TRIALS.md` your area touches. Working title: **Pantheon Online**.
+the parts of `TRIALS.md` your area touches. Working title: **Pantheon Online**. Release name (owner, 2026-12-24): **Myth MMO** ("Pantheon" was taken); the
+loading screen, title screen and hero creation say MYTH MMO. "The Shattered Pantheon" stays as the story's name.
 
 ## The game
 
@@ -2178,3 +2179,265 @@ servers; Studio prints `[Analytics] ...` instead.
 - [ ] Ambrosia: create the 5 developer products and fill `ProductId`s only when ready to sell.
 - [ ] Server memory and heartbeat with 20+ players in Helios' Rest and in the Sundered Fields.
 - [ ] MessagingService and DataStore budgets under load (the Studio budget is not representative).
+
+# Wave 9: Closing the gaps (2026-12-24)
+
+An audit on 2026-12-24 found most of the "what next" list already built (guilds, sets, Forge rerolls, rifts, the
+finder, weather and day/night, touch and gamepad, the weekly boss chest, the hit feel). This wave fills only the real
+gaps. Parallel builders, each owning its files; nobody play-tests except the coordinator (one Studio, one tester).
+Builders may compile-check in Studio Edit only. Keep changes backward-compatible with existing profiles (new profile
+keys default when missing). Each stream writes its notes under its own heading below, and nowhere else in this file.
+
+| Stream | Owns (edit only these, plus new files you create) |
+|---|---|
+| A Content | `Shared/Online/Quests.lua`, `Shared/Online/Story.lua`, `Shared/Online/Npcs.lua`, `Services/Online/QuestService.lua`, `Services/Online/StoryService.lua`, `Controllers/Online/QuestUi.lua`, `Controllers/Online/StoryUi.lua`, `Controllers/Online/NpcView.lua` |
+| B Builds | `LoadoutService`, `TalentService`, `GearStatService`, `PatronService`, `Shared/Online/ItemSets.lua`, `Shared/Online/Patrons.lua`, `Shared/Online/Talents.lua`, `Controllers/Online/TalentsUi.lua`, `AbilitiesUi.lua`, `PatronUi.lua`, `Services/Online/CraftService.lua`, `Shared/Online/Crafting.lua` |
+| C Competitive | `MatchService`, `RatingService`, `Shared/Config.lua` (Match section only), `Shared/Online/Duels.lua`, `DuelService`, `Ui/LeaderboardView.lua`, `Shared/Online/Rifts.lua`, `RiftService`, `RiftUi`, `Shared/Online/Seasons.lua`, `AchievementService`, new `LeaderboardService` / `LeaderboardUi` |
+| D Presentation | `Controllers/Online/Cutscene.lua`, `WorldEventService`, `RaidService`, `DungeonGateService`, `Telemetry`, new `BossIntroService`, new `TutorialCards` controller |
+| Coordinator | `Shared/Trials/MobDefs/*`, `Shared/Online/Raids.lua`, `Shared/Online/Mounts.lua`, `MobKits/*`, `MountKits/*`, everything else, integration, play tests |
+
+Cross-stream hooks: C calls `BossIntroService.Play(players, bossKey, displayName, model)` (D creates it) when a rift
+guardian spawns; D's Telemetry exposes `Telemetry.Progression(player, kind, id, extra)` and
+`Telemetry.Funnel(player, funnel, step, name)` that A/B/C may call. If D's module isn't there yet, guard with pcall.
+
+### Stream A notes
+
+Built (compile-checked in Studio Edit only; not play-tested). Files: `Shared/Online/Quests.lua`, `Npcs.lua`,
+`Story.lua`, `Services/Online/QuestService.lua`, `StoryService.lua`, `Controllers/Online/QuestUi.lua`, `StoryUi.lua`.
+- **Olympus side lines** (L36-45, no story gate): *Atalanta's Last Hunt* `ol_side_hunt_1..3` (Atalanta, Hearth
+  (-398,238)); *The Muses' Missing Verses* `ol_side_muse_1..3` (Thalia, Muse of Comedy, Hearth (-282,200); ends with a
+  Talk to Aglaia); *Kedalion's Forge-Work* `ol_side_kedalion_1..3` (Kedalion, forge island (312,18); ends with a Deliver
+  to Daedalus).
+- **Frostveil side lines** (L46-54): *Midwinter Mead* `fv_side_mead_1..3` (Hrafn, Ravenhold (-290,304); Delivers to
+  Ulfhild and Bragi); *The Sea-Raven's Crew* `fv_side_crew_1..2` (Ásta, npc id `Asta`, (-372,302); memorial stones
+  (150,-118)/(196,-126) by the Drowned Hulk, Talk to Bragi); *Eitri's Cold Forge* `fv_side_eitri_1..2` (Eitri, (-244,292);
+  tool-chest Interact at (398,-266) in the Glacier's Maw).
+- **New daily boards** (`Quests.BoardVersion` 3 -> 4, so every hero's board rerolls once): `OlympusBoard` herm
+  (-290,244) with `b_ol_*` (8), `FrostveilBoard` notice-pole (-266,244) with `b_fv_*` (8), and the Sundered Fields'
+  `ConcordBoard` (-414,22) / `PactBoard` (414,22) with `b_sf_<soldiers|shrines|patrol|heroes|titan>_<concord|pact>`.
+  Each board is hidden from the other banner (`HiddenIf` faction flag). New `def.Faction` ("Concord"|"Pact"|"Any"),
+  checked in `available()` against `Hero.War.Faction`.
+- **New objective `Tally`** `{ Stat, Count, Ever? }`: counts an AchievementService tally (`Hero.Tally[Stat]`) from the
+  moment the objective began (`entry.Base["step:index"]`, primed on Accept and on each new step, sanitised in
+  `questsOf`), or the whole tally with `Ever = true`. Read by the 0.5 s poll. Used by Sundered contracts (WarBotKills,
+  WarCaptures, WarKills, WarTitans), weeklies and Act IX.
+- **Weekly contracts** at the Helios' Rest `BountyBoard`: 13 `w_*` defs (Kind "Bounty", `Weekly = true`), 3 offered per
+  hero per UTC week (Monday 00:00, same formula as BattlePass) by `Quests.OfferedWeeklies(week, userId, level)`
+  (MinLevel filter: rifts 50, raid 75). Saved in `Hero.Quests.Weekly = { Week, Offered, Taken }` (defaults
+  `{ Week = 0 }`, so old profiles roll on first look). Rewards: XpPct 0.8, `GoldPerLevel` 30 x level (then GoldScale),
+  Essence 80-220, a Rare/Legendary item and/or new `Rewards.Shards` (Forge shards via `CraftService.AddShards`). The
+  "Quests" event gains `Weeklies = { Week, Offered, Taken, ResetIn }`; QuestView and QuestUpdate gain `Weekly`.
+  QuestUi labels them WEEKLY CONTRACT(S) and appends shard rewards to its text; the 30 s daily check also rolls the week
+  (toast "New weekly contracts are posted on the Helios' Rest board.").
+- **Act IX "The Rekindling"** (L80, Zone Outskirts, Codex `codex_after`, `codex_rekindling`): `m9_halls` (Tally
+  RaidClears, Ever: a hero who already cleared the raid goes straight on) -> `m9_ashes` (scene `act9`, Oracle) ->
+  `m9_sparks` (Delivers to StoryTamamo/StoryMaren/StorySkadi/StoryAriadne) -> `m9_remnant` (StoryBoss `unlit_remnant`:
+  story_unlit_colossus at L80 in the Dune Fringe, scene `remnant_rise`) -> `m9_rekindling` (Choice with Hestia on
+  Olympus). New `Story.Acts[i].EndScene`: Act VIII keeps "finale", Act IX plays the new "epilogue" scene on Olympus
+  (Tartarus hook, "THE PANTHEON BURNS AGAIN"). StoryUi's finished line updated.
+- QuestService fires `Telemetry.Progression(player, "Quest<Main|Side|Bounty|Weekly>", id, { Act, Zone })` on
+  completion through `call()` (a no-op without it).
+
+Coordinator, please test: a weekly at the Helios' Rest board (offer, Tally progress from 0, turn-in pays shards);
+an Olympus/Frostveil/Sundered board (Sundered needs a sworn banner, and only your banner's board shows); one side quest
+per new giver (the Interact spots: nests, memorial stones, Eitri's chest are on walkable ground?); Act IX from a hero
+with m8_unlit done, before and after a raid clear, through the remnant fight and the epilogue scene. Not done / not
+mine: DialogUi.RewardsText (the board offer card) does not list `Shards`; the new NPCs (Atalanta, Thalia, Kedalion,
+Hrafn, Ásta, Eitri) and four boards still need generated avatars/portraits; weeklies count as bounties in
+AchievementService's BountiesCompleted.
+### Stream B notes
+**Saved builds** (new `Shared/Online/Builds.lua` rules, new `Services/Online/BuildService.lua`, started from the end
+of `TalentService.Start` via `OnlineNet.Lazy`; adding it to Main's list after TalentService is harmless, Start is
+idempotent).
+- Data: `hero.Talents.Builds = { Slots = { ["1".."5"] = { Name, Class, Patron?, Loadout = {[slot]=id}, Sockets =
+  {[abilityId]={rune|false, rune|false}}, Nodes = {[nodeId]=rank}, Spec?, Saved } }, Active = "n"? }`. Stored inside
+  the Talents table because ProfileService serializes only named hero keys and Talents is already opaque/saved; no
+  ProfileService change needed (a top-level `Hero.Builds` would need a serializer line there). Missing data = empty
+  slots. Slots: 3, a 4th at level 40, a 5th at 60 (`Builds.UnlockLevels`). Gear is not part of a build.
+- OnlineAction: `GetBuilds`, `BuildSave(index, name?)`, `BuildLoad(index)`, `BuildRename(index, name)`,
+  `BuildClear(index)` (also publishes on `GetState`). OnlineEvent `Builds` { Level, MaxSlots, UnlockLevels, Active,
+  Class, Patron, Slots = { { Index, Unlocked, Empty, Name, Class, Patron, Spec, Points, Loadout, Runes, Saved } } }.
+  Names: `Builds.CleanName` (20 chars) + TextService broadcast filter, refused if the filter changes them (Studio:
+  accepted when the filter is unavailable).
+- Load: free, anywhere, refused while `WorldService.InCombat` / `PartyService.InCombat`, while `InRaid` is set (whole
+  raid; if RaidService grows `InEncounter(player)` only during encounters), in a rift (`RiftService.IsInRift` /
+  `RiftTier`), in a match / Trials run; 1.5 s throttle; only the build's own class. Re-validated:
+  `LoadoutService.ApplyBuild` (new; also `Snapshot`) skips abilities no longer known / allowed (signature without its
+  patron, class, group) and lets the kit fill the slot, unsockets the outgoing abilities' runes to the stack and
+  socket only runes still owned / fitting / opened by rank; `TalentService.ApplyBuild` (new; also `Snapshot`)
+  re-learns the tree with `Talents.Restore` (new: greedy CanLearn, low tiers first) and takes the build's spec only
+  at 30+ of the same class (switching spec this way is free: it is the point of builds). A toast lists what was left
+  out. Telemetry: `Progression(player, "Build", "Save"|"Load", {Index})` when present.
+- UI: TalentsUi has a BUILDS strip under the header (window 34 px taller): 5 slot buttons (★ = active, 🔒 Lv N,
+  hover tooltip with class/spec/points/abilities), name box (Enter renames the selected build), SAVE (confirm to
+  overwrite), LOAD, right-click a slot twice to clear. AbilitiesUi untouched.
+
+**Patron sets** (`ItemSets`, 16 sets, id `patron_<god>`, e.g. `patron_khepri`, `patron_bront`; `Class` = the god's
+class, new field `Patron` = the god; pieces Helm / Chest / Amulet / Relic).
+- 2-piece: a small class stat pair + "Devotion": the god's Favoured abilities +10% damage / healing, -5% cooldown.
+- 4-piece, the 12 gods with a patron passive: Champion Form +3 s / +5% damage, the god's `Patron_*` proc damage +30%,
+  and the **empowered gift** (`Patrons.EmpoweredTuning`: stronger passive numbers, text `Patrons.EmpoweredText`).
+  Khepri / Skadi / Tamamo / Lyra (champion passives): another +10% Favoured / -5% cooldown and Form +4 s / +10%.
+  Where the god has a champion ability boon the 4-piece also grants it at Epic (Khepri Sandburst, Bront Ricochet Axe,
+  Korrin Rising Flame, Oren Ink Crescent, Nyx Fan of Knives, Ariadne Running Stitch, Vex Starburst, Skadi Deep Freeze,
+  Ostra Split Ray).
+- Gating: `ItemSets.BonusSheet(equipment, class, patron)` counts a patron set only with exactly its god pledged
+  (CraftService passes `Patrons.Of(hero)`); `ItemSets.PatronBonus(equipment, patron)` feeds PatronService (Favoured
+  damage / cooldown / heal share, Form duration / damage, proc damage), recomputed on Attach and
+  `InventoryService.EquipmentChanged`. `ItemSets.Works(set, class, patron?)` takes an optional patron.
+- Obtaining: Forge recipe `"Patron"` (Crafting, 700 gold x level scale, 8 Veiled Shards, 6 Embers) shows in CraftUi
+  automatically; the server refuses without a patron or for a slot the set lacks. Set drops (`RollSetDrop` ->
+  `ItemSets.Roll(rng, class, patron)`) weight the pledged god's set 1.5 (others' patron sets never drop); the generic
+  "Set" recipe excludes patron sets. Debug: `DebugCommand:Invoke("GiveSetItem", name?, "patron_bront", "Helm")`.
+- Tooltips: `ItemSets.Describe` now starts the first row with "Needs Bront as your patron god (Guardian, level 25+)" and
+  lists the Patron effects, so ItemTooltip shows them unchanged.
+
+**For the coordinator** (files I don't own):
+1. `PatronPassives.Attach(player, model, championId, tuning?)`: accept the 4th arg — `local tuning = (type(override) ==
+   "table" and override) or (championId and Patrons.Tuning(championId))` (PatronService already passes it and
+   Detach/Attaches when the 4-piece flips). Until then the empowered gift does nothing; the rest of the set works.
+2. ItemTooltip (optional): the (2)/(4) rows light by piece count only; for a patron set they could also dim when
+   `OnlinePatron` (player attribute) isn't the set's `Patron`.
+3. RaidService (optional): `RaidService.InEncounter(player) -> boolean` lets builds swap between raid fights.
+4. Test: SetLevel 30, swap specs/talents/abilities between two saved builds out of combat; try LOAD while hitting a
+   mob (refused); SetPatron Bront + GiveSetItem patron_bront x4 -> character sheet stats, Ricochet Axe, longer Form;
+   Forge "Patron" recipe with and without a patron; rename with a bad word (refused).
+### Stream C notes
+
+Built (compile-checked in Studio Edit only; not play-tested):
+- **Ranked queues 2v2 / 3v3.** `Config.Match.QueueModes = { "2v2", "3v3" }` (Mode stays the default). MatchService keeps a
+  queue per mode (lobby entry `Mode`; lobby action `SetQueueMode(mode)`; `MatchService.SetReady(player, ready, mode?)`);
+  the first mode with enough ready humans starts (longest wait first); `match.Mode / TeamSize`; State snapshot adds
+  `Queues = { [mode] = { Ready, Required, TeamSize } }` and lobby rows `Mode`. Player attribute `QueueMode`. VS AI unchanged.
+- **Separate ratings + arena seasons** (RatingService). Profile keeps 2v2 in the old top-level fields (old profiles load
+  as 2v2), other modes in `Modes[mode]`, plus `Peak`, `Games`, `Season`, `Pending`, `Claimed`. Boards:
+  `ArenaRating_v1` (2v2, unchanged), `ArenaRating_v1_3v3`, season boards `ArenaRating_v1_<mode>_<seasonId>`
+  (`RatingService.BoardStore`). Season from `Seasons.Current()`: at a new season ratings move `SeasonSoftReset` (0.5)
+  back to 1000; the old season's best tier (peak, a mode needs `SeasonMinGames` = 5 games) becomes Pending and is
+  granted once a hero is loaded: `Seasons.ArenaRewardsFor(tier)` (gold, placeholder cosmetics via
+  `CosmeticService.Grant`, top title into `Hero.Endgame.Titles`), then `Claimed[season]` (idempotent). MatchEvent
+  "Profile" adds `Modes`, `Season`. Attributes `Rating_2v2`, `Rating_3v3`. Debug `SetRating(name, rating, mode?)`,
+  `ArenaSeasonRoll(name?)` (use with `SetSeason`).
+- **Coliseum** (DuelService): `ColiseumJoin(mode?)` (attribute `ColiseumMode`), new `ColiseumInfo()` -> "ColiseumInfo".
+- **Leaderboards** (new `Services/Online/LeaderboardService`, `Controllers/Online/LeaderboardUi` "HALL OF CHAMPIONS"):
+  rift ladders (via new `RiftService.ReadBoard`), arena 2v2/3v3 (season / all time), achievement points
+  (`AchievePoints_v1`, new `AchievementService.Points`), fastest clears `FastClear_v1_<Dungeon|Raid>_<id>` (ascending).
+  Write only on improvement (session best + UpdateAsync keep-best, budget + retries), reads top 50 cached 60 s, names
+  batched via UserService, Studio = in-memory unless `PersistInStudio = true`. Net: `BoardGet(kind, sub, season)` ->
+  "Board". **Monument**: Helios' Rest zone-local (-300, 222) north of the waypoint plaza, stone plinth + SurfaceGui
+  top 10 cycling 8 boards every 10 s, ProximityPrompt F -> OpenScreen "Leaderboards". Debug `BoardClear(kind, id, s)`,
+  `BoardRefresh()`.
+- **Rift weekly affixes** (`Rifts.Affixes`, `Rifts.AffixesFor(tier, week)`): slot 1 alternates Tyrannical / Fortified,
+  slots 2-3 from Volcanic, Bolstering, Necrotic, Storming, Sanguine, Raging, seeded by the UTC week; 2 from tier 10, 3
+  from 40; fixed per run. Effects in RiftService (DamageFilter / HealFilter / Died / hazard scheduler; telegraphs via
+  TrialEvent, visuals via EliteEvent Burst/Pool). RiftUi: RIFTS tab lists them, tracker shows glyphs + Necrotic stacks;
+  `RiftInfo.Affixes`, `RiftStarted.Affixes`, attributes `RiftAffixes`, `RiftNecrotic`, mob `RiftBolster`. Debug
+  `RiftAffixes("Fortified,Volcanic,Sanguine" | "clear")`.
+- **Guardian intro**: `BossIntroService.Play(members, mobId, "<name>, Rift Guardian", model)` if the module exists.
+- **Earned titles**: `SetTitle("T:<text>")` equips a `Hero.Endgame.Titles` title; "Journal" adds `ExtraTitles`.
+- Telemetry: `Telemetry.Progression(player, "Rift", tier, { Value = seconds, Detail = "InTime"|"Late" })` per clear.
+
+For the coordinator (files I don't own):
+1. **Dungeon clear times** - `DungeonGateService`: record `info.StartedAt = os.clock()` when the run starts (in the
+   `info` table built before `TrialService.StartOnlineRun`), and in `h.Finish(run, victory, members)` (~line 533), when
+   `victory`, collect the member players and call
+   `LeaderboardService.SubmitClear(players, "Dungeon", info.RealmId, os.clock() - info.StartedAt)` (pcall'd, via
+   `OnlineNet.Lazy("Online/LeaderboardService")`). Board ids must be the Raids activity ids (Necropolis / Yomi / Asphodel).
+2. **Raid clear time** - `RaidService.victory(raid, bossKey, at)` (~line 1513), inside `if bossKey == "erebus" then`:
+   `LeaderboardService.SubmitClear(humansIn(raid), "Raid", "Erebus", os.clock() - raid.StartedAt)` (raid.StartedAt
+   exists, ~line 710).
+3. **ProfileService** ~line 766: `character.Title` is dropped unless it is an achievement id; also keep titles starting
+   with `"T:"` (e.g. `if title and (character.Achievements[title] or string.sub(title, 1, 2) == "T:")`), else equipped
+   season/arena titles reset on rejoin.
+4. **JournalUi** Titles tab: list `Journal.ExtraTitles` with EQUIP -> `SetTitle("T:" .. text)`.
+5. **DuelUi** Coliseum panel: replace ENTER THE COLISEUM with two buttons `ColiseumJoin("2v2")` / `ColiseumJoin("3v3")`
+   (plus "HALL OF CHAMPIONS" -> `LeaderboardUi.Toggle(true, "Arena")`). The queue bar can read attribute `ColiseumMode`.
+6. **LobbyController** (optional): a 2v2 / 3v3 toggle sending LobbyAction `SetQueueMode`; state has `Queues`.
+7. **Bootstraps**: add `"Online/LeaderboardService"` to Main.server.lua START_ORDER (after RiftService) and
+   `startOnline("LeaderboardUi")` in ClientMain, plus a WindowMenu entry (`Module = "LeaderboardUi", Open =
+   call("LeaderboardUi", "Toggle")`). Until then RiftService.Start / RiftUi.Start start them (both guard double starts).
+8. **Cosmetics.lua**: arena reward ids in `Seasons.ArenaRewards` are placeholders (royal_cape, storm_crown,
+   thunder_trail, starfield_cape, golden_halo); add dedicated not-for-sale defs (`Unlock = { Kind = "Season" }`) and
+   swap the ids. MobPlates could show `RiftBolster` stacks.
+9. Optional: register `ArenaRating_v1` (2v2) in Creator Hub as the experience's Global leaderboard.
+
+Uncertain: the monument spot (-300, 222) was picked from Outskirts.lua props/NPC positions, not seen in Studio; move
+`MONUMENT_AT` in LeaderboardService if it clashes. Affix tuning is first-pass. Ranked 3v3 needs 6 humans live.
+### Stream D notes
+- **Boss intros** (`Services/Online/BossIntroService`): `Play(players, bossKey, displayName, model, opts?)` fires the
+  story's `StoryBossIntro` with a new `Pan` field (s, max 2.5): first meeting per hero = a short camera swing + name
+  card (boss stunned for the swing), after that the card only; `opts.Engaged = true` = card only (fight under way).
+  Seen per hero in `Hero.Endgame.Intro.Bosses` (opaque, no ProfileService change). Epithets: `BossIntroService.Epithets`
+  (Achlys "Mist of Sorrow", Erebus "The Primordial Dark", wardens, zone bosses), else the BossRoster Title, else the
+  text after the name's comma. Cutscene: `Pan` plays the short swing (falls back to the card if the boss isn't
+  streamed in or another scene is queued). Wired: raid bosses (mechanics banner now follows 2.6 s later), dungeon
+  wardens (DungeonGateService watches `Workspace.Trials.Mobs` for its run's Boss), world/Myth bosses (heroes reaching
+  the area, once per body; swing only before the boss hits or is hit / is hurt).
+- **Tutorial cards** (`Controllers/Online/TutorialCards`, server `Services/Online/TutorialService`): one-time cards on
+  the notice rail under QuestGuide's coach: potion, inventory, map/waypoint, talents, abilities (lv 3), mount (first
+  ride), finder (lv 10), patron (PatronReady). Text per InputMode; OPEN button via WindowMenu. Triggers only on changes
+  after the first snapshot. Seen per hero in `Hero.Endgame.Intro.Tips` (OnlineAction `TipsGet` / `TipSeen`, OnlineEvent
+  `Tips`); a hero of level 6+ without the table starts with the tips below its level marked seen. Studio: workspace
+  attribute `DebugTip = "<id>"` shows a card. Fallback starts: Cutscene.Start starts TutorialCards, Telemetry.Start
+  starts TutorialService (both idempotent).
+- **Analytics** (Telemetry): `Funnel(player, funnel, step, name?, fields?)`, `EndFunnel`, `Progression(player, kind,
+  id, extra?)` (custom event "Progression"; LogProgressionEvent isn't in the current API guidance), `Custom(player,
+  name, value?, fields?)`. Funnels Dungeon / Raid / Rift / Shop (steps in Telemetry's header). Instrumented: Dungeon
+  (gate Queued, Entered, Warden, Cleared + Progression DungeonClear), Raid (all 5 steps, Progression RaidBoss, Custom
+  RaidWipe), world bosses (Custom WorldBoss Arrived/Success/Fail, Progression WorldBoss).
+- **Coordinator hooks still needed:**
+  - `ServerScriptService/Main.server.lua`: add `"Online/BossIntroService",` and `"Online/TutorialService",` before
+    `"Online/Telemetry"` in START_ORDER and both `= true` in OPTIONAL (optional: Telemetry starts TutorialService anyway).
+  - `ClientMain.client.lua` after `startOnline("Cutscene")`: `startOnline("TutorialCards")` (optional: Cutscene starts it).
+  - `FinderService.lua` `queue()`, after `p:SetAttribute("LfgQueued", activity.Id)` (~:425): `if activity.Kind ~=
+    "Raid" then pcall(function() require(script.Parent.Telemetry).Funnel(p, "Dungeon", 1, nil, { "Dungeon - " ..
+    activity.RealmId, "Source - Finder", "Role - " .. tostring(roles[p]) }) end) end`
+  - Stream C (RiftService): `Funnel(p, "Rift", 1)` at run start, `2` when the guardian spawns (with
+    `BossIntroService.Play(players, guardianMobId, name, model)`), `3` on completion; on timeout `Custom(p, "RiftResult",
+    1, { "Tier - n", "Result - Timeout" })` and `EndFunnel(p, "Rift")`.
+  - Shop: open / preview are client-only today, so: `ShopUi` sends `OnlineClient.Send("ShopFunnel", 1)` on open and
+    `("ShopFunnel", 2)` on the first preview; `CosmeticService.Start` (~:514) adds `OnlineNet.On("ShopFunnel",
+    function(p, step) if step == 1 or step == 2 then pcall(function() require(script.Parent.Telemetry).Funnel(p,
+    "Shop", step) end) end end)` (client may only send 1-2); `buyCosmetic` / `buyBundle` log step 3 on entry and step 4
+    after the purchase is granted.
+### Coordinator notes
+**Integration (wave 9)** (compile-checked in Studio Edit; not play-tested):
+- DungeonGateService: `info.StartedAt` set in `hooks(info)` (right before StartOnlineRun); a non-Scripted victory calls
+  `LeaderboardService.SubmitClear(players, "Dungeon", RealmId, seconds)` (lazy, pcall'd). RaidService: `raid.StartedAt`
+  (new field, set at launch) and `SubmitClear(humansIn(raid), "Raid", "Erebus", seconds)` on the Erebus kill.
+- ProfileService keeps `Title` = `"T:<text>"` (cap raised 64 -> 80 to match SetTitle). JournalUi TITLES lists
+  `Journal.ExtraTitles` first with EQUIP -> `SetTitle("T:" .. text)`; the header shows T: titles without the prefix
+  (nameplates already get the stripped text from the `Title` attribute).
+- DuelUi Coliseum panel: `2v2` / `3v3` buttons (`ColiseumJoin(mode)`) + HALL OF CHAMPIONS (`LeaderboardUi.Toggle(true, "Arena")`).
+- Main START_ORDER/OPTIONAL: LeaderboardService, BossIntroService, TutorialService (before Telemetry). ClientMain:
+  `startOnline("TutorialCards")` after Cutscene, `startOnline("LeaderboardUi")` after ExchangeUi. WindowMenu entry
+  `Leaderboards` (label LADDERS, glyph ▲); no new keybind.
+- Arena cosmetics (Cosmetics.lua, `Unlock = { Kind = "Arena", Tier }`, never sold, no Cost): gladiator_cape (Gold,
+  Cape/Gold hem), gladiator_storm (Platinum, Storm aura), gladiator_trail (Diamond, Spark trail),
+  gladiator_master_cape (Master, Cape/Stars), gladiator_halo (Grandmaster, Halo). Recolours of existing CosmeticFx
+  styles; no shop renders yet (ShopUi draws its procedural icon). `SourceText` / ShopUi say "Earned in the Coliseum".
+  Seasons.ArenaRewards now points at them.
+- RiftService: Rift funnel 1 (run start), 2 (guardian spawned), 3 (completed, then EndFunnel); timeout and wipe log
+  `Custom "RiftResult" { Tier - n, Result - Timeout|Wipe }` + EndFunnel. Fixed: `bossIntro` was a local defined
+  after `spawnGuardian` (a nil global call at guardian spawn); moved above it.
+- Not done: RiftBolster stacks on plates (MobPlates draws only World mobs; rift mobs use HealthBarController's bars),
+  BuildService in Main (Stream B: TalentService starts it), FinderService / ShopFunnel hooks from Stream D's list,
+  LobbyController queue toggle.
+
+#### Coordinator play test (2026-12-24, Studio, one player + companions)
+- Passed: clean boot (no errors); hero creation; saved builds (save, rename, second slot, load); a 4-piece
+  patron set (Korrin) equips and attaches the passive; rift tier 12 with the week's affixes (Tyrannical, Volcanic),
+  guardian, completion and the Rift funnel; world-boss intro card (Plutus); the raid's trash skip, Achlys' intro and
+  banner; weekly contracts (offered 3, accepted at the board, kills count: 4/400); Act IX start and its title scene;
+  the RIDE tutorial card; the leaderboard monument stands in the town square.
+- Fixed during the test: `TalentService.ApplyBuild` called the local `changed()` before it was declared (build
+  loads lost their talents); companions now weigh `BotFocus` adds at -70 (was -25: mourners at the arena edge lived
+  all fight); RegionBanner waits for a boss name card (`BossCardUntil` attribute set by Cutscene) instead of drawing
+  over it; DialogUi.RewardsText lists Forge shards (QuestUi no longer appends them).
+- Achlys after the Mourner softening + focus fix, with the human hero kept alive: the Wail at 54 s, all 3 mourners
+  dead 22 s later, Achlys 18% at 140 s with no wipe. A wipe is called when every human is down, so an idle test hero
+  still wipes; a playing human should clear it.
+- Not tested: arena 2v2/3v3 queues (need 4-6 real players), arena season roll, dungeon clear-time boards, the
+  Olympus / Frostveil side quests and boards in their zones, the Sundered banner boards, Act IX past m9_ashes.
+- Open: the 6 new NPCs (Atalanta, Thalia, Kedalion, Hrafn, Ásta, Eitri) use part-built figures until avatars are
+  generated (generate_avatar uploads assets to the owner's account: needs the owner's OK).
