@@ -712,6 +712,27 @@ local function spectating(): boolean
 	return ok and type(spectate) == "table" and type(spectate.IsActive) == "function" and spectate.IsActive() == true
 end
 
+-- Pantheon Online's full-screen moments (NPC dialog letterbox, cutscenes) hide the HUD: OnlineUi.HudHidden().
+-- Optional: the module is required lazily and a failure means "not hidden".
+local onlineUi: any = nil
+local onlineUiTried = false
+local function hudHidden(): boolean
+	if not onlineUiTried then
+		onlineUiTried = true
+		local folder = script.Parent:FindFirstChild("Online")
+		local module = folder and folder:FindFirstChild("OnlineUi")
+		if module then
+			local ok, m = pcall(require, module)
+			onlineUi = if ok and type(m) == "table" and type(m.HudHidden) == "function" then m else nil
+		end
+	end
+	if not onlineUi then
+		return false
+	end
+	local ok, hidden = pcall(onlineUi.HudHidden)
+	return ok and hidden == true
+end
+
 -- The HUD's ability row duplicates the buttons; hidden while the controls are active (the cast bar stays).
 local function setHudRowHidden(hidden: boolean)
 	local hud = guiNamed("CombatHUD")
@@ -815,14 +836,19 @@ local function update()
 		setHudRowHidden(true)
 		character, champion = AbilityController.GetLoadout()
 		show = character ~= nil and champion ~= nil and (tonumber(character:GetAttribute("Health")) or 0) > 0
-			and not menuOpen() and not spectating()
+			and not menuOpen() and not spectating() and not hudHidden()
 	end
 	if show ~= shown then
 		shown = show
-		screen.Enabled = show
 		if not show then
 			releaseAll()
 		end
+	end
+	-- every frame, not only on a change: OnlineUi.HideHud (NPC dialogs, cutscenes) turns this layer off and later
+	-- restores the Enabled it saved, which is stale if the controls came up meanwhile (e.g. the hero spawning
+	-- during the opening cutscene); without this the buttons stayed off for good.
+	if screen.Enabled ~= show then
+		screen.Enabled = show
 	end
 	if not show then
 		return

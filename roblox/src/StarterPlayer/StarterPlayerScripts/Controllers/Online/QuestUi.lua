@@ -225,6 +225,32 @@ local function buildTracker()
 		Parent = gui,
 	}, { UiKit.Create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }) })
 	UiKit.AutoScale(tracker, 820)
+	-- Keep it clear of the minimap: 38% down is under the minimap on a monitor, but on a short (phone) screen the
+	-- minimap reaches past that line and the two overlapped. Checked twice a second (cheap; the minimap can resize).
+	task.spawn(function()
+		local inset = game:GetService("GuiService"):GetGuiInset().Y
+		while tracker and tracker.Parent do
+			local playerGui = _player:FindFirstChildOfClass("PlayerGui")
+			local mapGui = playerGui and playerGui:FindFirstChild("OnlineMinimap")
+			local map = mapGui and mapGui:FindFirstChild("Minimap")
+			-- AbsolutePosition is measured below the top-bar inset on every layer; a layer that ignores the inset
+			-- starts its offsets `inset` higher, so `adjust` turns an absolute Y into this layer's offset
+			local adjust = if gui.IgnoreGuiInset then inset else 0
+			local want = UDim2.new(1, -18, 0.38, 0) -- a monitor: under the minimap and its zone label
+			if map and map:IsA("GuiObject") and mapGui:IsA("ScreenGui") and mapGui.Enabled and map.Visible then
+				local mapBottom = map.AbsolutePosition.Y + map.AbsoluteSize.Y
+				if gui.AbsoluteSize.Y * 0.38 - adjust < mapBottom + 6 then
+					-- a short (phone) screen: under the minimap is the item hotbar and the touch ability arc, so
+					-- the tracker sits left of the minimap instead, below the top-left chips
+					want = UDim2.new(0, math.floor(map.AbsolutePosition.X - 8), 0, math.floor(map.AbsolutePosition.Y + 78 + adjust))
+				end
+			end
+			if tracker.Position ~= want then
+				tracker.Position = want
+			end
+			task.wait(0.5)
+		end
+	end)
 	local header = UiKit.Create("TextButton", {
 		LayoutOrder = 0,
 		Size = UDim2.new(1, 0, 0, 20),

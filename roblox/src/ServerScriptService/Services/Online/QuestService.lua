@@ -281,11 +281,37 @@ local function ensureDaily(player: Player, hero: any, q: any): boolean
 	end
 	local day = Quests.Day()
 	local version = Quests.BoardVersion or 1
+	local level = levelOf(hero)
 	if q.Daily.Day == day and (q.Daily.Version or 1) == version then
-		return false
+		-- Levelled since today's roll: boards that offered nothing at the old level (a new zone's) get today's
+		-- offers now, instead of standing empty until the next UTC day. Boards already offered keep theirs.
+		if type(q.Daily.Level) == "number" and level <= q.Daily.Level then
+			return false
+		end
+		q.Daily.Level = level
+		local offered = if type(q.Daily.Offered) == "table" then q.Daily.Offered else {}
+		q.Daily.Offered = offered
+		local boardsWith = {}
+		for _, id in offered do
+			local def = Quests.Get(id)
+			if def then
+				boardsWith[def.Giver or "BountyBoard"] = true
+			end
+		end
+		local added = false
+		for _, id in Quests.OfferedBounties(day, player.UserId, level) do
+			local def = Quests.Get(id)
+			local board = def and (def.Giver or "BountyBoard")
+			if board and not boardsWith[board] and not table.find(offered, id) then
+				table.insert(offered, id)
+				added = true
+			end
+		end
+		markDirty(player)
+		return added
 	end
 	local taken = if q.Daily.Day == day and type(q.Daily.Taken) == "table" then q.Daily.Taken else {}
-	q.Daily = { Day = day, Version = version, Offered = Quests.OfferedBounties(day, player.UserId, levelOf(hero)), Taken = taken }
+	q.Daily = { Day = day, Version = version, Level = level, Offered = Quests.OfferedBounties(day, player.UserId, level), Taken = taken }
 	markDirty(player)
 	return true
 end
